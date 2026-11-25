@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-11-25 — Independent verifier Phase 1 returned: not verified, with three report defects
+
+The §10 verifier completed its blind Phase 1 against the published build and returned `NOT VERIFIED`. Two of its failures are genuine and reproduced by the operator (MCP capabilities advertising `listChanged`, and a bogus decision id completing a destructive pending workflow); one is unsound as executed, and the report's own counts and commitment transcription disagree with its evidence.
+
+- Phase 1 report recorded verbatim at `docs/plans/2026-11-25-verifier-kit/report-phase1.md`, with the operator's receipt analysis beside it
+- G0b fails on three `listChanged` advertisements against Appendix D; confirmed independently by a cold probe of the published package
+- H8 fails: an unknown decision id executes a pending `end_novel` workflow instead of returning `[NOT_FOUND]` with enumeration (S22)
+- G6's recorded failure is unsound — the vendor Wisdom tier was empty at baseline, so the preservation clause was untestable
+- Phase 2, the REQ-274 score, and the `DISPUTED` adjudications are increment C's work
+
 ## 2026-11-25 — Verifier kit frozen and dispatched to a different model family
 
 The §10 independent-verification kit is assembled, frozen against the published build, and dispatched. Eleven builder evidence records are refreshed at the freeze tree, both verification-evidence ranges are withheld behind the REQ-275 hash commitment, and the verifier — a different architecture family from the builder — receives the four handoff documents, the assembled specification, and the verbatim §10 prompt.
