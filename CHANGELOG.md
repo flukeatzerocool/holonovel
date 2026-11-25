@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-11-25 — Verifier kit frozen and dispatched to a different model family
+
+The §10 independent-verification kit is assembled, frozen against the published build, and dispatched. Eleven builder evidence records are refreshed at the freeze tree, both verification-evidence ranges are withheld behind the REQ-275 hash commitment, and the verifier — a different architecture family from the builder — receives the four handoff documents, the assembled specification, and the verbatim §10 prompt.
+
+- `holonovel/DECISIONS.md`: ten records refreshed from this session's runs, H14 refreshed against the kit listing, all eleven parsing with `validate` 0 errors
+- Kit at `$HOME/holonovel-verifier-kit-2026-11-25`: `handoff/`, `holonovel.md`, `VERIFIER_PROMPT.md`; both evidence ranges replaced by withheld markers carrying `be5d55e7…`
+- Commitment verified against the unredacted copy and the tree file; 0 evidence markers, 2 withheld markers, 199-line denylist with 0 hits
+- Provenance and over-redaction checks run: four copies identical to their sources; `3701 − 3454 = 247` lines removed as expected
+- §9 step 1 recorded as unsatisfied (7 fails, 15 unevidenced) and dispatched past by explicit operator decision, carried into increment C
+- REQ-276 recorded as compliant via the architecture-family branch; verifier identity in the manifest
+- Plan reviewed twice (`plan-review FAILED.` → `passed.`), then `independent-review passed.` (5 stages); `check:fast` 47/47
+
 ## 2026-11-25 — Context resolution, a checked requireNovel audit, and no-Novel creation
 
 A pure context resolver decides which store an operation acts on and reports it; a generated gate enforces a classification of every `requireNovel()` call site; a character can be created on the roster and an NPC in the codex with no campaign open.
