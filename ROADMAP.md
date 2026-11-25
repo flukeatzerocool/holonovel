@@ -12,15 +12,22 @@
   this rule; `## Non-goals` is exempt.
 -->
 
-## Independent verification (§10) (P1)
+## Independent verification follow-ups — 2026-11-25 (P1)
 
-- The spec binds the operator: a different model re-executes the verification
-  workflows from a cold checkout with DECISIONS.md item (6) withheld. The
-  2026-11-16 release-hardening increment left it unrun because this session's
-  context is not independent.
+- **H8 (P0-class):** `respond_decision` ignores the decision id, so a bogus id with
+  `option: "yes"` ends a Novel (REQ-042, REQ-104). **G0b (P0-class):** `listChanged`
+  is advertised for tools, resources, and prompts; `ui://` is advertised without
+  negotiation; resource media types and source headers are missing (REQ-022b,
+  REQ-426c, REQ-015).
+- **G6:** revert nulls the synthesis manifest and erases the vendor Ruleset Wisdom
+  tier (REQ-103, REQ-225).
+- **G2 / H2:** the golden transcript diverges on the hard-wrap fixture and the
+  no-active-entity setup (fixture, REQ-277) and on door blocking and
+  space-containing `room://` URIs (server, REQ-196, REQ-199); no §9(3)
+  traceability table exists (REQ-274 gate token).
 
-**Trigger:** the first publish after 2026-11-16; closes when the verifier report
-and its `DISPUTED` adjudications are recorded.
+**Trigger:** the next independent verification; closes when each named workflow
+passes or is otherwise dispositioned.
 ## Campaign-less audit record (P1)
 
 - `manage_character (action: create)` and `manage_npc (action: create)` with no

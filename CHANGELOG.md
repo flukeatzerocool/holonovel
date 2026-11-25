@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-11-25 — Independent verification recorded: not verified, five follow-ups scheduled
+
+The §10 independent verification is complete and recorded. Phase 2 ran against the hash-verified unredacted record, reconciled the Phase 1 counts and provenance, and produced a 37-row comparison ledger. The operator scored agreement at 0.9652 (PASS band) but recorded NOT VERIFIED on the transcript-replay failure, the capability and decision-id defects, the revert defect, and the missing handoff evidence. The roadmap item and register F10 are retired; five follow-ups are scheduled.
+
+- Phase 2 hash gate matched `be5d55e7…`; only `report.md` changed (`fd57c99d…`)
+- Counts reconciled: G0b 9 scored + 1 observation; G2 19 scored + 1 unscored
+- Operator score 22.2/23 = 0.9652 (PASS band); VERDICT NOT VERIFIED under D7 rule 5
+- G6 and H8 confirmed; G2 causes split fixture/server
+- ROADMAP item 1 retired; F10 resolved; F-IV-1…5 scheduled
+- `check:fast` 47/47; `check-registers:strict` and `check-roadmap` pass
+- Record: `spec/audit/independent-verification-2026-11-25.md`; raw report preserved byte for byte
+
 ## 2026-11-25 — Independent verifier Phase 1 returned: not verified, with three report defects
 
 The §10 verifier completed its blind Phase 1 against the published build and returned `NOT VERIFIED`. Two of its failures are genuine and reproduced by the operator (MCP capabilities advertising `listChanged`, and a bogus decision id completing a destructive pending workflow); one is unsound as executed, and the report's own counts and commitment transcription disagree with its evidence.

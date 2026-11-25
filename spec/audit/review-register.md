@@ -3099,6 +3099,23 @@ retired with the `Loop-gate fix-up rate re-measurement` section.
   was one hit before the fix and zero after.
 
 ## Scheduled-roadmap
+### 2026-11-25 independent verification — follow-ups
+
+- **F-IV-1 — the decision id is not validated. Scheduled-roadmap 2026-11-25.**
+  Predicate: `holonovel/src/index.ts:4462-4464` matches a pending workflow by kind and ignores
+  the decision id; a bogus id with `option: "yes"` ended the Novel. REQ-042, REQ-104.
+- **F-IV-2 — handshake and resource conformance. Scheduled-roadmap 2026-11-25.**
+  `listChanged` is advertised for tools/resources/prompts, `ui://` is advertised without
+  negotiation, and resource media types/source headers are missing. REQ-022b, REQ-426c, REQ-015.
+- **F-IV-3 — revert erases the vendor tier. Scheduled-roadmap 2026-11-25.**
+  Predicate: `holonovel/src/index.ts:14518` sets `wisdomManifest = null`; hydration rebuilds only
+  from `novel.synthesis`. REQ-103, REQ-225.
+- **F-IV-4 — golden transcript diverges. Scheduled-roadmap 2026-11-25.**
+  Fixture: W.1 hard-wrap and no-active-entity setup. Server: door blocking and space-containing
+  `room://` URIs. REQ-277, REQ-196, REQ-199.
+- **F-IV-5 — no §9(3) traceability table. Scheduled-roadmap 2026-11-25.**
+  Predicate: 151 visible rows against 1329 Appendix E REQs. REQ-274 (gate token; no governing REQ).
+
 ### 2026-11-25 context resolver (A1 + A2) — campaign-less mutations write no audit entry
 
 - **F-CTX-1 — a roster-only or codex-only creation leaves no audit record. Scheduled-roadmap.**
@@ -3936,8 +3953,9 @@ Closed by `docs/plans/2026-11-16-release-hardening/` (P1 and P2 executed).
   evaluator 25), all caught, `controls=35/35`, Wilson 95% `[0.9011, 1.0000]` (width 0.0989);
   both former judgment lanes are computed and `JUDGMENT_GM_LANES` is deleted. The lens stratum
   stays 5 and is labelled under-powered; its breadth is scheduled on `ROADMAP.md`.
-- **F10 — §10 independent verification never run. Scheduled-roadmap.** Operator
-  step; first post-publish action.
+- **F10 — §10 independent verification never run. Resolved 2026-11-25.** Report:
+  `spec/audit/independent-verification-2026-11-25.md`; verdict NOT VERIFIED; operator score
+  0.9652 (PASS band, four completeness gaps). Follow-ups scheduled on ROADMAP.md.
 
 ## Resolved — 2026-11-17 REQ evidence linkage closed
 
