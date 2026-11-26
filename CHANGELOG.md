@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-11-26 — Independent verification follow-ups: decision safety and synthesis revert
+
+The responder now validates the pending decision and its options, so a bogus id or option can no longer end or advance a workflow. Synthesis revert rebuilds the Tier-1 Ruleset Wisdom tier and survives a restart. The remaining verification findings are scheduled on the roadmap.
+
+- `respond_decision` requires the pending decision's stable name or emitted prompt; unknown ids return `[NOT_FOUND]` (REQ-042, REQ-104)
+- Enumerated workflows validate options; the listed empty string cancels explicitly (REQ-042b, REQ-191)
+- `manage_synthesis (action: revert)` rebuilds the vendor Tier-1 tier; the reverted marker survives restart and exports as `synthesis: null` (REQ-103, REQ-227)
+- T94/T324/T82 assert supplementary removal and Tier-1 preservation; an H8 regression block covers the guard
+- The remaining G0b, G2, and H2 findings are scheduled with the ruled approaches
+- `test:all` 57/57; `check:fast` 47/47; anchors and the G7 attestation regenerated
+
 ## 2026-11-25 — Independent verification recorded: not verified, five follow-ups scheduled
 
 The §10 independent verification is complete and recorded. Phase 2 ran against the hash-verified unredacted record, reconciled the Phase 1 counts and provenance, and produced a 37-row comparison ledger. The operator scored agreement at 0.9652 (PASS band) but recorded NOT VERIFIED on the transcript-replay failure, the capability and decision-id defects, the revert defect, and the missing handoff evidence. The roadmap item and register F10 are retired; five follow-ups are scheduled.

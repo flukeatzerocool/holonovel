@@ -14,17 +14,19 @@
 
 ## Independent verification follow-ups — 2026-11-25 (P1)
 
-- **H8 (P0-class):** `respond_decision` ignores the decision id, so a bogus id with
-  `option: "yes"` ends a Novel (REQ-042, REQ-104). **G0b (P0-class):** `listChanged`
-  is advertised for tools, resources, and prompts; `ui://` is advertised without
-  negotiation; resource media types and source headers are missing (REQ-022b,
-  REQ-426c, REQ-015).
-- **G6:** revert nulls the synthesis manifest and erases the vendor Ruleset Wisdom
-  tier (REQ-103, REQ-225).
-- **G2 / H2:** the golden transcript diverges on the hard-wrap fixture and the
+- **G0b:** `listChanged` is advertised for tools, resources, and prompts; `ui://` is
+  advertised without negotiation; resource media types and source headers are missing
+  (REQ-022b, REQ-426c, REQ-015). Ruled: full REQ-022b conformance — every resource
+  read returns Markdown with a source header, every resource declares a media type,
+  `ui://` stays hidden until negotiated, and `run_workflow` declares a required
+  `intent` argument.
+- **G2:** the golden transcript diverges on the hard-wrap fixture and the
   no-active-entity setup (fixture, REQ-277) and on door blocking and
-  space-containing `room://` URIs (server, REQ-196, REQ-199); no §9(3)
-  traceability table exists (REQ-274 gate token).
+  space-containing `room://` URIs (server, REQ-196, REQ-199). Ruled: a scripted
+  Appendix W replay plus percent-encoded `room://`/`thing://` list URIs.
+- **H2:** no §9(3) traceability table exists (REQ-274). Ruled: generate the
+  1,329-row table from Appendix E and each REQ's `_Check:` citations into
+  `holonovel/DECISIONS.md`, with a freshness gate.
 
 **Trigger:** the next independent verification; closes when each named workflow
 passes or is otherwise dispositioned.

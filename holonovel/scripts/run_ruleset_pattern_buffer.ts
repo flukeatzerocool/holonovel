@@ -305,7 +305,7 @@ const S17_STEPS: PBStep[] = [
   { label: "switch back (resume)", action: T("manage_novel", { action: "resume", slug: "pb-lifecycle" }), assert: assertOK },
   { label: "persisted room survives switch", action: R("world://map"), assert: (r) => assertContains(r, "Life Room", "persist ") },
   { label: "end novel", action: T("manage_novel", { action: "end" }), assert: (r) => assertContains(r, "NEED_INPUT", "end-prompt ") },
-  { label: "confirm end", action: T("respond_decision", { decision: "end novel", option: "yes" }), assert: (r) => assertContains(r, "ended", "end ") },
+  { label: "confirm end", action: T("respond_decision", { decision: "end_novel", option: "yes" }), assert: (r) => assertContains(r, "ended", "end ") },
   { label: "resume ended novel → blocked", action: T("manage_novel", { action: "resume", slug: "pb-lifecycle" }), assert: (r) => assertError(r, "ended-resume ") },
 ];
 
@@ -472,10 +472,10 @@ const S22_STEPS: PBStep[] = [
   { label: "end novel → NEED_INPUT", action: T("manage_novel", { action: "end" }), assert: (r) => assertContains(r, "NEED_INPUT", "wf-open ") },
   { label: "set_badge during pending → blocked", action: T("set_badge", { badge: "player" }), assert: (r) => assertContains(r, "STATE_CONFLICT", "wf-badge ") },
   { label: "second workflow → STATE_CONFLICT", action: T("manage_character", { action: "create" }), assert: (r) => assertContains(r, "STATE_CONFLICT", "wf-second ") },
-  { label: "cancel restores state", action: T("respond_decision", { decision: "end novel", option: "cancel" }), assert: (r) => assertContains(r, "cancelled", "wf-cancel ") },
+  { label: "cancel restores state", action: T("respond_decision", { decision: "end_novel", option: "cancel" }), assert: (r) => assertContains(r, "cancelled", "wf-cancel ") },
   { label: "re-open end workflow", action: T("manage_novel", { action: "end" }), assert: (r) => assertContains(r, "NEED_INPUT", "wf-reopen ") },
   { label: "restart (pending workflow survives)", action: RS("pb-workflow"), assert: assertOK },
-  { label: "drain pending workflow after restart", action: T("respond_decision", { decision: "end novel", option: "yes" }), assert: (r) => assertContains(r, "ended", "wf-drain ") },
+  { label: "drain pending workflow after restart", action: T("respond_decision", { decision: "end_novel", option: "yes" }), assert: (r) => assertContains(r, "ended", "wf-drain ") },
 ];
 
 const S26_STEPS: PBStep[] = [
@@ -574,7 +574,7 @@ const S23_STEPS: PBStep[] = [
   { label: "note set", action: T("manage_note", { action: "set", key: "sweep_note", content: "Remember the pact." }), assert: (r) => assertContains(r, "set", "note-set ") },
   { label: "note resource round-trips", action: R("notes://sweep_note"), assert: (r) => assertContains(r, "pact", "note-res ") },
   { label: "scene choices workflow", action: T("manage_scene", { action: "choices", prompt: "Which way?", choices: [{ id: "east", label: "East door" }, { id: "west", label: "West door" }] }), assert: (r) => assertContains(r, "NEED_INPUT", "choices ") },
-  { label: "resolve the choice", action: T("respond_decision", { decision: "choices", option: "east" }), assert: assertOK },
+  { label: "resolve the choice", action: T("respond_decision", { decision: "present_choices", option: "east" }), assert: assertOK },
   { label: "countdown set with on_scene_transition", action: T("manage_countdown", { action: "set", name: "Sweep Clock", ticks: 3, on_scene_transition: true }), assert: (r) => assertContains(r, "tick", "cd-set ") },
   { label: "scene transition ticks the countdown", action: T("manage_scene", { action: "set", description: "The hall shifts." }), assert: assertOK },
   { label: "countdown advanced after transition", action: R("countdown://active"), assert: (r) => assertContains(r, "Sweep Clock", "cd-tick ") },
@@ -593,7 +593,7 @@ const S24_STEPS: PBStep[] = [
   { label: "recap scoped to s2", action: T("manage_context", { action: "recap", session_id: "s2" }), assert: (r) => assertContains(r, "two", "recap-s2 ") },
   { label: "restart with retention 1", action: RS("pb-session", { TTRPG_SESSION_ID: "s2", TTRPG_AUDIT_RETENTION_SESSIONS: "1" }), assert: assertOK },
   { label: "compact prompts confirmation", action: T("manage_diagnostics", { action: "compact" }), assert: (r) => assertContains(r, "NEED_INPUT", "compact-prompt ") },
-  { label: "confirm compaction", action: T("respond_decision", { decision: "compact", option: "yes" }), assert: assertOK },
+  { label: "confirm compaction", action: T("respond_decision", { decision: "compress_audit:1", option: "yes" }), assert: assertOK },
   { label: "audit archive holds the compacted session", action: R("audit://novel/archive"), assert: (r) => assertContains(r, "s1", "archive ") },
   { label: "set_badge player", action: T("set_badge", { badge: "player" }), assert: assertOK },
   { label: "player compact → FORBIDDEN", action: T("manage_diagnostics", { action: "compact" }), assert: (r) => assertContains(r, "FORBIDDEN", "player-compact ") },
@@ -746,7 +746,7 @@ async function main() {
     if (verdict.failure) log(`  Failure: ${verdict.failure.error.split("\n")[0]}`);
 
     // Best-effort cleanup between sub-workflows.
-    try { await doAction(proc!, T("manage_novel", { action: "end" })); await doAction(proc!, T("respond_decision", { decision: "end novel", option: "yes" })); } catch { /* safe to ignore */ }
+    try { await doAction(proc!, T("manage_novel", { action: "end" })); await doAction(proc!, T("respond_decision", { decision: "end_novel", option: "yes" })); } catch { /* safe to ignore */ }
   }
 
   proc?.kill();

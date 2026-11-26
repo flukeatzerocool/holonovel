@@ -1157,9 +1157,18 @@ async function main() {
       for (const field of ["key", "content", "triggers", "confidence", "source_url", "badge_scope"]) {
         assert(field in row, `suggest row missing ${field}: ${JSON.stringify(row)}`);
       }
+      // REQ-103 — revert removes the synthesis-derived templates; the Tier-1
+      // vendor templates survive (REQ-227). Identify the synthesis items by
+      // their tag rather than by guessing from the source URL.
+      const listBefore = JSON.parse(await call(proc, "manage_synthesis", { action: "list" }));
+      const synthesisKeys = listBefore.filter((i: any) => i.tag === "supplementary").map((i: any) => i.key);
       await call(proc, "manage_synthesis", { action: "revert" });
-      const none = await call(proc, "manage_lore", { action: "suggest" });
-      assertContains(none, "No lore templates available");
+      const listAfter = JSON.parse(await call(proc, "manage_synthesis", { action: "list" }));
+      assert(!listAfter.some((i: any) => synthesisKeys.includes(i.key)), `synthesis item survived revert: ${JSON.stringify(listAfter.filter((i: any) => synthesisKeys.includes(i.key))).slice(0, 200)}`);
+      assert(listAfter.some((i: any) => i.tag === "vendor"), "Tier-1 vendor items missing after revert");
+      const afterRaw = await call(proc, "manage_lore", { action: "suggest" });
+      const after = JSON.parse(afterRaw);
+      assert(Array.isArray(after) && after.length > 0, `suggest after revert did not return rows: ${afterRaw.slice(0, 200)}`);
     });
 
     await test("T274/REQ-234: secrets, reveal, and the sheet known-information section", async () => {

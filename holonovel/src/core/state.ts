@@ -25,7 +25,7 @@ import { normalizeIdentityMap } from "./identity.js";
 import { deriveArcTier, deriveCampaignTier } from "./memory.js";
 import { deriveSlug, fitSlug } from "./slug.js";
 import { auditNotation } from "./lonelog.js";
-import { hydrateSynthesisManifest } from "./synthesis.js";
+import { hydrateSynthesisManifest, isEmptySynthesisStore } from "./synthesis.js";
 
 const SPEC_VERSION: string = JSON.parse(
   fs.readFileSync(new URL("../../package.json", import.meta.url), "utf-8")
@@ -817,8 +817,8 @@ export interface NovelState {
   social_cast: { strategy: "manual" | "natural" | "list" | "pooled"; order: string[]; muted: string[]; spoken: string[]; selected: string | null };
   adventure_set: boolean;
   pending_workflow:
-    | { decision: string; snapshot: WorkflowSnapshot | null; payload?: any }
-    | { decision: string; snapshot: WorkflowSnapshot | null; creation?: import("./character-creation.js").CreationWorkflowState; payload?: any }
+    | { decision: string; question?: string; options?: string[]; snapshot: WorkflowSnapshot | null; payload?: any }
+    | { decision: string; question?: string; options?: string[]; snapshot: WorkflowSnapshot | null; creation?: import("./character-creation.js").CreationWorkflowState; payload?: any }
     | null;
   connection_counter: number; // REQ-030 — single-user connection; incremented per session
   pending_staleness_counter: number;
@@ -3634,7 +3634,11 @@ function novelFromJSON(data: any): NovelState {
 // npcs, countdowns, audit log, checkpoints, notes, and vows — so that
 // export → import → export is byte-identical after a no-op import.
 export function exportNovelJSON(novel: NovelState): any {
-  return novelToJSON(novel);
+  const out = novelToJSON(novel);
+  // A reverted Novel keeps a cleared store on disk so the marker survives a
+  // restart; the interchange form still presents it as absent (no synthesis).
+  if (isEmptySynthesisStore(out.synthesis)) out.synthesis = null;
+  return out;
 }
 
 // Reconstruct a NovelState from interchange data. Mirrors the on-disk load

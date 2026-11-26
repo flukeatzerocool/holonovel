@@ -11,6 +11,22 @@ condition — not a gate's emitted message; a message alone is not evidence.
 
 ## Resolved
 
+### 2026-11-26 independent verification — H8 and G6
+
+Closed by `docs/plans/2026-11-26-independent-verification-h8-g6/`.
+
+- **F-IV-1 — the decision id is not validated. Resolved 2026-11-26.** Predicate:
+  `holonovel/src/index.ts:4462-4464` matched a pending workflow by kind and ignored the
+  decision id. The responder now requires the stable decision name or the exact emitted
+  prompt (whitespace-insensitive) and an enumerated option, returning `[NOT_FOUND]` with
+  the valid values; the H8 regression block covers the bogus-id, bogus-option,
+  empty-string, and advertised-kebab paths. REQ-042, REQ-104.
+- **F-IV-3 — revert erases the vendor tier. Resolved 2026-11-26.** Predicate:
+  `holonovel/src/index.ts:14518` set `wisdomManifest = null` and `novel.synthesis = null`.
+  Revert now rebuilds the keyed Tier-1 manifest and writes a cleared store that hydrates
+  the vendor tier after restart; the export projection still presents `synthesis: null`.
+  REQ-103, REQ-225, REQ-227.
+
 ### 2026-11-18 codex pack as a fourth artifact kind
 
 ROADMAP item 5, closed by `docs/plans/2026-11-18-codex-pack-kind/`.
@@ -3101,15 +3117,9 @@ retired with the `Loop-gate fix-up rate re-measurement` section.
 ## Scheduled-roadmap
 ### 2026-11-25 independent verification — follow-ups
 
-- **F-IV-1 — the decision id is not validated. Scheduled-roadmap 2026-11-25.**
-  Predicate: `holonovel/src/index.ts:4462-4464` matches a pending workflow by kind and ignores
-  the decision id; a bogus id with `option: "yes"` ended the Novel. REQ-042, REQ-104.
 - **F-IV-2 — handshake and resource conformance. Scheduled-roadmap 2026-11-25.**
   `listChanged` is advertised for tools/resources/prompts, `ui://` is advertised without
   negotiation, and resource media types/source headers are missing. REQ-022b, REQ-426c, REQ-015.
-- **F-IV-3 — revert erases the vendor tier. Scheduled-roadmap 2026-11-25.**
-  Predicate: `holonovel/src/index.ts:14518` sets `wisdomManifest = null`; hydration rebuilds only
-  from `novel.synthesis`. REQ-103, REQ-225.
 - **F-IV-4 — golden transcript diverges. Scheduled-roadmap 2026-11-25.**
   Fixture: W.1 hard-wrap and no-active-entity setup. Server: door blocking and space-containing
   `room://` URIs. REQ-277, REQ-196, REQ-199.

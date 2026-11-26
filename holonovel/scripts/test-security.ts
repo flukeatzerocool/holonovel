@@ -166,7 +166,8 @@ async function main() {
     // and it refuses (rather than appending) when it frees nothing.
     const compact = await call(p, "manage_diagnostics", { action: "compact" });
     assert(compact.includes("NEED_INPUT") || compact.includes("Decision:"), "T533 compaction not admitted at capacity: " + compact.slice(0, 200));
-    const confirmed = await call(p, "respond_decision", { decision: "compact audit log", option: "yes" });
+    const compactDecision = (compact.match(/Decision: (compress_audit:\d+)/) ?? [])[1] ?? "compress_audit:3";
+    const confirmed = await call(p, "respond_decision", { decision: compactDecision, option: "yes" });
     assert(confirmed.includes("STATE_CONFLICT") && confirmed.includes("archived nothing"), "T533 compaction must refuse when it frees nothing: " + confirmed.slice(0, 200));
     await kill(p);
   });

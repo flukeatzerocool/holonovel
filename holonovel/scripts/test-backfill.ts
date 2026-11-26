@@ -5,7 +5,7 @@
 // T-ID(s) it exercises so the coverage register can promote the REQ to C.
 
 import { spawn, ChildProcess } from "node:child_process";
-import { mkdtempSync, rmSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync } from "node:fs";
 import { PACKAGE_FORMAT } from "../src/generated/contract-fingerprints.js";
 import { sha256Canonical } from "../../scripts/lib/hash.js";
 import { join } from "node:path";
@@ -524,7 +524,7 @@ async function main() {
       const undoBlocked = await call(proc, "manage_history", {});
       assertContains(undoBlocked, "[STATE_CONFLICT]");
       // Resolve the workflow.
-      const resp2 = await call(proc, "respond_decision", { decision: "-present_choices-", option: "a" });
+      const resp2 = await call(proc, "respond_decision", { decision: "present_choices", option: "a" });
       assertContains(resp2, "[OK]");
       // After resolution, mutations proceed normally.
       const unblocked = await call(proc, "set_badge", { badge: "game_master" });
@@ -1383,7 +1383,7 @@ async function main() {
     await test("T273: structured player choices — present_choices emits options", async () => {
       const pc = await call(proc, "manage_scene", { action: "choices",  prompt: "Which path?", choices: [{ id: "path1", label: "North road" }] });
       assertContains(pc, "North road");
-      await call(proc, "respond_decision", { decision: "-present_choices-", option: "path1" });
+      await call(proc, "respond_decision", { decision: "present_choices", option: "path1" });
     });
 
     await test("T266/T224: workflow staleness — restart with pending workflow surfaces warning", async () => {
@@ -1813,7 +1813,7 @@ async function main() {
   // T136 (scene transition hook), T68 (suggest forms), T94 (synthesis
   // reversion), T144 (synthesis rebuild), T324 (synthesis removal).
   {
-    const proc = await boot();
+    let proc = await boot();
     await call(proc, "manage_novel", { action: "create", name: "p7b-probe" });
     await call(proc, "set_badge", { badge: "game_master" });
 
@@ -1851,13 +1851,19 @@ async function main() {
       await call(proc, "set_badge", { badge: "game_master" });
     });
 
-    await test("T94/REQ-103: synthesis reversion empties the synthesis surface and preserves Tier 1", async () => {
+    await test("T94/REQ-103: synthesis reversion removes supplementary items and preserves Tier 1", async () => {
       await call(proc, "set_badge", { badge: "game_master" });
       await call(proc, "manage_synthesis", { action: "run", force: true });
+      const vendorCount = (items: any[]) => items.filter((i: any) => String(i.provenance).startsWith("[vendor]")).length;
+      const before = JSON.parse(await readResource(proc, "synthesis://voice_examples"));
+      const beforeVendor = vendorCount(before);
+      assert(beforeVendor > 0, "vendor voice examples missing before revert");
       const reverted = await call(proc, "manage_synthesis", { action: "revert" });
       assertContains(reverted, "[OK]");
-      const voice = await readResource(proc, "synthesis://voice_examples").catch(() => "[]");
-      assert(voice === "[]" || voice === "" || voice === "{}", `synthesis://voice_examples not empty after revert: ${voice.slice(0, 120)}`);
+      const voice = JSON.parse(await readResource(proc, "synthesis://voice_examples"));
+      assert(Array.isArray(voice), "synthesis://voice_examples not an array after revert");
+      assert(vendorCount(voice) === beforeVendor, `Tier-1 count changed across revert: ${vendorCount(voice)} != ${beforeVendor}`);
+      assert(voice.every((i: any) => String(i.provenance).startsWith("[vendor]")), `supplementary item survived revert: ${JSON.stringify(voice).slice(0, 200)}`);
       const again = await call(proc, "manage_synthesis", { action: "revert" });
       assertContains(again, "[OK]");
       await call(proc, "set_badge", { badge: "player" });
@@ -1884,10 +1890,12 @@ async function main() {
       await call(proc, "manage_synthesis", { action: "run", force: true });
       await call(proc, "manage_synthesis", { action: "revert" });
       const listed = await call(proc, "manage_synthesis", { action: "list" });
-      if (listed.trim().startsWith("{")) {
-        const list = JSON.parse(listed);
-        const items = list.items ?? list;
-        assert(Array.isArray(items) ? items.length === 0 : true, `synthesis list not empty after revert: ${listed.slice(0, 200)}`);
+      if (listed.trim().startsWith("[")) {
+        const items = JSON.parse(listed);
+        assert(Array.isArray(items), "synthesis list is not an array");
+        const supplementary = items.filter((i: any) => String(i.tag ?? "") === "supplementary");
+        assert(supplementary.length === 0, `supplementary items survived revert: ${JSON.stringify(supplementary).slice(0, 200)}`);
+        assert(items.some((i: any) => String(i.tag ?? "") === "vendor"), "Tier-1 vendor items missing after revert");
       } else {
         assertContains(listed, "No synthesis items");
       }
@@ -1898,6 +1906,18 @@ async function main() {
       const text = (forbidden.result?.content ?? []).map((c: any) => c?.text ?? "").join("\n");
       assertContains(text, "[FORBIDDEN]");
       await call(proc, "set_badge", { badge: "game_master" });
+    });
+
+    await test("T94/REQ-103: Tier-1 vendor Wisdom survives a revert, the export, and a restart", async () => {
+      const exported = await exportNovel();
+      assert(exported.synthesis == null, `export synthesis should be null after revert: ${JSON.stringify(exported.synthesis).slice(0, 120)}`);
+      await kill(proc);
+      proc = await boot();
+      await call(proc, "manage_novel", { action: "resume", slug: "p7b-probe" });
+      await call(proc, "set_badge", { badge: "game_master" });
+      const voice = JSON.parse(await readResource(proc, "synthesis://voice_examples"));
+      assert(Array.isArray(voice) && voice.length > 0, "Tier-1 voice examples missing after restart");
+      assert(voice.every((i: any) => String(i.provenance).startsWith("[vendor]")), `supplementary item survived restart: ${JSON.stringify(voice).slice(0, 200)}`);
     });
 
     await kill(proc);
@@ -2859,6 +2879,32 @@ async function main() {
     const noDeath = await call(proc2, "manage_combat", { action: "damage", attacker_id: plainId, target_id: plainId, amount: 99 });
     assertContains(noDeath, "death condition unavailable");
     await kill(proc2);
+  });
+
+  // ── H8 — a legacy pending workflow (no question/options) still drains ──
+  await test("H8/REQ-042a: a legacy pending workflow without question/options still drains by its stable key", async () => {
+    let p = await boot({ TTRPG_WORKFLOW_STALENESS_CONNECTIONS: "0" });
+    await call(p, "manage_novel", { action: "create", name: "legacy-workflow" });
+    await call(p, "set_badge", { badge: "game_master" });
+    const raised = await call(p, "manage_novel", { action: "end" });
+    assertContains(raised, "Decision: end_novel");
+    await kill(p);
+
+    const file = join(DATA_DIR, "novels", "legacy-workflow.json");
+    const saved = JSON.parse(readFileSync(file, "utf-8"));
+    delete saved.pending_workflow.question;
+    delete saved.pending_workflow.options;
+    delete saved._checksum; // legacy write: an absent checksum is valid
+    writeFileSync(file, JSON.stringify(saved));
+
+    p = await boot({ TTRPG_WORKFLOW_STALENESS_CONNECTIONS: "0" });
+    await call(p, "manage_novel", { action: "resume", slug: "legacy-workflow" });
+    const bogus = await call(p, "respond_decision", { decision: "totally-bogus", option: "yes" });
+    assertContains(bogus, "[NOT_FOUND]");
+    const drained = await call(p, "respond_decision", { decision: "end_novel", option: "yes" });
+    assertContains(drained, "[OK]");
+    assertContains(drained, "ended");
+    await kill(p);
   });
 
   harnessComplete();

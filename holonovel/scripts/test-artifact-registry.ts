@@ -270,7 +270,7 @@ async function main() {
     // The starter Novel ships a pending `present_choices` workflow, which
     // blocks a badge switch; drain it by applying a choice (not cancel, which
     // would restore the starter's legacy snapshot shape).
-    await call(b, "respond_decision", { decision: "present_choices", option: "take_stair" });
+    await call(b, "respond_decision", { decision: "present_choices", option: "takestair" });
     const badge = await call(b, "set_badge", { badge: "player" });
     assert.match(badge, /player/);
     const player = await call(b, "manage_artifact", { action: "list" });
@@ -315,7 +315,7 @@ async function main() {
     assert.match(out, /\[ERROR\] \[STATE_CONFLICT\]/);
     assert.match(out, /is bound to ruleset/);
     await call(b, "manage_novel", { action: "end" });
-    await call(b, "respond_decision", { decision: "end novel", option: "yes" });
+    await call(b, "respond_decision", { decision: "end_novel", option: "yes" });
     await call(b, "manage_novel", { action: "resume", slug: "torre-nosferatu" });
   });
 

@@ -546,10 +546,24 @@ export function persistedSynthesis(manifest: any): any {
   };
 }
 
+// A reverted Novel keeps a cleared store rather than null: the presence of the
+// store is what distinguishes "synthesis was initialized and reverted" from
+// "synthesis never ran", so the build-time tier can be rebuilt on hydrate.
+export function revertedSynthesisStore(): any {
+  return { fingerprint: null, module_hashes: {}, empty: {}, collected_at: null, modules: {} };
+}
+
+export function isEmptySynthesisStore(store: any): boolean {
+  if (!store) return true;
+  if (store.fingerprint || store.collected_at) return false;
+  return !SYNTHESIS_MODULES.some((module) => Array.isArray(store.modules?.[module]) && store.modules[module].length > 0);
+}
+
 // Hydration and merge order: rebuild the build-time tier first (vendor content
 // is current by definition), then re-merge the persisted internal items. Vendor
 // items are never read back from the Novel, so a ruleset bind cannot be
-// shadowed by a stale persisted copy.
+// shadowed by a stale persisted copy. A cleared store (revert) therefore yields
+// the vendor tier with enriched=false.
 export function hydrateSynthesisManifest(novel: any): { manifest: any; enriched: boolean } {
   const stored = novel?.synthesis;
   if (!stored) return { manifest: null, enriched: false };
@@ -567,7 +581,9 @@ export function hydrateSynthesisManifest(novel: any): { manifest: any; enriched:
     if (module === "adventure_advice") manifest.adventure_advice.scenario_starters = next;
     else manifest[module] = next;
   }
-  return { manifest, enriched: true };
+  const enriched = !!stored.collected_at
+    || SYNTHESIS_MODULES.some((module) => Array.isArray(stored.modules?.[module]) && stored.modules[module].length > 0);
+  return { manifest, enriched };
 }
 
 // REQ-129c — the synthesis group's count, maximum and overflow, plus the

@@ -60,7 +60,7 @@ async function runSequence(): Promise<void> {
   const { stateHash } = await import(pathToFileURL(join(ROOT, "src", "core", "state-hash.ts")).href);
   const engine = await createEngine();
   await engine.tools.call("manage_novel", { action: "resume", slug: NOVEL });
-  await engine.tools.call("respond_decision", { decision: "present_choices", option: "take_stair" });
+  await engine.tools.call("respond_decision", { decision: "present_choices", option: "takestair" });
   await engine.tools.call("set_badge", { badge: "game_master" });
   await engine.tools.call("resolve_mechanic", { action: "fate_roll" });
   await engine.tools.call("manage_countdown", { action: "set", name: "e3-clock", ticks: 3 });
@@ -146,7 +146,7 @@ async function main(): Promise<void> {
   try {
     await test("GM call succeeds through the facade", async () => {
       await engine.tools.call("manage_novel", { action: "resume", slug: NOVEL });
-      const drained = await engine.tools.call("respond_decision", { decision: "present_choices", option: "take_stair" });
+      const drained = await engine.tools.call("respond_decision", { decision: "present_choices", option: "takestair" });
       assert(drained?.isError !== true, `workflow drain failed: ${textOf(drained).slice(0, 160)}`);
       const badge = await engine.tools.call("set_badge", { badge: "game_master" });
       assert(badge?.isError !== true, `badge switch failed: ${textOf(badge).slice(0, 160)}`);

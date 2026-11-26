@@ -622,8 +622,11 @@ register("manage_world", {
       }
       const report = "Validation: passed — all rooms reachable, exits reciprocal, containment and secret placement valid.";
 
+      const question = `World generation — ${parsed.result.rooms} rooms, ${parsed.result.things} things, ${parsed.result.exits} exits proposed (seed ${args.seed ?? "session"}).\n\n${batch.join("\n")}${provenance}${droppedNote}\n\n${report}\n\nRespond 'apply' to populate the world model, or 'discard' to cancel.\nDecision: world_generate${seedWarningSuffix(args.seed)}`;
       novel.pending_workflow = {
         decision: "world_generate",
+        question,
+        options: ["apply", "discard", "cancel"],
         snapshot: state.captureWorkflowSnapshot(novel),
         payload: {
           assertions: batch.join("\n"),
@@ -637,7 +640,7 @@ register("manage_world", {
         },
       };
       state.saveNovel(novel);
-      return needInput(`World generation — ${parsed.result.rooms} rooms, ${parsed.result.things} things, ${parsed.result.exits} exits proposed (seed ${args.seed ?? "session"}).\n\n${batch.join("\n")}${provenance}${droppedNote}\n\n${report}\n\nRespond 'apply' to populate the world model, or 'discard' to cancel.${seedWarningSuffix(args.seed)}`);
+      return needInput(question);
     }
     default:
       return err("INVALID_INPUT", `Unknown world action '${args.action}'.`);

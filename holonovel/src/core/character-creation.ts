@@ -444,13 +444,16 @@ export function creationStepPrompt(state: CreationWorkflowState): string {
     : "the ruleset's classes";
   const idx = state.stepIndex + 1;
   const total = steps.length;
+  // REQ-042a — the emitted prompt carries the stable decision name so a caller
+  // can answer with either that name or the question text.
+  const decision = "\nDecision: character_creation";
   switch (step) {
-    case "name": return `Character creation (${idx}/${total}): enter the character's name.`;
-    case "species": return `Character creation (${idx}/${total}): choose a species. Options: ${speciesOptions}.`;
-    case "classes": return `Character creation (${idx}/${total}): choose class levels, e.g. '${classOptions.split(",")[0] ?? "Class"} 1'. Classes: ${classOptions}.`;
-    case "ability_scores": return `Character creation (${idx}/${total}): provide ability scores (${names.join(", ")}), e.g. '${names.length ? names.map(() => 10).join(" ") : ""}'. Species adjustments are applied automatically.`;
-    case "skills": return `Character creation (${idx}/${total}): list trained skills, e.g. 'Perception, Persuasion'.`;
-    case "equipment": return `Character creation (${idx}/${total}): list starting equipment (or leave blank for class defaults).`;
-    default: return `Character creation (${idx}/${total}): enter ${step}.`;
+    case "name": return `Character creation (${idx}/${total}): enter the character's name.${decision}`;
+    case "species": return `Character creation (${idx}/${total}): choose a species. Options: ${speciesOptions}.${decision}`;
+    case "classes": return `Character creation (${idx}/${total}): choose class levels, e.g. '${classOptions.split(",")[0] ?? "Class"} 1'. Classes: ${classOptions}.${decision}`;
+    case "ability_scores": return `Character creation (${idx}/${total}): provide ability scores (${names.join(", ")}), e.g. '${names.length ? names.map(() => 10).join(" ") : ""}'. Species adjustments are applied automatically.${decision}`;
+    case "skills": return `Character creation (${idx}/${total}): list trained skills, e.g. 'Perception, Persuasion'.${decision}`;
+    case "equipment": return `Character creation (${idx}/${total}): list starting equipment (or leave blank for class defaults).${decision}`;
+    default: return `Character creation (${idx}/${total}): enter ${step}.${decision}`;
   }
 }

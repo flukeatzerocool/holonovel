@@ -369,7 +369,7 @@ async function main() {
       await call(proc, "manage_novel", { action: "create",  name: "dispatch-me" });
       const confirm = await call(proc, "manage_novel", { action: "end" });
       assertContains(confirm, "[NEED_INPUT]");
-      await call(proc, "respond_decision", { decision: "end novel", option: "yes" });
+      await call(proc, "respond_decision", { decision: "end_novel", option: "yes" });
       // After disposal, resume of the removed slug is a STATE_CONFLICT.
       const resume = await call(proc, "manage_novel", { action: "resume",  slug: "dispatch-me" });
       assertContains(resume, "[STATE_CONFLICT]");
@@ -385,7 +385,7 @@ async function main() {
       const onErr = (d: Buffer) => { errBuf += d.toString(); };
       proc.stderr!.on("data", onErr);
       await call(proc, "manage_novel", { action: "end" });
-      await call(proc, "respond_decision", { decision: "end novel", option: "yes" });
+      await call(proc, "respond_decision", { decision: "end_novel", option: "yes" });
       proc.stderr!.off("data", onErr);
       // Restore an active Novel before asserting, so a red assertion cannot
       // strand the later tests without one.
@@ -431,7 +431,7 @@ async function main() {
     await test("T122/REQ-117: ended Novel moves to trash and is unresumable", async () => {
       await call(proc, "manage_novel", { action: "create",  name: "trash-me" });
       await call(proc, "manage_novel", { action: "end" });
-      await call(proc, "respond_decision", { decision: "end novel", option: "yes" });
+      await call(proc, "respond_decision", { decision: "end_novel", option: "yes" });
       const resume = await call(proc, "manage_novel", { action: "resume",  slug: "trash-me" });
       assertContains(resume, "[STATE_CONFLICT]");
       await call(proc, "manage_novel", { action: "create",  name: "restore-novel" });
@@ -632,7 +632,7 @@ async function main() {
     await test("T276/REQ-238: novel end moves primary + all backups to trash", async () => {
       const confirm = await call(proc, "manage_novel", { action: "end" });
       assertContains(confirm, "[NEED_INPUT]");
-      await call(proc, "respond_decision", { decision: "end novel", option: "yes" });
+      await call(proc, "respond_decision", { decision: "end_novel", option: "yes" });
       if (existsSync(join(novelsDir, "rot.json"))) throw new Error("primary not removed from novels dir");
       for (const idx of [1, 2, 3]) {
         if (existsSync(join(novelsDir, `rot.json.bak.${idx}`))) throw new Error(`backup .bak.${idx} not removed from novels dir`);
@@ -730,7 +730,7 @@ async function main() {
     let proc = await boot({ TTRPG_DATA_DIR: dir });
     await call(proc, "manage_novel", { action: "create",  name: "expire-me" });
     await call(proc, "manage_novel", { action: "end" });
-    await call(proc, "respond_decision", { decision: "end novel", option: "yes" });
+    await call(proc, "respond_decision", { decision: "end_novel", option: "yes" });
     await kill(proc);
 
     const trash = join(dir, ".trash");
@@ -871,7 +871,7 @@ async function main() {
 
       await call(proc, "manage_novel", { action: "switch", slug: "iso-a" });
       await call(proc, "manage_novel", { action: "end" });
-      const confirmed = await call(proc, "respond_decision", { decision: "end novel", option: "yes" });
+      const confirmed = await call(proc, "respond_decision", { decision: "end_novel", option: "yes" });
       assertContains(confirmed, "[OK]");
       const rosterAfter = await call(proc, "manage_character", { action: "roster_list" });
       assertContains(rosterAfter, "Iso");
@@ -972,7 +972,7 @@ async function main() {
     p = await boot({ TTRPG_DATA_DIR: dir, TTRPG_AUDIT_MAX_ENTRIES: String(cap) });
     await call(p, "manage_novel", { action: "resume", slug });
     await test("T158/REQ-447: an at-capacity audit log refuses the disposal and keeps the Novel", async () => {
-      const res = await call(p, "respond_decision", { decision: "end novel", option: "yes" });
+      const res = await call(p, "respond_decision", { decision: "end_novel", option: "yes" });
       assertContains(res, "[ERROR] [STATE_CONFLICT]");
       assertContains(res, "capacity");
       if (!existsSync(join(dir, "novels", `${slug}.json`))) throw new Error("Novel file was disposed despite the capacity refusal");

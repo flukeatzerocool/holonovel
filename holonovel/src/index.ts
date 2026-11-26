@@ -77,6 +77,7 @@ import {
   isSynthesisModule,
   isInternalSynthesisItem,
   persistedSynthesis,
+  revertedSynthesisStore,
   synthesizeFromNovel,
   synthesisCapStatus,
 } from "./core/synthesis.js";
@@ -4280,6 +4281,26 @@ function canon(text: string): string {
   return text.replace(/\s+/g, " ").trim();
 }
 
+// REQ-042a/b — build a pending workflow from one shape so every raise site
+// records the exact emitted prompt and its valid option set. The emitted text
+// and the stored question are the same value, so the guard can accept either.
+function raiseWorkflow(
+  novel: any,
+  spec: { decision: string; question: string; options?: string[]; snapshot?: any; payload?: any; creation?: any },
+) {
+  const pending: any = {
+    decision: spec.decision,
+    question: spec.question,
+    snapshot: spec.snapshot === undefined ? state.captureWorkflowSnapshot(novel) : spec.snapshot,
+  };
+  if (spec.options) pending.options = spec.options;
+  if (spec.payload !== undefined) pending.payload = spec.payload;
+  if (spec.creation !== undefined) pending.creation = spec.creation;
+  novel.pending_workflow = pending;
+  state.saveNovel(novel);
+  return needInput(spec.question);
+}
+
 server.registerTool("respond_decision", {
   title: "Respond to Workflow Decision",
   description: "Answer a pending workflow decision, atomically draining it and persisting the outcome to the Novel. option must match one of the emitted choices; 'cancel' aborts the workflow and restores its pre-workflow snapshot, while any applied outcome is not reversible. The drain is mutating and audited, and a second call with no pending decision returns STATE_CONFLICT. Use when: the server emitted a [NEED_INPUT] prompt and the caller must choose. Do NOT use when: no decision is pending — use set_badge or a state tool instead.",
@@ -4290,7 +4311,7 @@ server.registerTool("respond_decision", {
   const pw = novel.pending_workflow;
 
   const dec = canon(String(decision));
-  const opt = canon(String(option));
+  let opt = canon(String(option));
 
   // REQ-233a2 — pending world changes resolve by id (or the earliest pending
   // entry when no NPC goal pursuit is competing for the bare option). Accept
@@ -4304,13 +4325,13 @@ server.registerTool("respond_decision", {
         : undefined);
     if (change) {
       if (opt === "modify") {
-        novel.pending_workflow = {
+        const question = `Modify world change '${change.summary}'. Respond with apply to accept it, or cancel to leave it pending.\nDecision: world_change:${change.id}`;
+        return raiseWorkflow(novel, {
           decision: `world_change:${change.id}`,
-          snapshot: state.captureWorkflowSnapshot(novel),
+          question,
+          options: ["apply", "cancel"],
           payload: { change_id: change.id },
-        } as any;
-        state.saveNovel(novel);
-        return needInput(`Modify world change '${change.summary}'. Respond with apply to accept it, or cancel to leave it pending.`);
+        });
       }
       if (opt === "accept") {
         recordCampaignMemory(novel, "threads", `GM accepted: ${change.summary}`, "game_master");
@@ -4394,7 +4415,7 @@ server.registerTool("respond_decision", {
   // Explicit cancellation (REQ-042b): restore the pre-workflow snapshot,
   // clear the pending workflow, reset the staleness counter, and audit a
   // workflow-cancellation entry recording the decision text and timestamp.
-  if (opt === "cancel") {
+  if (opt === "cancel" || (opt === "" && pw.options)) {
     const snapshot = pw.snapshot;
     const { timestamp } = state.restoreFromSnapshot(novel, snapshot);
     audit("workflow_cancelled", {
@@ -4403,6 +4424,33 @@ server.registerTool("respond_decision", {
     }, "[workflow-cancelled]");
     state.saveNovel(novel);
     return ok(`Workflow '${pw.decision}' cancelled — pre-workflow state restored.`);
+  }
+
+  // REQ-042a/b — the decision must match the pending workflow (stable name or
+  // the exact emitted prompt, whitespace-insensitive), and an enumerated option
+  // must be one of its values. Cancel is handled above and never applies an
+  // answer, so it is exempt.
+  const canonicalQuestion = canon(pw.question ?? pw.decision);
+  const canonicalKey = canon(pw.decision);
+  const decisionValue = pw.question ? `'${pw.decision}' or the emitted prompt` : `'${pw.decision}'`;
+  if (dec !== canonicalKey && !(pw.question && dec === canonicalQuestion)) {
+    return err(
+      "NOT_FOUND",
+      `Decision '${decision}' does not match the pending workflow. Valid values: ${pw.decision}`,
+      `Respond with ${decisionValue}.`,
+    );
+  }
+  if (pw.options) {
+    // Advertised values are kebab-cased (parseDecisionOptions, REQ-191); stored
+    // ids may carry underscores. Accept either, then dispatch on the stored form.
+    const matched = pw.options.find((value) => kebabOptionValue(value) === kebabOptionValue(opt));
+    if (!matched) {
+      return err(
+        "NOT_FOUND",
+        `Option '${option}' is not valid for this decision. Valid values: ${pw.options.join(", ")}`,
+      );
+    }
+    opt = matched;
   }
 
   // Determine the workflow kind from the stable machine token, not the echo.
@@ -4564,9 +4612,12 @@ server.registerTool("respond_decision", {
     }
     wf.stepIndex++;
     if (wf.stepIndex < steps.length) {
-      novel.pending_workflow = { decision: "character_creation", snapshot: pw.snapshot, creation: wf };
-      state.saveNovel(novel);
-      return needInput(creationStepPrompt(wf));
+      return raiseWorkflow(novel, {
+        decision: "character_creation",
+        question: creationStepPrompt(wf),
+        snapshot: pw.snapshot,
+        creation: wf,
+      });
     }
     const rules = wf.rules;
     if (!rules) {
@@ -5215,9 +5266,11 @@ server.registerTool("manage_character", {
       if (!name) {
         if (novel.pending_workflow) return err("STATE_CONFLICT", "A workflow decision is pending. Resolve it with respond before starting a new one.");
         const workflow: CreationWorkflowState = { kind: "character_creation", stepIndex: 0, rules, answers: {} };
-        novel.pending_workflow = { decision: "character_creation", snapshot: state.captureWorkflowSnapshot(novel), creation: workflow };
-        state.saveNovel(novel);
-        return needInput(creationStepPrompt(workflow));
+        return raiseWorkflow(novel, {
+          decision: "character_creation",
+          question: creationStepPrompt(workflow),
+          creation: workflow,
+        });
       }
 
       // REQ-129b2 — entity cardinality, and roster cardinality when staging,
@@ -6695,12 +6748,15 @@ server.registerTool("manage_scene", {
       const auto = novel.autonomy;
       const { level, confirmation, safety, creativity } = args;
       if (safety && safety !== "safe" && safety !== auto.safety && !auto.confirmed_safety_tiers.includes(safety)) {
-        novel.pending_workflow = { decision: `safety_escalation:${safety}`, snapshot: state.captureWorkflowSnapshot(novel) };
-        state.saveNovel(novel);
         const severity = safety === "hardcore"
           ? "warning: disengaging safety protocols permits permanent character death with no warnings"
           : "caution: raising safety to 'moderate' permits character death with warnings";
-        return needInput(`Safety escalation advisory — ${severity}. Respond with 'confirm' to raise the safety tier, or 'decline' to leave the current tier (${auto.safety}).`);
+        const question = `Safety escalation advisory — ${severity}. Respond with 'confirm' to raise the safety tier, or 'decline' to leave the current tier (${auto.safety}).\nDecision: safety_escalation:${safety}`;
+        return raiseWorkflow(novel, {
+          decision: `safety_escalation:${safety}`,
+          question,
+          options: ["confirm", "decline", "cancel"],
+        });
       }
       if (level) auto.level = level;
       if (confirmation) auto.confirmation = confirmation;
@@ -6788,14 +6844,16 @@ server.registerTool("manage_scene", {
       requireGM();
       const novel = requireNovel();
       if (novel.pending_workflow) return err("STATE_CONFLICT", "A workflow decision is pending. Resolve it with respond before starting a new one.");
-      novel.pending_workflow = {
-        decision: "present_choices",
-        snapshot: state.captureWorkflowSnapshot(novel),
-        payload: { prompt: args.prompt, choices: args.choices, allow_freeform: args.allow_freeform, context: args.context },
-      };
-      state.saveNovel(novel);
       const opts = args.choices.map((c: any) => `  **${c.id}** — ${c.label}${c.description ? `: ${c.description}` : ""}`).join("\n");
-      return needInput(`Decision: -present_choices-\nQuestion: ${args.prompt}\n\nOptions:\n${opts}${args.allow_freeform ? "\n\nYou may also respond with a freeform answer." : ""}`);
+      const question = `Decision: present_choices\nQuestion: ${args.prompt}\n\nOptions:\n${opts}${args.allow_freeform ? "\n\nYou may also respond with a freeform answer." : ""}`;
+      return raiseWorkflow(novel, {
+        decision: "present_choices",
+        question,
+        options: args.allow_freeform
+          ? undefined
+          : [...args.choices.map((c: any) => String(c.id)), "cancel"],
+        payload: { prompt: args.prompt, choices: args.choices, allow_freeform: args.allow_freeform, context: args.context },
+      });
     }
     case "oracle": {
       requireNotObserver();
@@ -9414,15 +9472,15 @@ const handleContextTool = async (args: any): Promise<any> => {
       if (novel.pending_workflow) return err("STATE_CONFLICT", "A workflow decision is pending. Resolve it with respond before starting a new one.");
       const keep = args.sessions ?? parseInt(process.env.TTRPG_AUDIT_RETENTION_SESSIONS ?? "3", 10);
       if (!Number.isInteger(keep) || keep < 1) return err("INVALID_INPUT", "sessions must be a positive integer.");
-      novel.pending_workflow = {
-        decision: `compress_audit:${keep}`,
-        snapshot: state.captureWorkflowSnapshot(novel),
-        payload: { keep },
-      };
-      state.saveNovel(novel);
-      return needInput(`Decision: -compact audit log-
+      const question = `Decision: compress_audit:${keep}
 Question: Compact audit entries for sessions older than the most recent ${keep} into per-session summaries? This removes the raw entries and is irreversible.
-Options: yes, cancel`);
+Options: yes, cancel`;
+      return raiseWorkflow(novel, {
+        decision: `compress_audit:${keep}`,
+        question,
+        options: ["yes", "cancel"],
+        payload: { keep },
+      });
     }
     case "recap": {
       const novel = requireNovel();
@@ -10676,11 +10734,14 @@ Next step: run the novel_setup guide to add characters, choose a story source, a
       if (state.stateGate() === "block" && state.stateDriftActive(novel)) {
         return err("STATE_CONFLICT", stateDriftBlockMessage(novel, "before ending"));
       }
-      novel.pending_workflow = { decision: "end_novel", snapshot: state.captureWorkflowSnapshot(novel) };
-      state.saveNovel(novel);
-      return needInput(`Decision: -end_novel-confirm
+      const question = `Decision: end_novel
 Question: End Novel "${novel.name}"?
-Options: yes, cancel${driftWarn}`);
+Options: yes, cancel${driftWarn}`;
+      return raiseWorkflow(novel, {
+        decision: "end_novel",
+        question,
+        options: ["yes", "cancel"],
+      });
     }
     case "export": {
       requireGM();
@@ -11184,15 +11245,15 @@ Options: yes, cancel${driftWarn}`);
       if (typeof cp.state_hash === "string" && stateHash(cp.state) !== cp.state_hash) {
         return err("STATE_CONFLICT", `Checkpoint '${args.label}' failed its state-hash check; refusing to restore.`);
       }
-      novel.pending_workflow = {
-        decision: `restore_checkpoint:${args.label}`,
-        snapshot: state.captureWorkflowSnapshot(novel),
-        payload: { label: args.label, state: cp.state, state_hash: cp.state_hash ?? null },
-      };
-      state.saveNovel(novel);
-      return needInput(`Decision: -restore_checkpoint-
+      const question = `Decision: restore_checkpoint:${args.label}
 Question: Restore checkpoint "${args.label}"? This reverts the Novel to that snapshot.
-Options: yes, cancel`);
+Options: yes, cancel`;
+      return raiseWorkflow(novel, {
+        decision: `restore_checkpoint:${args.label}`,
+        question,
+        options: ["yes", "cancel"],
+        payload: { label: args.label, state: cp.state, state_hash: cp.state_hash ?? null },
+      });
     }
     case "checkpoint_remove": {
       requireGM();
@@ -14515,8 +14576,8 @@ server.registerTool("manage_synthesis", {
       requireGM();
       const novel = requireNovel();
       state.enriched = false;
-      state.wisdomManifest = null;
-      novel.synthesis = null;
+      state.wisdomManifest = withWisdomKeys(DEFAULT_WISDOM);
+      novel.synthesis = revertedSynthesisStore();
       state.saveNovel(novel);
       return ok("Synthesis state reverted. Server state restored to pre-synthesis baseline.");
     }

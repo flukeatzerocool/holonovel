@@ -37,6 +37,9 @@ src/core/macros.ts      expandMacros — {{entity.name}}, {{scene.current}},
 src/core/wisdom.ts     Ruleset Wisdom manifest — 7 output modules populated
                         from vendor content (Tier 1). Ruleset-free mode
                         uses vendor as the sole Ruleset Wisdom source.
+                        `manage_synthesis (action: revert)` rebuilds this
+                        tier rather than erasing it; the reverted marker
+                        survives restart and exports as `synthesis: null`.
         ↓
 src/tool-registry.ts    Tool registry: the single definition site. `ToolRegistry`
                         records `RegisteredTool` entries in insertion order;

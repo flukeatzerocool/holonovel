@@ -718,7 +718,7 @@ async function main() {
     // Clean up for next scenario
     try {
       await doAction(proc, T("manage_novel", { action: "end" }));
-      await doAction(proc, T("respond_decision", { decision: "end novel confirm", option: "yes" }));
+      await doAction(proc, T("respond_decision", { decision: "end_novel", option: "yes" }));
     } catch { /* cleanup best-effort — a dead server errors here */ }
 
     verdict.duration_ms = Date.now() - started;

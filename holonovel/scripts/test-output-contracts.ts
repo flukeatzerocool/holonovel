@@ -3437,7 +3437,7 @@ async function main() {
 
     const ended = await call(p, "manage_novel", { action: "end" });
     assertContains(ended, "[NEED_INPUT]", "T282 end requests confirmation");
-    assertContains(await call(p, "respond_decision", { decision: "-end_novel-confirm", option: "yes" }), "[OK]", "T282 end clears the Novel");
+    assertContains(await call(p, "respond_decision", { decision: "end_novel", option: "yes" }), "[OK]", "T282 end clears the Novel");
     await kill(p);
   });
 

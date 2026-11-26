@@ -28,12 +28,12 @@ import type { TierResult } from "./eval-schema.js";
 const P_STRUCTURE = anchor("holonovel/scripts/lib/starter-novel.ts", 54, "buildStarterArtifact");
 const P_LOCK = anchor("holonovel/src/world/parser.ts", 396, "door");
 const P_HASH = anchor("holonovel/src/core/state-hash.ts", 64, "stateHash");
-const P_CONTEXT = anchor("holonovel/src/index.ts", 9681, "context_report");
-const P_VISIBILITY = anchor("holonovel/src/index.ts", 9702, "visibility_check");
+const P_CONTEXT = anchor("holonovel/src/index.ts", 9739, "context_report");
+const P_VISIBILITY = anchor("holonovel/src/index.ts", 9760, "visibility_check");
 const P_KNOWLEDGE = anchor("holonovel/src/tools/knowledge.ts", 98, "knowledge_query");
-const P_INTEGRITY = anchor("holonovel/src/index.ts", 10488, "computeBundleIntegrity");
+const P_INTEGRITY = anchor("holonovel/src/index.ts", 10546, "computeBundleIntegrity");
 const P_RESTART = anchor("holonovel/src/core/state.ts", 2993, "saveNovel");
-const P_NARRATOR = anchor("holonovel/src/index.ts", 9427, "recap");
+const P_NARRATOR = anchor("holonovel/src/index.ts", 9485, "recap");
 
 const NOVEL_NAME = "Torre Nosferatu";
 // Bounded anti-slop tokens (REQ-070b/REQ-077/REQ-279): the GM design key, the
@@ -170,7 +170,7 @@ export async function runNovel(opts: { serverDir: string; dataDir?: string; seed
 
     // Drain the opening decision so badge switching and state writes are legal.
     step++;
-    const drained = await client.call("respond_decision", { decision: "present_choices", option: "take_stair" });
+    const drained = await client.call("respond_decision", { decision: "present_choices", option: "takestair" });
     record("opening_decision_drains", drained.text.startsWith("[OK]"), drained.text.split("\n")[0] ?? "", step, ["REQ-565"], P_STRUCTURE);
     await client.call("set_badge", { badge: "game_master" });
 

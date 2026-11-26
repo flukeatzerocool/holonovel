@@ -126,7 +126,7 @@ async function main() {
     });
 
     await test("T138e: respond(cancel) cancels and restores pre-workflow snapshot", async () => {
-      const r = await call(proc, "respond_decision", { decision: "character creation", option: "cancel" });
+      const r = await call(proc, "respond_decision", { decision: "character_creation", option: "cancel" });
       assertContains(r, "cancelled");
       // The pre-existing entity survives (it was present before the workflow).
       const sheet = await call(proc, "manage_character", { action: "sheet" });
@@ -136,7 +136,7 @@ async function main() {
     await test("T138f: after cancel, a fresh workflow can be raised and resolved", async () => {
       const r = await call(proc, "manage_scene", { action: "choices",  prompt: "which path?", choices: [{ id: "north", label: "North" }, { id: "south", label: "South" }] });
       assertContains(r, "[NEED_INPUT]");
-      const resolve = await call(proc, "respond_decision", { decision: "present choices", option: "north" });
+      const resolve = await call(proc, "respond_decision", { decision: "present_choices", option: "north" });
       assertContains(resolve, "north");
     });
 
@@ -159,7 +159,7 @@ async function main() {
     // kebab values with display labels, a free-text option, and cancel last.
     await test("T32/REQ-548d: structured option set carries kebab value + label pairs", async () => {
       // Drain whatever the previous test raised so this assertion starts clean.
-      await call(proc, "respond_decision", { decision: "-present_choices-", option: "cancel" });
+      await call(proc, "respond_decision", { decision: "present_choices", option: "cancel" });
       const res = await raw(proc, "manage_scene", { action: "choices",  prompt: "structured?", choices: [{ id: "acrobatics", label: "Acrobatics", description: "Balance" }, { id: "arcana", label: "Arcana" }] });
       const opts: Array<{ value: string; label: string }> = res.structuredContent?.options ?? [];
       const acro = opts.find((o) => o.value === "acrobatics");
@@ -171,14 +171,14 @@ async function main() {
       if (last.value !== "cancel" || last.label !== "Cancel") throw new Error(`cancel not last: ${JSON.stringify(last)}`);
       if (opts.length > 25) throw new Error(`${opts.length} options exceeds the 25 cap`);
       // Leave no workflow pending for the collision test.
-      await call(proc, "respond_decision", { decision: "-present_choices-", option: "cancel" });
+      await call(proc, "respond_decision", { decision: "present_choices", option: "cancel" });
     });
 
     await test("S22/REQ-192: second respond on drained workflow returns STATE_CONFLICT", async () => {
       await call(proc, "manage_scene", { action: "choices",  prompt: "collide?", choices: [{ id: "a", label: "A" }] });
-      const first = await call(proc, "respond_decision", { decision: "-present_choices-", option: "a" });
+      const first = await call(proc, "respond_decision", { decision: "present_choices", option: "a" });
       assertContains(first, "[OK]");
-      const second = await call(proc, "respond_decision", { decision: "-present_choices-", option: "a" });
+      const second = await call(proc, "respond_decision", { decision: "present_choices", option: "a" });
       assertContains(second, "[STATE_CONFLICT]");
       if (second.includes("[NOT_FOUND]")) throw new Error("drained respond should be STATE_CONFLICT, not NOT_FOUND");
     });
@@ -253,7 +253,7 @@ async function main() {
     await call(proc, "manage_novel", { action: "resume",  slug: "workflow-t157" });
 
     await test("T157: respond(cancel) after restart restores pre-workflow state", async () => {
-      const cancel = await call(proc, "respond_decision", { decision: "character creation", option: "cancel" });
+      const cancel = await call(proc, "respond_decision", { decision: "character_creation", option: "cancel" });
       assertContains(cancel, "cancelled");
       const sheet = await call(proc, "manage_character", { action: "sheet" });
       assertContains(sheet, "PreExisting");
@@ -306,6 +306,52 @@ async function main() {
       // pending_workflow still reports an open decision.
       assertContains(health, "character_creation");
     });
+    await kill(proc);
+  }
+
+  // ── H8 — decision identity and option validation (REQ-042a/b, REQ-191) ──
+  {
+    const proc = await boot();
+    await call(proc, "manage_novel", { action: "create", name: "h8-guard" });
+    await call(proc, "set_badge", { badge: "game_master" });
+
+    await test("H8/REQ-042a: a bogus decision id does not execute the pending workflow", async () => {
+      const raised = await call(proc, "manage_novel", { action: "end" });
+      assertContains(raised, "Decision: end_novel");
+      const bogus = await call(proc, "respond_decision", { decision: "totally-bogus", option: "yes" });
+      assertContains(bogus, "[NOT_FOUND]");
+      const info = await call(proc, "manage_novel", { action: "info" });
+      assertContains(info, "h8-guard");
+      const cancel = await call(proc, "respond_decision", { decision: "end_novel", option: "cancel" });
+      assertContains(cancel, "cancelled");
+    });
+
+    await test("H8/REQ-042b: an invalid option is refused; the listed empty string cancels explicitly", async () => {
+      await call(proc, "manage_novel", { action: "end" });
+      const bad = await call(proc, "respond_decision", { decision: "end_novel", option: "maybe" });
+      assertContains(bad, "[NOT_FOUND]");
+      assertContains(bad, "yes, cancel");
+      const empty = await call(proc, "respond_decision", { decision: "end_novel", option: "" });
+      assertContains(empty, "[OK]");
+      assertContains(empty, "cancelled");
+    });
+
+    await test("H8/REQ-042a: whitespace-only decision differences are accepted", async () => {
+      await call(proc, "manage_novel", { action: "end" });
+      const spaced = await call(proc, "respond_decision", { decision: "  end_novel  ", option: "yes" });
+      assertContains(spaced, "[OK]");
+      assertContains(spaced, "ended");
+    });
+
+    await test("H8/REQ-191: the advertised kebab option value drains present_choices", async () => {
+      await call(proc, "manage_novel", { action: "create", name: "h8-choices" });
+      await call(proc, "set_badge", { badge: "game_master" });
+      const raised = await call(proc, "manage_scene", { action: "choices", prompt: "Which way?", choices: [{ id: "take_stair", label: "Take the stair" }] });
+      assertContains(raised, "present_choices");
+      const drained = await call(proc, "respond_decision", { decision: "present_choices", option: "takestair" });
+      assertContains(drained, "[OK]");
+    });
+
     await kill(proc);
   }
 
