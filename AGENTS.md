@@ -67,11 +67,14 @@ scripts/lib/similarity.ts     Shared tokenize + Jaccard for near-duplicate check
 scripts/lib/script-discipline.ts Pure script-discipline detectors (contentIssues, shellIssues)
 scripts/lib/script-quality.ts Pure script-quality detectors (duplicate helpers, REQ-header predicate)
 scripts/lib/phase-map-hash.ts Build-phase-map content hash (REQ-278)
+scripts/lib/roadmap.ts        Shared ROADMAP.md section parser (gate view and export view)
 scripts/check-script-quality.ts Script quality gate: reachability (C1) plus duplicate-helper
                           (C2), repeated-parse (C3), and parser-bypass (C4) — all gated
 scripts/test-script-tooling.ts Self-tests for the discipline and quality detectors
 scripts/check-roadmap.ts      Roadmap admission-rule gate: scheduled work only, plus
                            the `## Non-goals` pointer resolving to DECISIONS.md
+scripts/roadmap-export.ts     Roadmap JSON export for the board importer (schema 1)
+scripts/test-roadmap-export.ts Self-tests for the shared parser, export, and hash stability
 scripts/validate-readme.ts    README guardrail (structure, voice, links, comparison table)
 scripts/detect-near-dupes.ts   Near-duplicate paragraph detector
 scripts/check-traceability.ts  DECISIONS.md traceability drift check (Deferred/Waived
@@ -340,6 +343,7 @@ This runs (the table is generated from the gate manifest):
 | `check-script-quality` | yes | yes | Reachability, duplicate helpers, repeated parses, parser bypass |
 | `check-workflows` | yes | yes | CI workflow hygiene rules |
 | `check-roadmap` | yes | yes | ROADMAP.md holds scheduled work only; the Non-goals pointer resolves |
+| `test:roadmap-export` | yes | yes | Self-tests for the roadmap parser, export, and byte-stable hash |
 | `check-traceability` | yes | yes | DECISIONS.md register drift against registered tools |
 | `check-req-index` | yes | yes | DECISIONS.md requirement index covers every Appendix E REQ exactly once (T29; spec §9 item 3) |
 | `check-markers` | yes | yes | README @spec: marker freshness |

@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-11-27 — Roadmap automation: shared parser, JSON export, and local board
+
+A1a adds the shared ROADMAP.md parser and a schema-1 JSON export with a hash-stability gate; A1b adds the AIP profile layer and the empty-project refusal; A1c provisions the local Vikunja board, imports one card per roadmap section, and proves the sync check and dry run. A2 remains at its user gates.
+
+- Add `scripts/lib/roadmap.ts`, `scripts/roadmap-export.ts`, and their gate
+- Wire `test:roadmap-export` into the manifest and the AGENTS table
+- Add the `AIP_PROFILE` layer with `infobroker` and `holonovel` profiles
+- Refuse an empty project list and an invalid `--project` before any board call
+- Import five roadmap cards with key/hash markers and safety labels
+- Record the board runbook and the bot-provisioning precondition
+
 ## 2026-11-27 — Command replies commit before they speak
 
 Parser commands now carry the object they resolved and the writer applies that object, so a success cannot be emitted for a change the state did not commit. The new F9 failure mode, REQ-196g, and the Appendix W.5 agreement replay cover 30 outcomes across 23 state-claiming verbs.

@@ -12,6 +12,18 @@
   this rule; `## Non-goals` is exempt.
 -->
 
+## AIP bot identity and token provisioning (P1) — 2026-11-27
+
+- The Holonovel board currently reuses the operator identity: the pilot's five
+  bot users are absent from the restored database, and their old role tokens
+  return HTTP 401.
+- Create `bot-impl-1`, `bot-impl-2`, and `bot-verifier` (admin), write their ids
+  to `harness/state/holonovel/agents.json`, and their tokens to `tokens.env` at
+  0600.
+
+**Trigger:** before the first supervised A2 card; closes when the dispatcher
+claims a card as `bot-impl-1` and the `v-manual` verifier path resolves.
+
 ## MCP conformance follow-up (G0b) — 2026-11-25 (P1)
 
 - The protocol conformance run fails nine Appendix D checks: `listChanged` is advertised
