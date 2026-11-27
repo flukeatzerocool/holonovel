@@ -76,6 +76,9 @@ scripts/validate-readme.ts    README guardrail (structure, voice, links, compari
 scripts/detect-near-dupes.ts   Near-duplicate paragraph detector
 scripts/check-traceability.ts  DECISIONS.md traceability drift check (Deferred/Waived
                            entries cross-referenced against registered tools/resources)
+scripts/check-req-index.ts     Verify or regenerate the DECISIONS.md §9(3) requirement index
+                           from Appendix E and each REQ's `_Check:` citation (T29)
+scripts/lib/req-index.ts       Pure requirement-index builder, renderer, and marker checks
 scripts/update-server.ts  Fingerprint-scoped Update workflow invoker (§6.7)
 scripts/update.ts         Unified Update entry point: rebuilds stale packages through
                           their recorded emitters and migrates stale user data (REQ-395c)
@@ -338,6 +341,7 @@ This runs (the table is generated from the gate manifest):
 | `check-workflows` | yes | yes | CI workflow hygiene rules |
 | `check-roadmap` | yes | yes | ROADMAP.md holds scheduled work only; the Non-goals pointer resolves |
 | `check-traceability` | yes | yes | DECISIONS.md register drift against registered tools |
+| `check-req-index` | yes | yes | DECISIONS.md requirement index covers every Appendix E REQ exactly once (T29; spec §9 item 3) |
 | `check-markers` | yes | yes | README @spec: marker freshness |
 | `check-registers` | yes | yes | Review and proofread register structure and dispositions |
 | `check-fingerprint-sync` | yes | yes | Committed contract fingerprints match the spec |

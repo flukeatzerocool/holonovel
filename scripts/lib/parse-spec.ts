@@ -324,3 +324,61 @@ export function extractTerminology(text: string): TerminologyEntry[] {
   }
   return entries;
 }
+
+// ─── Requirement index parsers (spec §9 item 3, T29) ───────────────────
+
+/** A data finding from the requirement-index parsers. The entry point maps this
+ *  to exit 1; any other thrown value is an unexpected exception (exit 2). */
+export class ReqIndexDataError extends Error {}
+
+export interface AppendixERow {
+  id: string;
+  title: string;
+  /** Appendix E's third cell verbatim: a CalVer date-stamp, not the artifact version. */
+  date: string;
+}
+
+function appendixSection(text: string, heading: string, next: string): string {
+  const start = text.indexOf(heading);
+  if (start < 0) return "";
+  const slice = text.slice(start + heading.length);
+  const end = slice.indexOf(next);
+  return end < 0 ? slice : slice.slice(0, end);
+}
+
+/** Appendix E rows in document order. Header and separator rows are skipped;
+ *  a malformed or duplicate row raises ReqIndexDataError with the row text. */
+export function extractAppendixERows(text: string): AppendixERow[] {
+  const section = appendixSection(text, "## Appendix E: Requirements Manifest", "\n## ");
+  const rows: AppendixERow[] = [];
+  const seen = new Set<string>();
+  for (const raw of section.split("\n")) {
+    const line = raw.trimEnd();
+    if (!line.startsWith("|")) continue;
+    const cells = line.split("|").slice(1, -1).map((c) => c.trim());
+    if (cells.length !== 3) continue;
+    if (!/^REQ-/.test(cells[0])) continue;
+    const [id, title, date] = cells;
+    if (!/^REQ-\d{3}[a-z0-9]*$/.test(id) || !title || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      throw new ReqIndexDataError(`malformed Appendix E row: ${line}`);
+    }
+    if (seen.has(id)) throw new ReqIndexDataError(`duplicate Appendix E row: ${line}`);
+    seen.add(id);
+    rows.push({ id, title, date });
+  }
+  return rows;
+}
+
+/** Test ids defined by Appendix F's first table column only. An id named inside
+ *  a description cell is prose, not a definition. */
+export function extractAppendixFTestIds(text: string): Set<string> {
+  const section = appendixSection(text, "## Appendix F", "\n## ");
+  const ids = new Set<string>();
+  for (const raw of section.split("\n")) {
+    const line = raw.trimEnd();
+    if (!line.startsWith("|")) continue;
+    const first = line.split("|")[1]?.trim() ?? "";
+    if (/^T\d+[a-z]?$/.test(first)) ids.add(first);
+  }
+  return ids;
+}

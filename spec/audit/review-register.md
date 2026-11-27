@@ -11,6 +11,18 @@ condition — not a gate's emitted message; a message alone is not evidence.
 
 ## Resolved
 
+### 2026-11-26 H2 — generated requirement index
+
+Closed by `docs/plans/2026-11-26-h2-traceability/`.
+
+- **F-IV-5 — no §9(3) traceability table. Resolved 2026-11-26.** Predicate: the record held
+  151 visible per-REQ rows, a non-unique row count across per-delta tables, and Appendix E
+  holds 1,329 unique REQs, so no single table covered every requirement exactly once. The
+  record now carries `@section traceability` with one generated row per Appendix E REQ, each
+  showing that REQ's own `_Check:` citation (717 name a test id, 4 a non-test surface, 608
+  none); `npm run check-req-index` gates byte freshness and rejects a duplicate, missing, or
+  unresolvable id. REQ-274 remains the gate token.
+
 ### 2026-11-26 independent verification — H8 and G6
 
 Closed by `docs/plans/2026-11-26-independent-verification-h8-g6/`.
@@ -3123,9 +3135,6 @@ retired with the `Loop-gate fix-up rate re-measurement` section.
 - **F-IV-4 — golden transcript diverges. Scheduled-roadmap 2026-11-25.**
   Fixture: W.1 hard-wrap and no-active-entity setup. Server: door blocking and space-containing
   `room://` URIs. REQ-277, REQ-196, REQ-199.
-- **F-IV-5 — no §9(3) traceability table. Scheduled-roadmap 2026-11-25.**
-  Predicate: 151 visible rows against 1329 Appendix E REQs. REQ-274 (gate token; no governing REQ).
-
 ### 2026-11-25 context resolver (A1 + A2) — campaign-less mutations write no audit entry
 
 - **F-CTX-1 — a roster-only or codex-only creation leaves no audit record. Scheduled-roadmap.**

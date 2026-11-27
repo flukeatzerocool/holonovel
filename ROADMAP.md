@@ -24,9 +24,6 @@
   no-active-entity setup (fixture, REQ-277) and on door blocking and
   space-containing `room://` URIs (server, REQ-196, REQ-199). Ruled: a scripted
   Appendix W replay plus percent-encoded `room://`/`thing://` list URIs.
-- **H2:** no §9(3) traceability table exists (REQ-274). Ruled: generate the
-  1,329-row table from Appendix E and each REQ's `_Check:` citations into
-  `holonovel/DECISIONS.md`, with a freshness gate.
 
 **Trigger:** the next independent verification; closes when each named workflow
 passes or is otherwise dispositioned.

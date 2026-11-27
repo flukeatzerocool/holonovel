@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-11-26 — H2: generated requirement index with a freshness gate
+
+`holonovel/DECISIONS.md` now carries the §9(3) traceability surface: one generated row for every Appendix E requirement, each showing that requirement's own `_Check:` citation. A protected fast gate keeps it byte-current.
+
+- `holonovel/DECISIONS.md` gains `@section traceability`: 1,329 rows in appendix order (717 name a test id, 4 a non-test surface, 608 nothing); the older per-delta tables remain historical
+- `check-req-index` (fast + full, protected) regenerates and verifies the span, rejecting drift, duplicate or missing ids, unresolvable test ids, and a missing, duplicated, or reversed marker pair (T29)
+- `--write` replaces the marker-to-marker span deterministically at the end of the record; no existing line anchor moves
+- H2 is retired from the roadmap and F-IV-5 is resolved; G0b and G2 remain scheduled
+- `check:fast` 48/48; `check-registers:strict`, `check-anchors`, and `check-script-quality` clean
+
 ## 2026-11-26 — Independent verification follow-ups: decision safety and synthesis revert
 
 The responder now validates the pending decision and its options, so a bogus id or option can no longer end or advance a workflow. Synthesis revert rebuilds the Tier-1 Ruleset Wisdom tier and survives a restart. The remaining verification findings are scheduled on the roadmap.

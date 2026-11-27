@@ -17,6 +17,7 @@
     "detect-dupes": "npx tsx scripts/detect-near-dupes.ts",
     "action-conflicts": "npx tsx scripts/action-conflicts.ts",
     "check-traceability": "npx tsx scripts/check-traceability.ts",
+    "check-req-index": "npx tsx scripts/check-req-index.ts",
     "check-script-discipline": "npx tsx scripts/check-script-discipline.ts",
     "check-script-quality": "npx tsx scripts/check-script-quality.ts",
     "test:script-tooling": "npx tsx scripts/test-script-tooling.ts",

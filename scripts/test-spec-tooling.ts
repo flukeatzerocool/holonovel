@@ -14,7 +14,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { readSpec, extractReqBodies, extractReqHeaders, changedReqBodies } from "./lib/parse-spec.js";
+import { readSpec, extractReqBodies, extractReqHeaders, changedReqBodies, extractAppendixERows } from "./lib/parse-spec.js";
+import { ReqIndexDataError, buildReqIndex, markerFinding, renderReqIndexRegion, replaceReqIndexRegion } from "./lib/req-index.js";
 import { parseRecordedBudgets } from "./lib/surface-record.js";
 import { hasUnfilledVerification, hasFingerprintDelta, isLegacyDeltaExempt, isPlaceholderVerification, renderFingerprintDelta } from "./lib/spec-update.js";
 import { hashFile } from "./lib/hash.js";
@@ -25,6 +26,7 @@ import { specCopyFindings } from "./lib/spec-copy.js";
 import { SERVERS } from "./lib/servers.js";
 
 const root = join(import.meta.dirname, "..");
+const SPEC_TEXT = readSpec();
 let passed = 0;
 let failed = 0;
 
@@ -173,7 +175,7 @@ function main(): void {
   check(changedReqBodies(baseSpec, editedSpec).length === 1, "REQ-body diff is symmetric");
 
   // The shared parser must cover every canonical REQ header in the assembled spec.
-  const spec = readSpec();
+  const spec = SPEC_TEXT;
   const headerCount = extractReqHeaders(spec).length;
   check(extractReqBodies(spec).size === headerCount, `body parser covers every REQ header (${extractReqBodies(spec).size}/${headerCount})`);
 
@@ -469,6 +471,117 @@ function main(): void {
     check(unknown.code === 1 && unknown.out.includes("unknown flag"), "version-check: an unknown flag is refused");
   } finally {
     rmSync(currencyDir, { recursive: true, force: true });
+  }
+
+
+  // ── Requirement index (spec §9 item 3, T29) ──────────────────────────
+  {
+    const spec = SPEC_TEXT;
+    const appendix = extractAppendixERows(spec);
+    const built = buildReqIndex(spec);
+    check(built.rows.length === appendix.length, `req-index: one row per Appendix E row (${built.rows.length}/${appendix.length})`);
+    check(new Set(built.rows.map((r) => r.id)).size === built.rows.length, "req-index: row ids are unique");
+    check(
+      built.rows.every((r, i) => r.id === appendix[i].id && r.title === appendix[i].title && r.date === appendix[i].date),
+      "req-index: rows follow Appendix E order and cells",
+    );
+    check(built.findings.length === 0, `req-index: the real spec has no findings (${built.findings.length})`);
+    check(
+      built.stats.total === built.rows.length &&
+        built.stats.test + built.stats.nonTest + built.stats.none === built.stats.total,
+      "req-index: summary counters partition the rows",
+    );
+
+    const byId = new Map(built.rows.map((r) => [r.id, r]));
+    const golden: [string, string, string, string][] = [
+      ["REQ-101a", "Assumption audit trail (Part a)", "2026-08-11", "—"],
+      ["REQ-001", "Response contract", "2026-08-11", "G2; Appendix D"],
+      ["REQ-018", "Extraction evidence", "2026-08-11", "T15; Discovery checkpoint"],
+      ["REQ-024a", "Tool documentation (Part a)", "2026-08-11", "T3, T35"],
+      ["REQ-183b", "Live-index-derived error enumerations (Part b)", "2026-08-11", "T39b"],
+      ["REQ-089e", "Novel setup authoring phase", "2026-10-12", "T74a"],
+      ["REQ-624", "Subjective memory recording", "2026-11-08", "T743, T744, T753"],
+    ];
+    for (const [id, title, date, evidence] of golden) {
+      const row = byId.get(id);
+      check(
+        !!row && row.title === title && row.date === date && row.evidence === evidence,
+        `req-index golden: ${id}`,
+      );
+    }
+
+    const synthetic = (checkClause: string, extra = ""): string => [
+      "## Appendix E: Requirements Manifest",
+      "",
+      "| REQ | Title | Spec version |",
+      "| --- | --- | --- |",
+      "| REQ-001 | One | 2026-01-01 |",
+      "",
+      "## Appendix F",
+      "",
+      "| T1 | Automated | described elsewhere (carried by T9999) | REQ-001 |",
+      "",
+      "## 5. Requirements",
+      "",
+      "**REQ-001 — One.**",
+      `Body. _Check:_ ${checkClause}.`,
+      extra,
+    ].join("\n");
+
+    const badId = buildReqIndex(synthetic("T9999"));
+    check(badId.findings.some((f) => f.includes("T9999")), "req-index: an unresolvable test id is named");
+    const descriptionOnly = buildReqIndex(synthetic("T9999"));
+    check(
+      descriptionOnly.findings.some((f) => f.includes("T9999 is not defined in Appendix F")),
+      "req-index: an id named only in an Appendix F description cell does not resolve",
+    );
+    const terminated = buildReqIndex(synthetic("T1"));
+    check(
+      terminated.findings.every((f) => !f.includes("does not end")),
+      "req-index: a terminated clause is accepted",
+    );
+    const noPeriod = `## Appendix E: Requirements Manifest\n\n| REQ | Title | Spec version |\n| --- | --- | --- |\n| REQ-001 | One | 2026-01-01 |\n\n## Appendix F\n\n| T1 | Automated | x | REQ-001 |\n\n## 5. Requirements\n\n**REQ-001 — One.**\nBody. _Check:_ T1\n`;
+    check(
+      buildReqIndex(noPeriod).findings.some((f) => f.includes("does not end with a period")),
+      "req-index: an unterminated _Check: clause is named",
+    );
+    const duplicateHeader = `## Appendix E: Requirements Manifest\n\n| REQ | Title | Spec version |\n| --- | --- | --- |\n| REQ-001 | One | 2026-01-01 |\n\n## Appendix F\n\n| T1 | Automated | x | REQ-001 |\n\n## 5. Requirements\n\n**REQ-001 — One.**\nBody. _Check:_ T1.\n\n**REQ-001 — One again.**\nBody. _Check:_ T1.\n`;
+    check(
+      buildReqIndex(duplicateHeader).findings.some((f) => f.includes("duplicate §5 REQ header: REQ-001")),
+      "req-index: a duplicate §5 header is named",
+    );
+    const missingRow = `## Appendix E: Requirements Manifest\n\n| REQ | Title | Spec version |\n| --- | --- | --- |\n| REQ-001 | One | 2026-01-01 |\n\n## Appendix F\n\n| T1 | Automated | x | REQ-001 |\n\n## 5. Requirements\n\n**REQ-001 — One.**\nBody. _Check:_ T1.\n\n**REQ-002 — Two.**\nBody. _Check:_ T1.\n`;
+    check(
+      buildReqIndex(missingRow).findings.some((f) => f.includes("§5 REQ REQ-002 has no Appendix E row")),
+      "req-index: a §5 REQ with no Appendix E row is named",
+    );
+
+    const row = built.rows[0];
+    const region = renderReqIndexRegion([row]);
+    const doc = `head\n<!-- req-index:start -->\nold\n<!-- req-index:end -->\ntail\n`;
+    const replaced = replaceReqIndexRegion(doc, region);
+    check(replaced.startsWith("head\n") && replaced.endsWith("\ntail\n"), "req-index: replace preserves the surrounding document");
+    check(replaceReqIndexRegion(replaced, region) === replaced, "req-index: a second replace is a no-op");
+    check(renderReqIndexRegion(built.rows).includes(`| ${row.id} |`), "req-index: render emits the table rows");
+
+    check(markerFinding("no markers here")?.message === "req-index markers not found", "req-index: zero markers named");
+    check(
+      markerFinding("<!-- req-index:start -->\nonly\n")?.message === "req-index marker pair incomplete (start 1, end 0)",
+      "req-index: one marker named as incomplete",
+    );
+    check(
+      markerFinding("<!-- req-index:start -->\n<!-- req-index:end -->\n<!-- req-index:start -->\n<!-- req-index:end -->\n")?.message ===
+        "req-index marker pair duplicated (start 2, end 2)",
+      "req-index: two pairs named as duplicated",
+    );
+    check(
+      markerFinding("<!-- req-index:end -->\n<!-- req-index:start -->\n")?.message === "req-index markers out of order",
+      "req-index: reversed markers named",
+    );
+    check(markerFinding("<!-- req-index:start -->\n<!-- req-index:end -->\n") === null, "req-index: a valid pair passes");
+    let threw = false;
+    try { replaceReqIndexRegion("no markers", region); } catch (e) { threw = e instanceof ReqIndexDataError; }
+    check(threw, "req-index: replace refuses a document with no marker pair");
   }
 
   console.log(`\nspec-tooling self-tests: ${passed} passed, ${failed} failed`);

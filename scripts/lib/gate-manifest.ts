@@ -165,6 +165,13 @@ const RAW_GATES: Gate[] = [
     full: npm("check-traceability"),
   },
   {
+    name: "check-req-index",
+    description: "DECISIONS.md requirement index covers every Appendix E REQ exactly once (T29; spec §9 item 3)",
+    fast: npm("check-req-index"),
+    full: npm("check-req-index"),
+    protected: true,
+  },
+  {
     name: "check-markers",
     description: "README @spec: marker freshness",
     fast: npm("check-markers"),
