@@ -36,17 +36,19 @@ claims a card as `bot-impl-1` and the `v-manual` verifier path resolves.
 **Trigger:** the next independent verification; closes when the conformance run passes
 against the Appendix W fixture fixed by the G2 increment.
 
-## Golden fixture replay (B, N, X) (P2)
+## Ruleset fixture emitters, X.3, and the TTRPG_RULESET consumer (P2)
 
-- The Appendix B, N, and X transcripts still call `session { "action": "recap" }`, which
-  resolves to the retired `manage_session (action: recap)`; replayed as written they fail at
-  that step (REQ-277).
-- Replay each the way Appendix W now replays — a gate harness reading the transcript out of
-  the specification — and regenerate the responses to the current surfaces, bumping each
-  fixture's version with a changelog naming the citing REQs.
+- Author `scripts/ruleset-builds/{tin-lanterns,captain-proton,court-intrigue}/build-package.mjs`
+  and their package parts, then replay the records the golden harness marks
+  `[ruleset-package]` (REQ-042, REQ-043, REQ-050).
+- Author the Appendix X.3 transcript and its X.4 witness values once the Court
+  Intrigue emitter exists (REQ-277).
+- Give `TTRPG_RULESET` a consumer or correct its §7.6/B.1/N.1 wording; the
+  runtime reads `TTRPG_RULESETS` (REQ-395a, REQ-390).
 
-**Trigger:** the next increment that touches a ruleset fixture or adds a golden-transcript
-harness; closes when all three replay green or are otherwise dispositioned.
+**Trigger:** the next increment that touches ruleset extraction or a fixture
+emitter; closes when B/N/X replay every record or the remainder is
+re-dispositioned.
 
 ## Campaign-less audit record (P1)
 

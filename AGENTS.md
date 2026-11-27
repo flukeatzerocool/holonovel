@@ -361,7 +361,7 @@ This runs (the table is generated from the gate manifest):
 | `check-vendor-manifest` | yes | yes | Vendored content hashes match the manifest |
 | `check-starter-freshness` | yes | yes | Starter Novel artifacts are current |
 | `check-fixture-emitter` | yes | yes | Covered reference package re-emits byte-identically |
-| `test:all` | no | yes | Server harness suite: 58 commands incl. the Pattern Buffer and harness guard |
+| `test:all` | no | yes | Server harness suite: 59 commands incl. the Pattern Buffer and harness guard |
 | `test:loop-artifacts` | yes | yes | Self-tests for the increment artifact contract |
 | `test:holosuite-mutation` (advisory) | yes | yes | Holosuite mutation-audit catch rate (report-only) |
 | `check-package-manifest` | yes | yes | Published package manifest assertions |
@@ -377,7 +377,7 @@ This runs (the table is generated from the gate manifest):
 | `typecheck` | yes | yes | TypeScript type checking |
 <!-- gate-manifest:end -->
 
-`test:all` is full-only: it runs the 58-command server harness suite (about three
+`test:all` is full-only: it runs the 59-command server harness suite (about three
 minutes at 4-way concurrency) and covers the Pattern Buffer, the harness guard,
 and the six Holosuite tiers; `test:holosuite-mutation` is advisory and publishes
 the method-audit catch rate without ever blocking. Both are protected from the

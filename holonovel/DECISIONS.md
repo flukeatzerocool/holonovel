@@ -51,6 +51,29 @@ drift (REQ-277).
   fixture has no dice).
 - Command: `npm --prefix holonovel run test:appendix-w` → 16 passed, 0 failed.
 
+### G2 B/N/X replay readiness and coverage gaps — 2026-11-27
+
+This is a **readiness and coverage-gap record, not a workflow-G2
+attestation**. §8 G2 requires a server built from a fixture; no fixture emitter
+exists for Appendix B, N, or X, so this increment replays the infrastructure
+subset and records the rest.
+
+- Pins: Node v24; linux x64; protocol 2025-06-18; spec hash
+  `cb5c4854c99463d4fad13a358f898db5f87086b0079bebbe153e3535b933441e`;
+  `TTRPG_SEED=20261127`.
+- Appendix B: 17 replayed, 8 `[ruleset-package]`, 1
+  `[ruleset-vocabulary]`; every replayed prefix and `isError` agrees.
+- Appendix N: 21 replayed, 6 `[ruleset-package]`, 1
+  `[ruleset-vocabulary]`; every replayed prefix and `isError` agrees.
+- Appendix X: no `### X.3` transcript exists; dispositioned, not authored.
+- Coverage gaps, recorded for operator disposition per G2 completeness:
+  REQ-042 (the creation workflows are package-derived), REQ-043 (the custom
+  condition vocabulary is not generic), REQ-050 (the ruleset move rolls are
+  package-derived), and the X transcript itself.
+- Command: `npm --prefix holonovel run test:golden-replay` → PASS.
+- Tracked by the `ROADMAP.md` item "Ruleset fixture emitters, X.3, and the
+  `TTRPG_RULESET` consumer".
+
 ### Input-contract guard — 2026-11-16
 
 An independent sweep of all 241 tool action values, called with only `{action}`,

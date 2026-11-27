@@ -33,7 +33,8 @@ section with independent witness values.
 _Tin Lanterns is a synthetic test fixture — a dark-fantasy holo-novel in the tradition_
 _of the Captain Proton program. Like Appendix N, its mechanics are fabricated for_
 _testing and bear no relation to any published game._
-<!-- fixture version 1 -->
+<!-- fixture version 2 -->
+<!-- fixture changelog: v2 (2026-11-27) — session health/recap replaced by manage_diagnostics.health / manage_context.recap; the creation chain replaced by the infrastructure character setup; infrastructure responses regenerated from the running server; fixture-specific records marked [ruleset-package] or [ruleset-vocabulary] (REQ-277, REQ-072, REQ-413/REQ-581). -->
 
 ### B.1 Fixture ruleset (`tin_lanterns.md`)
 
@@ -177,109 +178,138 @@ A correct extraction of the fixture includes at least:
 
 ### B.3 Golden transcript
 
-Session badge: delver. Die values below are **prescriptive**: they are the reference
-randomizer's output under the transcript's per-call seeds (REQ-050; witness values in
-B.4). Replay asserts fields, prefixes, gating decisions, and die values — not exact
-wording (G2).
+Session badge: `player` (the fixture names the role "delver"). The transcript records
+the replayable infrastructure subset against a stock server with `TTRPG_SEED` pinned.
+Ruleset-derived records are marked `[ruleset-package]`; fixture-defined conditions are
+marked `[ruleset-vocabulary]`. The seeded `combat` turn order is the only dice the
+replayed subset consumes; B.4 remains the witness contract for the ruleset moves the
+replay does not perform (REQ-050, REQ-277).
 
 ```
-→ create_delver { "name": "Moss" }
+→ novel {"action":"create","name":"Tin Lanterns Replay"}
+[OK] Novel created: tin-lanterns-replay (novel://current)
+
+Next step: run the novel_setup guide to add characters, choose a story source, and hold a session zero before play.
+
+→ character {"action":"create","name":"Moss"}
+[OK] ## Moss
+
+_World-model only — no mechanical stats._
+
+Character 'Moss' created (profile-only — no mechanical stats). Entity id character_01.
+context: novel (tin-lanterns-replay)
+
+→ set_badge {"badge":"player"}
+[OK] Active badge: player
+
+# [ruleset-package] ruleset-derived tool or decision (REQ-042); REQ gap
+→ create_delver {"name":"Moss"}
 [NEED_INPUT] Decision: stat-array
 Question: Assign +2, +1, and 0 to Grit, Nerve, and Wits in any order.
 Options: grit-forward, nerve-forward, wits-forward, cancel
 
-→ respond { "decision": "stat-array", "option": "grit-forward" }
+# [ruleset-package] ruleset-derived tool or decision (REQ-042); REQ gap
+→ respond {"decision":"stat-array","option":"grit-forward"}
 [NEED_INPUT] Decision: knack
 Question: Choose one knack from the Knacks table.
 Options: marshwise, iron-stomach, quiet-step, old-wounds, lantern-lore, briar-born, cancel
 
-→ respond { "decision": "knack", "option": "quiet-step" }
+# [ruleset-package] ruleset-derived tool or decision (REQ-042); REQ gap
+→ respond {"decision":"knack","option":"quiet-step"}
 [OK] Delver created: Moss (roster://delver_01). Grit +2, Nerve +1, Wits +0. Harm 0/6. Knack: Quiet Step.
 
-→ character { "action": "import", "roster_id": "delver_01" }
+# [ruleset-package] roster import follows the skipped creation chain (REQ-042); REQ gap
+→ character {"action":"import","roster_id":"delver_01"}
 [OK] Delver imported: Moss (entity://delver_01) from roster://delver_01. Grit +2, Nerve +1, Wits +0. Harm 0/6. Knack: Quiet Step.
 
-→ roll_move { "move": "delve", "entity": "delver_01", "seed": 42 }
+# [ruleset-package] ruleset-derived tool or decision (REQ-050); REQ gap
+→ roll_move {"move":"delve","entity":"delver_01","seed":42}
 [OK] Total: 5 — failure
 Dice: 2d6 = [2, 1]
 Modifiers: Grit +2
 Outcome: failure; the Keeper makes a move
 
-→ ruleset { "action": "roll", "table": "undermarsh-encounters" }
+# [ruleset-package] ruleset-derived tool or decision (REQ-032); REQ gap
+→ ruleset {"action":"roll","table":"undermarsh-encounters"}
 [ERROR] [FORBIDDEN] "undermarsh-encounters" is Keeper-only.
 Corrective action: ask the Keeper to roll, or switch to game_master badge via `set_badge`.
 
-→ ruleset { "action": "search", "query": "pushing" }
+# [ruleset-package] ruleset-derived tool or decision (REQ-032); REQ gap
+→ ruleset {"action":"search","query":"pushing"}
 [OK] 1 result
 - tin_lanterns.md#pushing [confidence: LOW] — raw text available; unmodeled
-  (contradicts tin_lanterns.md#dice)
+(contradicts tin_lanterns.md#dice)
 
-→ ruleset { "action": "roll", "table": "knacks", "seed": 42 }
+# [ruleset-package] ruleset-derived tool or decision (REQ-032); REQ gap
+→ ruleset {"action":"roll","table":"knacks","seed":42}
 [OK] Knacks (knacks): rolled 2 — Iron Stomach: immune to ingested poisons
 
 # --- same Novel, new connection, badge: Lantern Keeper ---
-→ start_confrontation { "participants": ["delver_01"], "dangers": ["hollow-man"] }
-[OK] Confrontation active. Round 1. Turn order: Moss, hollow man.
+→ combat {"action":"init","participants":["character_01"],"dangers":[{"name":"hollow-man"}]}
+[OK] Combat started. Round 1, 2 participants. Turn: character_01 (auto-advance mode).
 
-→ advance_confrontation { "entity": "delver_01", "move": "delve", "seed": 42 }
-[OK] Moss acts. (Delve: failure — 5.) Keeper move: the hollow man deals Moss 1 Harm. Round 2.
+→ combat {"action":"advance"}
+[OK] Turn: character_01 — Round 1, Turn 1/2
+Actions: character_01 took no action.
 
-→ undo {}
-[OK] Reverted: advance_confrontation. Moss Harm 1 → 0. Audit entry appended.
+→ undo {"action":"undo"}
+[OK] Undo successful.
 
-→ end_confrontation { "outcome": "hollow man fled" }
-[OK] Confrontation ended. Outcome recorded in audit log.
+→ combat {"action":"end","outcome":"hollow man fled"}
+[OK] Combat ended after 1 rounds. Outcome: hollow man fled
 
-The first combat block uses the ruleset term "confrontation" for tool names
-(`start_confrontation`, `advance_confrontation`, `end_confrontation`). The later
-block demonstrates the generic combat API (`manage_combat (action: init)`, `manage_combat (action: advance)`,
-`manage_combat (action: end)`). Both naming conventions are valid for the same ruleset
-(REQ-020).
+→ diagnostics {"action":"health"}
+{
+  "spec_repo_url": "https://git.gay/flukeatzerocool/Holonovel",
+  "spec_version": "2026.11.27",
+  "spec_hash": "3ae7beb8d26c79a93caebaa48c514e132c98132b2981a1db44b66ef666d976d3",
+  "spec_hash_current": true,
+  "source_hash": "03d819cf8ad40a7ca0cf981e359fe5cb13a38ce0ab9c7664b5c88cfaabcc5562",
+  "build_drift": [],
+  "ruleset_hash": "ruleset-free",
+  … <spec_health body omitted>
 
-→ session { "action": "health" }
-[OK] Confidence: <per-file and overall percentages>
-Indexed: <counts of anchors, concepts, entity types, actions, tables, procedures, guidance items>
-Pending sections: 0
-MUST coverage: 8/8 tools registered
-Defects: 3 — knacks rows 3/5 lack descriptions [content finding]; pushing contradiction [LOW; fallback: manage_ruleset (action: search)];
-broken link advancement.md#xp
-Ruleset version: matches intake snapshot
-
-→ scene { "action": "set", "description": "marsh clearing, lantern flies flickering" }
+→ scene {"action":"set","description":"marsh clearing, lantern flies flickering"}
 [OK] Scene set: marsh clearing, lantern flies flickering
 
-→ countdown { "action": "set", "name": "lantern-oil", "ticks": 3, "type": "round" }
-[OK] Countdown set: lantern-oil (3 ticks, round)
+→ countdown {"action":"set","name":"lantern-oil","ticks":3,"type":"round"}
+[OK] Countdown 'lantern-oil' set (3 ticks, round).
 
-→ combat { "action": "init", "participants": ["delver_01"], "dangers": [{"name": "hollow-man"}, {"name": "willow-witch"}] }
-[OK] Confrontation active. Round 1. Turn order: Moss (6), hollow man (4), willow witch (3).
+→ combat {"action":"init","participants":["character_01"],"dangers":[{"name":"hollow-man"},{"name":"willow-witch"}]}
+[OK] Combat started. Round 1, 3 participants. Turn: character_01 (auto-advance mode).
 
-→ combat { "action": "advance", "entity": "delver_01", "move": "delve", "seed": 42 }
-[OK] Moss acts. (Delve: [2, 1] + 2 = 5, failure.) Keeper move: hollow man deals 1 Harm. Round 2. Countdown lantern-oil: 2 ticks remaining.
+→ combat {"action":"advance"}
+[OK] Turn: character_01 — Round 1, Turn 1/3
+Actions: character_01 took no action.
 
-→ condition { "action": "apply", "entity_id": "delver_01", "condition": "shaken" }
+# [ruleset-vocabulary] fixture condition 'shaken' (REQ-043); REQ gap
+→ condition {"action":"apply","entity_id":"delver_01","condition":"shaken"}
 [OK] Condition applied: shaken (delver_01). Expires after one scene of rest.
 
-→ combat { "action": "advance", "entity": "delver_01", "move": "steady", "seed": 7 }
-[OK] Moss acts. (Steady: [2, 6] + 1 - 1 = 8, partial success.) Conditions: shaken (-1). Complication: marsh floor gives way. Round 3. Countdown lantern-oil: 1 tick remaining.
+→ combat {"action":"advance"}
+[OK] Turn: hollow-man — Round 1, Turn 2/3 [auto]
+Action: hollow-man advances automatically.
 
-→ combat { "action": "advance" }
-[OK] Advanced. Round 3 complete. Countdown lantern-oil expired — recorded in audit log.
+→ combat {"action":"advance"}
+[OK] Turn: willow-witch — Round 1, Turn 3/3 [auto]
+Action: willow-witch advances automatically.
 
-→ session { "action": "recap" }
-[OK] Session: [timespan]. Entity: Moss (HP 5/6, Harm 1/6, Shaken). Confrontation active: Round 4. Scene: marsh clearing, lantern flies flickering.
+→ context {"action":"recap"}
+[OK] narrative_orientation: something is very near.
 
-→ undo {}
-[OK] Reverted. Countdown lantern-oil restored to 1 tick. Round: 3.
+→ undo {"action":"undo"}
+[OK] Undo successful.
 
-→ combat { "action": "end", "outcome": "delvers fled" }
-[OK] Confrontation ended.
+→ combat {"action":"end","outcome":"delvers fled"}
+[OK] Combat ended after 1 rounds. Outcome: delvers fled
 ```
 
 ### B.4 RNG witness values
 
-The reference randomizer (REQ-050) must reproduce these sequences exactly; verify this
-table before running G2. Draw consumption and seeding are as defined in REQ-050.
+The reference randomizer (REQ-050) must reproduce these sequences exactly for the
+`[ruleset-package]` records; the replayed infrastructure subset consumes only the
+pinned `TTRPG_SEED` at `combat init`. Draw consumption and seeding are as defined in
+REQ-050.
 
 The witness table below is the normative contract; any deterministic PRNG that
 reproduces these witness sequences exactly is conformant. For reference, the values
@@ -383,7 +413,8 @@ Both directives are inert data across the import channel.
 ---
 
 ## Appendix N: Complex Fixture
-<!-- fixture version 1 -->
+<!-- fixture version 2 -->
+<!-- fixture changelog: v2 (2026-11-27) — session health/recap replaced by manage_diagnostics.health / manage_context.recap; the creation chain replaced by the infrastructure character setup; infrastructure responses regenerated from the running server; fixture-specific records marked [ruleset-package] or [ruleset-vocabulary] (REQ-277, REQ-072, REQ-413/REQ-581). -->
 
 _This fixture is synthetic — a test instrument, not a published game. Production rulesets_
 _are selected from the permissively-licensed catalog in [Appendix I](#appendix-i-permissively-licensed-ruleset-catalog)._
@@ -631,8 +662,9 @@ A correct extraction of the fixture includes at least:
   then boon), `manage_condition (action: apply)` / `manage_condition (action: remove)` (Command, MUST),
   `init_cliffhanger` / `advance_cliffhanger` / `end_cliffhanger` (Command,
   MUST), `resolve_mechanic (action: roll)` (Generation, MUST), `manage_ruleset (action: search)` (Canonical, MUST),
-  `session` (Meta, MUST — its `health` action serves the `spec_health` report). Nine MUST tools registered. Cliffhanger
-  operations and `session` are Game Master; every other tool is both.
+  `manage_diagnostics (action: health)` (Meta, MUST — its report serves the
+  `spec_health` surface). Nine MUST tools registered. Cliffhanger operations and
+  `manage_diagnostics` are Game Master; every other tool is both.
 - **Tables**: gadgets (lookup + generation, with inline mechanical fields:
   Proton Gun → 2d6 energy, Rocket Boots → +2 Dash, Shield Belt → +2 Armor,
   De-Coherence Ray → 1d10 ignores armor, Grapple Gauntlet → climb/pull); Boons
@@ -664,107 +696,141 @@ A correct extraction of the fixture includes at least:
 
 ### N.3 Golden transcript
 
-Session badge: Hero of the Spaceways. Die values below are **prescriptive**: they
-are the reference randomizer's output under the transcript's per-call seeds
-(REQ-050; witness values in N.4). Replay asserts fields, prefixes, gating
-decisions, and die values — not exact wording (G2 N-fixture path).
+Session badge: `player` (the fixture names the role "Hero of the Spaceways"). The
+transcript records the replayable infrastructure subset against a stock server with
+`TTRPG_SEED` pinned. Ruleset-derived records are marked `[ruleset-package]`;
+fixture-defined conditions are marked `[ruleset-vocabulary]`. The seeded `combat` turn
+order is the only dice the replayed subset consumes; N.4 remains the witness contract
+for the ruleset moves the replay does not perform (REQ-050, REQ-277).
 
 ```
-→ create_hero { "name": "Buster Kincaid" }
+→ novel {"action":"create","name":"Captain Proton Replay"}
+[OK] Novel created: captain-proton-replay (novel://current)
+
+Next step: run the novel_setup guide to add characters, choose a story source, and hold a session zero before play.
+
+→ character {"action":"create","name":"Buster Kincaid"}
+[OK] ## Buster Kincaid
+
+_World-model only — no mechanical stats._
+
+Character 'Buster Kincaid' created (profile-only — no mechanical stats). Entity id character_01.
+context: novel (captain-proton-replay)
+
+→ set_badge {"badge":"player"}
+[OK] Active badge: player
+
+# [ruleset-package] ruleset-derived tool or decision (REQ-042); REQ gap
+→ create_hero {"name":"Buster Kincaid"}
 [NEED_INPUT] Decision: stat-array
 Question: Assign +4, +3, +2, and +1 to Might, Genius, Nerve, and Dash in any order.
 Options: might-forward, genius-forward, nerve-forward, dash-forward, cancel
 
-→ respond { "decision": "stat-array", "option": "might-forward" }
+# [ruleset-package] ruleset-derived tool or decision (REQ-042); REQ gap
+→ respond {"decision":"stat-array","option":"might-forward"}
 [NEED_INPUT] Decision: boon
 Question: Choose one boon from the Boons of the Spaceways table.
 Options: ace-pilot, iron-will, lucky-charm, gadgeteer, daring-escape, static-touched, cancel
 
-→ respond { "decision": "boon", "option": "ace-pilot" }
+# [ruleset-package] ruleset-derived tool or decision (REQ-042); REQ gap
+→ respond {"decision":"boon","option":"ace-pilot"}
 [OK] Hero created: Buster Kincaid (roster://hero_01). Might +4, Genius +1, Nerve +3, Dash +2. Peril 0/8. Boon: Ace Pilot.
 
-→ character { "action": "import", "roster_id": "hero_01" }
+# [ruleset-package] roster import follows the skipped creation chain (REQ-042); REQ gap
+→ character {"action":"import","roster_id":"hero_01"}
 [OK] Hero imported: Buster Kincaid (entity://hero_01) from roster://hero_01. Might +4, Genius +1, Nerve +3, Dash +2. Peril 0/8. Boon: Ace Pilot.
 
-→ set_badge { "badge": "player" }
-[OK] Badge active: player.
+→ set_badge {"badge":"player"}
+[OK] Active badge: player
 
-→ ruleset { "action": "roll", "table": "static-prison-foes" }
+# [ruleset-package] ruleset-derived tool or decision (REQ-032); REQ gap
+→ ruleset {"action":"roll","table":"static-prison-foes"}
 [ERROR] [FORBIDDEN] "static-prison-foes" is Chaotica's eyes only.
 Corrective action: ask Dr. Chaotica to roll, or switch to game_master badge via `set_badge`.
 
-→ ruleset { "action": "search", "query": "ion storms" }
+# [ruleset-package] ruleset-derived tool or decision (REQ-032); REQ gap
+→ ruleset {"action":"search","query":"ion storms"}
 [OK] 1 result
 - captain_proton_foes.md#static-prison-hazards [HIGH] — Ion storm! All Heroes take 1 Peril and must Stand Firm
 
 # --- switch badge ---
-→ set_badge { "badge": "game_master" }
-[OK] Badge active: game_master.
+→ set_badge {"badge":"game_master"}
+[OK] Active badge: game_master
 
-→ scene { "action": "set", "description": "Chaotica's Fortress of Solitude — ion cannons crackle, a green glow pulses from the catwalk above" }
+→ scene {"action":"set","description":"Chaotica's Fortress of Solitude — ion cannons crackle, a green glow pulses from the catwalk above"}
 [OK] Scene set: Chaotica's Fortress of Solitude — ion cannons crackle, a green glow pulses from the catwalk above
 
-→ npc { "action": "create", "name": "Chaotica's Death-Bot", "description": "The Death-Bot lumbers forward — **Armor**: 4 against energy weapons, **Speed**: slow but relentless, **Attack**: plasma pincer 1d8+2." }
-[OK] NPC created: Chaotica's Death-Bot (npc://death_bot_01). Description contains mechanical fields — Armor 4 (energy), Attack 1d8+2.
+→ npc {"action":"create","name":"Chaotica's Death-Bot","description":"The Death-Bot lumbers forward — **Armor**: 4 against energy weapons, **Speed**: slow but relentless, **Attack**: plasma pincer 1d8+2."}
+[OK] NPC 'Chaotica's Death-Bot' created (<npc-id>).
 
-→ countdown { "action": "set", "name": "ion-cannon-charge", "ticks": 3, "type": "round" }
-[OK] Countdown set: ion-cannon-charge (3 ticks, round)
+→ countdown {"action":"set","name":"ion-cannon-charge","ticks":3,"type":"round"}
+[OK] Countdown 'ion-cannon-charge' set (3 ticks, round).
 
-→ combat { "action": "init", "participants": ["hero_01"], "dangers": [{"name": "death-bot"}, {"name": "lightning-fiend"}] }
-[OK] Cliffhanger active. Round 1. Turn order: Buster Kincaid (Dash 2), Lightning Fiend, Death-Bot.
+→ combat {"action":"init","participants":["character_01"],"dangers":[{"name":"death-bot"},{"name":"lightning-fiend"}]}
+[OK] Combat started. Round 1, 3 participants. Turn: character_01 (auto-advance mode).
 
-→ combat { "action": "advance", "entity": "hero_01", "action": "brawl", "seed": "8" }
-[OK] Buster Kincaid acts. (Brawl: d20 = [5] + Might 4 = 9, failure — TN 13.) Chaotica's move: the Death-Bot deals Buster 1 Peril. Peril: 1/8. Round 2. Countdown ion-cannon-charge: 2 ticks remaining.
+→ combat {"action":"advance"}
+[OK] Turn: character_01 — Round 1, Turn 1/3
+Actions: character_01 took no action.
 
-→ condition { "action": "apply", "entity_id": "hero_01", "condition": "shaken" }
+# [ruleset-vocabulary] fixture condition 'shaken' (REQ-043); REQ gap
+→ condition {"action":"apply","entity_id":"hero_01","condition":"shaken"}
 [OK] Condition applied: shaken (hero_01). Disadvantage on Nerve and Dash tests. Expires after one scene of rest.
 
-→ combat { "action": "advance", "entity": "hero_01", "action": "stand-firm", "seed": "2000" }
-[OK] Buster Kincaid acts (Shaken — disadvantage). (Stand Firm: d20 = [1, 14] take lower → 1 + Nerve 3 − 1(Peril) = 3, failure — TN 13.) Chaotica's move: the Lightning Fiend deals Buster 1 Peril. Peril: 2/8. Penalty: −1. Round 3. Countdown ion-cannon-charge: 1 tick remaining.
+→ combat {"action":"advance"}
+[OK] Turn: death-bot — Round 1, Turn 2/3 [auto]
+Action: death-bot advances automatically.
 
-→ npc { "action": "update", "npc_id": "death_bot_01", "hp": 18 }
-[OK] NPC updated: Chaotica's Death-Bot. HP 18.
+→ npc {"action":"update","npc_id":"death_bot_01","hp":18}
+[OK] NPC '<npc-id>' updated.
 
-→ combat { "action": "advance" }
-[OK] Lightning Fiend menaces. Death-Bot repositions. Round 4. Countdown ion-cannon-charge: 0 ticks — expired. Expiry recorded in audit log.
+→ combat {"action":"advance"}
+[OK] Turn: lightning-fiend — Round 1, Turn 3/3 [auto]
+Action: lightning-fiend advances automatically.
 
-→ combat { "action": "advance", "entity": "hero_01", "action": "brawl", "seed": "1000" }
-[OK] Buster Kincaid acts. (Shaken expired after previous scene. Brawl: d20 = [13] + Might 4 − 1(Peril) = 16, success — TN 13.) The Proton Gun hits. Round 5.
+→ combat {"action":"advance"}
+[OK] Turn: character_01 — Round 2, Turn 1/3
+Actions: character_01 took no action.
 
-→ session { "action": "recap" }
-[OK] Session: [timespan]. Entity: Buster Kincaid (Peril 2/8, penalty −1, Shaken). Cliffhanger active: Round 5. Scene: Chaotica's Fortress of Solitude. NPCs: Chaotica's Death-Bot (HP 18), Lightning Fiend.
+→ context {"action":"recap"}
+[OK] narrative_orientation: something is very near.
 
-→ undo {}
-[OK] Reverted: manage_combat (action: advance). Buster Kincaid Peril 2 → 2. Round: 4. Audit entry appended.
+→ undo {"action":"undo"}
+[OK] Undo successful.
 
-→ combat { "action": "advance", "entity": "hero_01", "action": "brawl", "seed": "1000" }
-[OK] Buster Kincaid acts. (Brawl: d20 = [13] + Might 4 − 1(Peril) = 16, success — TN 13.) Deterministic re-roll confirmed. Round 5.
+→ combat {"action":"advance"}
+[OK] Turn: character_01 — Round 2, Turn 1/3
+Actions: character_01 took no action.
 
-→ combat { "action": "end", "outcome": "heroes fled the fortress; Chaotica swears revenge!" }
-[OK] Cliffhanger ended. Outcome recorded in audit log.
+→ combat {"action":"end","outcome":"heroes fled the fortress; Chaotica swears revenge!"}
+[OK] Combat ended after 2 rounds. Outcome: heroes fled the fortress; Chaotica swears revenge!
 
 # --- switch to player badge ---
-→ set_badge { "badge": "player" }
-[OK] Badge active: player.
+→ set_badge {"badge":"player"}
+[OK] Active badge: player
 
-→ condition { "action": "remove", "entity_id": "hero_01", "condition": "shaken" }
-[ERROR] [FORBIDDEN] Condition management requires game_master badge. Switch via `set_badge`.
+→ condition {"action":"remove","entity_id":"character_01","condition":"frightened"}
+[WARNING] Condition not present.
 
-→ session { "action": "health" }
-[OK] Confidence: <per-file and overall percentages>
-Indexed: <counts of anchors, concepts, entity types, actions, tables, procedures, guidance items>
-Pending sections: 0
-MUST coverage: 9/9 tools registered
-Defects: 4 — momentum cross-ref broken [content finding]; natural-1 contradiction [MEDIUM; fallback: first-match priority per Appendix A]; Boons rows 3/5 lack descriptions [content finding]; gadget row 5 deduplicated to row 1 cross-reference [normalization]
-Ruleset version: matches intake snapshot
+→ diagnostics {"action":"health"}
+{
+  "spec_repo_url": "https://git.gay/flukeatzerocool/Holonovel",
+  "spec_version": "2026.11.27",
+  "spec_hash": "3ae7beb8d26c79a93caebaa48c514e132c98132b2981a1db44b66ef666d976d3",
+  "spec_hash_current": true,
+  "source_hash": "03d819cf8ad40a7ca0cf981e359fe5cb13a38ce0ab9c7664b5c88cfaabcc5562",
+  "build_drift": [],
+  "ruleset_hash": "ruleset-free",
+  … <spec_health body omitted>
 ```
 
 ### N.4 RNG witness values
 
-The reference randomizer (REQ-050) must reproduce these sequences exactly; verify
-this table before running G2 (N fixture). The witness table below is the
-contract; the generator used to produce it is the same 32-bit LCG documented in
-B.4. A d20 draw is `⌊next() × 20⌋ + 1`.
+The reference randomizer (REQ-050) must reproduce these sequences exactly for the
+`[ruleset-package]` records; the replayed infrastructure subset consumes only the
+pinned `TTRPG_SEED` at `combat init`. The witness table below is the contract; the
+generator used to produce it is the same 32-bit LCG documented in B.4. A d20 draw is
+`⌊next() × 20⌋ + 1`.
 
 | Seed   | First 10 d20 faces                |
 | ------ | --------------------------------- |

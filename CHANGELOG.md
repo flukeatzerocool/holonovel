@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-11-27 — Golden replay (B, N, X): infrastructure replay and a readiness record
+
+B/N stop using the retired `session` surfaces and replay their infrastructure records out of the specification. Because no fixture emitter exists, the harness classifies every record and replays the infrastructure subset, recording the ruleset-package, ruleset-vocabulary, and X gaps instead of fabricating green.
+
+- Add the shared `holonovel/scripts/lib/transcript-replay.ts` parser/client and `test:golden-replay`
+- Replay B (17) and N (21) infrastructure records against a stock server with a pinned seed
+- Mark 8 + 6 `[ruleset-package]` and 1 + 1 `[ruleset-vocabulary]`; disposition Appendix X (no X.3)
+- Bump B/N to fixture version 2; correct N.2's `session` MUST line and the B.4/N.4 witness preambles
+- Record the G2 readiness/coverage-gap block and schedule the fixture emitters, X.3, and the `TTRPG_RULESET` consumer
+- `test:all` 59/59; `check:fast` PASS
+
 ## 2026-11-27 — Roadmap automation: shared parser, JSON export, and local board
 
 A1a adds the shared ROADMAP.md parser and a schema-1 JSON export with a hash-stability gate; A1b adds the AIP profile layer and the empty-project refusal; A1c provisions the local Vikunja board, imports one card per roadmap section, and proves the sync check and dry run. A2 remains at its user gates.

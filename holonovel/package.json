@@ -88,6 +88,7 @@
     "test:hazard": "tsx scripts/test-hazard.ts",
     "test:g7": "tsx scripts/test-g7.ts",
     "test:appendix-w": "tsx scripts/test-appendix-w.ts",
+    "test:golden-replay": "tsx scripts/test-golden-replay.ts",
     "test:tool-definitions": "tsx scripts/test-tool-definitions.ts",
     "test:world-provider": "tsx scripts/test-world-provider.ts",
     "test:world-remediation": "tsx scripts/test-world-remediation.ts",
