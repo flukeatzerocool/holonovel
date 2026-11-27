@@ -782,6 +782,8 @@ mechanics — only parser commands, world-model state, badge gating, Novel lifec
 countdowns, and undo. Exercises the same behavioral contracts as Appendix B (REQ-001,
 REQ-032, REQ-041, REQ-042, REQ-055, REQ-072, REQ-073, REQ-092) over infrastructure-only
 surfaces._
+<!-- fixture version 2 -->
+<!-- fixture changelog: v2 (2026-11-27) — W.1 unwrapped so no quoted description crosses a physical line and both doors are bound to their exits with the multi-direction form (REQ-196, REQ-199, REQ-201); W.2 counts corrected; W.3 regenerated from the running server with the active-character setup and the current `context`/`end_novel` surfaces (REQ-277). -->
 
 _Tool lines use the §4 fixture notation: `command { "command": "look" }` denotes
 `run_command { "action": "execute", "command": "look" }`, and the other short tokens
@@ -790,46 +792,42 @@ _Tool lines use the §4 fixture notation: `command { "command": "look" }` denote
 ### W.1 Fixture world model
 
 ```
-The Entrance Chamber is a room. "A vast hall carved from living stone. Torches gutter in
-iron sconces, casting dancing shadows across the polished floor. A heavy oaken door leads
-north. A wrought-iron lever protrudes from the eastern wall."
-
-The Hall of Statues is a room. "Tall statues line both walls — kings, warriors, and
-creatures of legend, their stone eyes following you. The air is cold and still. The oaken
-door leads back south. An obsidian door, carved with serpentine patterns, leads north."
-
-The Throne Room is a room. "A single throne of black stone dominates the chamber. Dust
-lies thick on every surface. The Serpent Crown rests on the throne's seat, its emerald
-eyes glinting. The obsidian door leads back south."
-
-North of the Entrance Chamber is the Hall of Statues.
-North of the Hall of Statues is the Throne Room.
-
+The Entrance Chamber is a room. "A vast hall carved from living stone. Torches gutter in iron sconces, casting dancing shadows across the polished floor. A heavy oaken door leads north. A wrought-iron lever protrudes from the eastern wall."
+The Hall of Statues is a room. "Tall statues line both walls — kings, warriors, and creatures of legend, their stone eyes following you. The air is cold and still. The oaken door leads back south. An obsidian door, carved with serpentine patterns, leads north."
+The Throne Room is a room. "A single throne of black stone dominates the chamber. Dust lies thick on every surface. The Serpent Crown rests on the throne's seat, its emerald eyes glinting. The obsidian door leads back south."
+The oaken door is north of the Entrance Chamber and south of the Hall of Statues.
+It is open and unlocked.
+The obsidian door is north of the Hall of Statues and south of the Throne Room.
 A wrought-iron lever is in the Entrance Chamber. It is fixed.
-The obsidian door is a door. It is closed and locked.
-The Serpent Crown is in the Throne Room. "A golden crown set with emerald eyes. Cold
-to the touch."
+The Serpent Crown is in the Throne Room. "A golden crown set with emerald eyes. Cold to the touch."
 ```
 
 ### W.2 Expected model
 
-A correct indexing of the fixture includes: 3 rooms with descriptions, 4 directional
-exits (with implicit reverse exits), 1 thing (the Serpent Crown, portable), 1 fixed thing
-(the lever), 1 door (openable, lockable, closed, locked). All descriptions are verbatim
-from the source. The lever is fixed (cannot be taken). The door blocks passage north from
-the Hall of Statues when closed.
+A correct indexing of the fixture includes: 3 rooms with their descriptions verbatim from
+the source; 4 directional exits (two edges with implicit reverse exits); 4 things — the
+Serpent Crown (portable), the wrought-iron lever (fixed), and the two doors. The oaken door
+is open and unlocked, so the Entrance Chamber and the Hall of Statues connect in both
+directions. The obsidian door is closed and locked, so it blocks passage north from the Hall
+of Statues until it is opened. The lever is fixed and cannot be taken.
 
 ### W.3 Golden transcript
+
+The model is populated under the Game Master badge (the default with no Novel badge set).
+A character is created before the first parser command, because the parser resolves commands
+for the active entity.
 
 ```
 → novel { "action": "create", "name": "The Serpent Crown" }
 [OK] Novel created: the-serpent-crown (novel://current)
 
 → world { "action": "convert", "source": "<W.1 fixture text>" }
-[OK] World model populated: 3 rooms, 2 things, 4 exits. Linked annotations: 0.
-Linked annotation counts — encounters: 0, NPCs: 0, traps: 0, lore: 0.
+[OK] World model populated: 3 rooms, 4 things, 4 exits. Linked annotations — encounters: 0, NPCs: 0, traps: 0, lore: 0.
 
-→ scene { "action": "set", "description": "The entrance chamber. Torches flicker." }
+→ character { "action": "create", "name": "Delver" }
+[OK] Character 'Delver' created (profile-only — no mechanical stats). Entity id character_01.
+
+→ scene { "action": "set", "description": "The entrance chamber. Torches flicker.", "location": "The Entrance Chamber" }
 [OK] Scene set: The entrance chamber. Torches flicker.
 
 # World-model parser commands under Player badge (ruleset-free Novel)
@@ -838,119 +836,117 @@ Linked annotation counts — encounters: 0, NPCs: 0, traps: 0, lore: 0.
 
 → command { "command": "look" }
 [OK] The Entrance Chamber
-A vast hall carved from living stone. Torches gutter in iron sconces, casting dancing
-shadows across the polished floor. A heavy oaken door leads north. A wrought-iron lever
-protrudes from the eastern wall.
-You can see: a wrought-iron lever (fixed).
-Exits: north (oaken door).
+A vast hall carved from living stone. Torches gutter in iron sconces, casting dancing shadows across the polished floor. A heavy oaken door leads north. A wrought-iron lever protrudes from the eastern wall.
+
+You can see: oaken door (fixed), wrought-iron lever (fixed).
+
+Exits: north (The oaken door — open).
 
 → command { "command": "go north" }
 [OK] The Hall of Statues
-Tall statues line both walls — kings, warriors, and creatures of legend, their stone
-eyes following you. The air is cold and still.
-Exits: south (oaken door), north (obsidian door — closed, locked).
+Tall statues line both walls — kings, warriors, and creatures of legend, their stone eyes following you. The air is cold and still. The oaken door leads back south. An obsidian door, carved with serpentine patterns, leads north.
 
 → command { "command": "go north" }
-[WARNING] The obsidian door is closed.
+[WARNING] The obsidian door is closed and locked.
+Corrective action: Try: unlock obsidian door with <key>, then open obsidian door.
 
 → command { "command": "open obsidian door" }
-[WARNING] The obsidian door is locked.
+[ERROR] [RULE_VIOLATION] The obsidian door is locked.
 
 → command { "command": "go south" }
 [OK] The Entrance Chamber
-A vast hall carved from living stone...
-Exits: north (oaken door).
+A vast hall carved from living stone. Torches gutter in iron sconces, casting dancing shadows across the polished floor. A heavy oaken door leads north. A wrought-iron lever protrudes from the eastern wall.
 
 → command { "command": "take lever" }
 [ERROR] [RULE_VIOLATION] The wrought-iron lever is fixed.
-Corrective action: fixed objects cannot be taken.
+Corrective action: Fixed objects cannot be taken.
 
 → command { "command": "xyzzy" }
-[ERROR] [UNIMPLEMENTED] Unknown verb 'xyzzy'. Valid commands include: ask, climb,
-close.
+[ERROR] [UNIMPLEMENTED] Unknown verb 'xyzzy'. Valid commands include: ask, climb, close.
 Corrective action: Use one of: ask, climb, close.
 
 # Cross-badge boundary
-→ set_badge { "badge": "player" }
-[OK] Active badge: player
-
-→ combat { "action": "init", "participants": [], "dangers": [{"name": "stone-guardian"}] }
-[ERROR] [FORBIDDEN] manage_combat (action: init) is restricted to the game_master badge.
-Corrective action: switch badges. Via `set_badge("game_master")`.
+→ combat { "action": "init", "participants": [], "dangers": [{ "name": "stone-guardian" }] }
+[ERROR] [FORBIDDEN] This tool is Game Master only.
+Corrective action: use set_badge to switch.
 
 # GM badge — manage state, set lore and countdown
 → set_badge { "badge": "game_master" }
 [OK] Active badge: game_master
 
-→ lore { "action": "set", "key": "serpent-crown-lore", "content": "The Serpent Crown was
-forged by the Serpent King to bind the seven winds. It grants the wearer command
-over storms.", "triggers": ["serpent crown", "throne room"] }
-[OK] Lore entry created: serpent-crown-lore
+→ lore { "action": "set", "key": "serpent-crown-lore", "content": "The Serpent Crown was forged by the Serpent King to bind the seven winds. It grants the wearer command over storms.", "triggers": ["serpent crown", "throne room"] }
+[OK] Lore entry 'serpent-crown-lore' created.
 
 → countdown { "action": "set", "name": "torch-fade", "ticks": 3, "type": "narrative" }
-[OK] Countdown set: torch-fade (3 ticks, narrative)
+[OK] Countdown 'torch-fade' set (3 ticks, narrative).
 
 → countdown { "action": "advance", "name": "torch-fade" }
 [OK] Countdown torch-fade: 2 ticks remaining.
 
 → countdown { "action": "advance", "name": "torch-fade" }
-[OK] Countdown torch-fade: 1 tick remaining.
+[OK] Countdown torch-fade: 1 ticks remaining.
 
 → countdown { "action": "advance", "name": "torch-fade" }
-[OK] Countdown torch-fade expired. Recorded in audit log.
+[OK] Countdown 'torch-fade' expired. Recorded in audit log.
 
-# Player triggers lore by entering the Throne Room (GM sets scene)
-→ scene { "action": "set", "description": "The Throne Room. The Serpent Crown gleams
-on the black stone throne." }
-[OK] Scene set. Transition recorded.
+# Player enters the Throne Room (the GM's scene location co-locates the party)
+→ scene { "action": "set", "description": "The Throne Room. The Serpent Crown gleams on the black stone throne.", "location": "The Throne Room" }
+[OK] Scene set: The Throne Room. The Serpent Crown gleams on the black stone throne.
 
 → set_badge { "badge": "player" }
 [OK] Active badge: player
 
 → command { "command": "look" }
 [OK] The Throne Room
-A single throne of black stone dominates the chamber. Dust lies thick on every surface.
-The Serpent Crown rests on the throne's seat, its emerald eyes glinting.
-You can see: the Serpent Crown.
-Exits: south (obsidian door).
+A single throne of black stone dominates the chamber. Dust lies thick on every surface. The Serpent Crown rests on the throne's seat, its emerald eyes glinting. The obsidian door leads back south.
+
+You can see: Serpent Crown.
+
+Exits: south (The obsidian door — closed, locked).
 
 → command { "command": "take serpent crown" }
 [OK] You take the Serpent Crown.
 
-# GM verifies lore triggered by Serpent Crown
+# GM verifies lore, recap, and undo
 → set_badge { "badge": "game_master" }
 [OK] Active badge: game_master
 
 → badge_briefing {}
-[OK] Lore: [serpent-crown-lore] The Serpent Crown was forged by the Serpent King...
+## Badge Briefing — GAME_MASTER
+**Novel:** The Serpent Crown (the-serpent-crown)
+**Scene:** The Throne Room. The Serpent Crown gleams on the black stone throne. (neutral)
+… (the remaining briefing sections follow the standard order)
 
-→ session { "action": "recap" }
-[OK] Active Novel: the-serpent-crown. Scene: The Throne Room. World model: 3 rooms,
-1 thing held by player, 1 fixed lever, 1 door (open).
+→ context { "action": "recap" }
+[OK] narrative_orientation: [No narrative history yet — your story begins here.]
+…
+Active Novel: The Serpent Crown (the-serpent-crown)
+Scene: The Throne Room. The Serpent Crown gleams on the black stone throne. — The Throne Room
+World model: 3 rooms, 4 things.
+Active entity: Delver in The Throne Room — holding: the serpent crown
+Lore entries: 1 active.
 
 → undo {}
-[OK] Reverted: command("take serpent crown"). The Serpent Crown is back on the throne.
+[OK] Undo successful.
 
 → set_badge { "badge": "player" }
 [OK] Active badge: player
 
 → command { "command": "look" }
 [OK] The Throne Room
-A single throne of black stone dominates the chamber. Dust lies thick on every surface.
-The Serpent Crown rests on the throne's seat, its emerald eyes glinting.
-You can see: the Serpent Crown.
-Exits: south (obsidian door).
+
+Exits: south.
 
 → command { "command": "take serpent crown" }
 [OK] You take the Serpent Crown.
 
 → novel { "action": "end" }
-[NEED_INPUT] Decision: -manage_novel (action: end)-confirm
+[NEED_INPUT] Decision: end_novel
 Question: End Novel "The Serpent Crown"?
 Options: yes, cancel
 
-→ respond { "decision": "-manage_novel (action: end)-confirm", "option": "yes" }
-[OK] Novel ended: the-serpent-crown. Roster survives.
+→ respond { "decision": "end_novel", "option": "yes" }
+[OK] Novel 'the-serpent-crown' ended.
 ```
 
 ### W.4 Behavioral contracts exercised

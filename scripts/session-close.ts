@@ -19,7 +19,7 @@
  * failure; 2 = fatal error.
  */
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { handleHelp, parseFlag, parseValueFlag, rejectUnknown } from "./lib/args.js";
@@ -257,9 +257,24 @@ function main(): void {
     );
     process.exit(1);
   }
-  const target = increment
+  // A session that crosses midnight keeps the start date in its increment name, so
+  // no directory matches today's date. Falling back to the alphabetically last
+  // increment picked another session's AAR (observed 2026-11-27); prefer the newest
+  // by mtime and say which one was chosen.
+  let target = increment
     ? increments.find((item) => item.name === increment)
-    : (sameDate.at(-1) ?? increments.at(-1));
+    : sameDate.at(-1);
+  if (!increment && !target && increments.length > 0) {
+    const newest = [...increments].sort(
+      (a, b) => statSync(b.dir).mtimeMs - statSync(a.dir).mtimeMs,
+    )[0];
+    if (newest) {
+      target = newest;
+      console.error(
+        `session-close: no increment is dated ${date}; using the newest increment ${newest.name}. Pass --increment to choose another.`,
+      );
+    }
+  }
   const aarPath = target ? join(INCREMENTS_DIR, target.name, "aar.md") : null;
   const block =
     aarPath && existsSync(aarPath)

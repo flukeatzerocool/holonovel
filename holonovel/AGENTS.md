@@ -1,4 +1,4 @@
-# AGENTS.md — holonovel engine (v2026.11.26)
+# AGENTS.md — holonovel engine (v2026.11.27)
 
 AI maintainer orientation for the holonovel engine and its reference MCP adapter.
 

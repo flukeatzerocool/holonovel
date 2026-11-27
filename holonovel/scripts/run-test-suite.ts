@@ -45,6 +45,7 @@ const TESTS = [
   "test:artifact-registry",
   "test:hazard",
   "test:g7",
+  "test:appendix-w",
   "test:tool-definitions",
   "test:world-provider",
   "test:competitive-gaps",

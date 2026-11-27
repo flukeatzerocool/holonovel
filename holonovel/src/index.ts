@@ -188,7 +188,7 @@ state.buildFingerprint.lastSpecReview = new Date().toISOString();
 
 const server = new McpServer({
   name: "holonovel",
-  version: "2026.11.26",
+  version: "2026.11.27",
 }, {
   // REQ-577 — the handshake carries the session-start path: a client that never
   // opens a prompt still learns the first call. Tool names only; no paths,
@@ -12982,6 +12982,15 @@ server.registerResource("scene-history", "scene://history", { title: "Scene Hist
 // Identity resource (REQ-476/REQ-480/REQ-481/REQ-643) — the compiled identity
 // kernel for a roster character. Secret-perspective facets are excluded from
 // the kernel; a Player badge reads only the active character, projected.
+// REQ-022b — an advertised resource address must be a valid URI. Ids and keys
+// contain spaces (room and thing keys are lowercased names; lore and note keys
+// are caller-supplied), and a space is invalid in the authority position, so
+// every interpolated segment is percent-encoded here. Read handlers already
+// decode the segment, so `room://the%20entrance%20chamber` resolves.
+function uriSegment(id: string | number): string {
+  return encodeURIComponent(String(id));
+}
+
 server.registerResource("identity-kernel", new ResourceTemplate("identity://{id}", { list: () => {
   const badge = getBadge();
   const novel = state.activeNovel;
@@ -12990,7 +12999,7 @@ server.registerResource("identity-kernel", new ResourceTemplate("identity://{id}
     ...state.roster.keys(),
     ...(novel ? [...novel.entities.keys(), ...novel.npcs.keys()] : []),
   ])].filter((id) => badge !== "player" || id === active);
-  return { resources: ids.map(id => ({ uri: `identity://${id}`, name: id })) };
+  return { resources: ids.map(id => ({ uri: `identity://${uriSegment(id)}`, name: id })) };
 } }), { title: "Identity Kernel" }, async (uri) => {
   const id = resourceKey(uri);
   const badge = getBadge();
@@ -13035,7 +13044,7 @@ server.registerResource("countdown-active", "countdown://active", { title: "Acti
 server.registerResource("npc-single", new ResourceTemplate("npc://{id}", { list: () => {
   const novel = state.activeNovel;
   if (!novel) return { resources: [] };
-  return { resources: [...novel.npcs.keys()].map(id => ({ uri: `npc://${id}`, name: id })) };
+  return { resources: [...novel.npcs.keys()].map(id => ({ uri: `npc://${uriSegment(id)}`, name: id })) };
 } }), { title: "NPC Record" }, async (uri) => {
   const novel = state.activeNovel;
   const id = resourceKey(uri);
@@ -13112,7 +13121,7 @@ server.registerResource("lore-single", new ResourceTemplate("lore://{key}", { li
   if (!novel) return { resources: [] };
   // REQ-083d — the resource list does not reveal unreadable keys.
   const badge = getBadge();
-  return { resources: [...novel.lore.entries()].filter(([, l]) => loreVisible(l, badge)).map(([k]) => ({ uri: `lore://${k}`, name: String(k) })) };
+  return { resources: [...novel.lore.entries()].filter(([, l]) => loreVisible(l, badge)).map(([k]) => ({ uri: `lore://${uriSegment(k)}`, name: String(k) })) };
 } }), { title: "Lore Entry" }, async (uri) => {
   const novel = state.activeNovel;
   const key = resourceKey(uri);
@@ -13239,7 +13248,7 @@ function roomVisibleThings(world: WorldModel, room: WorldRoom): Array<{ id: stri
 server.registerResource("room-single", new ResourceTemplate("room://{id}", { list: () => {
   const novel = state.activeNovel;
   if (!novel) return { resources: [] };
-  return { resources: [...novel.world.rooms.keys()].map(id => ({ uri: `room://${id}`, name: novel.world.rooms.get(id)?.name ?? id })) };
+  return { resources: [...novel.world.rooms.keys()].map(id => ({ uri: `room://${uriSegment(id)}`, name: novel.world.rooms.get(id)?.name ?? id })) };
 } }), { title: "Room" }, async (uri) => {
   const novel = state.activeNovel;
   const id = decodeURIComponent(uri.href.split("/").pop() ?? "");
@@ -13280,7 +13289,7 @@ server.registerResource("room-single", new ResourceTemplate("room://{id}", { lis
 server.registerResource("thing-single", new ResourceTemplate("thing://{id}", { list: () => {
   const novel = state.activeNovel;
   if (!novel) return { resources: [] };
-  return { resources: [...novel.world.things.keys()].map(id => ({ uri: `thing://${id}`, name: novel.world.things.get(id)?.name ?? id })) };
+  return { resources: [...novel.world.things.keys()].map(id => ({ uri: `thing://${uriSegment(id)}`, name: novel.world.things.get(id)?.name ?? id })) };
 } }), { title: "Thing" }, async (uri) => {
   const novel = state.activeNovel;
   const id = decodeURIComponent(uri.href.split("/").pop() ?? "");
@@ -13445,7 +13454,7 @@ server.registerResource("output-pointer", new ResourceTemplate("output://{tool}/
 server.registerResource("notes-single", new ResourceTemplate("notes://{key}", { list: () => {
   const novel = state.activeNovel;
   if (!novel) return { resources: [] };
-  return { resources: novel.notes.map(n => ({ uri: `notes://${n.key}`, name: n.key })) };
+  return { resources: novel.notes.map(n => ({ uri: `notes://${uriSegment(n.key)}`, name: n.key })) };
 } }), { title: "Note Management" }, async (uri) => {
   const novel = state.activeNovel;
   const key = decodeURIComponent(uri.href.split("/").pop() ?? "");
@@ -13460,7 +13469,7 @@ server.registerResource("notes-single", new ResourceTemplate("notes://{key}", { 
 
 // Server notes resource (REQ-285)
 server.registerResource("server-notes-single", new ResourceTemplate("server-notes://{key}", { list: () => {
-  return { resources: [...state.serverNotes.keys()].map(k => ({ uri: `server-notes://${k}`, name: String(k) })) };
+  return { resources: [...state.serverNotes.keys()].map(k => ({ uri: `server-notes://${uriSegment(k)}`, name: String(k) })) };
 } }), { title: "Server Note" }, async (uri) => {
   if (getBadge() !== "game_master" && getBadge() !== "none") {
     return { contents: [{ uri: uri.href, text: "[FORBIDDEN] Server notes are Game Master only.", mimeType: "text/plain" }] };
@@ -13473,7 +13482,7 @@ server.registerResource("server-notes-single", new ResourceTemplate("server-note
 
 // Codex resource (REQ-321)
 server.registerResource("codex-single", new ResourceTemplate("codex://{id}", { list: () => {
-  return { resources: [...state.codex.keys()].map(id => ({ uri: `codex://${id}`, name: state.codex.get(id)?.name ?? id })) };
+  return { resources: [...state.codex.keys()].map(id => ({ uri: `codex://${uriSegment(id)}`, name: state.codex.get(id)?.name ?? id })) };
 } }), { title: "Codex Entry" }, async (uri) => {
   const id = resourceKey(uri);
   const entry = state.codex.get(id);
@@ -13502,7 +13511,7 @@ server.registerResource("factions-collection", "factions://", { title: "All Fact
 server.registerResource("faction-single", new ResourceTemplate("faction://{id}", { list: () => {
   const novel = state.activeNovel;
   if (!novel) return { resources: [] };
-  return { resources: novel.factions.map(f => ({ uri: `faction://${f.id}`, name: f.name })) };
+  return { resources: novel.factions.map(f => ({ uri: `faction://${uriSegment(f.id)}`, name: f.name })) };
 } }), { title: "Faction Management" }, async (uri) => {
   const novel = state.activeNovel;
   const id = decodeURIComponent(uri.href.split("/").pop() ?? "");
@@ -13531,7 +13540,7 @@ server.registerResource("secrets-active", "secrets://active", { title: "Active S
 
 // Roster individual/type resources (REQ-022, REQ-074)
 server.registerResource("roster-single", new ResourceTemplate("roster://{id}", { list: () => {
-  return { resources: [...state.roster.keys()].map(id => ({ uri: `roster://${id}`, name: state.roster.get(id)?.name ?? id })) };
+  return { resources: [...state.roster.keys()].map(id => ({ uri: `roster://${uriSegment(id)}`, name: state.roster.get(id)?.name ?? id })) };
 } }), { title: "Roster Character" }, async (uri) => {
   const id = decodeURIComponent(uri.href.split("/").pop() ?? "");
   const entry = state.roster.get(id);
@@ -13986,7 +13995,7 @@ server.registerResource("synthesis-status", "synthesis://status", { title: "Synt
 server.registerResource("ui-character-sheet", new ResourceTemplate("ui://character-sheet/{id}", { list: () => {
   const novel = state.activeNovel;
   if (!novel) return { resources: [] };
-  return { resources: [...novel.entities.keys(), ...novel.npcs.keys()].map(id => ({ uri: `ui://character-sheet/${id}`, name: id })) };
+  return { resources: [...novel.entities.keys(), ...novel.npcs.keys()].map(id => ({ uri: `ui://character-sheet/${uriSegment(id)}`, name: id })) };
 } }), { title: "Character Sheet (UI)" }, async (uri) => {
   const id = resourceKey(uri);
   const entity = resolveEntityOrNpc(id);
@@ -13995,7 +14004,7 @@ server.registerResource("ui-character-sheet", new ResourceTemplate("ui://charact
 });
 
 server.registerResource("ui-codex", new ResourceTemplate("ui://codex/{id}", { list: () => {
-  return { resources: [...state.codex.keys()].map(id => ({ uri: `ui://codex/${id}`, name: state.codex.get(id)?.name ?? id })) };
+  return { resources: [...state.codex.keys()].map(id => ({ uri: `ui://codex/${uriSegment(id)}`, name: state.codex.get(id)?.name ?? id })) };
 } }), { title: "Codex Entry (UI)" }, async (uri) => {
   const entry = state.codex.get(resourceKey(uri));
   if (!entry) return { contents: [{ uri: uri.href, text: JSON.stringify({ error: "not found" }), mimeType: "application/json" }] };
@@ -14009,7 +14018,7 @@ server.registerResource("ui-codex", new ResourceTemplate("ui://codex/{id}", { li
 server.registerResource("ui-lore", new ResourceTemplate("ui://lore/{key}", { list: () => {
   const novel = state.activeNovel;
   if (!novel) return { resources: [] };
-  return { resources: [...novel.lore.keys()].map(k => ({ uri: `ui://lore/${k}`, name: String(k) })) };
+  return { resources: [...novel.lore.keys()].map(k => ({ uri: `ui://lore/${uriSegment(k)}`, name: String(k) })) };
 } }), { title: "Lore Entry (UI)" }, async (uri) => {
   const novel = state.activeNovel;
   const key = resourceKey(uri);

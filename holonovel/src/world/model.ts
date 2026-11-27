@@ -945,14 +945,14 @@ export function convertSource(source: string, existingWorld: WorldModel): { worl
     }
 
     // Property declaration: "<Name> is <property>." or "It is <property> and <property>."
-    const propMatch = text.match(/^It is (fixed|portable|openable|open|close|closed|lockable|locked|lit|dark|switchable|wearable|readable|edible|drinkable|climbable|transparent|enterable)(?: and (fixed|portable|locked|open|closed))?\.\s*$/i) ||
-                      text.match(/^(.+?) is (fixed|portable|openable|open|lockable|locked|lit|dark|switchable|wearable|readable|edible|drinkable|climbable|transparent|enterable)\.\s*$/i);
+    const propMatch = text.match(/^It is (fixed|portable|openable|open|close|closed|lockable|locked|unlocked|lit|dark|switchable|wearable|readable|edible|drinkable|climbable|transparent|enterable)(?: and (fixed|portable|locked|unlocked|open|closed))?\.\s*$/i) ||
+                      text.match(/^(.+?) is (fixed|portable|openable|open|lockable|locked|unlocked|lit|dark|switchable|wearable|readable|edible|drinkable|climbable|transparent|enterable)\.\s*$/i);
 
     if (propMatch) {
       let targetName = currentThing;
       let props: string[] = [];
 
-      if (propMatch[1] && propMatch[1].match(/^(fixed|portable|openable|open|lockable|locked|lit|dark|close|closed|switchable|wearable|readable|edible|drinkable|climbable|transparent|enterable)$/i)) {
+      if (propMatch[1] && propMatch[1].match(/^(fixed|portable|openable|open|lockable|locked|unlocked|lit|dark|close|closed|switchable|wearable|readable|edible|drinkable|climbable|transparent|enterable)$/i)) {
         // "It is ..." form
         props = [propMatch[1], propMatch[2]].filter(Boolean).map(s => s!.toLowerCase().replace(/close$/, "closed"));
       } else if (propMatch[1]) {

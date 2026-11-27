@@ -11,6 +11,22 @@ condition — not a gate's emitted message; a message alone is not evidence.
 
 ## Resolved
 
+### 2026-11-27 G2 — golden transcript replay
+
+Closed by `docs/plans/2026-11-26-g2-golden-replay/`.
+
+- **F-IV-4 — golden transcript diverges. Resolved 2026-11-27.** Predicate: Appendix W.1
+  hard-wrapped every room and thing description, which the converter's per-statement
+  patterns cannot span, and W.1 never bound a door to an exit, so `doorRefs` stayed empty;
+  the transcript also had no active entity, used the retired `manage_session (action:
+  recap)`, carried the pre-H8 decision token, and published stale counts. Separately,
+  `resolveGoMovement` blocked an open-but-locked door while `handleGo` passed it, so a move
+  answered `[OK]` without moving, and every keyed resource `list()` interpolated a raw id
+  (a space is invalid in the authority position). `npm run test:appendix-w` now replays the
+  published W.3 end to end — 32 interactions, 12 of 12 W.4 contracts — and the thirteen
+  keyed families assert a valid, readable advertised address. REQ-277, REQ-196, REQ-199,
+  REQ-201, REQ-022b. Evidence: `holonovel/DECISIONS.md` (G2 golden fixture replay).
+
 ### 2026-11-26 H2 — generated requirement index
 
 Closed by `docs/plans/2026-11-26-h2-traceability/`.
@@ -3132,9 +3148,6 @@ retired with the `Loop-gate fix-up rate re-measurement` section.
 - **F-IV-2 — handshake and resource conformance. Scheduled-roadmap 2026-11-25.**
   `listChanged` is advertised for tools/resources/prompts, `ui://` is advertised without
   negotiation, and resource media types/source headers are missing. REQ-022b, REQ-426c, REQ-015.
-- **F-IV-4 — golden transcript diverges. Scheduled-roadmap 2026-11-25.**
-  Fixture: W.1 hard-wrap and no-active-entity setup. Server: door blocking and space-containing
-  `room://` URIs. REQ-277, REQ-196, REQ-199.
 ### 2026-11-25 context resolver (A1 + A2) — campaign-less mutations write no audit entry
 
 - **F-CTX-1 — a roster-only or codex-only creation leaves no audit record. Scheduled-roadmap.**

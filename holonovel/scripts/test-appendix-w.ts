@@ -1,0 +1,502 @@
+#!/usr/bin/env node
+/**
+ * test-appendix-w.ts — Appendix W golden-fixture replay (G2 / T261). [gate]
+ *
+ * Reads the world-model fixture (W.1) and its golden transcript (W.3) out of
+ * `spec/appendices-fixtures.md` and replays the transcript against a live
+ * server, so the published fixture and the test cannot drift (REQ-277).
+ * Asserts each interaction's status prefix and the twelve contracts W.4 claims,
+ * never the prose (REQ-001, REQ-032, REQ-041, REQ-042, REQ-055, REQ-072,
+ * REQ-073, REQ-092, REQ-196, REQ-198, REQ-199, REQ-201).
+ *
+ * Also pins the regressions this increment fixes: the movement/response
+ * agreement for an open-but-locked door (REQ-196b), the `unlocked` property
+ * clause (REQ-199), and percent-encoded keyed resource addresses (REQ-022b).
+ *
+ * Usage: npx tsx scripts/test-appendix-w.ts
+ * Exit codes: 0 = pass, 1 = a check failed, 2 = fatal (fixture unreadable).
+ *
+ * REQ citations: REQ-277 (fixture evolution), REQ-196/REQ-199/REQ-201 (parser,
+ * property state, conversion), REQ-001/REQ-032/REQ-041/REQ-042/REQ-055/
+ * REQ-072/REQ-073/REQ-092 (the remaining W.4 contracts), REQ-022b (resources).
+ */
+
+import { spawn, type ChildProcess } from "node:child_process";
+import { readFileSync, existsSync, mkdtempSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { installHarnessGuard, harnessComplete } from "./lib/harness-guard.js";
+import { convertSource, createEmptyWorldModel } from "../src/world/index.js";
+
+installHarnessGuard();
+
+const SERVER_SCRIPT = join(import.meta.dirname!, "..", "src", "index.ts");
+const SPEC_PATH = join(import.meta.dirname!, "..", "..", "spec", "appendices-fixtures.md");
+const DATA_DIR = mkdtempSync(join(tmpdir(), "holonovel-appendix-w-"));
+
+// ── Test bookkeeping ───────────────────────────────────────────────
+
+let passed = 0;
+let failed = 0;
+async function test(name: string, fn: () => void | Promise<void>): Promise<void> {
+  try { await fn(); passed++; console.log(`  PASS ${name}`); }
+  catch (e: any) { failed++; console.error(`  FAIL ${name}: ${e.message}`); }
+}
+function assert(cond: boolean, message: string): void {
+  if (!cond) throw new Error(message);
+}
+function assertContains(hay: string, needle: string): void {
+  if (!hay.toLowerCase().includes(needle.toLowerCase()))
+    throw new Error(`expected to contain "${needle}", got: ${hay.substring(0, 300)}`);
+}
+function assertNotContains(hay: string, needle: string): void {
+  if (hay.toLowerCase().includes(needle.toLowerCase()))
+    throw new Error(`expected NOT to contain "${needle}", got: ${hay.substring(0, 300)}`);
+}
+
+// ── Fixture extraction (the specification is the source) ───────────
+
+function fatal(message: string): never {
+  console.error(`FATAL: ${message}`);
+  process.exit(2);
+}
+
+function fencedBlockAfter(spec: string, heading: string, specLabel: string): string {
+  const at = spec.indexOf(heading);
+  if (at < 0) fatal(`${specLabel}: heading "${heading}" not found`);
+  const open = spec.indexOf("```", at);
+  if (open < 0) fatal(`${specLabel}: no fenced block after "${heading}"`);
+  const bodyStart = spec.indexOf("\n", open) + 1;
+  if (bodyStart <= 0) fatal(`${specLabel}: unterminated fence after "${heading}"`);
+  const close = spec.indexOf("```", bodyStart);
+  if (close < 0) fatal(`${specLabel}: no closing fence for "${heading}"`);
+  return spec.slice(bodyStart, close);
+}
+
+const specText = readFileSync(SPEC_PATH, "utf-8");
+const W1 = fencedBlockAfter(specText, "### W.1", "spec/appendices-fixtures.md");
+const W3 = fencedBlockAfter(specText, "### W.3", "spec/appendices-fixtures.md");
+
+// ── Transcript records ─────────────────────────────────────────────
+
+interface Record_ {
+  /** Short token as written in the transcript (novel, world, command, …). */
+  token: string;
+  args: Record<string, unknown>;
+  /** Leading bracket run the transcript expects, or null for a prompt record. */
+  expected: string[] | null;
+  /** First response line, for diagnostics. */
+  expectedText: string;
+}
+
+/**
+ * Parse W.3 by structure: a request starts at `→` and absorbs continuation
+ * lines until the accumulated JSON parses; its response runs to the next `→`
+ * or the end, with `#` comment and blank lines stripped. Continuations join
+ * with a single space — the fixture wraps a JSON string across lines.
+ */
+function parseTranscript(block: string): Record_[] {
+  const lines = block.split("\n");
+  const records: Record_[] = [];
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i]!;
+    if (!line.trimStart().startsWith("→")) { i++; continue; }
+    const startLine = i + 1;
+    let jsonText = line.slice(line.indexOf("→") + 1).trim();
+    let token = jsonText.split(/\s+/)[0] ?? "";
+    jsonText = jsonText.slice(token.length).trim();
+    i++;
+    let args: Record<string, unknown> | null = null;
+    while (true) {
+      try { args = JSON.parse(jsonText) as Record<string, unknown>; break; }
+      catch {
+        if (i >= lines.length) fatal(`W.3:${startLine}: request JSON never parses: ${jsonText.slice(0, 120)}`);
+        jsonText += " " + lines[i]!.trim();
+        i++;
+      }
+    }
+    // Response: from here to the next `→`, skipping comment and blank lines.
+    const response: string[] = [];
+    while (i < lines.length && !lines[i]!.trimStart().startsWith("→")) {
+      const l = lines[i]!.trim();
+      if (l && !l.startsWith("#")) response.push(l);
+      i++;
+    }
+    const first = response[0] ?? "";
+    const m = first.match(/^((?:\[[A-Z_]+\]\s*)+)/);
+    records.push({
+      token,
+      args,
+      expected: m ? [...m[1]!.matchAll(/\[([A-Z_]+)\]/g)].map((x) => x[1]!) : null,
+      expectedText: first,
+    });
+  }
+  return records;
+}
+
+/** Token → call. Tool tokens map to registered tools; prompts are marked. */
+type Call = { kind: "tool"; name: string; args: Record<string, unknown> } | { kind: "prompt"; name: string };
+
+function mapToken(rec: Record_): Call {
+  const a = { ...rec.args };
+  switch (rec.token) {
+    case "novel": return { kind: "tool", name: "manage_novel", args: a };
+    case "world": return { kind: "tool", name: "manage_world", args: a };
+    case "scene": return { kind: "tool", name: "manage_scene", args: a };
+    case "context": return { kind: "tool", name: "manage_context", args: a };
+    case "session": return { kind: "tool", name: "manage_session", args: a };
+    case "character": return { kind: "tool", name: "manage_character", args: a };
+    case "command": return { kind: "tool", name: "run_command", args: { action: "execute", ...a } };
+    case "respond": return { kind: "tool", name: "respond_decision", args: a };
+    case "lore": return { kind: "tool", name: "manage_lore", args: a };
+    case "countdown": return { kind: "tool", name: "manage_countdown", args: a };
+    case "combat": return { kind: "tool", name: "manage_combat", args: a };
+    case "npc": return { kind: "tool", name: "manage_npc", args: a };
+    case "condition": return { kind: "tool", name: "manage_condition", args: a };
+    case "undo": return { kind: "tool", name: "manage_history", args: { action: "undo" } };
+    case "set_badge": return { kind: "tool", name: "set_badge", args: a };
+    case "badge_briefing": return { kind: "prompt", name: "badge_briefing" };
+    default:
+      throw new Error(`unknown transcript token "${rec.token}" (expected one of novel, world, scene, context, character, command, respond, lore, countdown, combat, npc, condition, undo, set_badge, badge_briefing)`);
+  }
+}
+
+// ── Minimal stdio client ───────────────────────────────────────────
+
+interface Client {
+  call(name: string, args?: Record<string, unknown>): Promise<{ text: string; isError: boolean }>;
+  listResources(): Promise<Array<{ uri: string } & Record<string, unknown>>>;
+  read(uri: string): Promise<string>;
+  getPrompt(name: string, args?: Record<string, string>): Promise<string>;
+  close(): Promise<void>;
+}
+
+async function boot(): Promise<Client> {
+  const proc: ChildProcess = spawn("npx", ["tsx", SERVER_SCRIPT], {
+    env: { ...process.env, TTRPG_DATA_DIR: DATA_DIR },
+    stdio: ["pipe", "pipe", "pipe"],
+  });
+  let buf = "";
+  let id = 0;
+  const pending = new Map<number, (v: any) => void>();
+  let stderr = "";
+  proc.stdout!.on("data", (d: Buffer) => {
+    buf += d.toString();
+    const lines = buf.split("\n");
+    buf = lines.pop() ?? "";
+    for (const l of lines) {
+      if (!l.trim()) continue;
+      let m: any;
+      try { m = JSON.parse(l); } catch { continue; }
+      if (m.id !== undefined && pending.has(m.id)) { pending.get(m.id)!(m); pending.delete(m.id); }
+    }
+  });
+  proc.stderr!.on("data", (d: Buffer) => { stderr = (stderr + d.toString()).slice(-4000); });
+  proc.on("exit", (code) => {
+    for (const [k, resolve] of pending) { pending.delete(k); resolve({ error: { message: `server exited (${code}); ${stderr.slice(-300)}` } }); }
+  });
+  const send = (method: string, params: Record<string, unknown>): Promise<any> =>
+    new Promise((resolve) => {
+      const msgId = ++id;
+      pending.set(msgId, resolve);
+      proc.stdin!.write(JSON.stringify({ jsonrpc: "2.0", id: msgId, method, params }) + "\n");
+    });
+  const init = await send("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "appendix-w", version: "1" } });
+  if (init.error) fatal(`initialize failed: ${init.error.message}`);
+  proc.stdin!.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n");
+
+  return {
+    async call(name, args = {}) {
+      const raw = await send("tools/call", { name, arguments: args });
+      if (raw.error) return { text: raw.error.message ?? "RPC error", isError: true };
+      const text = (raw.result?.content ?? []).map((c: any) => c.text ?? "").join("\n");
+      return { text, isError: raw.result?.isError === true };
+    },
+    async listResources() {
+      const raw = await send("resources/list", {});
+      if (raw.error) throw new Error(`resources/list: ${raw.error.message}`);
+      return raw.result?.resources ?? [];
+    },
+    async read(uri) {
+      const raw = await send("resources/read", { uri });
+      if (raw.error) throw new Error(`resources/read ${uri}: ${JSON.stringify(raw.error)}`);
+      return (raw.result?.contents ?? []).map((c: any) => c?.text ?? "").join("\n");
+    },
+    async getPrompt(name, args = {}) {
+      const raw = await send("prompts/get", { name, arguments: args });
+      if (raw.error) throw new Error(`prompts/get ${name}: ${raw.error.message}`);
+      return (raw.result?.messages ?? []).map((m: any) => m?.content?.text ?? "").join("\n");
+    },
+    async close() {
+      proc.kill("SIGKILL");
+      await new Promise((r) => setTimeout(r, 100));
+    },
+  };
+}
+
+// ── Red tests (the regressions this increment fixes) ───────────────
+
+/** R3 — `unlocked` must be expressible. In-process: no server needed. */
+function checkUnlockedGrammar(): void {
+  const src = [
+    `Room A is a room. "a"`,
+    `Room B is a room. "b"`,
+    `The oaken door is north of Room A and south of Room B.`,
+    `It is open and unlocked.`,
+  ].join("\n");
+  const { world, result } = convertSource(src, createEmptyWorldModel());
+  assert(result.warnings.length === 0, `unexpected conversion warning: ${JSON.stringify(result.warnings[0])}`);
+  const door = world.things.get("the oaken door");
+  assert(!!door, "the bound door was not created");
+  assert(door!.locked === false, `door.locked is ${door!.locked}, expected false`);
+  assert(door!.open === true, `door.open is ${door!.open}, expected true`);
+}
+
+/** R2 — an `[OK]` move must change the entity's room. */
+async function checkMoveAgreement(c: Client): Promise<void> {
+  // A bound door whose declaration leaves it open but still locked.
+  const src = [
+    `Room A is a room. "a"`,
+    `Room B is a room. "b"`,
+    `The oaken door is north of Room A and south of Room B.`,
+    `It is open.`,
+  ].join("\n");
+  await c.call("manage_novel", { action: "create", name: "r2-probe" });
+  await c.call("manage_world", { action: "convert", source: src });
+  await c.call("manage_character", { action: "create", name: "R2 Hero" });
+  const go = await c.call("run_command", { action: "execute", command: "go north" });
+  assert(go.text.startsWith("[OK]"), `move did not answer [OK]: ${go.text.slice(0, 120)}`);
+  const look = await c.call("run_command", { action: "execute", command: "look" });
+  assertContains(look.text, "Room B");
+}
+
+/** R4 — every advertised keyed address parses and reads. */
+const KEYED_SCHEMES = [
+  "identity", "npc", "lore", "room", "thing", "notes", "server-notes",
+  "codex", "faction", "roster", "ui",
+];
+async function checkAdvertisedUris(c: Client): Promise<void> {
+  await c.call("manage_novel", { action: "create", name: "r4-probe" });
+  const src = [
+    `The Entrance Chamber is a room. "A dusty room."`,
+    `A Silver Key is in the Entrance Chamber. "A small key."`,
+  ].join("\n");
+  await c.call("manage_world", { action: "convert", source: src });
+  await c.call("manage_character", { action: "create", name: "R4 Hero" });
+  await c.call("manage_npc", { action: "create", name: "R4 Keeper" });
+  await c.call("manage_lore", { action: "set", key: "r4 lore", content: "A secret." });
+  await c.call("manage_note", { action: "set", key: "r4 note", content: "A note." });
+  await c.call("manage_note", { action: "set_server", key: "r4 server note", content: "A server note." });
+  await c.call("manage_codex", { action: "set", kind: "lore", name: "R4 Codex" });
+  await c.call("manage_faction", { action: "create", name: "R4 Faction" });
+
+  const resources = await c.listResources();
+  const seen = new Set<string>();
+  for (const r of resources) {
+    const uri = String(r.uri ?? "");
+    const scheme = uri.split(":")[0] ?? "";
+    if (!KEYED_SCHEMES.includes(scheme)) continue;
+    seen.add(scheme);
+    let parsed: URL;
+    try { parsed = new URL(uri); } catch { throw new Error(`advertised URI is not a valid URL: ${uri}`); }
+    assert(parsed.protocol === `${scheme}:`, `protocol round-trip failed for ${uri}`);
+    const text = await c.read(uri);
+    assert(text.length > 0, `empty read for ${uri}`);
+  }
+  for (const scheme of ["room", "thing", "lore", "notes", "server-notes", "codex", "faction", "roster", "identity", "npc"]) {
+    assert(seen.has(scheme), `no ${scheme}:// address was advertised (the fixture left that family empty)`);
+  }
+}
+
+// ── Replay ─────────────────────────────────────────────────────────
+
+interface Observation {
+  step: number;
+  token: string;
+  args: Record<string, unknown>;
+  prefix: string[];
+  text: string;
+  isError: boolean;
+}
+
+async function replay(c: Client): Promise<{ observations: Observation[]; mismatches: string[]; undoCrown: string; recap: string; afterEndRoster: string; worldMap: string; novelFileAfterCreate: boolean; novelFileAfterEnd: boolean }> {
+  const records = parseTranscript(W3);
+  assert(records.length > 20, `W.3 parsed only ${records.length} records — the transcript block is malformed`);
+  const observations: Observation[] = [];
+  const mismatches: string[] = [];
+  let undoCrown = "";
+  let recap = "";
+  let afterEndRoster = "";
+  let worldMap = "";
+  let novelFileAfterCreate = false;
+  let novelFileAfterEnd = false;
+
+  for (let idx = 0; idx < records.length; idx++) {
+    const rec = records[idx]!;
+    const call = mapToken(rec);
+    // The fixture placeholder is replaced as a parsed string value, never by
+    // text substitution inside JSON (W.1 contains quotes and newlines).
+    if (rec.token === "world" && rec.args.source === "<W.1 fixture text>") call.args = { ...call.args, source: W1 };
+    let text: string;
+    let isError = false;
+    if (call.kind === "prompt") {
+      text = await c.getPrompt(call.name, rec.args as Record<string, string>);
+    } else {
+      const res = await c.call(call.name, call.args);
+      text = res.text;
+      isError = res.isError;
+    }
+    const runMatch = text.match(/^((?:\[[A-Z_]+\]\s*)+)/);
+    const run = runMatch ? [...runMatch[1]!.matchAll(/\[([A-Z_]+)\]/g)].map((x) => x[1]!) : [];
+    const prefix = text.startsWith("[") ? run : [];
+    observations.push({ step: idx, token: rec.token, args: rec.args, prefix, text, isError });
+
+    if (rec.expected !== null && prefix.join(" ") !== rec.expected.join(" ")) {
+      mismatches.push(`step ${idx + 1} (${rec.token} ${JSON.stringify(rec.args).slice(0, 60)}): expected ${rec.expected.join(" ")} but got ${prefix.join(" ") || "(none)"} — ${text.slice(0, 120)}`);
+    }
+    if (rec.expected !== null) {
+      const expectError = rec.expected[0] === "ERROR";
+      if (isError !== expectError) mismatches.push(`step ${idx + 1} (${rec.token}): isError=${isError} for prefix ${rec.expected.join(" ")}`);
+    }
+
+    if (rec.token === "novel" && rec.args.action === "create") {
+      const slug = String(rec.args.name ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      novelFileAfterCreate = existsSync(join(DATA_DIR, "novels", `${slug}.json`));
+    }
+    if (rec.token === "world" && rec.args.action === "convert") worldMap = await c.read("world://map");
+    if (rec.token === "undo") {
+      const uri = `thing://${encodeURIComponent("the serpent crown")}`;
+      try { undoCrown = await c.read(uri); }
+      catch (e: any) { undoCrown = `[READ_ERROR] ${e?.message ?? e}`; }
+    }
+    if (rec.token === "context" && rec.args.action === "recap") recap = text;
+    if (rec.token === "respond") {
+      const slug = "the-serpent-crown";
+      novelFileAfterEnd = existsSync(join(DATA_DIR, "novels", `${slug}.json`));
+      try { afterEndRoster = await c.read("roster://current"); }
+      catch (e: any) { afterEndRoster = `[READ_ERROR] ${e?.message ?? e}`; }
+    }
+  }
+  return { observations, mismatches, undoCrown, recap, afterEndRoster, worldMap, novelFileAfterCreate, novelFileAfterEnd };
+}
+
+// ── Main ───────────────────────────────────────────────────────────
+
+function at(observations: Observation[], pred: (o: Observation) => boolean): Observation | undefined {
+  return observations.find(pred);
+}
+
+async function main(): Promise<void> {
+  console.log("Appendix W golden-fixture replay (G2 / T261)");
+  console.log(`  spec:   ${SPEC_PATH}`);
+  console.log(`  W.1:    ${W1.split("\n").length} lines`);
+  console.log(`  W.3:    ${W3.split("\n").length} lines`);
+
+  let client: Client | null = null;
+  try {
+    await test("R3 (REQ-199): the grammar expresses an open, unlocked door", checkUnlockedGrammar);
+
+    client = await boot();
+
+    const health = await client.call("manage_diagnostics", { action: "health" });
+    const specHash = health.text.match(/"spec_hash"\s*:\s*"([a-f0-9]+)"/)?.[1] ?? "unknown";
+
+    await test("R2 (REQ-196b): an [OK] move changes the entity's room", () => checkMoveAgreement(client!));
+    await test("R4 (REQ-022b): every advertised keyed address parses and reads", () => checkAdvertisedUris(client!));
+
+    // Fresh Novel for the transcript.
+    const played = await replay(client!);
+
+    await test("R1 (REQ-277): every transcript interaction matches its expected prefix", () => {
+      if (played.mismatches.length > 0) throw new Error(played.mismatches.slice(0, 4).join(" | "));
+    });
+
+    const contractsBefore = passed;
+
+    const obs = played.observations;
+    const convert = at(obs, (o) => o.token === "world" && o.args.action === "convert");
+    const blocked = at(obs, (o) => o.token === "command" && String(o.args.command).toLowerCase() === "go north" && o.prefix[0] === "WARNING");
+    const openLocked = at(obs, (o) => o.token === "command" && String(o.args.command).toLowerCase().startsWith("open "));
+    const xyzzy = at(obs, (o) => o.token === "command" && String(o.args.command).toLowerCase() === "xyzzy");
+    const lever = at(obs, (o) => o.token === "command" && String(o.args.command).toLowerCase().startsWith("take "));
+    const combat = at(obs, (o) => o.token === "combat");
+    const countdownExpired = at(obs, (o) => o.token === "countdown" && o.text.toLowerCase().includes("expired"));
+    const novelEnd = at(obs, (o) => o.token === "novel" && o.args.action === "end");
+    const respond = at(obs, (o) => o.token === "respond");
+
+    await test("REQ-001: prefixes and isError semantics agree on every record", () => {
+      assert(played.mismatches.length === 0, `${played.mismatches.length} prefix/isError mismatch(es)`);
+    });
+    await test("REQ-032: badge gating refuses combat under the Player badge", () => {
+      assert(!!combat, "the transcript has no combat record");
+      assert(combat!.prefix.join(" ") === "ERROR FORBIDDEN", `combat answered ${combat!.prefix.join(" ")}`);
+    });
+    await test("REQ-041: undo restores the crown to the throne", () => {
+      assertContains(played.undoCrown, "Throne Room");
+    });
+    await test("REQ-042: the end-Novel decision round-trips", () => {
+      assert(!!novelEnd && novelEnd!.prefix.join(" ") === "NEED_INPUT", "novel end did not open a decision");
+      assert(!!respond && respond!.prefix[0] === "OK", "respond did not close the decision");
+    });
+    await test("REQ-055: the Novel is created, played, and ended; server state still reads", () => {
+      const created = at(obs, (o) => o.token === "novel" && o.args.action === "create");
+      const character = at(obs, (o) => o.token === "character");
+      const ended = at(obs, (o) => o.token === "novel" && o.args.action === "end");
+      assert(!!created && created!.prefix[0] === "OK", "novel create did not succeed");
+      assert(!!character && character!.prefix[0] === "OK", "character create did not succeed");
+      assert(!!ended && ended!.prefix.join(" ") === "NEED_INPUT", "novel end did not open the confirmation");
+      assert(!played.afterEndRoster.startsWith("[READ_ERROR]"), `roster read failed after the end: ${played.afterEndRoster}`);
+    });
+    await test("REQ-072: recap reports the active Novel and entity", () => {
+      assertContains(played.recap, "Active");
+    });
+    await test("REQ-073: the countdown expires and is recorded", () => {
+      assert(!!countdownExpired, "no countdown advance reported expiry");
+    });
+    await test("REQ-092: the Novel persists on create and is removed on end", () => {
+      assert(played.novelFileAfterCreate, "the Novel file was missing after create");
+      assert(!played.novelFileAfterEnd, "the Novel file survived the end");
+    });
+    await test("REQ-196: the locked door blocks, the fixed lever refuses, xyzzy enumerates", () => {
+      assert(!!blocked, "no blocked move produced a [WARNING]");
+      assertContains(blocked!.text, "closed and locked");
+      assert(!!lever && lever!.prefix.join(" ") === "ERROR RULE_VIOLATION", "taking the fixed lever was not a rule violation");
+      assert(!!xyzzy && xyzzy!.prefix.join(" ") === "ERROR UNIMPLEMENTED", "xyzzy was not [ERROR] [UNIMPLEMENTED]");
+      assertContains(xyzzy!.text, "Unknown verb 'xyzzy'");
+    });
+    await test("REQ-198: the world model has three rooms and bidirectional exits", () => {
+      assertContains(convert!.text, "3 rooms");
+      assertContains(played.worldMap, "Entrance Chamber");
+      assertContains(played.worldMap, "Throne Room");
+    });
+    await test("REQ-199: the obsidian door is closed and locked", () => {
+      assert(!!openLocked && openLocked!.prefix.join(" ") === "ERROR RULE_VIOLATION", `opening the locked door answered ${openLocked?.prefix.join(" ")}`);
+      assertContains(openLocked!.text, "locked");
+    });
+    await test("REQ-201: conversion reports the fixture's counts", () => {
+      assertContains(convert!.text, "4 things");
+      assertContains(convert!.text, "4 exits");
+    });
+
+    console.log("\nG2 evidence (paste into DECISIONS.md):");
+    console.log(`  workflow: G2`);
+    console.log(`  timestamp: ${new Date().toISOString()}`);
+    console.log(`  node: ${process.version}`);
+    console.log(`  platform: ${process.platform} ${process.arch}`);
+    console.log(`  spec_hash: ${specHash}`);
+    console.log(`  protocol: 2025-06-18`);
+    console.log(`  transcript: ${obs.length} interactions replayed from spec/appendices-fixtures.md`);
+    console.log(`  contracts: ${passed - contractsBefore}/${12} asserted`);
+    console.log(`  coverage gaps (spec §8 G2, recorded for operator disposition): REQ-043 (no conditions in the fixture), REQ-050 (no dice in the fixture)`);
+  } finally {
+    if (client) await client.close();
+    try { rmSync(DATA_DIR, { recursive: true, force: true }); } catch { /* best-effort temp cleanup */ }
+  }
+
+  console.log(`\n${passed} passed, ${failed} failed`);
+  harnessComplete();
+  process.exit(failed > 0 ? 1 : 0);
+}
+
+main().catch((e) => { console.error(`FATAL: ${e?.message ?? e}`); process.exit(2); });

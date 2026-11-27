@@ -1,6 +1,6 @@
 # DECISIONS.md — holonovel MCP Server
 
-**Spec hash:** bcf83c507c5ab19391f36ea8821fefa6435041e0fbd50e0fd3769c2259c408f2
+**Spec hash:** 1e59bf4a6ec0c7cb6f6fd77cf2f9ef55344b9c393fe63ee49d170bc1c35b930b
 
 **Recorded tool budget:** 37 listed (246 canonical actions; 4 retired hidden tools + 1 retired hidden action carrying 54 tombstone declarations) (REQ-429, REQ-581)
 
@@ -26,6 +26,30 @@ dated entries below record changes to this list.
   evaluator may read a compact default as incomplete. The full default stays;
   improve disambiguation and per-tool quality instead. (REQ-429, REQ-554,
   REQ-580)
+
+### G2 golden fixture replay — 2026-11-27
+
+Workflow G2 now replays from the specification: the gate harness
+(`npm run test:appendix-w`) reads Appendix W.1 and W.3 out of
+`spec/appendices-fixtures.md` and executes every interaction against a spawned
+server with a cold data directory, so the published fixture and the test cannot
+drift (REQ-277).
+
+- Pins: Node v24.18.0; linux x64; protocol 2025-06-18; spec hash 1e59bf4a.
+- Transcript: 32 interactions, every expected prefix matched; 12 of 12 W.4
+  contracts asserted (REQ-001, REQ-032, REQ-041, REQ-042, REQ-055, REQ-072,
+  REQ-073, REQ-092, REQ-196, REQ-198, REQ-199, REQ-201).
+- Fixed in this increment: W.1 declarations are unwrapped and both doors bound
+  to their exits (REQ-196, REQ-199, REQ-201); W.3 creates the active character
+  and uses the current `context` and `end_novel` surfaces (REQ-277);
+  `resolveGoMovement` no longer blocks an open door while the response path
+  passes it (REQ-196b); the property grammar reaches its `unlocked` case
+  (REQ-199); every advertised keyed resource address is percent-encoded
+  (REQ-022b).
+- Coverage gaps, recorded for operator disposition per G2 coverage
+  completeness: REQ-043 (the fixture has no conditions) and REQ-050 (the
+  fixture has no dice).
+- Command: `npm --prefix holonovel run test:appendix-w` → 16 passed, 0 failed.
 
 ### Input-contract guard — 2026-11-16
 
@@ -1988,7 +2012,7 @@ row). All other `TTRPG_*` variables are system or presentation.
 | Field | Value |
 |-------|-------|
 | Delta class | major |
-| Spec version | 2026.11.26 |
+| Spec version | 2026.11.27 |
 | Prior baseline | 2026-09-11 at spec hash `7effb44f…` |
 | Changed | spec + implementation + tooling — the §6.7 Update workflow run in full to reconcile the deployed server with the M1–M3/N1–N3 feature-parity program delivered after the prior baseline. State model changed (§7.7 gained the Event Log, Evidence, Belief State, Causal State, Transition Ledger, Knowledge Corpus, Agent Tasks, and Perception Ledger property groups) and the tool surface advanced 26 → 34 (`manage_belief`, `manage_identity`, `manage_causal`, `manage_corpus`, `manage_index`, `manage_graph`, `manage_agent`, `manage_perception`), so the delta classifies **major** and no fingerprint component was reusable. Also folded in the conformance-remediation work (REQ-129 cardinality, REQ-239 audit compaction, REQ-097 health fields, REQ-546 corpus bounds, REQ-388 `holodeck_config`, REQ-450 tool annotations). |
 | Reused | none — all five implementation-fingerprint components changed |

@@ -261,13 +261,13 @@ const RAW_GATES: Gate[] = [
     fast: npm("check-fixture-emitter"),
     full: npm("check-fixture-emitter"),
   },
-  // Full-gate only: runs the whole server harness suite (57 commands, ~3 min at
+  // Full-gate only: runs the whole server harness suite (58 commands, ~3 min at
   // 4-way concurrency). Subsumes the former playability gate via
   // test:playability and the CI server steps. Protected: §8 G5 makes the
   // Pattern Buffer blocking, so the retirement policy must not downgrade it.
   {
     name: "test:all",
-    description: "Server harness suite: 57 commands incl. the Pattern Buffer and harness guard",
+    description: "Server harness suite: 58 commands incl. the Pattern Buffer and harness guard",
     fast: null,
     full: npm("test:all"),
     protected: true,

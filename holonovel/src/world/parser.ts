@@ -1057,11 +1057,14 @@ export function resolveGoMovement(
   const room = ctx.world.rooms.get(ctx.currentRoom.toLowerCase());
   if (!room) return { newRoom: null, result };
 
-  // Check for door blocking
+  // Check for door blocking. REQ-196b — a closed door blocks passage, and only
+  // a closed door: an open door is passable even if its `locked` flag was never
+  // cleared. This must match `handleGo` (which gates on `!door.open` alone), or
+  // the response says [OK] while this side effect refuses the move.
   const doorName = room.doorRefs.get(direction as Direction);
   if (doorName) {
     const door = ctx.world.things.get(doorName.toLowerCase());
-    if (door && (!door.open || door.locked)) return { newRoom: null, result };
+    if (door && !door.open) return { newRoom: null, result };
   }
 
   const target = room.exits.get(direction as Direction);

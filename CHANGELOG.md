@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-11-27 — G2: Appendix W replay and encoded resource addresses
+
+The world-model golden transcript now replays out of the specification in the gate suite, and every keyed resource address the server advertises is a valid URL. The defects were the fixture itself, a movement path that disagreed with its own response, and a property grammar that could not reach its own case.
+
+- Appendix W now replays end to end: a new gate harness reads W.1 and W.3 out of the specification and asserts all 32 interactions' prefixes plus the twelve contracts the fixture claims
+- The fixture is expressible: descriptions no longer wrap, both doors are bound to their exits, and the transcript creates the active character and uses the current recap and end-Novel surfaces
+- Movement no longer answers "you are there" without moving: an open door is passable in the movement path exactly as the response path already treated it
+- The property grammar can express an unlocked door, the case its own switch already handled
+- Every keyed resource address is percent-encoded, so rooms, things, lore, notes, codex entries, factions, roster entries, NPCs, identities, and UI views read as advertised
+- G2 is resolved; the roadmap keeps a G0b-only item and schedules the remaining B/N/X fixture replays
+- `session:close` now finds a midnight-spanning session's increment by date, falling back to the newest instead of another session's AAR
+- `test:all` 58/58; `check:fast` 48/48; a mutation check confirms the new agreement test fails when the fix is reverted
+
 ## 2026-11-26 — H2: generated requirement index with a freshness gate
 
 `holonovel/DECISIONS.md` now carries the §9(3) traceability surface: one generated row for every Appendix E requirement, each showing that requirement's own `_Check:` citation. A protected fast gate keeps it byte-current.

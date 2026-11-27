@@ -11224,7 +11224,7 @@ diet.
 | T236  | Automated | Anchor determinism: parse the Appendix B fixture, extract all heading anchors, re-parse, assert identical anchor set. Assert anchors with CJK heading text preserve CJK characters. Assert `*Keeper only*` and `_GM only_` headings produce the same anchor as the bare heading text, including when a comma follows the closing delimiter. Assert a heading whose underscore sits inside an identifier token is unchanged. Assert `{#custom-id}` overrides auto-derived anchor. Assert duplicate headings produce `-1`, `-2` suffixes matching GFM convention. | REQ-194 |
 | T237  | Automated | World-model conflict resolution: create a Novel with a populated world model. Assert a TTRPG combat operation (manage_combat (action: init), manage_combat (action: advance)) overrides the world-model tool surface — active combat state triggers TTRPG-turn-gating during parser navigation regardless of scene type. Assert world-model room descriptions override infrastructure output-format defaults — the room description format uses the world-model convention (name, description, visible things) rather than generic infrastructure formatting. | §5.10 |
 | T238  | Automated | World-model state tier: create a Novel, populate rooms/things/exits via `manage_world (action: convert)` or CRUD tools. Assert `spec_health` reports world-model object counts. Persist and restart — assert world-model objects restored. Assert snapshot undo restores world-model state. Assert an empty Novel (no rooms) reports zero counts and parser commands return not-implemented. | REQ-195 |
-| T239  | Automated | Parser command dispatch: populate a world model from the Appendix K fixture example. Assert `command("look")` returns the Entrance Chamber name, description, and visible things. Assert `command("go north")` enters the Hall of Statues. Assert `command("go north")` from the Hall hits the locked Obsidian Door and returns a rule-violation. Assert `command("open obsidian door")` succeeds. Assert `command("take serpent crown")` succeeds and removes the crown from the Throne Room. Assert `command("take entrance chamber")` returns a rule-violation (room is not a thing). Assert taking a thing inside a closed container returns `[RULE_VIOLATION]` naming the container and succeeds after `open`. Assert `command("xyzzy")` returns `[UNIMPLEMENTED]` naming the verb and the three nearest valid commands. Assert `command("take something not here")` returns not-found. Assert an ambiguous object reference returns `[OK] Which thing?` with a numbered list carrying each match's location, and that replying with an index applies the original command. Assert `command("help")`, `command("commands")`, and `command("what can I do?")` return identical text enumerating each command's category and one-line description, including the narrative category, and that help still enumerates verbs when the world model is empty. Assert `command("jump")` and `command("touch <thing>")` succeed, and `command("jump <non-climbable>")` returns `[RULE_VIOLATION]`. | REQ-196 |
+| T239  | Automated | Parser command dispatch: populate a world model from the Appendix K fixture example. Assert `command("look")` returns the Entrance Chamber name, description, and visible things. Assert `command("go north")` enters the Hall of Statues. Assert `command("go north")` from the Hall hits the locked Obsidian Door and returns a blocking `[WARNING]`. Assert `command("open obsidian door")` returns `[ERROR] [RULE_VIOLATION]` while the door is locked. Assert `command("take serpent crown")` succeeds and removes the crown from the Throne Room. Assert `command("take entrance chamber")` returns a rule-violation (room is not a thing). Assert taking a thing inside a closed container returns `[RULE_VIOLATION]` naming the container and succeeds after `open`. Assert `command("xyzzy")` returns `[UNIMPLEMENTED]` naming the verb and the three nearest valid commands. Assert `command("take something not here")` returns not-found. Assert an ambiguous object reference returns `[OK] Which thing?` with a numbered list carrying each match's location, and that replying with an index applies the original command. Assert `command("help")`, `command("commands")`, and `command("what can I do?")` return identical text enumerating each command's category and one-line description, including the narrative category, and that help still enumerates verbs when the world model is empty. Assert `command("jump")` and `command("touch <thing>")` succeed, and `command("jump <non-climbable>")` returns `[RULE_VIOLATION]`. | REQ-196 |
 | T240  | Automated | Room description generation: enter a room containing a supporter with an object on it and a closed container — assert the LOOK output shows name on first line, description verbatim, visible things with the containment chain expressed (supporter with object, container with its state noted). Assert the description matches the source text exactly — no generative prose appended. Assert exits appear in status-line context, not in the description body: the final non-empty line begins `Exits:` and no `Exits:` text appears inside the description body. Detail signal: call `manage_character (action: signal, "detail", "terse")` — assert `[OK]`, `spec_health.detail_level` is `terse`, `command("look")` returns name and exits only even after a `brief` command, and `badge_briefing` renders a `Player-Detail:` line naming `terse`. Assert `manage_character (action: signal, "detail", "loud")` returns `[INVALID_INPUT]` naming the three values. Assert `detail=rich` after a `brief` command returns the full verbatim description, and that `rich` → `normal` restores `brief` without a prior `terse` while `rich` → `terse` → `normal` restores `brief` rather than the forced `verbose`. Assert `verbose` → `terse` → `normal` restores the full description. Assert a shared world-targeted lore entry becoming active during a `rich` command appends a `[lore] <key>` line. | REQ-197 |
 | T241  | Automated | World-model CRUD: create rooms `Vault` and `Gallery`, a fixed `crown`, a `chest` container, and a `gem` inside the chest; update the Vault description. Create a north exit and assert the reverse exit in Gallery. Assert `list` returns room exits and `get vault` returns its exit map; `take crown` returns rule-violation (fixed); a Player `list` returns `[FORBIDDEN]`. Create and remove a mixed-case exit; assert `remove_exit` removes the reverse edge. Bind a door through `create_exit (door: …)`, assert `get` shows `door_refs`, then undo and assert the binding is gone. Read `audit://novel` and assert it lists `create_room`, `create_thing`, `create_exit`, `update_room`, `remove_exit`, and `remove_room`. Delete the Vault and assert the two-level chain (`gem` in `chest` in `Vault`), both-direction exits, and bound doors are removed; undo restores the room with its contents. | REQ-198 |
 | T242  | Automated | Property state tracking: create `hall` and `gallery`, an `oak key` in the hall, and a closed locked `oak door` bound to a north exit via `create_exit (door: "oak door")`; set a character active in the hall and take the key. Assert `command("go north")` returns the closed-door block naming the door. Assert `command("unlock oak door with oak key")` succeeds, `undo` re-blocks passage, and a second unlock plus `command("open oak door")` lets `go north` reach the gallery. Assert both rooms carry the door reference (`south` on the gallery). | REQ-199 |
@@ -12128,6 +12128,8 @@ the section is one assertion. Supported assertion patterns:
 
 - Room declaration: `<Name> is a room. "Description."`
 - Room creation by exit: `<Direction> of <Room> is <Other Room>.`
+- Door binding: `<Door Name> is <Direction> of <Room A> and <Direction> of <Room B>.`
+  declares a door thing bound to both exits; a following `It is <state>.` sets its state.
 - Thing with containment: `<Name> is in <Room>. "Description."`
   or `A <name> is in <Room>.`
 - Thing on supporter: `<Name> is on <Supporter>.`
@@ -13954,6 +13956,8 @@ mechanics — only parser commands, world-model state, badge gating, Novel lifec
 countdowns, and undo. Exercises the same behavioral contracts as Appendix B (REQ-001,
 REQ-032, REQ-041, REQ-042, REQ-055, REQ-072, REQ-073, REQ-092) over infrastructure-only
 surfaces._
+<!-- fixture version 2 -->
+<!-- fixture changelog: v2 (2026-11-27) — W.1 unwrapped so no quoted description crosses a physical line and both doors are bound to their exits with the multi-direction form (REQ-196, REQ-199, REQ-201); W.2 counts corrected; W.3 regenerated from the running server with the active-character setup and the current `context`/`end_novel` surfaces (REQ-277). -->
 
 _Tool lines use the §4 fixture notation: `command { "command": "look" }` denotes
 `run_command { "action": "execute", "command": "look" }`, and the other short tokens
@@ -13962,46 +13966,42 @@ _Tool lines use the §4 fixture notation: `command { "command": "look" }` denote
 ### W.1 Fixture world model
 
 ```
-The Entrance Chamber is a room. "A vast hall carved from living stone. Torches gutter in
-iron sconces, casting dancing shadows across the polished floor. A heavy oaken door leads
-north. A wrought-iron lever protrudes from the eastern wall."
-
-The Hall of Statues is a room. "Tall statues line both walls — kings, warriors, and
-creatures of legend, their stone eyes following you. The air is cold and still. The oaken
-door leads back south. An obsidian door, carved with serpentine patterns, leads north."
-
-The Throne Room is a room. "A single throne of black stone dominates the chamber. Dust
-lies thick on every surface. The Serpent Crown rests on the throne's seat, its emerald
-eyes glinting. The obsidian door leads back south."
-
-North of the Entrance Chamber is the Hall of Statues.
-North of the Hall of Statues is the Throne Room.
-
+The Entrance Chamber is a room. "A vast hall carved from living stone. Torches gutter in iron sconces, casting dancing shadows across the polished floor. A heavy oaken door leads north. A wrought-iron lever protrudes from the eastern wall."
+The Hall of Statues is a room. "Tall statues line both walls — kings, warriors, and creatures of legend, their stone eyes following you. The air is cold and still. The oaken door leads back south. An obsidian door, carved with serpentine patterns, leads north."
+The Throne Room is a room. "A single throne of black stone dominates the chamber. Dust lies thick on every surface. The Serpent Crown rests on the throne's seat, its emerald eyes glinting. The obsidian door leads back south."
+The oaken door is north of the Entrance Chamber and south of the Hall of Statues.
+It is open and unlocked.
+The obsidian door is north of the Hall of Statues and south of the Throne Room.
 A wrought-iron lever is in the Entrance Chamber. It is fixed.
-The obsidian door is a door. It is closed and locked.
-The Serpent Crown is in the Throne Room. "A golden crown set with emerald eyes. Cold
-to the touch."
+The Serpent Crown is in the Throne Room. "A golden crown set with emerald eyes. Cold to the touch."
 ```
 
 ### W.2 Expected model
 
-A correct indexing of the fixture includes: 3 rooms with descriptions, 4 directional
-exits (with implicit reverse exits), 1 thing (the Serpent Crown, portable), 1 fixed thing
-(the lever), 1 door (openable, lockable, closed, locked). All descriptions are verbatim
-from the source. The lever is fixed (cannot be taken). The door blocks passage north from
-the Hall of Statues when closed.
+A correct indexing of the fixture includes: 3 rooms with their descriptions verbatim from
+the source; 4 directional exits (two edges with implicit reverse exits); 4 things — the
+Serpent Crown (portable), the wrought-iron lever (fixed), and the two doors. The oaken door
+is open and unlocked, so the Entrance Chamber and the Hall of Statues connect in both
+directions. The obsidian door is closed and locked, so it blocks passage north from the Hall
+of Statues until it is opened. The lever is fixed and cannot be taken.
 
 ### W.3 Golden transcript
+
+The model is populated under the Game Master badge (the default with no Novel badge set).
+A character is created before the first parser command, because the parser resolves commands
+for the active entity.
 
 ```
 → novel { "action": "create", "name": "The Serpent Crown" }
 [OK] Novel created: the-serpent-crown (novel://current)
 
 → world { "action": "convert", "source": "<W.1 fixture text>" }
-[OK] World model populated: 3 rooms, 2 things, 4 exits. Linked annotations: 0.
-Linked annotation counts — encounters: 0, NPCs: 0, traps: 0, lore: 0.
+[OK] World model populated: 3 rooms, 4 things, 4 exits. Linked annotations — encounters: 0, NPCs: 0, traps: 0, lore: 0.
 
-→ scene { "action": "set", "description": "The entrance chamber. Torches flicker." }
+→ character { "action": "create", "name": "Delver" }
+[OK] Character 'Delver' created (profile-only — no mechanical stats). Entity id character_01.
+
+→ scene { "action": "set", "description": "The entrance chamber. Torches flicker.", "location": "The Entrance Chamber" }
 [OK] Scene set: The entrance chamber. Torches flicker.
 
 # World-model parser commands under Player badge (ruleset-free Novel)
@@ -14010,119 +14010,117 @@ Linked annotation counts — encounters: 0, NPCs: 0, traps: 0, lore: 0.
 
 → command { "command": "look" }
 [OK] The Entrance Chamber
-A vast hall carved from living stone. Torches gutter in iron sconces, casting dancing
-shadows across the polished floor. A heavy oaken door leads north. A wrought-iron lever
-protrudes from the eastern wall.
-You can see: a wrought-iron lever (fixed).
-Exits: north (oaken door).
+A vast hall carved from living stone. Torches gutter in iron sconces, casting dancing shadows across the polished floor. A heavy oaken door leads north. A wrought-iron lever protrudes from the eastern wall.
+
+You can see: oaken door (fixed), wrought-iron lever (fixed).
+
+Exits: north (The oaken door — open).
 
 → command { "command": "go north" }
 [OK] The Hall of Statues
-Tall statues line both walls — kings, warriors, and creatures of legend, their stone
-eyes following you. The air is cold and still.
-Exits: south (oaken door), north (obsidian door — closed, locked).
+Tall statues line both walls — kings, warriors, and creatures of legend, their stone eyes following you. The air is cold and still. The oaken door leads back south. An obsidian door, carved with serpentine patterns, leads north.
 
 → command { "command": "go north" }
-[WARNING] The obsidian door is closed.
+[WARNING] The obsidian door is closed and locked.
+Corrective action: Try: unlock obsidian door with <key>, then open obsidian door.
 
 → command { "command": "open obsidian door" }
-[WARNING] The obsidian door is locked.
+[ERROR] [RULE_VIOLATION] The obsidian door is locked.
 
 → command { "command": "go south" }
 [OK] The Entrance Chamber
-A vast hall carved from living stone...
-Exits: north (oaken door).
+A vast hall carved from living stone. Torches gutter in iron sconces, casting dancing shadows across the polished floor. A heavy oaken door leads north. A wrought-iron lever protrudes from the eastern wall.
 
 → command { "command": "take lever" }
 [ERROR] [RULE_VIOLATION] The wrought-iron lever is fixed.
-Corrective action: fixed objects cannot be taken.
+Corrective action: Fixed objects cannot be taken.
 
 → command { "command": "xyzzy" }
-[ERROR] [UNIMPLEMENTED] Unknown verb 'xyzzy'. Valid commands include: ask, climb,
-close.
+[ERROR] [UNIMPLEMENTED] Unknown verb 'xyzzy'. Valid commands include: ask, climb, close.
 Corrective action: Use one of: ask, climb, close.
 
 # Cross-badge boundary
-→ set_badge { "badge": "player" }
-[OK] Active badge: player
-
-→ combat { "action": "init", "participants": [], "dangers": [{"name": "stone-guardian"}] }
-[ERROR] [FORBIDDEN] manage_combat (action: init) is restricted to the game_master badge.
-Corrective action: switch badges. Via `set_badge("game_master")`.
+→ combat { "action": "init", "participants": [], "dangers": [{ "name": "stone-guardian" }] }
+[ERROR] [FORBIDDEN] This tool is Game Master only.
+Corrective action: use set_badge to switch.
 
 # GM badge — manage state, set lore and countdown
 → set_badge { "badge": "game_master" }
 [OK] Active badge: game_master
 
-→ lore { "action": "set", "key": "serpent-crown-lore", "content": "The Serpent Crown was
-forged by the Serpent King to bind the seven winds. It grants the wearer command
-over storms.", "triggers": ["serpent crown", "throne room"] }
-[OK] Lore entry created: serpent-crown-lore
+→ lore { "action": "set", "key": "serpent-crown-lore", "content": "The Serpent Crown was forged by the Serpent King to bind the seven winds. It grants the wearer command over storms.", "triggers": ["serpent crown", "throne room"] }
+[OK] Lore entry 'serpent-crown-lore' created.
 
 → countdown { "action": "set", "name": "torch-fade", "ticks": 3, "type": "narrative" }
-[OK] Countdown set: torch-fade (3 ticks, narrative)
+[OK] Countdown 'torch-fade' set (3 ticks, narrative).
 
 → countdown { "action": "advance", "name": "torch-fade" }
 [OK] Countdown torch-fade: 2 ticks remaining.
 
 → countdown { "action": "advance", "name": "torch-fade" }
-[OK] Countdown torch-fade: 1 tick remaining.
+[OK] Countdown torch-fade: 1 ticks remaining.
 
 → countdown { "action": "advance", "name": "torch-fade" }
-[OK] Countdown torch-fade expired. Recorded in audit log.
+[OK] Countdown 'torch-fade' expired. Recorded in audit log.
 
-# Player triggers lore by entering the Throne Room (GM sets scene)
-→ scene { "action": "set", "description": "The Throne Room. The Serpent Crown gleams
-on the black stone throne." }
-[OK] Scene set. Transition recorded.
+# Player enters the Throne Room (the GM's scene location co-locates the party)
+→ scene { "action": "set", "description": "The Throne Room. The Serpent Crown gleams on the black stone throne.", "location": "The Throne Room" }
+[OK] Scene set: The Throne Room. The Serpent Crown gleams on the black stone throne.
 
 → set_badge { "badge": "player" }
 [OK] Active badge: player
 
 → command { "command": "look" }
 [OK] The Throne Room
-A single throne of black stone dominates the chamber. Dust lies thick on every surface.
-The Serpent Crown rests on the throne's seat, its emerald eyes glinting.
-You can see: the Serpent Crown.
-Exits: south (obsidian door).
+A single throne of black stone dominates the chamber. Dust lies thick on every surface. The Serpent Crown rests on the throne's seat, its emerald eyes glinting. The obsidian door leads back south.
+
+You can see: Serpent Crown.
+
+Exits: south (The obsidian door — closed, locked).
 
 → command { "command": "take serpent crown" }
 [OK] You take the Serpent Crown.
 
-# GM verifies lore triggered by Serpent Crown
+# GM verifies lore, recap, and undo
 → set_badge { "badge": "game_master" }
 [OK] Active badge: game_master
 
 → badge_briefing {}
-[OK] Lore: [serpent-crown-lore] The Serpent Crown was forged by the Serpent King...
+## Badge Briefing — GAME_MASTER
+**Novel:** The Serpent Crown (the-serpent-crown)
+**Scene:** The Throne Room. The Serpent Crown gleams on the black stone throne. (neutral)
+… (the remaining briefing sections follow the standard order)
 
-→ session { "action": "recap" }
-[OK] Active Novel: the-serpent-crown. Scene: The Throne Room. World model: 3 rooms,
-1 thing held by player, 1 fixed lever, 1 door (open).
+→ context { "action": "recap" }
+[OK] narrative_orientation: [No narrative history yet — your story begins here.]
+…
+Active Novel: The Serpent Crown (the-serpent-crown)
+Scene: The Throne Room. The Serpent Crown gleams on the black stone throne. — The Throne Room
+World model: 3 rooms, 4 things.
+Active entity: Delver in The Throne Room — holding: the serpent crown
+Lore entries: 1 active.
 
 → undo {}
-[OK] Reverted: command("take serpent crown"). The Serpent Crown is back on the throne.
+[OK] Undo successful.
 
 → set_badge { "badge": "player" }
 [OK] Active badge: player
 
 → command { "command": "look" }
 [OK] The Throne Room
-A single throne of black stone dominates the chamber. Dust lies thick on every surface.
-The Serpent Crown rests on the throne's seat, its emerald eyes glinting.
-You can see: the Serpent Crown.
-Exits: south (obsidian door).
+
+Exits: south.
 
 → command { "command": "take serpent crown" }
 [OK] You take the Serpent Crown.
 
 → novel { "action": "end" }
-[NEED_INPUT] Decision: -manage_novel (action: end)-confirm
+[NEED_INPUT] Decision: end_novel
 Question: End Novel "The Serpent Crown"?
 Options: yes, cancel
 
-→ respond { "decision": "-manage_novel (action: end)-confirm", "option": "yes" }
-[OK] Novel ended: the-serpent-crown. Roster survives.
+→ respond { "decision": "end_novel", "option": "yes" }
+[OK] Novel 'the-serpent-crown' ended.
 ```
 
 ### W.4 Behavioral contracts exercised

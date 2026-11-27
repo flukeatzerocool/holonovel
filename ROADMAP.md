@@ -12,21 +12,30 @@
   this rule; `## Non-goals` is exempt.
 -->
 
-## Independent verification follow-ups — 2026-11-25 (P1)
+## MCP conformance follow-up (G0b) — 2026-11-25 (P1)
 
-- **G0b:** `listChanged` is advertised for tools, resources, and prompts; `ui://` is
-  advertised without negotiation; resource media types and source headers are missing
-  (REQ-022b, REQ-426c, REQ-015). Ruled: full REQ-022b conformance — every resource
-  read returns Markdown with a source header, every resource declares a media type,
-  `ui://` stays hidden until negotiated, and `run_workflow` declares a required
-  `intent` argument.
-- **G2:** the golden transcript diverges on the hard-wrap fixture and the
-  no-active-entity setup (fixture, REQ-277) and on door blocking and
-  space-containing `room://` URIs (server, REQ-196, REQ-199). Ruled: a scripted
-  Appendix W replay plus percent-encoded `room://`/`thing://` list URIs.
+- The protocol conformance run fails nine Appendix D checks: `listChanged` is advertised
+  for tools, resources, and prompts; `ui://` is advertised without negotiation; resource
+  media types and source headers are missing; `run_workflow` declares no `intent` argument
+  (REQ-022b, REQ-426c, REQ-015). Ruled: full REQ-022b conformance — every resource read
+  returns Markdown with a source header, every resource declares a media type, `ui://` stays
+  hidden until negotiated, and `run_workflow` declares a required `intent` argument.
 
-**Trigger:** the next independent verification; closes when each named workflow
-passes or is otherwise dispositioned.
+**Trigger:** the next independent verification; closes when the conformance run passes
+against the Appendix W fixture fixed by the G2 increment.
+
+## Golden fixture replay (B, N, X) (P2)
+
+- The Appendix B, N, and X transcripts still call `session { "action": "recap" }`, which
+  resolves to the retired `manage_session (action: recap)`; replayed as written they fail at
+  that step (REQ-277).
+- Replay each the way Appendix W now replays — a gate harness reading the transcript out of
+  the specification — and regenerate the responses to the current surfaces, bumping each
+  fixture's version with a changelog naming the citing REQs.
+
+**Trigger:** the next increment that touches a ruleset fixture or adds a golden-transcript
+harness; closes when all three replay green or are otherwise dispositioned.
+
 ## Campaign-less audit record (P1)
 
 - `manage_character (action: create)` and `manage_npc (action: create)` with no
