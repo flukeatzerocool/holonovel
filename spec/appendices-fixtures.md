@@ -782,8 +782,8 @@ mechanics — only parser commands, world-model state, badge gating, Novel lifec
 countdowns, and undo. Exercises the same behavioral contracts as Appendix B (REQ-001,
 REQ-032, REQ-041, REQ-042, REQ-055, REQ-072, REQ-073, REQ-092) over infrastructure-only
 surfaces._
-<!-- fixture version 2 -->
-<!-- fixture changelog: v2 (2026-11-27) — W.1 unwrapped so no quoted description crosses a physical line and both doors are bound to their exits with the multi-direction form (REQ-196, REQ-199, REQ-201); W.2 counts corrected; W.3 regenerated from the running server with the active-character setup and the current `context`/`end_novel` surfaces (REQ-277). -->
+<!-- fixture version 3 -->
+<!-- fixture changelog: v3 (2026-11-27) — added W.5 command-outcome agreement fixture and table for REQ-196g/T799; v2 (2026-11-27) — W.1 unwrapped so no quoted description crosses a physical line and both doors are bound to their exits with the multi-direction form (REQ-196, REQ-199, REQ-201); W.2 counts corrected; W.3 regenerated from the running server with the active-character setup and the current `context`/`end_novel` surfaces (REQ-277). -->
 
 _Tool lines use the §4 fixture notation: `command { "command": "look" }` denotes
 `run_command { "action": "execute", "command": "look" }`, and the other short tokens
@@ -964,6 +964,99 @@ locked door blocks passage, assert fixed things cannot be taken, assert unrecogn
 commands return `[UNIMPLEMENTED]`), REQ-198 (world-model CRUD — implicit reverse exits,
 door state transitions), REQ-199 (property state — door open/closed/locked), REQ-201
 (hybrid source conversion via manage_world (action: convert) populates rooms, things, and exits).
+
+### W.5 Command-outcome agreement
+
+This is the REQ-196g fixture. The harness replays each row in a fresh Novel, converts
+W.5.1, creates the active character, and asserts the expected prefix plus each predicate
+against the committed state. The table asserts observable outcomes only, never prose.
+`readNovel()` reads the active Novel's JSON and `readAudit()` reads `audit://novel`.
+
+#### W.5.1 Fixture source
+
+```
+Room A is a room. "a"
+Room B is a room. "b"
+The oaken door is north of Room A and south of Room B.
+It is open and unlocked.
+The Vault is a room. "v"
+South of Room A is the Vault.
+Up of the Vault is the Loft.
+The Loft is a room. "loft"
+The iron door is east of the Vault and west of the Alcove.
+The Alcove is a room. "alcove"
+North of the Vault is the Pit.
+The Pit is a room. "pit"
+A Brass Lamp is in the Vault. "lamp"
+A Silver Coin is in the Vault. "coin"
+A Wooden Chest is in the Vault. "chest"
+Wooden Chest is a container.
+It is open.
+A Sealed Crate is in the Vault. "crate"
+Sealed Crate is a container.
+A Leather Pouch is in the Vault. "pouch"
+Leather Pouch is a container.
+It is open.
+The Lantern is in the Vault. "lantern"
+The Lantern is wearable.
+A Bread Roll is in the Vault. "roll"
+Bread Roll is edible.
+A Flask is in the Vault. "flask"
+Flask is drinkable.
+A Torch is in the Vault. "torch"
+A Rusty Lever is in the Vault. "lever"
+Rusty Lever is a device.
+A Stone Bench is in the Vault. "bench"
+Stone Bench is a supporter.
+A Rowboat is in the Vault. "boat"
+Rowboat is a vehicle.
+A Rope Ladder is in the Vault. "ladder"
+Rope Ladder is climbable.
+A Greased Pole is in the Pit. "pole"
+Greased Pole is climbable.
+```
+
+#### W.5.2 Agreement table
+
+`Expected outcome` is a prefix, optional `;` predicates, and an evidence list. Predicates:
+`inventory["<key>"]`, `not inventory["<key>"]`, `thing["<key>"].<field>=<value>` (or no value
+for truthy), `entity.<field>=<value>`, `room["<key>"]`, `audit`. Inventory keys are the
+stored raw key, so the article-named control is `inventory["the lantern"]`. A refusal with
+no predicate asserts no persistent change. `Setup` runs before `Command`; `;` separates
+commands in either cell.
+
+| Verb | Setup | Command | Expected outcome | Evidence |
+|---|---|---|---|---|
+| go | | `go north` | `OK; entity.current_room="Room B"; audit` | `entity; room["room b"]; audit` |
+| take | `go south` | `take lamp` | `OK; inventory["brass lamp"]; thing["brass lamp"].location=null; audit` | `inventory; thing["brass lamp"]` |
+| drop | `go south; take lamp` | `drop lamp` | `OK; not inventory["brass lamp"]; thing["brass lamp"].location="The Vault"; audit` | `inventory; thing["brass lamp"]` |
+| open | `close oaken door` | `open oaken door` | `OK; thing["the oaken door"].open=true; audit` | `thing["the oaken door"]` |
+| close | | `close oaken door` | `OK; thing["the oaken door"].open=false; audit` | `thing["the oaken door"]` |
+| unlock | `go south` | `unlock iron door` | `OK; thing["the iron door"].locked=false; audit` | `thing["the iron door"]` |
+| lock | `go south; unlock iron door` | `lock iron door` | `OK; thing["the iron door"].locked=true; audit` | `thing["the iron door"]` |
+| put | `go south; take coin` | `put coin in chest` | `OK; not inventory["silver coin"]; thing["silver coin"].location="Wooden Chest"; audit` | `inventory; thing["silver coin"]` |
+| insert | `go south; take coin` | `insert coin in chest` | `OK; not inventory["silver coin"]; thing["silver coin"].location="Wooden Chest"; audit` | `inventory; thing["silver coin"]` |
+| wear | `go south; take lantern` | `wear lantern` | `OK; thing["the lantern"].worn_by; audit` | `thing["the lantern"]` |
+| remove | `go south; take lantern; wear lantern` | `remove lantern` | `OK; thing["the lantern"].worn_by=null; audit` | `thing["the lantern"]` |
+| eat | `go south; take roll` | `eat roll` | `OK; not inventory["bread roll"]; audit` | `inventory` |
+| drink | `go south; take flask` | `drink flask` | `OK; not inventory["flask"]; audit` | `inventory` |
+| light | `go south` | `light torch` | `OK; thing["torch"].lit=true; audit` | `thing["torch"]` |
+| extinguish | `go south; light torch` | `extinguish torch` | `OK; thing["torch"].lit=false; audit` | `thing["torch"]` |
+| switch on | `go south` | `switch on lever` | `OK; thing["rusty lever"].switched_on=true; audit` | `thing["rusty lever"]` |
+| switch off | `go south; switch on lever` | `switch off lever` | `OK; thing["rusty lever"].switched_on=false; audit` | `thing["rusty lever"]` |
+| sit | `go south` | `sit bench` | `OK; entity.sitting="Stone Bench"; audit` | `entity` |
+| stand | `go south; sit bench` | `stand` | `OK; entity.sitting=null; audit` | `entity` |
+| enter | `go south` | `enter rowboat` | `OK; entity.in_vehicle="Rowboat"; audit` | `entity` |
+| exit | `go south; enter rowboat` | `exit` | `OK; entity.in_vehicle=null; audit` | `entity` |
+| climb | `go south` | `climb ladder` | `OK; entity.current_room="the Loft"; audit` | `entity` |
+| give | `go south; take coin` | `give silver coin to ferryman` | `OK; not inventory["silver coin"]; audit` | `inventory` |
+| throw | `go south; take coin` | `throw silver coin at ferryman` | `OK; not inventory["silver coin"]; thing["silver coin"].location="The Vault"; audit` | `inventory; thing["silver coin"]` |
+| put unheld | `go south` | `put coin in chest` | `ERROR` | `inventory; thing["silver coin"]` |
+| put non-container | `go south; take coin` | `put coin in lamp` | `ERROR; inventory["silver coin"]` | `inventory` |
+| put closed | `go south; take coin` | `put coin in crate` | `ERROR; inventory["silver coin"]` | `inventory` |
+| climb no exit | `go south; go north` | `climb pole` | `WARNING; entity.current_room="The Pit"` | `entity` |
+| stand not sitting | `go south` | `stand` | `WARNING; entity.sitting=null` | `entity` |
+| exit not in vehicle | `go south` | `exit` | `WARNING; entity.in_vehicle=null` | `entity` |
 
 ---
 

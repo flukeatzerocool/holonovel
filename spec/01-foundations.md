@@ -291,7 +291,7 @@ traceability table. `scripts/validate.ts` verifies it mechanically.
 
 ## 3. How This Build Fails
 
-The spec is designed around eight failure modes. Recognize them early.
+The spec is designed around nine failure modes. Recognize them early.
 
 | Mode | Symptom                                                                                          | Primary mitigation                                                 |
 | ---- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
@@ -303,6 +303,7 @@ The spec is designed around eight failure modes. Recognize them early.
 | F6   | Client configuration for the built server has wrong field names, paths, or values.                | H11 client-config launch; G0b live initialize                    |
 | F7   | World-model assertions fail to parse — rooms, exits, or things produce incorrect containment or missing connections. | `manage_world (action: convert)` validation phase (REQ-201); adventure content validation (REQ-171); kind hierarchy enforcement (REQ-200) |
 | F8   | Mechanics from one ruleset leak into a Novel bound to a different ruleset — Starfinder condition names appear in a D&D combat, or a D&D spell lookup succeeds under a Mothership Novel. | Tool prefix gating (REQ-379, REQ-381); per-ruleset extraction isolation (REQ-382); cross-ruleset isolation verification (G8) |
+| F9   | The response asserts a persistent change that the state did not commit — a parser and a writer resolve the same command differently, or a verb has no writer at all. | One resolution path (the command reader carries the resolved object); command-outcome agreement replay (REQ-196g, Appendix W.5, T799) |
 
 **Fault trees.** Every root maps to a REQ or verification workflow. If a leaf has no
 guard, the gap is explicit.
@@ -369,3 +370,13 @@ guard, the gap is explicit.
 - Search index returns results from wrong ruleset → REQ-382
 - Infrastructure tool accepts ruleset-specific parameters → REQ-379 parameter contract
 - Package load mis-prefixes or mis-annotates a ruleset tool → G8 per-ruleset tool-name audit
+
+**F9 — Reported outcomes diverge from committed state.**
+
+- Two resolvers for one command → one resolution path; the reader carries the canonical key
+- A declared verb has no writer → the missing `put`/`insert` writer; W.5 row
+- The writer silently no-ops after `[OK]` → the applier reports whether it applied; a false
+  apply is a refusal, never the success text
+- No gate over the claim → Appendix W.5 agreement replay; the mutation check in T799
+- A new state-claiming verb ships without a row → the catalog's state-claiming flag and the
+  completeness check

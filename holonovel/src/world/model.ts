@@ -262,6 +262,8 @@ export interface ParserCommand {
   args: string[];
   effect: string;
   source: string;
+  /** REQ-196g — the verb asserts a persistent world-state change. */
+  stateClaiming?: true;
 }
 
 const BASE_SOURCE = "REQ-196 base vocabulary";
@@ -270,21 +272,21 @@ const NARRATIVE_SOURCE = "REQ-320 narrative vocabulary";
 
 export const PARSER_CATALOG: readonly ParserCommand[] = [
   { verb: "look", category: "navigation", tier: "core", args: [], effect: "Describe the current room: name, description, visible things, exits.", source: BASE_SOURCE },
-  { verb: "go", category: "navigation", tier: "core", args: ["direction"], effect: "Move through an exit in the given direction.", source: BASE_SOURCE },
+  { verb: "go", category: "navigation", tier: "core", args: ["direction"], effect: "Move through an exit in the given direction.", stateClaiming: true, source: BASE_SOURCE },
   { verb: "examine", category: "inspection", tier: "core", args: ["thing"], effect: "Show a thing's description.", source: BASE_SOURCE },
-  { verb: "take", category: "object_interaction", tier: "core", args: ["thing"], effect: "Pick up a portable thing in the current room.", source: BASE_SOURCE },
-  { verb: "drop", category: "object_interaction", tier: "core", args: ["thing"], effect: "Drop a held thing in the current room.", source: BASE_SOURCE },
+  { verb: "take", category: "object_interaction", tier: "core", args: ["thing"], effect: "Pick up a portable thing in the current room.", stateClaiming: true, source: BASE_SOURCE },
+  { verb: "drop", category: "object_interaction", tier: "core", args: ["thing"], effect: "Drop a held thing in the current room.", stateClaiming: true, source: BASE_SOURCE },
   { verb: "inventory", category: "inventory", tier: "core", args: [], effect: "List held things.", source: BASE_SOURCE },
   { verb: "wait", category: "wait", tier: "core", args: [], effect: "Pass time; advance narrative countdowns.", source: BASE_SOURCE },
   ...ROOM_DIRECTIONS.map((dir) => ({
     verb: dir, category: "navigation" as ParserCategory, tier: "alias" as ParserTier,
     args: [], effect: `Short-form alias for \`go ${dir}\`.`, source: BASE_SOURCE,
   })),
-  { verb: "open", category: "object_interaction", tier: "standard", args: ["thing"], effect: "Open an openable thing.", source: BASE_SOURCE },
-  { verb: "close", category: "object_interaction", tier: "standard", args: ["thing"], effect: "Close an openable thing.", source: BASE_SOURCE },
-  { verb: "unlock", category: "object_interaction", tier: "standard", args: ["thing", "key"], effect: "Unlock a lockable thing with the named key.", source: BASE_SOURCE },
-  { verb: "lock", category: "object_interaction", tier: "standard", args: ["thing", "key"], effect: "Lock a lockable thing with the named key.", source: BASE_SOURCE },
-  { verb: "put", category: "object_interaction", tier: "standard", args: ["thing", "target"], effect: "Place a thing inside or on a container or supporter.", source: BASE_SOURCE },
+  { verb: "open", category: "object_interaction", tier: "standard", args: ["thing"], effect: "Open an openable thing.", stateClaiming: true, source: BASE_SOURCE },
+  { verb: "close", category: "object_interaction", tier: "standard", args: ["thing"], effect: "Close an openable thing.", stateClaiming: true, source: BASE_SOURCE },
+  { verb: "unlock", category: "object_interaction", tier: "standard", args: ["thing", "key"], effect: "Unlock a lockable thing with the named key.", stateClaiming: true, source: BASE_SOURCE },
+  { verb: "lock", category: "object_interaction", tier: "standard", args: ["thing", "key"], effect: "Lock a lockable thing with the named key.", stateClaiming: true, source: BASE_SOURCE },
+  { verb: "put", category: "object_interaction", tier: "standard", args: ["thing", "target"], effect: "Place a thing inside or on a container or supporter.", stateClaiming: true, source: BASE_SOURCE },
   { verb: "search", category: "inspection", tier: "standard", args: ["thing"], effect: "Examine a thing's contents (containers, supporters).", source: BASE_SOURCE },
   { verb: "walk", category: "navigation", tier: "alias", args: ["direction"], effect: "Alias for `go`.", source: BASE_SOURCE },
   { verb: "move", category: "navigation", tier: "alias", args: ["direction"], effect: "Alias for `go`.", source: BASE_SOURCE },
@@ -294,30 +296,30 @@ export const PARSER_CATALOG: readonly ParserCommand[] = [
   { verb: "x", category: "inspection", tier: "alias", args: ["thing"], effect: "Alias for `examine`.", source: BASE_SOURCE },
   { verb: "push", category: "object_interaction", tier: "standard", args: ["thing"], effect: "Push a movable thing.", source: STANDARD_SOURCE },
   { verb: "pull", category: "object_interaction", tier: "standard", args: ["thing"], effect: "Pull a movable thing.", source: STANDARD_SOURCE },
-  { verb: "insert", category: "object_interaction", tier: "standard", args: ["thing", "target"], effect: "Insert a thing into a container (synonym for `put in`).", source: STANDARD_SOURCE },
-  { verb: "light", category: "object_interaction", tier: "standard", args: ["thing"], effect: "Light a light source.", source: STANDARD_SOURCE },
-  { verb: "extinguish", category: "object_interaction", tier: "standard", args: ["thing"], effect: "Extinguish a light source.", source: STANDARD_SOURCE },
-  { verb: "switch on", category: "object_interaction", tier: "standard", args: ["thing"], effect: "Switch a switchable device on.", source: STANDARD_SOURCE },
-  { verb: "switch off", category: "object_interaction", tier: "standard", args: ["thing"], effect: "Switch a switchable device off.", source: STANDARD_SOURCE },
-  { verb: "wear", category: "object_interaction", tier: "standard", args: ["thing"], effect: "Wear a wearable thing from inventory.", source: STANDARD_SOURCE },
-  { verb: "remove", category: "object_interaction", tier: "standard", args: ["thing"], effect: "Take off a worn thing.", source: STANDARD_SOURCE },
-  { verb: "eat", category: "object_interaction", tier: "standard", args: ["thing"], effect: "Eat an edible thing, removing it from inventory.", source: STANDARD_SOURCE },
-  { verb: "drink", category: "object_interaction", tier: "standard", args: ["thing"], effect: "Drink a drinkable thing.", source: STANDARD_SOURCE },
-  { verb: "climb", category: "navigation", tier: "standard", args: ["thing"], effect: "Climb a climbable thing with an associated exit.", source: STANDARD_SOURCE },
-  { verb: "enter", category: "navigation", tier: "standard", args: ["thing"], effect: "Enter an enterable container or vehicle.", source: STANDARD_SOURCE },
+  { verb: "insert", category: "object_interaction", tier: "standard", args: ["thing", "target"], effect: "Insert a thing into a container (synonym for `put in`).", stateClaiming: true, source: STANDARD_SOURCE },
+  { verb: "light", category: "object_interaction", tier: "standard", args: ["thing"], effect: "Light a light source.", stateClaiming: true, source: STANDARD_SOURCE },
+  { verb: "extinguish", category: "object_interaction", tier: "standard", args: ["thing"], effect: "Extinguish a light source.", stateClaiming: true, source: STANDARD_SOURCE },
+  { verb: "switch on", category: "object_interaction", tier: "standard", args: ["thing"], effect: "Switch a switchable device on.", stateClaiming: true, source: STANDARD_SOURCE },
+  { verb: "switch off", category: "object_interaction", tier: "standard", args: ["thing"], effect: "Switch a switchable device off.", stateClaiming: true, source: STANDARD_SOURCE },
+  { verb: "wear", category: "object_interaction", tier: "standard", args: ["thing"], effect: "Wear a wearable thing from inventory.", stateClaiming: true, source: STANDARD_SOURCE },
+  { verb: "remove", category: "object_interaction", tier: "standard", args: ["thing"], effect: "Take off a worn thing.", stateClaiming: true, source: STANDARD_SOURCE },
+  { verb: "eat", category: "object_interaction", tier: "standard", args: ["thing"], effect: "Eat an edible thing, removing it from inventory.", stateClaiming: true, source: STANDARD_SOURCE },
+  { verb: "drink", category: "object_interaction", tier: "standard", args: ["thing"], effect: "Drink a drinkable thing.", stateClaiming: true, source: STANDARD_SOURCE },
+  { verb: "climb", category: "navigation", tier: "standard", args: ["thing"], effect: "Climb a climbable thing with an associated exit.", stateClaiming: true, source: STANDARD_SOURCE },
+  { verb: "enter", category: "navigation", tier: "standard", args: ["thing"], effect: "Enter an enterable container or vehicle.", stateClaiming: true, source: STANDARD_SOURCE },
   { verb: "exit", category: "navigation", tier: "standard", args: [], effect: "Leave a vehicle or container; returns to the parent room.", source: STANDARD_SOURCE },
   { verb: "jump", category: "navigation", tier: "standard", args: ["thing"], effect: "Jump on the spot, or onto a climbable thing.", source: STANDARD_SOURCE },
-  { verb: "sit", category: "object_interaction", tier: "standard", args: ["thing"], effect: "Sit on a supporter.", source: STANDARD_SOURCE },
-  { verb: "stand", category: "object_interaction", tier: "standard", args: [], effect: "Stop sitting.", source: STANDARD_SOURCE },
+  { verb: "sit", category: "object_interaction", tier: "standard", args: ["thing"], effect: "Sit on a supporter.", stateClaiming: true, source: STANDARD_SOURCE },
+  { verb: "stand", category: "object_interaction", tier: "standard", args: [], effect: "Stop sitting.", stateClaiming: true, source: STANDARD_SOURCE },
   { verb: "read", category: "inspection", tier: "standard", args: ["thing"], effect: "Read a readable thing; returns its `read_text` or description.", source: STANDARD_SOURCE },
   { verb: "listen", category: "inspection", tier: "standard", args: [], effect: "Report modeled noise cues from the room and one open exit.", source: STANDARD_SOURCE },
   { verb: "smell", category: "inspection", tier: "standard", args: [], effect: "Report modeled scent cues from the room and inventory.", source: STANDARD_SOURCE },
   { verb: "touch", category: "inspection", tier: "standard", args: ["thing"], effect: "Touch a reachable thing and report its tactile description.", source: STANDARD_SOURCE },
   { verb: "ask", category: "narrative", tier: "standard", args: ["npc", "topic"], effect: "Ask an NPC about a topic; records the intent for the Game Master.", source: NARRATIVE_SOURCE },
   { verb: "tell", category: "narrative", tier: "standard", args: ["npc", "topic"], effect: "Tell an NPC about a topic; records the intent for the Game Master.", source: NARRATIVE_SOURCE },
-  { verb: "give", category: "narrative", tier: "standard", args: ["thing", "npc"], effect: "Give a held thing to an NPC in the current room.", source: NARRATIVE_SOURCE },
+  { verb: "give", category: "narrative", tier: "standard", args: ["thing", "npc"], effect: "Give a held thing to an NPC in the current room.", stateClaiming: true, source: NARRATIVE_SOURCE },
   { verb: "show", category: "narrative", tier: "standard", args: ["thing", "npc"], effect: "Show a held thing to an NPC without transferring it.", source: NARRATIVE_SOURCE },
-  { verb: "throw", category: "narrative", tier: "standard", args: ["thing", "npc"], effect: "Throw a held thing at a target; it lands in the target's room.", source: NARRATIVE_SOURCE },
+  { verb: "throw", category: "narrative", tier: "standard", args: ["thing", "npc"], effect: "Throw a held thing at a target; it lands in the target's room.", stateClaiming: true, source: NARRATIVE_SOURCE },
 ];
 
 /** REQ-222b — the registered vocabulary, verb and category with its source. */

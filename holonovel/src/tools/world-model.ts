@@ -16,7 +16,7 @@ import { presentEntityIds } from "../core/scene-ledger.js";
 import { getBadge, requireGM, requireNovel } from "../core/server.js";
 import type { Countdown, NovelEntity, NovelState } from "../core/state.js";
 import { Direction, PARSER_CATALOG, READONLY_VERBS, ROOM_DIRECTIONS, WorldModel, WorldThing, verbCatalog, type ParserCategory } from "../world/model.js";
-import { bareName, dispatchCommand, isAudibleFrom, isVisibleFrom, resolveGoMovement, roomIsLit, thingRoom, visibleHere } from "../world/parser.js";
+import { bareName, dispatchCommand, isAudibleFrom, isVisibleFrom, roomIsLit, thingRoom, visibleHere } from "../world/parser.js";
 import type { ParserState, RegisterTool, ToolContext } from "./context.js";
 
 /** A relationship marker as the reactor consumes it (`index.ts` owns the nominal type). */
@@ -634,181 +634,156 @@ register("run_command", {
   // nor the take/drop/open side effects run until the caller picks a match.
   const okAction = result.prefix === "OK" && !result.disambiguation;
 
-  // Apply side effects
-  const hazardWarnings: string[] = [];
-  if (okAction) {
-    const goResult = resolveGoMovement(command, ctx);
-    if (goResult.newRoom && entity && goResult.result.prefix === "OK") {
-      // REQ-307/REQ-074 — move the whole present party, not only the active
-      // entity; fall back to the active entity when no presence list is set.
-      const movers = movePartyTo(novel, entity, goResult.newRoom);
-      // Single source of truth for the party's location (REQ-331 journal coupling).
-      const priorLocation = novel.scene_location;
-      novel.scene_location = goResult.newRoom;
-      // REQ-340a — record the arrival in the scene ledger so since-creation
-      // attendance includes parser-driven transitions (REQ-125/P13).
-      if (priorLocation !== goResult.newRoom) {
-        novel.scene_history.push({
-          timestamp: new Date().toISOString(),
-          description: novel.scene_description,
-          location: goResult.newRoom,
-          time_of_day: novel.scene_time_of_day,
-          atmosphere: novel.scene_atmosphere,
-          beat: currentBeat(novel),
-          characters_present_ids: presentIdsForLedger(novel, [...movers.keys()]),
-        });
-      }
-      audit("command", { command, moved_to: goResult.newRoom, party: [...movers.keys()] });
-      // REQ-329 — countdown on_room_enter triggers; REQ-330 — explored rooms.
-      advanceWorldTriggeredCountdowns(novel, `room_enter:${goResult.newRoom.toLowerCase()}`);
-      // REQ-125/REQ-353 — a parser move is a scene transition: tick on_scene_transition clocks.
-      advanceSceneTransitionCountdowns(novel);
-      // REQ-233a1 — the same reactivity cycle runs on a parser-driven transition.
-      runWorldReactivityCycle(novel, [...(relationshipMarkers.get(novel.slug) ?? [])]);
-      // REQ-622 — hazard rooms resolve after the transition tick, before discoveries.
-      hazardWarnings.push(...enterRoomHazards(novel, goResult.newRoom));
-      // Persist the move even when the room was already explored and no
-      // countdown/hazard fired; a revisit must not live only in memory.
-      state.saveNovel(novel);
-      // REQ-340a — reaching a countdown's linked location resolves discovery.
-      resolvePendingDiscoveries(novel);
-      for (const [, m] of movers) recordExplorationKnowledge(novel, m, "room", goResult.newRoom.toLowerCase());
-    }
-  }
-
-  // Handle take/drop side effects
+  // Apply side effects. REQ-196g — the parser resolved the object; the writer
+  // applies that object. There is no text re-resolution here.
   const tokens = command.trim().split(/\s+/);
   const verb = tokens[0].toLowerCase();
-  if (okAction && entity) {
-    if (verb === "take" || verb === "get") {
-      const targetThing = findMatchingThing(tokens.slice(1).join(" "), novel.world, currentRoom);
-      if (targetThing && targetThing.portable && !entity.inventory.includes(targetThing.name.toLowerCase())) {
-        entity.inventory.push(targetThing.name.toLowerCase());
-        targetThing.location = null;
-        targetThing.locationType = null;
+  const hazardWarnings: string[] = [];
+  const effect = result.effect;
+  if (effect && !entity) return raw("[ERROR] [STATE_CONFLICT] No active character.");
+  if (effect) {
+    const actor = entity!;
+    const missing = (key: string) => raw(`[ERROR] [STATE_CONFLICT] The ${key} is no longer here.`);
+    switch (effect.kind) {
+      case "move": {
+        // REQ-307/REQ-074 — move the whole present party, not only the active
+        // entity; fall back to the active entity when no presence list is set.
+        const movers = movePartyTo(novel, actor, effect.room);
+        const priorLocation = novel.scene_location;
+        novel.scene_location = effect.room;
+        // REQ-340a — record the arrival in the scene ledger so since-creation
+        // attendance includes parser-driven transitions (REQ-125/P13).
+        if (priorLocation !== effect.room) {
+          novel.scene_history.push({
+            timestamp: new Date().toISOString(),
+            description: novel.scene_description,
+            location: effect.room,
+            time_of_day: novel.scene_time_of_day,
+            atmosphere: novel.scene_atmosphere,
+            beat: currentBeat(novel),
+            characters_present_ids: presentIdsForLedger(novel, [...movers.keys()]),
+          });
+        }
+        audit("command", { command, moved_to: effect.room, party: [...movers.keys()] });
+        // REQ-329 — countdown on_room_enter triggers; REQ-330 — explored rooms.
+        advanceWorldTriggeredCountdowns(novel, `room_enter:${effect.room.toLowerCase()}`);
+        // REQ-125/REQ-353 — a parser move is a scene transition: tick on_scene_transition clocks.
+        advanceSceneTransitionCountdowns(novel);
+        // REQ-233a1 — the same reactivity cycle runs on a parser-driven transition.
+        runWorldReactivityCycle(novel, [...(relationshipMarkers.get(novel.slug) ?? [])]);
+        // REQ-622 — hazard rooms resolve after the transition tick, before discoveries.
+        hazardWarnings.push(...enterRoomHazards(novel, effect.room));
+        // Persist the move even when the room was already explored and no
+        // countdown/hazard fired; a revisit must not live only in memory.
         state.saveNovel(novel);
-        audit("command", { command, took: targetThing.name });
-        // REQ-622c — a bundle advances its resource by the declared increment.
-        advanceSurvivalBundle(novel, targetThing);
-        // REQ-329 — countdown on_thing_take triggers; REQ-330 — explored things.
-        advanceWorldTriggeredCountdowns(novel, `thing_take:${targetThing.name.toLowerCase()}`);
-        state.saveNovel(novel);
-        recordExplorationKnowledge(novel, entity, "thing", targetThing.name.toLowerCase());
+        // REQ-340a — reaching a countdown's linked location resolves discovery.
+        resolvePendingDiscoveries(novel);
+        for (const [, m] of movers) recordExplorationKnowledge(novel, m, "room", effect.room.toLowerCase());
+        break;
       }
-    } else if (verb === "drop" && tokens.length > 1) {
-      const norm = (s: string) => s.toLowerCase().replace(/^the\s+/, "").replace(/^an?\s+/, "");
-      const target = tokens.slice(1).join(" ");
-      const idx = entity.inventory.findIndex((i) => norm(i) === norm(target));
-      if (idx >= 0) {
-        entity.inventory.splice(idx, 1);
-        // Move the dropped thing back to the current room; a held thing has no
-        // location, so look it up across all things rather than room-scoped.
-        const thing = findThingByName(novel.world, target);
+      case "take": {
+        const thing = novel.world.things.get(effect.thing);
+        if (!thing) return missing(effect.thing);
+        if (!actor.inventory.includes(effect.thing)) actor.inventory.push(effect.thing);
+        thing.location = null;
+        thing.locationType = null;
+        state.saveNovel(novel);
+        audit("command", { command, took: thing.name });
+        // REQ-622c — a bundle advances its resource by the declared increment.
+        advanceSurvivalBundle(novel, thing);
+        // REQ-329 — countdown on_thing_take triggers; REQ-330 — explored things.
+        advanceWorldTriggeredCountdowns(novel, `thing_take:${effect.thing}`);
+        state.saveNovel(novel);
+        recordExplorationKnowledge(novel, actor, "thing", effect.thing);
+        break;
+      }
+      case "drop": {
+        const idx = actor.inventory.indexOf(effect.thing);
+        if (idx < 0) return raw(`[WARNING] You're not carrying '${effect.thing}'.`);
+        actor.inventory.splice(idx, 1);
+        const thing = novel.world.things.get(effect.thing);
         if (thing) {
           thing.location = currentRoom;
           thing.locationType = "room";
         }
         state.saveNovel(novel);
-        audit("command", { command, dropped: target });
+        audit("command", { command, dropped: effect.thing });
+        break;
       }
-    } else if ((verb === "open" || verb === "close" || verb === "unlock" || verb === "lock") && result.prefix === "OK" && tokens.length > 1) {
-      const thing = findMatchingThing(tokens.slice(1).join(" ").split(/\s+with\s+/)[0], novel.world, currentRoom);
-      if (thing && (verb === "open" || verb === "close" ? thing.openable : thing.lockable)) {
-        if (verb === "open") thing.open = true;
-        else if (verb === "close") thing.open = false;
-        else if (verb === "unlock") thing.locked = false;
+      case "open":
+      case "close":
+      case "unlock":
+      case "lock": {
+        const thing = novel.world.things.get(effect.thing);
+        if (!thing) return missing(effect.thing);
+        if (effect.kind === "open") thing.open = true;
+        else if (effect.kind === "close") thing.open = false;
+        else if (effect.kind === "unlock") thing.locked = false;
         else thing.locked = true;
         state.saveNovel(novel);
-        audit("command", { command, [verb + "ed"]: thing.name });
+        audit("command", { command, [effect.kind + "ed"]: thing.name });
+        break;
       }
-    }
-  }
-
-  // REQ-316 through REQ-319 — side-effect resolution for extended verbs, plus
-  // last-referenced tracking for pronoun resolution.
-  const targetThing = (words: string[]) => {
-    const name = words.join(" ").toLowerCase();
-    return novel.world.things.get(name) ?? findMatchingThing(words.join(" "), novel.world, currentRoom);
-  };
-  if (entity && okAction) {
-    if (verb === "examine" || verb === "x" || verb === "search") {
-      const t = novel.world.things.get(tokens.slice(1).join(" ").toLowerCase()) ?? findMatchingThing(tokens.slice(1).join(" "), novel.world, currentRoom);
-      if (t) parserState.lastReferencedThing = t.name;
-    } else if (verb === "switch") {
-      const onOff = tokens[1]?.toLowerCase() === "on";
-      const thing = targetThing(tokens.slice(2));
-      if (thing && thing.switchable) {
-        thing.switched_on = onOff;
-        parserState.lastReferencedThing = thing.name;
+      case "put": {
+        const thing = novel.world.things.get(effect.thing);
+        if (!thing) return missing(effect.thing);
+        const idx = actor.inventory.indexOf(effect.thing);
+        if (idx >= 0) actor.inventory.splice(idx, 1);
+        let where = effect.target;
+        if (effect.placement === "room") {
+          thing.location = effect.target;
+          thing.locationType = "room";
+        } else {
+          const target = novel.world.things.get(effect.target);
+          if (!target) return missing(effect.target);
+          thing.location = target.name;
+          thing.locationType = effect.placement;
+          where = target.name;
+        }
         state.saveNovel(novel);
-        audit("command", { command, switched: thing.name, switched_on: onOff });
+        audit("command", { command, put: thing.name, in: where });
+        break;
       }
-    } else if (verb === "wear") {
-      const thing = novel.world.things.get(tokens.slice(1).join(" ").toLowerCase());
-      if (thing && thing.wearable) {
-        thing.worn_by = entity.id || entity.name || "player";
+      case "wear": {
+        const thing = novel.world.things.get(effect.thing);
+        if (!thing) return missing(effect.thing);
+        thing.worn_by = actor.id || actor.name || "player";
         parserState.lastReferencedThing = thing.name;
         state.saveNovel(novel);
         audit("command", { command, wore: thing.name });
+        break;
       }
-    } else if (verb === "remove") {
-      const thing = novel.world.things.get(tokens.slice(1).join(" ").toLowerCase());
-      if (thing && thing.wearable) {
+      case "remove": {
+        const thing = novel.world.things.get(effect.thing);
+        if (!thing) return missing(effect.thing);
         thing.worn_by = null;
         parserState.lastReferencedThing = thing.name;
         state.saveNovel(novel);
         audit("command", { command, removed: thing.name });
+        break;
       }
-    } else if (verb === "eat" || verb === "drink") {
-      const lower = tokens.slice(1).join(" ").toLowerCase();
-      const idx = entity.inventory.indexOf(lower);
-      if (idx >= 0) {
-        entity.inventory.splice(idx, 1);
-        const thing = novel.world.things.get(lower);
-        if (thing) { thing.location = null; thing.locationType = null; parserState.lastReferencedThing = thing.name; }
-        state.saveNovel(novel);
-        audit("command", { command, consumed: lower });
-      }
-    } else if (verb === "climb") {
-      const thing = targetThing(tokens.slice(1));
-      if (thing && thing.climbable) {
-        parserState.lastReferencedThing = thing.name;
-        const room = novel.world.rooms.get((currentRoom ?? "").toLowerCase());
-        const up = room?.exits.get("up") ?? room?.exits.get("climb");
-        if (up) {
-          // REQ-307/REQ-074 — a climb co-locates the present party, like `go`.
-          const movers = movePartyTo(novel, entity, up);
-          novel.scene_location = up;
-          advanceWorldTriggeredCountdowns(novel, `room_enter:${up.toLowerCase()}`);
-          // REQ-622a/b — entering by climbing resolves hazards like any entry.
-          hazardWarnings.push(...enterRoomHazards(novel, up));
-          audit("command", { command, climbed_to: up, party: [...movers.keys()] });
+      case "eat":
+      case "drink": {
+        const idx = actor.inventory.indexOf(effect.thing);
+        if (idx >= 0) actor.inventory.splice(idx, 1);
+        const thing = novel.world.things.get(effect.thing);
+        if (thing) {
+          thing.location = null;
+          thing.locationType = null;
+          parserState.lastReferencedThing = thing.name;
         }
         state.saveNovel(novel);
+        audit("command", { command, consumed: effect.thing });
+        break;
       }
-    } else if (verb === "enter") {
-      const thing = targetThing(tokens.slice(1));
-      if (thing && thing.enterable) {
-        parserState.lastReferencedThing = thing.name;
-        if (thing.kind === "vehicle") {
-          (entity as any).in_vehicle = thing.name;
-          thing.vehiclePassengers = thing.vehiclePassengers ?? [];
-          const alreadyAboard = thing.vehiclePassengers.includes(entity.id ?? entity.name);
-          if (!alreadyAboard) {
-            thing.vehiclePassengers.push(entity.id ?? entity.name);
-            recordVehicleMoment(novel, "enter", thing.name, currentRoom ?? "", thing.vehicleInterior || thing.description || "");
-          }
-        }
-        state.saveNovel(novel);
-        audit("command", { command, entered: thing.name });
-      }
-    } else if (verb === "light" || verb === "extinguish") {
-      const thing = targetThing(tokens.slice(1));
-      if (thing) {
+      case "light":
+      case "extinguish": {
+        const thing = novel.world.things.get(effect.thing);
+        if (!thing) return missing(effect.thing);
         // REQ-622c — relighting a survival resource's light spends one unit;
         // the generic binding is the resource's `light_thing` annotation.
-        const resource = [...novel.countdowns.values()].find((cd) => cd.survival?.light_thing?.toLowerCase() === thing.name.toLowerCase());
-        if (verb === "light" && resource && !thing.lit) {
+        const resource = [...novel.countdowns.values()].find((cd) => cd.survival?.light_thing?.toLowerCase() === effect.thing);
+        if (effect.kind === "light" && resource && !thing.lit) {
           const unit = spendUnit(novel, resource);
           if (!unit) {
             state.saveNovel(novel);
@@ -821,25 +796,74 @@ register("run_command", {
           audit("command", { command, lit: thing.name, on: true, unit });
           return raw(`[OK] You relight the ${thing.name}.`);
         }
-        thing.lit = verb === "light";
-        if (thing.switchable) thing.switched_on = verb === "light";
+        thing.lit = effect.kind === "light";
+        if (thing.switchable) thing.switched_on = effect.kind === "light";
         parserState.lastReferencedThing = thing.name;
         state.saveNovel(novel);
-        audit("command", { command, lit: thing.name, on: verb === "light" });
+        audit("command", { command, lit: thing.name, on: effect.kind === "light" });
+        break;
       }
-    } else if (verb === "sit") {
-      const thing = targetThing(tokens.slice(1));
-      if (thing && thing.kind === "supporter") {
-        (entity as any).sitting = thing.name;
+      case "switch": {
+        const thing = novel.world.things.get(effect.thing);
+        if (!thing) return missing(effect.thing);
+        thing.switched_on = effect.on;
+        parserState.lastReferencedThing = thing.name;
+        state.saveNovel(novel);
+        audit("command", { command, switched: thing.name, switched_on: effect.on });
+        break;
+      }
+      case "sit": {
+        const thing = novel.world.things.get(effect.thing);
+        if (!thing) return missing(effect.thing);
+        (actor as any).sitting = thing.name;
         parserState.lastReferencedThing = thing.name;
         state.saveNovel(novel);
         audit("command", { command, sat_on: thing.name });
+        break;
       }
-    } else if (verb === "stand") {
-      (entity as any).sitting = undefined;
-      state.saveNovel(novel);
-      audit("command", { command, stood_up: true });
+      case "stand": {
+        if (!(actor as any).sitting) return raw("[WARNING] You are not sitting.");
+        (actor as any).sitting = undefined;
+        state.saveNovel(novel);
+        audit("command", { command, stood_up: true });
+        break;
+      }
+      case "enter": {
+        const thing = novel.world.things.get(effect.thing);
+        if (!thing) return missing(effect.thing);
+        parserState.lastReferencedThing = thing.name;
+        if (thing.kind === "vehicle") {
+          (actor as any).in_vehicle = thing.name;
+          thing.vehiclePassengers = thing.vehiclePassengers ?? [];
+          const alreadyAboard = thing.vehiclePassengers.includes(actor.id ?? actor.name);
+          if (!alreadyAboard) {
+            thing.vehiclePassengers.push(actor.id ?? actor.name);
+            recordVehicleMoment(novel, "enter", thing.name, currentRoom ?? "", thing.vehicleInterior || thing.description || "");
+          }
+        }
+        state.saveNovel(novel);
+        audit("command", { command, entered: thing.name });
+        break;
+      }
+      case "climb": {
+        // REQ-307/REQ-074 — a climb co-locates the present party, like `go`.
+        const movers = movePartyTo(novel, actor, effect.room);
+        novel.scene_location = effect.room;
+        advanceWorldTriggeredCountdowns(novel, `room_enter:${effect.room.toLowerCase()}`);
+        // REQ-622a/b — entering by climbing resolves hazards like any entry.
+        hazardWarnings.push(...enterRoomHazards(novel, effect.room));
+        audit("command", { command, climbed_to: effect.room, party: [...movers.keys()] });
+        state.saveNovel(novel);
+        break;
+      }
     }
+  }
+
+  // REQ-319 — last-referenced tracking for pronoun resolution on read-only verbs.
+  if (okAction && entity && (verb === "examine" || verb === "x" || verb === "search")) {
+    const targetText = tokens.slice(1).join(" ");
+    const t = novel.world.things.get(targetText.toLowerCase()) ?? findMatchingThing(targetText, novel.world, currentRoom);
+    if (t) parserState.lastReferencedThing = t.name;
   }
 
   // Track last command for `again`/`g` (REQ-319).

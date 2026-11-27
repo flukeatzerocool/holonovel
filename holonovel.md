@@ -291,7 +291,7 @@ traceability table. `scripts/validate.ts` verifies it mechanically.
 
 ## 3. How This Build Fails
 
-The spec is designed around eight failure modes. Recognize them early.
+The spec is designed around nine failure modes. Recognize them early.
 
 | Mode | Symptom                                                                                          | Primary mitigation                                                 |
 | ---- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
@@ -303,6 +303,7 @@ The spec is designed around eight failure modes. Recognize them early.
 | F6   | Client configuration for the built server has wrong field names, paths, or values.                | H11 client-config launch; G0b live initialize                    |
 | F7   | World-model assertions fail to parse — rooms, exits, or things produce incorrect containment or missing connections. | `manage_world (action: convert)` validation phase (REQ-201); adventure content validation (REQ-171); kind hierarchy enforcement (REQ-200) |
 | F8   | Mechanics from one ruleset leak into a Novel bound to a different ruleset — Starfinder condition names appear in a D&D combat, or a D&D spell lookup succeeds under a Mothership Novel. | Tool prefix gating (REQ-379, REQ-381); per-ruleset extraction isolation (REQ-382); cross-ruleset isolation verification (G8) |
+| F9   | The response asserts a persistent change that the state did not commit — a parser and a writer resolve the same command differently, or a verb has no writer at all. | One resolution path (the command reader carries the resolved object); command-outcome agreement replay (REQ-196g, Appendix W.5, T799) |
 
 **Fault trees.** Every root maps to a REQ or verification workflow. If a leaf has no
 guard, the gap is explicit.
@@ -369,6 +370,16 @@ guard, the gap is explicit.
 - Search index returns results from wrong ruleset → REQ-382
 - Infrastructure tool accepts ruleset-specific parameters → REQ-379 parameter contract
 - Package load mis-prefixes or mis-annotates a ruleset tool → G8 per-ruleset tool-name audit
+
+**F9 — Reported outcomes diverge from committed state.**
+
+- Two resolvers for one command → one resolution path; the reader carries the canonical key
+- A declared verb has no writer → the missing `put`/`insert` writer; W.5 row
+- The writer silently no-ops after `[OK]` → the applier reports whether it applied; a false
+  apply is a refusal, never the success text
+- No gate over the claim → Appendix W.5 agreement replay; the mutation check in T799
+- A new state-claiming verb ships without a row → the catalog's state-claiming flag and the
+  completeness check
 
 ---
 
@@ -3875,6 +3886,8 @@ An ambiguous object reference SHALL return a disambiguation prompt listing all m
 
 **REQ-196f — Parser command dispatch (Part f).**
 When the world-model tier is empty (no rooms), all parser commands SHALL return a not-implemented result directing the user to populate the world model via an adventure module or CRUD tools. _Check:_ T239.
+**REQ-196g — Command outcome fidelity.**
+A parser command that asserts a persistent world-state change SHALL commit that change and record it in the audit log before the response is emitted; a change that cannot be applied refuses, naming the obstacle, and an internal target that vanished mid-call is a state conflict. The response prefix, the audit entry, and the committed state SHALL agree for every success that asserts a change to a thing's location, containment, a door's open or locked state, the actor's inventory, or a worn item. *Acceptance criterion:* a move through an open door, a put into an open container, a drop by partial name, and a close of a carried container all change the state they name and leave an audit entry; an obstacle returns `[WARNING]` or `[ERROR]` with the state unchanged. _Check:_ T799.
 **REQ-283a — Verb coverage tiers (Part a).**
 The parser command catalog SHALL classify every registered command verb into one of three coverage tiers. The `core` tier is the base vocabulary (go, look, examine, take, drop, inventory, wait) — always present. The `standard` tier comprises IF-community baseline verbs (open, close, lock, unlock, push, pull, search, read, listen, smell, sit, stand, wear, remove, eat, drink, light, extinguish, climb, jump, enter, exit, put, insert), available when the world model contains objects supporting the corresponding property.
 
@@ -10407,6 +10420,7 @@ date-stamps matching CHANGELOG entries.
 | REQ-196d | Parser command dispatch (Part d) | 2026-08-11 |
 | REQ-196e | Parser command dispatch (Part e) | 2026-08-11 |
 | REQ-196f | Parser command dispatch (Part f) | 2026-08-11 |
+| REQ-196g | Parser command dispatch (Part g) | 2026-11-27 |
 | REQ-283a | Verb coverage tiers (Part a) | 2026-08-11 |
 | REQ-283b | Verb coverage tiers (Part b) | 2026-08-11 |
 | REQ-283c | Verb coverage tiers (Part c) | 2026-08-11 |
@@ -11504,6 +11518,7 @@ diet.
 | T796 | Automated | Character creation with no active Novel writes `roster.json` with `identity`, `ruleset`, and `created_at`, reports `context: roster`, and creates no Novel file; create, save, restart returns the same entry; an unnamed create returns `[INVALID_INPUT]`; a Novel-active create is unchanged. | REQ-088e |
 | T797 | Automated | NPC creation with no active Novel writes a Codex entry of kind `npc`, reports `context: codex`, leaves `npcs://` empty, and `manage_codex (action: get)` returns the entry; with a Novel active the NPC is created in the Novel. | REQ-075a, REQ-075b |
 | T798 | Automated | Context audit gate: `check-context-audit` reports zero unclassified call sites and zero count mismatches against a complete table, and exits 1 when one row is removed (`unclassified call site`) or the generated page is stale. | REQ-661 |
+| T799 | Automated | Command-outcome agreement: a move through an open door, a put into an open container, a drop by partial name, and a close of a carried container change the named state and leave an audit entry; an obstacle returns `[WARNING]`/`[ERROR]` with the state unchanged; every state-claiming catalog verb has an Appendix W.5 row. | REQ-196g |
 | T554 | Automated | Admission states: suppressed evidence creates no stance and remains listable; unresolved evidence is excluded from the stance. | REQ-464 |
 | T555 | Automated | Stance materialization: support at the acceptance threshold with the required margin is accepted; strong opposition yields an unresolved stance. | REQ-465 |
 | T556 | Automated | Independent corroboration: correlated evidence from one source does not compound while independent sources accumulate; a repeated reconciliation returns identical stances. | REQ-466 |
@@ -13956,8 +13971,8 @@ mechanics — only parser commands, world-model state, badge gating, Novel lifec
 countdowns, and undo. Exercises the same behavioral contracts as Appendix B (REQ-001,
 REQ-032, REQ-041, REQ-042, REQ-055, REQ-072, REQ-073, REQ-092) over infrastructure-only
 surfaces._
-<!-- fixture version 2 -->
-<!-- fixture changelog: v2 (2026-11-27) — W.1 unwrapped so no quoted description crosses a physical line and both doors are bound to their exits with the multi-direction form (REQ-196, REQ-199, REQ-201); W.2 counts corrected; W.3 regenerated from the running server with the active-character setup and the current `context`/`end_novel` surfaces (REQ-277). -->
+<!-- fixture version 3 -->
+<!-- fixture changelog: v3 (2026-11-27) — added W.5 command-outcome agreement fixture and table for REQ-196g/T799; v2 (2026-11-27) — W.1 unwrapped so no quoted description crosses a physical line and both doors are bound to their exits with the multi-direction form (REQ-196, REQ-199, REQ-201); W.2 counts corrected; W.3 regenerated from the running server with the active-character setup and the current `context`/`end_novel` surfaces (REQ-277). -->
 
 _Tool lines use the §4 fixture notation: `command { "command": "look" }` denotes
 `run_command { "action": "execute", "command": "look" }`, and the other short tokens
@@ -14138,6 +14153,99 @@ locked door blocks passage, assert fixed things cannot be taken, assert unrecogn
 commands return `[UNIMPLEMENTED]`), REQ-198 (world-model CRUD — implicit reverse exits,
 door state transitions), REQ-199 (property state — door open/closed/locked), REQ-201
 (hybrid source conversion via manage_world (action: convert) populates rooms, things, and exits).
+
+### W.5 Command-outcome agreement
+
+This is the REQ-196g fixture. The harness replays each row in a fresh Novel, converts
+W.5.1, creates the active character, and asserts the expected prefix plus each predicate
+against the committed state. The table asserts observable outcomes only, never prose.
+`readNovel()` reads the active Novel's JSON and `readAudit()` reads `audit://novel`.
+
+#### W.5.1 Fixture source
+
+```
+Room A is a room. "a"
+Room B is a room. "b"
+The oaken door is north of Room A and south of Room B.
+It is open and unlocked.
+The Vault is a room. "v"
+South of Room A is the Vault.
+Up of the Vault is the Loft.
+The Loft is a room. "loft"
+The iron door is east of the Vault and west of the Alcove.
+The Alcove is a room. "alcove"
+North of the Vault is the Pit.
+The Pit is a room. "pit"
+A Brass Lamp is in the Vault. "lamp"
+A Silver Coin is in the Vault. "coin"
+A Wooden Chest is in the Vault. "chest"
+Wooden Chest is a container.
+It is open.
+A Sealed Crate is in the Vault. "crate"
+Sealed Crate is a container.
+A Leather Pouch is in the Vault. "pouch"
+Leather Pouch is a container.
+It is open.
+The Lantern is in the Vault. "lantern"
+The Lantern is wearable.
+A Bread Roll is in the Vault. "roll"
+Bread Roll is edible.
+A Flask is in the Vault. "flask"
+Flask is drinkable.
+A Torch is in the Vault. "torch"
+A Rusty Lever is in the Vault. "lever"
+Rusty Lever is a device.
+A Stone Bench is in the Vault. "bench"
+Stone Bench is a supporter.
+A Rowboat is in the Vault. "boat"
+Rowboat is a vehicle.
+A Rope Ladder is in the Vault. "ladder"
+Rope Ladder is climbable.
+A Greased Pole is in the Pit. "pole"
+Greased Pole is climbable.
+```
+
+#### W.5.2 Agreement table
+
+`Expected outcome` is a prefix, optional `;` predicates, and an evidence list. Predicates:
+`inventory["<key>"]`, `not inventory["<key>"]`, `thing["<key>"].<field>=<value>` (or no value
+for truthy), `entity.<field>=<value>`, `room["<key>"]`, `audit`. Inventory keys are the
+stored raw key, so the article-named control is `inventory["the lantern"]`. A refusal with
+no predicate asserts no persistent change. `Setup` runs before `Command`; `;` separates
+commands in either cell.
+
+| Verb | Setup | Command | Expected outcome | Evidence |
+|---|---|---|---|---|
+| go | | `go north` | `OK; entity.current_room="Room B"; audit` | `entity; room["room b"]; audit` |
+| take | `go south` | `take lamp` | `OK; inventory["brass lamp"]; thing["brass lamp"].location=null; audit` | `inventory; thing["brass lamp"]` |
+| drop | `go south; take lamp` | `drop lamp` | `OK; not inventory["brass lamp"]; thing["brass lamp"].location="The Vault"; audit` | `inventory; thing["brass lamp"]` |
+| open | `close oaken door` | `open oaken door` | `OK; thing["the oaken door"].open=true; audit` | `thing["the oaken door"]` |
+| close | | `close oaken door` | `OK; thing["the oaken door"].open=false; audit` | `thing["the oaken door"]` |
+| unlock | `go south` | `unlock iron door` | `OK; thing["the iron door"].locked=false; audit` | `thing["the iron door"]` |
+| lock | `go south; unlock iron door` | `lock iron door` | `OK; thing["the iron door"].locked=true; audit` | `thing["the iron door"]` |
+| put | `go south; take coin` | `put coin in chest` | `OK; not inventory["silver coin"]; thing["silver coin"].location="Wooden Chest"; audit` | `inventory; thing["silver coin"]` |
+| insert | `go south; take coin` | `insert coin in chest` | `OK; not inventory["silver coin"]; thing["silver coin"].location="Wooden Chest"; audit` | `inventory; thing["silver coin"]` |
+| wear | `go south; take lantern` | `wear lantern` | `OK; thing["the lantern"].worn_by; audit` | `thing["the lantern"]` |
+| remove | `go south; take lantern; wear lantern` | `remove lantern` | `OK; thing["the lantern"].worn_by=null; audit` | `thing["the lantern"]` |
+| eat | `go south; take roll` | `eat roll` | `OK; not inventory["bread roll"]; audit` | `inventory` |
+| drink | `go south; take flask` | `drink flask` | `OK; not inventory["flask"]; audit` | `inventory` |
+| light | `go south` | `light torch` | `OK; thing["torch"].lit=true; audit` | `thing["torch"]` |
+| extinguish | `go south; light torch` | `extinguish torch` | `OK; thing["torch"].lit=false; audit` | `thing["torch"]` |
+| switch on | `go south` | `switch on lever` | `OK; thing["rusty lever"].switched_on=true; audit` | `thing["rusty lever"]` |
+| switch off | `go south; switch on lever` | `switch off lever` | `OK; thing["rusty lever"].switched_on=false; audit` | `thing["rusty lever"]` |
+| sit | `go south` | `sit bench` | `OK; entity.sitting="Stone Bench"; audit` | `entity` |
+| stand | `go south; sit bench` | `stand` | `OK; entity.sitting=null; audit` | `entity` |
+| enter | `go south` | `enter rowboat` | `OK; entity.in_vehicle="Rowboat"; audit` | `entity` |
+| exit | `go south; enter rowboat` | `exit` | `OK; entity.in_vehicle=null; audit` | `entity` |
+| climb | `go south` | `climb ladder` | `OK; entity.current_room="the Loft"; audit` | `entity` |
+| give | `go south; take coin` | `give silver coin to ferryman` | `OK; not inventory["silver coin"]; audit` | `inventory` |
+| throw | `go south; take coin` | `throw silver coin at ferryman` | `OK; not inventory["silver coin"]; thing["silver coin"].location="The Vault"; audit` | `inventory; thing["silver coin"]` |
+| put unheld | `go south` | `put coin in chest` | `ERROR` | `inventory; thing["silver coin"]` |
+| put non-container | `go south; take coin` | `put coin in lamp` | `ERROR; inventory["silver coin"]` | `inventory` |
+| put closed | `go south; take coin` | `put coin in crate` | `ERROR; inventory["silver coin"]` | `inventory` |
+| climb no exit | `go south; go north` | `climb pole` | `WARNING; entity.current_room="The Pit"` | `entity` |
+| stand not sitting | `go south` | `stand` | `WARNING; entity.sitting=null` | `entity` |
+| exit not in vehicle | `go south` | `exit` | `WARNING; entity.in_vehicle=null` | `entity` |
 
 ---
 

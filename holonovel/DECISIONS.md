@@ -1259,6 +1259,15 @@ that carries it.
   it. Registered slugs with a committed or recorded emitter are invoked
   directly.
 
+### Holonovel Spec Update — 2026-11-27 (G2: Appendix W replay and encoded resource addresses)
+
+- **Delta class:** minor. Changed surfaces: G2: Appendix W replay and encoded resource addresses; H2: generated requirement index with a freshness gate; Independent verification follow-ups: decision safety and synthesis revert; Independent verification recorded: not verified, five follow-ups scheduled; Independent verifier Phase 1 returned: not verified, with three report defects.
+- **Verification:** assemble + check:fast PASS; validate:sdd 0 errors; HOLONOVEL_IMPL_STRICT=1 validate 0 errors; test:all 58/58; test:appendix-w 17/17 (W.5 30 rows, 23 state-claiming verbs); mutation check fails by name when the put case is removed.
+- **F9 — command-outcome divergence:** the response asserted a persistent change the writer did not commit; the writer now applies the parser's resolved effect (REQ-196g), and Appendix W.5/T799 is the agreement replay.
+- **Holonovel PB mapping (REQ-376a1/a2):** I1 (parser sweep) and I3 (object interaction) exercise REQ-196g; a new I19 "command-outcome agreement" sub-workflow is proposed as a REQ-376a2 finding.
+
+<!-- @spec-update:cb5c4854c99463d4fad13a358f898db5f87086b0079bebbe153e3535b933441e -->
+
 ### Holonovel Spec Update — 2026-11-25 (Context resolution, a checked requireNovel audit, and no-Novel creation)
 
 - **Delta class:** major. Changed surfaces: Context resolution, a checked requireNovel audit, and no-Novel creation; Verifier-kit plan reaches revision 4, with its two done bars separated.
@@ -3738,7 +3747,7 @@ specification cites nothing. This index reports the specification's citations, n
 record's evidence inventory. Checked by `npm run check-req-index` against T29's row and
 test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is H6's scope.
 
-1329 requirements; 717 name a test id, 4 name a non-test surface, 608 name nothing.
+1330 requirements; 718 name a test id, 4 name a non-test surface, 608 name nothing.
 
 | REQ | Title | Appendix E date | Evidence |
 | --- | --- | --- | --- |
@@ -4535,6 +4544,7 @@ test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is 
 | REQ-196d | Parser command dispatch (Part d) | 2026-08-11 | — |
 | REQ-196e | Parser command dispatch (Part e) | 2026-08-11 | — |
 | REQ-196f | Parser command dispatch (Part f) | 2026-08-11 | T239 |
+| REQ-196g | Parser command dispatch (Part g) | 2026-11-27 | T799 |
 | REQ-283a | Verb coverage tiers (Part a) | 2026-08-11 | — |
 | REQ-283b | Verb coverage tiers (Part b) | 2026-08-11 | — |
 | REQ-283c | Verb coverage tiers (Part c) | 2026-08-11 | T333 |

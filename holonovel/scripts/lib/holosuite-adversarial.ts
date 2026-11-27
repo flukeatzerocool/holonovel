@@ -26,7 +26,7 @@ import type { TierResult } from "./eval-schema.js";
 
 // Real source anchors per finding class, so a finding cites the predicate it
 // rests on rather than a gate message.
-const P_ENVELOPE = anchor("holonovel/src/world/parser.ts", 38, "dispatchCommand");
+const P_ENVELOPE = anchor("holonovel/src/world/parser.ts", 55, "dispatchCommand");
 const P_VALIDATION = anchor("holonovel/src/tools/world-crud.ts", 133, "create_room");
 const P_PROTOCOL = anchor("holonovel/src/index.ts", 12, "CallToolRequestSchema");
 const P_DIAGNOSTICS = anchor("holonovel/src/index.ts", 9795, "verify");

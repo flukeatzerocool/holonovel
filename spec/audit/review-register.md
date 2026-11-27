@@ -11,6 +11,23 @@ condition — not a gate's emitted message; a message alone is not evidence.
 
 ## Resolved
 
+### 2026-11-27 command-outcome fidelity
+
+Closed by `docs/plans/2026-11-27-command-outcome-fidelity/`.
+
+- **F-CO-1 — the command response asserts a change the state did not commit. Resolved
+  2026-11-27.** Predicate: `holonovel/src/tools/world-model.ts:635` gated every side effect on
+  the parser's prefix, then re-resolved the raw command text with `findMatchingThing` (room
+  scope only) while the parser's `getReachableThing` also included carried items and door
+  references; `put`/`insert` had no writer at all, `drop` compared for equality against a
+  substring match, and inventory stored the full name while `wear`/`remove`/`eat` looked up a
+  bare key. Reproduced: `put coin in chest`, `drop lamp`, `close oaken door` from the far side,
+  and `take lantern` then `wear lantern` each answered `[OK]` with no matching state change.
+  The writer now applies the effect the parser resolved (`ParserResult.effect`), `put`/`insert`
+  have a writer, inventory lookups normalise, and Appendix W.5 replays 30 rows covering 23
+  state-claiming verbs in `npm --prefix holonovel run test:appendix-w`; the mutation check fails
+  by name when the `put` case is removed. REQ-196g, T799, F9.
+
 ### 2026-11-27 G2 — golden transcript replay
 
 Closed by `docs/plans/2026-11-26-g2-golden-replay/`.

@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-11-27 — Command replies commit before they speak
+
+Parser commands now carry the object they resolved and the writer applies that object, so a success cannot be emitted for a change the state did not commit. The new F9 failure mode, REQ-196g, and the Appendix W.5 agreement replay cover 30 outcomes across 23 state-claiming verbs.
+
+- The parser returns `CommandEffect`; the writer applies it and no longer re-resolves the raw command text.
+- Added the missing `put`/`insert` writer and held-item/non-container validation.
+- Carried-item lookups normalise, so article-named things can be worn, removed, eaten, and drunk.
+- `exit` outside a vehicle, `stand` when not seated, and `climb` with no exit now refuse truthfully.
+- Added F9, REQ-196g, T799, and Appendix W.5 (fixture version 3).
+- The W.5 replay asserts `[OK]` implies the named state plus an audit entry, and a refusal implies neither; a mutation check fails by name when the `put` writer is removed.
+- `test:all` 58/58; `check:fast` 48/48; strict coverage 0 errors.
+
 ## 2026-11-27 — G2: Appendix W replay and encoded resource addresses
 
 The world-model golden transcript now replays out of the specification in the gate suite, and every keyed resource address the server advertises is a valid URL. The defects were the fixture itself, a movement path that disagreed with its own response, and a property grammar that could not reach its own case.

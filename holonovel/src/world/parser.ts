@@ -18,6 +18,21 @@ export interface ParserContext {
   allowedVerbs?: ReadonlySet<string>;
 }
 
+/** REQ-196g — the resolved persistent effect of a successful command. */
+export type CommandEffect =
+  | { kind: "move"; room: string }
+  | { kind: "take"; thing: string }
+  | { kind: "drop"; thing: string }
+  | { kind: "open" | "close" | "lock" | "unlock"; thing: string }
+  | { kind: "put"; thing: string; target: string; placement: "container" | "supporter" | "room" }
+  | { kind: "wear" | "remove" | "eat" | "drink"; thing: string }
+  | { kind: "light" | "extinguish"; thing: string }
+  | { kind: "switch"; thing: string; on: boolean }
+  | { kind: "sit"; thing: string }
+  | { kind: "stand" }
+  | { kind: "enter"; thing: string }
+  | { kind: "climb"; thing: string; room: string };
+
 export interface ParserResult {
   prefix: "OK" | "WARNING" | "ERROR";
   code?: string;
@@ -27,6 +42,8 @@ export interface ParserResult {
   disambiguation?: { type: string; target: string; matches: Array<{ name: string; location: string }> };
   /** REQ-197a — status-line context, rendered after the room-description body. */
   status?: string;
+  /** REQ-196g — present only on a success; the writer applies this object. */
+  effect?: CommandEffect;
 }
 
 const DIRECTION_ALIASES: Record<string, string> = {
@@ -262,9 +279,19 @@ export function bareName(name: string): string {
   return name.replace(/^(?:the|an?)\s+/i, "");
 }
 
+function normInv(s: string): string {
+  return s.toLowerCase().trim().replace(/^the\s+/, "").replace(/^an?\s+/, "");
+}
+
+/** REQ-196g — the inventory stores the canonical key; compare article-free. */
+function carries(ctx: ParserContext, name: string): boolean {
+  const want = normInv(name);
+  return ctx.inventory.some((entry) => normInv(entry) === want);
+}
+
 function getHeldThing(name: string, ctx: ParserContext): WorldThing | undefined {
-  if (!ctx.inventory.includes(name.toLowerCase())) return undefined;
-  return ctx.world.things.get(name.toLowerCase());
+  const thing = getThing(name, ctx);
+  return thing && carries(ctx, thing.name) ? thing : undefined;
 }
 
 function handleLook(ctx: ParserContext): ParserResult {
@@ -413,7 +440,7 @@ function handleGo(dir: string, ctx: ParserContext): ParserResult {
   }
 
   // Actually move happens in the caller — the parser just resolves
-  return { prefix: "OK", text: `${targetRoom.name}\n${targetRoom.description || "There is nothing special about this place."}` };
+  return { prefix: "OK", text: `${targetRoom.name}\n${targetRoom.description || "There is nothing special about this place."}`, effect: { kind: "move", room: targetRoom.name } };
 }
 
 function handleTake(target: string, ctx: ParserContext): ParserResult {
@@ -458,7 +485,7 @@ function handleTake(target: string, ctx: ParserContext): ParserResult {
   }
 
   // Move to inventory (caller updates)
-  return { prefix: "OK", text: `You take the ${bareName(thing.name)}.` };
+  return { prefix: "OK", text: `You take the ${bareName(thing.name)}.`, effect: { kind: "take", thing: thing.name.toLowerCase() } };
 }
 
 function handleDrop(target: string, ctx: ParserContext): ParserResult {
@@ -484,7 +511,7 @@ function handleDrop(target: string, ctx: ParserContext): ParserResult {
     return disambiguationResult(matches, ctx, "thing", target);
   }
 
-  return { prefix: "OK", text: `You drop the ${matches[0].name}.` };
+  return { prefix: "OK", text: `You drop the ${matches[0].name}.`, effect: { kind: "drop", thing: matches[0].name.toLowerCase() } };
 }
 
 function handlePut(thingName: string, targetName: string, ctx: ParserContext): ParserResult {
@@ -492,27 +519,33 @@ function handlePut(thingName: string, targetName: string, ctx: ParserContext): P
   if (!thingName) return { prefix: "ERROR", code: "INVALID_INPUT", text: "Put what where?" };
 
   const heldThing = getHeldThing(thingName, ctx);
-  if (!heldThing && ctx.inventory.includes(thingName.toLowerCase())) {
+  if (!heldThing) {
     return { prefix: "ERROR", code: "NOT_FOUND", text: `You're not carrying '${thingName}'.` };
   }
 
   const targetThing = getReachableThing(targetName, ctx);
   if (!targetThing) {
-    // Try room name
+    // REQ-196g — a room is a legitimate destination for putting something down.
     const room = getRoom(targetName, ctx);
     if (room) {
-      return { prefix: "OK", text: `You put the ${thingName} in ${targetName}.` };
+      return { prefix: "OK", text: `You put the ${thingName} in ${targetName}.`, effect: { kind: "put", thing: heldThing.name.toLowerCase(), target: room.name, placement: "room" } };
     }
     return { prefix: "ERROR", code: "NOT_FOUND", text: `You see no '${targetName}' here.` };
   }
 
-  if (targetThing.kind === "container") {
-    if (targetThing.openable && !targetThing.open) {
-      return { prefix: "ERROR", code: "RULE_VIOLATION", text: `The ${targetThing.name} is closed.`, correctiveAction: `Try: open ${targetThing.name} first.` };
-    }
+  if (targetThing.kind !== "container" && targetThing.kind !== "supporter") {
+    return { prefix: "ERROR", code: "RULE_VIOLATION", text: `The ${bareName(targetThing.name)} is not a container or supporter.` };
+  }
+  if (targetThing.kind === "container" && targetThing.openable && !targetThing.open) {
+    return { prefix: "ERROR", code: "RULE_VIOLATION", text: `The ${targetThing.name} is closed.`, correctiveAction: `Try: open ${targetThing.name} first.` };
   }
 
-  return { prefix: "OK", text: `You put the ${thingName} ${targetThing.kind === "supporter" ? "on" : "in"} the ${targetName}.` };
+  const placement = targetThing.kind === "supporter" ? "supporter" : "container";
+  return {
+    prefix: "OK",
+    text: `You put the ${thingName} ${placement === "supporter" ? "on" : "in"} the ${targetName}.`,
+    effect: { kind: "put", thing: heldThing.name.toLowerCase(), target: targetThing.name.toLowerCase(), placement },
+  };
 }
 
 function handleOpen(target: string, ctx: ParserContext): ParserResult {
@@ -527,7 +560,7 @@ function handleOpen(target: string, ctx: ParserContext): ParserResult {
     const hint = findUnlockHint(ctx, thing);
     return { prefix: "ERROR", code: "RULE_VIOLATION", text: `The ${bareName(thing.name)} is locked.${hint ? `\n${hint}` : ""}` };
   }
-  return { prefix: "OK", text: `You open the ${bareName(thing.name)}.` };
+  return { prefix: "OK", text: `You open the ${bareName(thing.name)}.`, effect: { kind: "open", thing: thing.name.toLowerCase() } };
 }
 
 // REQ-284/REQ-552 — locate a reachable key (a bound key, or a key/lockpick by
@@ -610,7 +643,7 @@ function handleClose(target: string, ctx: ParserContext): ParserResult {
   if (!thing) return { prefix: "ERROR", code: "NOT_FOUND", text: `You see no '${target}' here.` };
   if (!thing.openable) return { prefix: "ERROR", code: "RULE_VIOLATION", text: `The ${bareName(thing.name)} cannot be closed.` };
   if (!thing.open) return { prefix: "WARNING", text: `The ${bareName(thing.name)} is already closed.` };
-  return { prefix: "OK", text: `You close the ${bareName(thing.name)}.` };
+  return { prefix: "OK", text: `You close the ${bareName(thing.name)}.`, effect: { kind: "close", thing: thing.name.toLowerCase() } };
 }
 
 function handleUnlock(target: string, ctx: ParserContext): ParserResult {
@@ -633,7 +666,7 @@ function handleUnlock(target: string, ctx: ParserContext): ParserResult {
     return { prefix: "WARNING", text: `The ${bareName(thing.name)} is locked.${hint ? `\n${hint}` : `\nYou need the ${requiredKey} to unlock it.`}` };
   }
 
-  return { prefix: "OK", text: `You unlock the ${bareName(thing.name)}.` };
+  return { prefix: "OK", text: `You unlock the ${bareName(thing.name)}.`, effect: { kind: "unlock", thing: thing.name.toLowerCase() } };
 }
 
 function handleLock(target: string, ctx: ParserContext): ParserResult {
@@ -654,7 +687,7 @@ function handleLock(target: string, ctx: ParserContext): ParserResult {
     return { prefix: "WARNING", text: `The ${bareName(thing.name)} cannot be locked without its key.${hint ? `\n${hint}` : `\nYou need the ${thing.key}.`}` };
   }
 
-  return { prefix: "OK", text: `You lock the ${bareName(thing.name)}.` };
+  return { prefix: "OK", text: `You lock the ${bareName(thing.name)}.`, effect: { kind: "lock", thing: thing.name.toLowerCase() } };
 }
 
 function handleInventory(ctx: ParserContext): ParserResult {
@@ -735,26 +768,25 @@ function handleSwitch(action: "on" | "off", target: string, ctx: ParserContext):
   if (!thing.switchable) return { prefix: "ERROR", code: "RULE_VIOLATION", text: `The ${bareName(thing.name)} is not switchable.`, correctiveAction: "Only devices can be switched." };
   const want = action === "on";
   if (thing.switched_on === want) return { prefix: "WARNING", text: `The ${bareName(thing.name)} is already switched ${action}.` };
-  return { prefix: "OK", text: `You switch ${action} the ${bareName(thing.name)}.` };
+  return { prefix: "OK", text: `You switch ${action} the ${bareName(thing.name)}.`, effect: { kind: "switch", thing: thing.name.toLowerCase(), on: want } };
 }
 
 function handleWear(target: string, ctx: ParserContext): ParserResult {
   if (!target) return { prefix: "ERROR", code: "INVALID_INPUT", text: "Wear what?" };
-  const lower = target.toLowerCase();
-  const thing = ctx.world.things.get(lower);
-  if (!thing || !ctx.inventory.includes(lower)) return { prefix: "ERROR", code: "NOT_FOUND", text: `You're not carrying '${target}'.` };
+  const thing = getThing(target, ctx);
+  if (!thing || !carries(ctx, thing.name)) return { prefix: "ERROR", code: "NOT_FOUND", text: `You're not carrying '${target}'.` };
   if (!thing.wearable) return { prefix: "ERROR", code: "RULE_VIOLATION", text: `The ${bareName(thing.name)} is not wearable.` };
   if (thing.worn_by) return { prefix: "WARNING", text: `The ${bareName(thing.name)} is already being worn.` };
-  return { prefix: "OK", text: `You wear the ${bareName(thing.name)}.` };
+  return { prefix: "OK", text: `You wear the ${bareName(thing.name)}.`, effect: { kind: "wear", thing: thing.name.toLowerCase() } };
 }
 
 function handleRemove(target: string, ctx: ParserContext): ParserResult {
   if (!target) return { prefix: "ERROR", code: "INVALID_INPUT", text: "Remove what?" };
-  const thing = ctx.world.things.get(target.toLowerCase());
+  const thing = getThing(target, ctx);
   if (!thing) return { prefix: "ERROR", code: "NOT_FOUND", text: `You see no '${target}' here.` };
   if (!thing.wearable) return { prefix: "ERROR", code: "RULE_VIOLATION", text: `The ${bareName(thing.name)} is not wearable.` };
   if (!thing.worn_by) return { prefix: "WARNING", text: `You are not wearing the ${bareName(thing.name)}.` };
-  return { prefix: "OK", text: `You take off the ${bareName(thing.name)}.` };
+  return { prefix: "OK", text: `You take off the ${bareName(thing.name)}.`, effect: { kind: "remove", thing: thing.name.toLowerCase() } };
 }
 
 function handleRead(target: string, ctx: ParserContext): ParserResult {
@@ -783,12 +815,11 @@ function handleRead(target: string, ctx: ParserContext): ParserResult {
 
 function handleConsume(verb: "eat" | "drink", target: string, ctx: ParserContext): ParserResult {
   if (!target) return { prefix: "ERROR", code: "INVALID_INPUT", text: `${verb[0].toUpperCase() + verb.slice(1)} what?` };
-  const lower = target.toLowerCase();
-  const thing = ctx.world.things.get(lower);
-  if (!thing || !ctx.inventory.includes(lower)) return { prefix: "ERROR", code: "NOT_FOUND", text: `You're not carrying '${target}'.` };
+  const thing = getThing(target, ctx);
+  if (!thing || !carries(ctx, thing.name)) return { prefix: "ERROR", code: "NOT_FOUND", text: `You're not carrying '${target}'.` };
   const prop = verb === "eat" ? "edible" : "drinkable";
   if (!(thing as any)[prop]) return { prefix: "ERROR", code: "RULE_VIOLATION", text: `The ${bareName(thing.name)} is not ${prop}.` };
-  return { prefix: "OK", text: `You ${verb} the ${bareName(thing.name)}.` };
+  return { prefix: "OK", text: `You ${verb} the ${bareName(thing.name)}.`, effect: { kind: verb, thing: thing.name.toLowerCase() } };
 }
 
 function handleClimb(target: string, ctx: ParserContext): ParserResult {
@@ -799,7 +830,10 @@ function handleClimb(target: string, ctx: ParserContext): ParserResult {
     return { prefix: "ERROR", code: "NOT_FOUND", text: `You see no '${target}' here.${hint ? `\n${hint}` : ""}` };
   }
   if (!thing.climbable) return { prefix: "ERROR", code: "RULE_VIOLATION", text: `The ${bareName(thing.name)} is not climbable.` };
-  return { prefix: "OK", text: `You climb the ${bareName(thing.name)}.` };
+  const room = ctx.currentRoom ? ctx.world.rooms.get(ctx.currentRoom.toLowerCase()) : undefined;
+  const up = room?.exits.get("up") ?? room?.exits.get("climb");
+  if (!up) return { prefix: "WARNING", text: "There is nowhere to climb from here." };
+  return { prefix: "OK", text: `You climb the ${bareName(thing.name)}.`, effect: { kind: "climb", thing: thing.name.toLowerCase(), room: up } };
 }
 
 function handleJump(target: string, ctx: ParserContext): ParserResult {
@@ -824,11 +858,13 @@ function handleEnter(target: string, ctx: ParserContext): ParserResult {
   if (thing.kind === "vehicle" && !alreadyAboard && thing.capacity !== undefined && thing.vehiclePassengers.length >= thing.capacity) {
     return { prefix: "ERROR", code: "RULE_VIOLATION", text: `The ${bareName(thing.name)} is full.` };
   }
-  return { prefix: "OK", text: `You enter the ${bareName(thing.name)}.` };
+  return { prefix: "OK", text: `You enter the ${bareName(thing.name)}.`, effect: { kind: "enter", thing: thing.name.toLowerCase() } };
 }
 
 function handleExit(ctx: ParserContext): ParserResult {
-  return { prefix: "OK", text: "You get out." };
+  // REQ-196g — the pre-dispatch vehicle block handles a real exit and returns
+  // before the parser runs, so reaching here means the actor is not aboard.
+  return { prefix: "WARNING", text: "You are not in a vehicle." };
 }
 
 function handleSit(target: string, ctx: ParserContext): ParserResult {
@@ -836,11 +872,11 @@ function handleSit(target: string, ctx: ParserContext): ParserResult {
   const thing = resolveReachable(target, ctx);
   if (!thing) return { prefix: "ERROR", code: "NOT_FOUND", text: `You see no '${target}' here.` };
   if (thing.kind !== "supporter") return { prefix: "ERROR", code: "RULE_VIOLATION", text: `You can't sit on the ${bareName(thing.name)}.` };
-  return { prefix: "OK", text: `You sit on the ${bareName(thing.name)}.` };
+  return { prefix: "OK", text: `You sit on the ${bareName(thing.name)}.`, effect: { kind: "sit", thing: thing.name.toLowerCase() } };
 }
 
 function handleStand(ctx: ParserContext): ParserResult {
-  return { prefix: "OK", text: "You stand up." };
+  return { prefix: "OK", text: "You stand up.", effect: { kind: "stand" } };
 }
 
 function handlePushPull(verb: "push" | "pull", target: string, ctx: ParserContext): ParserResult {
@@ -858,7 +894,7 @@ function handleLightExtinguish(verb: "light" | "extinguish", target: string, ctx
   const want = verb === "light";
   if (want && thing.lit) return { prefix: "WARNING", text: `The ${bareName(thing.name)} is already lit.` };
   if (!want && !thing.lit) return { prefix: "WARNING", text: `The ${bareName(thing.name)} is not lit.` };
-  return { prefix: "OK", text: `You ${verb} the ${bareName(thing.name)}.` };
+  return { prefix: "OK", text: `You ${verb} the ${bareName(thing.name)}.`, effect: { kind: verb, thing: thing.name.toLowerCase() } };
 }
 
 function handleListen(ctx: ParserContext): ParserResult {
@@ -1028,45 +1064,12 @@ function handleInsert(target: string, ctx: ParserContext): ParserResult {
 
 export function resolveGoMovement(
   command: string,
-  ctx: ParserContext
+  ctx: ParserContext,
+  precomputed?: ParserResult
 ): { newRoom: string | null; result: ParserResult } {
-  const result = dispatchCommand(command, ctx);
-  if (result.prefix !== "OK" && result.prefix !== "WARNING") {
-    return { newRoom: null, result };
-  }
-
-  // For go commands, determine the new room
-  const trimmed = command.trim();
-  const tokens = tokenize(trimmed);
-  if (tokens.length === 0) return { newRoom: null, result };
-
-  const verb = tokens[0].toLowerCase();
-  let dir = "";
-
-  if (verb in DIRECTION_ALIASES) dir = DIRECTION_ALIASES[verb];
-  else if (ROOM_DIRECTIONS.includes(verb as any)) dir = verb;
-  else if (verb === "go" || verb === "walk" || verb === "move") dir = tokens[1] || "";
-
-  if (!dir) return { newRoom: null, result };
-
-  const direction = dir.toLowerCase();
-  if (!ROOM_DIRECTIONS.includes(direction as any)) return { newRoom: null, result };
-
-  if (!ctx.currentRoom) return { newRoom: null, result };
-
-  const room = ctx.world.rooms.get(ctx.currentRoom.toLowerCase());
-  if (!room) return { newRoom: null, result };
-
-  // Check for door blocking. REQ-196b — a closed door blocks passage, and only
-  // a closed door: an open door is passable even if its `locked` flag was never
-  // cleared. This must match `handleGo` (which gates on `!door.open` alone), or
-  // the response says [OK] while this side effect refuses the move.
-  const doorName = room.doorRefs.get(direction as Direction);
-  if (doorName) {
-    const door = ctx.world.things.get(doorName.toLowerCase());
-    if (door && !door.open) return { newRoom: null, result };
-  }
-
-  const target = room.exits.get(direction as Direction);
-  return { newRoom: target || null, result };
+  const result = precomputed ?? dispatchCommand(command, ctx);
+  // REQ-196g — the parser resolved the room; do not re-parse or re-check the
+  // door here. The writer applies the same effect the response was built on.
+  if (result.effect?.kind === "move") return { newRoom: result.effect.room, result };
+  return { newRoom: null, result };
 }

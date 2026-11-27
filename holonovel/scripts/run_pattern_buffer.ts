@@ -265,6 +265,8 @@ function buildScenarios(): PBScenario[] {
       { label: "set_badge player", action: T("set_badge", { badge: "player" }), assert: assertOK },
       { label: "look", action: T("run_command", { command: "look" }), assert: (r) => assertContains(r, "Entrance Chamber") },
       { label: "take rusty sword", action: T("run_command", { command: "take rusty sword" }), assert: (r) => assertOK(r) },
+      // REQ-196g — a take's [OK] must be observable in the committed state.
+      { label: "take agreement — inventory holds the sword", action: T("run_command", { command: "inventory" }), assert: (r) => assertContains(r, "Rusty Sword") },
       { label: "examine rusty sword in inventory", action: T("run_command", { command: "examine rusty sword" }), assert: (r) => assertContains(r, "old iron sword") },
       { label: "drop sword", action: T("run_command", { command: "drop rusty sword" }), assert: assertOK },
       { label: "inventory should be empty", action: T("run_command", { command: "inventory" }), assert: (r) => assertContains(r, "nothing") },

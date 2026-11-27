@@ -26,7 +26,7 @@ import type { TierResult } from "./eval-schema.js";
 // Predicate anchors: line numbers are advisory; refresh them whenever the
 // cited file shifts, or cite a nearby stable symbol instead.
 const P_STRUCTURE = anchor("holonovel/scripts/lib/starter-novel.ts", 54, "buildStarterArtifact");
-const P_LOCK = anchor("holonovel/src/world/parser.ts", 396, "door");
+const P_LOCK = anchor("holonovel/src/world/parser.ts", 420, "door");
 const P_HASH = anchor("holonovel/src/core/state-hash.ts", 64, "stateHash");
 const P_CONTEXT = anchor("holonovel/src/index.ts", 9739, "context_report");
 const P_VISIBILITY = anchor("holonovel/src/index.ts", 9760, "visibility_check");

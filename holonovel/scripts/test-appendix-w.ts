@@ -11,14 +11,16 @@
  *
  * Also pins the regressions this increment fixes: the movement/response
  * agreement for an open-but-locked door (REQ-196b), the `unlocked` property
- * clause (REQ-199), and percent-encoded keyed resource addresses (REQ-022b).
+ * clause (REQ-199), percent-encoded keyed resource addresses (REQ-022b), and
+ * the command-outcome agreement contract (REQ-196g / T799).
  *
  * Usage: npx tsx scripts/test-appendix-w.ts
  * Exit codes: 0 = pass, 1 = a check failed, 2 = fatal (fixture unreadable).
  *
  * REQ citations: REQ-277 (fixture evolution), REQ-196/REQ-199/REQ-201 (parser,
- * property state, conversion), REQ-001/REQ-032/REQ-041/REQ-042/REQ-055/
- * REQ-072/REQ-073/REQ-092 (the remaining W.4 contracts), REQ-022b (resources).
+ * property state, conversion), REQ-196g/T799 (command-outcome agreement),
+ * REQ-001/REQ-032/REQ-041/REQ-042/REQ-055/REQ-072/REQ-073/REQ-092 (the remaining
+ * W.4 contracts), REQ-022b (resources).
  */
 
 import { spawn, type ChildProcess } from "node:child_process";
@@ -27,6 +29,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { installHarnessGuard, harnessComplete } from "./lib/harness-guard.js";
 import { convertSource, createEmptyWorldModel } from "../src/world/index.js";
+import { PARSER_CATALOG } from "../src/world/model.js";
 
 installHarnessGuard();
 
@@ -309,6 +312,120 @@ async function checkAdvertisedUris(c: Client): Promise<void> {
   }
 }
 
+// ── Command-outcome agreement (REQ-196g / T799) ────────────────────
+
+interface W5Row { verb: string; setup: string; command: string; expected: string; evidence: string; }
+
+function w5Section(): string {
+  const at = specText.indexOf("#### W.5.2");
+  if (at < 0) fatal("W.5.2 heading not found");
+  const end = specText.indexOf("\n---\n", at);
+  return specText.slice(at, end < 0 ? undefined : end);
+}
+
+function w5Rows(): W5Row[] {
+  const rows: W5Row[] = [];
+  for (const line of w5Section().split("\n")) {
+    const raw = line.trim();
+    if (!raw.startsWith("|")) continue;
+    const cells = raw.split("|").slice(1, -1).map((c) => c.trim().replace(/^`|`$/g, ""));
+    if (cells.length < 5) continue;
+    if (cells[0]!.toLowerCase() === "verb" || cells[0]!.startsWith("---")) continue;
+    rows.push({ verb: cells[0]!, setup: cells[1]!, command: cells[2]!, expected: cells[3]!, evidence: cells[4]! });
+  }
+  return rows;
+}
+
+function slugFor(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
+
+function activeEntity(novel: any): any {
+  return Object.values(novel?.entities ?? {})[0];
+}
+
+function stateShape(novel: any): string {
+  const e = activeEntity(novel);
+  return JSON.stringify({
+    inv: e?.inventory ?? [],
+    room: e?.current_room ?? null,
+    sitting: e?.sitting ?? null,
+    in_vehicle: e?.in_vehicle ?? null,
+    things: Object.fromEntries(Object.entries(novel?.world?.things ?? {}).map(([k, t]: [string, any]) => [k, { loc: t.location, open: t.open, locked: t.locked, lit: t.lit, on: t.switched_on, worn: t.worn_by }])),
+  });
+}
+
+function readNovel(slug: string): any {
+  return JSON.parse(readFileSync(join(DATA_DIR, "novels", `${slug}.json`), "utf8"));
+}
+
+function literal(v: string | undefined): any {
+  if (v === undefined) return true;
+  const s = v.trim();
+  if (s === "null") return null;
+  if (s === "true") return true;
+  if (s === "false") return false;
+  return s.replace(/^"|"$/g, "");
+}
+
+function predicateHolds(p: string, novel: any, audit: string, command: string): boolean {
+  const e = activeEntity(novel);
+  let m: RegExpMatchArray | null;
+  if (p === "audit") return audit.includes(command);
+  if ((m = p.match(/^not inventory\["(.*)"\]$/))) return !(e?.inventory ?? []).includes(m[1]!);
+  if ((m = p.match(/^inventory\["(.*)"\]$/))) return (e?.inventory ?? []).includes(m[1]!);
+  if ((m = p.match(/^thing\["(.*)"\]\.(\w+)(?:=(.*))?$/))) {
+    const t = novel?.world?.things?.[m[1]!];
+    if (!t) return false;
+    if (m[3] === undefined) return Boolean(t[m[2]!]);
+    return t[m[2]!] === literal(m[3]);
+  }
+  if ((m = p.match(/^entity\.(\w+)(?:=(.*))?$/))) {
+    if (m[2] === undefined) return Boolean(e?.[m[1]!]);
+    return (e?.[m[1]!] ?? null) === literal(m[2]);
+  }
+  if ((m = p.match(/^room\["(.*)"\]$/))) return String(e?.current_room ?? "").toLowerCase() === m[1]!.toLowerCase();
+  return false;
+}
+
+async function checkCommandAgreement(c: Client): Promise<void> {
+  const source = fencedBlockAfter(specText, "#### W.5.1", "spec/appendices-fixtures.md");
+  const rows = w5Rows();
+  assert(rows.length >= 20, `W.5 parsed only ${rows.length} rows`);
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i]!;
+    const name = `W5 ${String(i + 1).padStart(2, "0")} ${row.verb}`;
+    const slug = slugFor(name);
+    await c.call("manage_novel", { action: "create", name });
+    const conv = await c.call("manage_world", { action: "convert", source });
+    assert(!conv.isError, `${row.verb}: convert failed: ${conv.text.slice(0, 120)}`);
+    await c.call("manage_character", { action: "create", name: "W5 Hero" });
+    if (row.verb === "give" || row.verb === "throw") {
+      await c.call("manage_npc", { action: "create", name: "Ferryman", location: "The Vault" });
+    }
+    for (const setup of row.setup.split(";").map((s) => s.trim()).filter(Boolean)) {
+      const r = await c.call("run_command", { action: "execute", command: setup });
+      assert(r.text.startsWith("[OK]"), `${row.verb}: setup '${setup}' failed: ${r.text.slice(0, 120)}`);
+    }
+    const before = stateShape(readNovel(slug));
+    const res = await c.call("run_command", { action: "execute", command: row.command });
+    const prefix = res.text.match(/^\[([A-Z_]+)\]/)?.[1] ?? "";
+    const [wantPrefix, ...preds] = row.expected.split(";").map((s) => s.trim()).filter(Boolean);
+    assert(prefix === wantPrefix, `${row.verb} '${row.command}': expected ${wantPrefix}, got ${prefix} — ${res.text.slice(0, 160)}`);
+    const after = readNovel(slug);
+    if (wantPrefix === "OK") {
+      const audit = await c.read("audit://novel");
+      for (const p of preds) assert(predicateHolds(p, after, audit, row.command), `${row.verb}: predicate '${p}' failed — ${res.text.slice(0, 160)}`);
+    } else {
+      if (preds.length === 0) assert(stateShape(after) === before, `${row.verb}: refusal changed state — ${res.text.slice(0, 160)}`);
+      for (const p of preds) assert(predicateHolds(p, after, "", row.command), `${row.verb}: refusal predicate '${p}' failed — ${res.text.slice(0, 160)}`);
+    }
+  }
+  const flagged = PARSER_CATALOG.filter((cmd) => cmd.stateClaiming).map((cmd) => cmd.verb);
+  for (const verb of flagged) assert(rows.some((r) => r.verb === verb), `state-claiming verb '${verb}' has no W.5 row`);
+  console.log(`  W.5: ${rows.length} rows, ${flagged.length} state-claiming verbs covered`);
+}
+
 // ── Replay ─────────────────────────────────────────────────────────
 
 interface Observation {
@@ -404,6 +521,7 @@ async function main(): Promise<void> {
 
     await test("R2 (REQ-196b): an [OK] move changes the entity's room", () => checkMoveAgreement(client!));
     await test("R4 (REQ-022b): every advertised keyed address parses and reads", () => checkAdvertisedUris(client!));
+    await test("R5 (T799/REQ-196g): command outcomes agree with committed state", () => checkCommandAgreement(client!));
 
     // Fresh Novel for the transcript.
     const played = await replay(client!);

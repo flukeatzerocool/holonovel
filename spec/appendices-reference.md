@@ -893,6 +893,7 @@ date-stamps matching CHANGELOG entries.
 | REQ-196d | Parser command dispatch (Part d) | 2026-08-11 |
 | REQ-196e | Parser command dispatch (Part e) | 2026-08-11 |
 | REQ-196f | Parser command dispatch (Part f) | 2026-08-11 |
+| REQ-196g | Parser command dispatch (Part g) | 2026-11-27 |
 | REQ-283a | Verb coverage tiers (Part a) | 2026-08-11 |
 | REQ-283b | Verb coverage tiers (Part b) | 2026-08-11 |
 | REQ-283c | Verb coverage tiers (Part c) | 2026-08-11 |
@@ -1990,6 +1991,7 @@ diet.
 | T796 | Automated | Character creation with no active Novel writes `roster.json` with `identity`, `ruleset`, and `created_at`, reports `context: roster`, and creates no Novel file; create, save, restart returns the same entry; an unnamed create returns `[INVALID_INPUT]`; a Novel-active create is unchanged. | REQ-088e |
 | T797 | Automated | NPC creation with no active Novel writes a Codex entry of kind `npc`, reports `context: codex`, leaves `npcs://` empty, and `manage_codex (action: get)` returns the entry; with a Novel active the NPC is created in the Novel. | REQ-075a, REQ-075b |
 | T798 | Automated | Context audit gate: `check-context-audit` reports zero unclassified call sites and zero count mismatches against a complete table, and exits 1 when one row is removed (`unclassified call site`) or the generated page is stale. | REQ-661 |
+| T799 | Automated | Command-outcome agreement: a move through an open door, a put into an open container, a drop by partial name, and a close of a carried container change the named state and leave an audit entry; an obstacle returns `[WARNING]`/`[ERROR]` with the state unchanged; every state-claiming catalog verb has an Appendix W.5 row. | REQ-196g |
 | T554 | Automated | Admission states: suppressed evidence creates no stance and remains listable; unresolved evidence is excluded from the stance. | REQ-464 |
 | T555 | Automated | Stance materialization: support at the acceptance threshold with the required margin is accepted; strong opposition yields an unresolved stance. | REQ-465 |
 | T556 | Automated | Independent corroboration: correlated evidence from one source does not compound while independent sources accumulate; a repeated reconciliation returns identical stances. | REQ-466 |
