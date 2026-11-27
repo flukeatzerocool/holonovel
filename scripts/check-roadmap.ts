@@ -16,6 +16,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { handleHelp, parseFlag, rejectUnknown } from "./lib/args.js";
+import { gateSections, type GateSection } from "./lib/roadmap.js";
 
 const ROOT = join(import.meta.dirname, "..");
 const ROADMAP = join(ROOT, "ROADMAP.md");
@@ -44,73 +45,7 @@ interface Finding {
   rule: string;
 }
 
-interface Bullet {
-  line: number;
-  text: string;
-}
-
-interface Section {
-  title: string;
-  line: number;
-  body: string[];
-  bullets: Bullet[];
-  triggers: number[];
-}
-
-// Parse sections while ignoring HTML comments and fenced code blocks, so a
-// documented example cannot satisfy or violate the rule. A heading shallower
-// than `##` (the file title or an `###` subheading) terminates the current
-// section, so DECISIONS.md's dated subheadings do not leak into `Non-goals`.
-function parseSections(text: string): Section[] {
-  const lines = text.split(/\r?\n/);
-  const sections: Section[] = [];
-  let inComment = false;
-  let inFence = false;
-  let current: Section | null = null;
-
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i] ?? "";
-
-    if (inComment) {
-      if (line.includes("-->")) inComment = false;
-      continue;
-    }
-    if (line.trimStart().startsWith("<!--")) {
-      if (!line.includes("-->")) inComment = true;
-      continue;
-    }
-    if (line.trimStart().startsWith("```")) {
-      inFence = !inFence;
-      continue;
-    }
-    if (inFence) continue;
-
-    const heading = /^##\s+(.+?)\s*$/.exec(line);
-    if (heading) {
-      current = { title: heading[1] ?? "", line: i + 1, body: [], bullets: [], triggers: [] };
-      sections.push(current);
-      continue;
-    }
-    if (/^#{1,3}\s+/.test(line)) {
-      current = null;
-      continue;
-    }
-    if (!current) continue;
-
-    if (line.trim() !== "") current.body.push(line);
-    if (/^-\s+\S/.test(line)) {
-      current.bullets.push({ line: i + 1, text: line });
-    } else if (/^\s{2,}\S/.test(line) && current.bullets.length > 0) {
-      const last = current.bullets[current.bullets.length - 1]!;
-      last.text += `\n${line}`;
-    }
-    if (/^\*\*Trigger:\*\*\s+\S/.test(line)) current.triggers.push(i + 1);
-  }
-
-  return sections;
-}
-
-function evaluate(roadmap: Section[], decisions: Section[] | null): Finding[] {
+function evaluate(roadmap: GateSection[], decisions: GateSection[] | null): Finding[] {
   const findings: Finding[] = [];
   const target = decisions?.find((section) => section.title === POINTER) ?? null;
 
@@ -228,8 +163,8 @@ function main(): void {
   }
   const decisionsText = read(DECISIONS);
 
-  const roadmap = parseSections(roadmapText);
-  const decisions = decisionsText === null ? null : parseSections(decisionsText);
+  const roadmap = gateSections(roadmapText);
+  const decisions = decisionsText === null ? null : gateSections(decisionsText);
   const findings = evaluate(roadmap, decisions);
 
   if (json) {

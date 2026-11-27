@@ -28,6 +28,8 @@
     "test:holosuite-mutation": "npm --prefix holonovel run test:holosuite-mutation",
     "check-workflows": "npx tsx scripts/check-workflows.ts",
     "check-roadmap": "npx tsx scripts/check-roadmap.ts",
+    "roadmap:export": "npx tsx scripts/roadmap-export.ts",
+    "test:roadmap-export": "npx tsx scripts/test-roadmap-export.ts",
     "check-fingerprint-sync": "npx tsx scripts/check-fingerprint-sync.ts",
     "check-markers": "npx tsx scripts/cross-property-couple.ts --check",
     "spec-update-record": "npx tsx scripts/spec-update-record.ts",

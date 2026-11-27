@@ -159,6 +159,12 @@ const RAW_GATES: Gate[] = [
     full: npm("check-roadmap"),
   },
   {
+    name: "test:roadmap-export",
+    description: "Self-tests for the roadmap parser, export, and byte-stable hash",
+    fast: npm("test:roadmap-export"),
+    full: npm("test:roadmap-export"),
+  },
+  {
     name: "check-traceability",
     description: "DECISIONS.md register drift against registered tools",
     fast: npm("check-traceability"),
