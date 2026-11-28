@@ -120,7 +120,9 @@ or
 cd /home/fluke/Vikunja/harness && AIP_PROFILE=holonovel npm run comment -- <task-id> "VERDICT fail findings=<n> evidence=<raw>"
 ```
 
-One packet per comment.
+One packet per comment. A denied shell command is a permission rule, not
+proof the CLI is unreachable: retry with the listed `cd ... && ...` form
+before proposing Blocked.
 
 ## Final output
 
