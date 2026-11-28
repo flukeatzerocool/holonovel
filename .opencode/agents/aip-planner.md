@@ -24,6 +24,10 @@ and an implementer can execute without asking questions.
    findings", or any unbounded backlog is not a plan; propose `Blocked` instead.
 6. A derived chain or a validity window states a red test that exercises
    supersession with different objects before implementation.
+7. Every number a step depends on (byte cap, line count, test count, file
+   size) is measured with the command that will enforce it and quoted from
+   that measurement. Do not estimate: draft the text or run the check, then
+   record the value it printed.
 
 ## The artifact
 
