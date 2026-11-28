@@ -70,6 +70,12 @@ permissions:
   - action: shell
     resource: "AIP_PROFILE=holonovel npm run comment *"
     effect: allow
+  - action: shell
+    resource: "env AIP_PROFILE=holonovel npm run comment *"
+    effect: allow
+  - action: shell
+    resource: "node src/comment.ts *"
+    effect: allow
 ---
 
 # AIP plan reviewer prompt
