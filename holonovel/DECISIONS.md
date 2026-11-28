@@ -1783,6 +1783,39 @@ amended clause defines, and publishes its composition.
   all 35 two-direction cases, broken-clean test, composition and branch-key uniqueness);
   `test:all` 56/56; `check:fast` and `check` green.
 
+## Synthesis router module seam, 2026-11-28
+
+Stage 4 of the `index.ts` split moved the `manage_synthesis` registration (388 lines) into
+`src/tools/synthesis.ts`. The block was not a leaf, so the seam is the design decision worth
+recording.
+
+- **Decision — factory, not module-scope state.** `registerSynthesisTools(register, ctx, ports)`
+  keeps every bare `state`/`audit`/`ok`/`err`/`raw` call bare through the head destructure, the
+  `world-model.ts` idiom. Rejected: importing `../index.js` from the module (a cycle the split
+  exists to avoid); rejected: leaving the router behind because it is not a leaf.
+- **Decision — a 12-name ports object.** The router reads twelve `index.ts` top-level helpers:
+  `capGuard`, `generatedAdventureStructure`, `adventureStructureBySlug`, `isModuleEnabled`,
+  `isWisdomItemActive`, `moduleItemKeys`, `synthesisCitationItems`, `rulingConfidence`,
+  `nextRulingId`, `rulingCap`, `provenanceTag`, `synthesisModuleCounts`. They cross by value
+  because every one is a `function` declaration, not a mutable binding, so the literal cannot
+  freeze state. Rejected: adding them to `ToolContext`, whose contract is host services, not
+  feature helpers.
+- **Decision — the read-time resolver stays.** `isModuleEnabled`, `isWisdomItemActive`,
+  `effectiveWisdomItems`, `moduleItemKeys`, `synthesisCitationItems`, `rulingConfidence`,
+  `nextRulingId`, `rulingCap`, `provenanceTag`, and `synthesisModuleCounts` remain in `index.ts`
+  this stage: the `worldModelPorts` literal and the health and resource surfaces read them before
+  the router can be constructed, and moving them needs a state-injection seam. A later
+  `synthesis-view` stage can take them.
+- **Decision — registration position is preserved.** The factory call sits where `:14539` began,
+  so `manage_synthesis` keeps its place in `tools/list`; no gate asserts sequence, so the order was
+  proved by a before/after runtime capture.
+- **Verification.** `test:all` 60/60; `check-tool-surface` 300 actions / 30,265 catalog tokens
+  unchanged; `surface-budget` and `surface-replay` unchanged; a runtime `tools/list` capture is
+  identical before and after (37 tools, same order, one `manage_synthesis`);
+  `check-context-audit` 177 keys / 186 call sites / 192 rows, with `src/tools/synthesis.ts` added
+  to the gate's source list; 19 evidence anchors repaired by two measured declarations (−381 for
+  the below-cut `prompt` anchor, +1 for the rest); `check-anchors` current.
+
 ## World-model tool module seam, 2026-11-18
 
 Stage 3 of the `index.ts` split moved the `run_command` world-model surface (980 lines) into

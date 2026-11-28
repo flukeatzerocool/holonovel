@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-11-28 — index.ts split, stage 4: the synthesis router leaves the entry point
+
+The `manage_synthesis` registration — run/revert, activation, player authoring, citation verification, and the GM ruling ledger — moves out of `index.ts` into `src/tools/synthesis.ts`, behind a factory that takes the host context and an explicit 12-member ports object. `index.ts` drops from 16,730 to 16,349 lines with no behavioural change.
+
+- `holonovel/src/tools/synthesis.ts` (new): the 388-line router with its bodies unchanged apart from the `server.registerTool(` → `register(` rebind, behind `registerSynthesisTools(register, ctx, ports)`
+- `holonovel/src/index.ts`: one import, a 12-member `SynthesisPorts` literal, and the factory call at the router's original position; every port is a `function` declaration, so the literal cannot freeze mutable state
+- The read-time effective-view resolver stays in `index.ts` for this stage; the `worldModelPorts` literal and the health/resource surfaces read it before the router can be constructed
+- `holonovel/scripts/check-context-audit.ts`: `src/tools/synthesis.ts` joins the hardcoded source list, so the audit still reports 177 keys / 186 call sites / 192 rows
+- A runtime `tools/list` capture is identical before and after (37 tools, same order, one `manage_synthesis`), and the surface trio is unchanged: 300 actions, 30,265 catalog tokens
+- 19 evidence anchors repaired by two measured declarations (−381 for the below-cut `prompt` anchor, +1 for the rest); `check-anchors` reports current
+- `holonovel/AGENTS.md`, `holonovel/DECISIONS.md`, and `ROADMAP.md` record the new module, the seam decisions, and the remaining targets (dispatch, the ruleset surface)
+- `test:all` 60/60; `check:fast` green
+
 ## 2026-11-28 — Ruleset fixture emitter: Tin Lanterns package and the TTRPG_RULESET removal
 
 The first synthetic Appendix B fixture package is committed with a deterministic emitter, so

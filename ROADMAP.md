@@ -57,10 +57,11 @@ the lens stratum reaches at least 22 cases with a width ≤ 0.15 at zero misses.
 - Stages 2 and 3 landed 2026-11-18 (`docs/plans/2026-11-18-index-split-2`,
   `2026-11-18-index-split-3`): the `manage_world` CRUD block and the `run_command`
   world-model surface now live in `src/tools/world-crud.ts` and
-  `src/tools/world-model.ts`, both behind one shared `toolCtx`; `index.ts`
-  17,857 → 16,244 lines. Extract next: dispatch, the ruleset surface, and the
-  synthesis router.
-- Each stage is one commit passing `test:all` 56/56; no file above 3,000 lines.
+  `src/tools/world-model.ts`, both behind one shared `toolCtx`. Stage 4 landed
+  2026-11-28 (`docs/plans/2026-11-28-index-split-4`): the `manage_synthesis`
+  router now lives in `src/tools/synthesis.ts`; `index.ts` 17,857 → 16,349
+  lines. Extract next: dispatch and the ruleset surface.
+- Each stage is one commit passing `test:all` 60/60; no extracted file above 3,000 lines.
 
 **Trigger:** the next increment that moves more than 50 anchors, or a week with
 more than 100 reads of one file.

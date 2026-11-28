@@ -1,0 +1,174 @@
+{
+  "plan_sha256": "f8acc916e320b63be018751ba84144c3e54d0fb6d5c432281797908b11f212b9",
+  "planPath": "docs/plans/2026-11-28-index-split-4/plan.md",
+  "planSha256": "f8acc916e320b63be018751ba84144c3e54d0fb6d5c432281797908b11f212b9",
+  "targets": [
+    {
+      "path": "holonovel/src/tools/synthesis.ts",
+      "exists": false,
+      "tracked": false
+    },
+    {
+      "path": "holonovel/src/index.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/scripts/check-context-audit.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/scripts/lib/holosuite-adversarial.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/scripts/lib/holosuite-conformance.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/scripts/lib/holosuite-invariants.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/scripts/lib/holosuite-novel.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/AGENTS.md",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/DECISIONS.md",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "ROADMAP.md",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "CHANGELOG.md",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/tool-definitions.json",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "docs/plans/2026-11-28-index-split-4/plan.md",
+      "exists": true,
+      "tracked": false
+    },
+    {
+      "path": "docs/plans/2026-11-28-index-split-4/tasks.md",
+      "exists": true,
+      "tracked": false
+    },
+    {
+      "path": "docs/plans/2026-11-28-index-split-4/evidence.json",
+      "exists": true,
+      "tracked": false
+    },
+    {
+      "path": "docs/plans/2026-11-28-index-split-4/aar.md",
+      "exists": false,
+      "tracked": false
+    }
+  ],
+  "req_matches": [
+    {
+      "req": "REQ-080h",
+      "cite": "spec/02-requirements.md:2647",
+      "matched": true
+    },
+    {
+      "req": "REQ-103a",
+      "cite": "spec/02-requirements.md:2747",
+      "matched": true
+    },
+    {
+      "req": "REQ-129b1",
+      "cite": "spec/02-requirements.md:1978",
+      "matched": true
+    },
+    {
+      "req": "REQ-129c",
+      "cite": "spec/02-requirements.md:1984",
+      "matched": true
+    },
+    {
+      "req": "REQ-160a",
+      "cite": "spec/02-requirements.md:812",
+      "matched": true
+    },
+    {
+      "req": "REQ-229b",
+      "cite": "spec/02-requirements.md:2035",
+      "matched": true
+    },
+    {
+      "req": "REQ-231a",
+      "cite": "spec/02-requirements.md:2853",
+      "matched": true
+    },
+    {
+      "req": "REQ-260c",
+      "cite": "spec/02-requirements.md:2764",
+      "matched": true
+    },
+    {
+      "req": "REQ-261a",
+      "cite": "spec/02-requirements.md:2771",
+      "matched": true
+    },
+    {
+      "req": "REQ-262a",
+      "cite": "spec/02-requirements.md:2785",
+      "matched": true
+    },
+    {
+      "req": "REQ-263a",
+      "cite": "spec/02-requirements.md:2793",
+      "matched": true
+    },
+    {
+      "req": "REQ-264a",
+      "cite": "spec/02-requirements.md:2798",
+      "matched": true
+    },
+    {
+      "req": "REQ-265a",
+      "cite": "spec/02-requirements.md:2806",
+      "matched": true
+    },
+    {
+      "req": "REQ-266a",
+      "cite": "spec/02-requirements.md:2814",
+      "matched": true
+    },
+    {
+      "req": "REQ-372a",
+      "cite": "spec/02-requirements.md:3869",
+      "matched": true
+    },
+    {
+      "req": "REQ-589",
+      "cite": "spec/02-requirements.md:2938",
+      "matched": true
+    }
+  ],
+  "head": "040ed19144491479090f6b8252d8b9b5a5a10241",
+  "git_status": [
+    "?? docs/plans/2026-11-28-index-split-4/",
+    "?? docs/plans/2026-11-28-ruleset-fixture-emitter-tin-lanterns-v2/"
+  ]
+}

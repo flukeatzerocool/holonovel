@@ -74,6 +74,14 @@ src/tools/world-model.ts
                         store exists; `ports` carries the sixteen index-local names the
                         block needs, three of them session accessors and one the shared
                         parser-state object (src/tools/context.ts).
+src/tools/synthesis.ts  The `manage_synthesis` router (REQ-080h, REQ-103, REQ-231,
+                        REQ-260–REQ-264, REQ-589) — run/revert, activation, player
+                        authoring, citation verification, and the ruling ledger — moved
+                        from index.ts (split stage 4) behind
+                        registerSynthesisTools(register, ctx, ports). Its 12-member
+                        `SynthesisPorts` object carries the index-local helpers the
+                        router reads; the read-time effective-view resolver stays in
+                        index.ts for a later stage.
 src/tools/knowledge.ts  Knowledge, identity, and agency tools — manage_belief (evidence,
                         stances, perception ledger, subjective memory), manage_identity,
                         manage_knowledge (semantic index and knowledge graph), and
@@ -83,9 +91,10 @@ src/tools/knowledge.ts  Knowledge, identity, and agency tools — manage_belief 
 src/index.ts            McpServer adapter: 37 action-discriminator tools, 47 resources and 23 resource templates, 6 host prompts (five model-composed) plus installed package prompts.
                         Registers tools through the registry, then binds MCP. Knowledge-family
                         tools register from src/tools/knowledge.ts, the world-model CRUD
-                        surface from src/tools/world-crud.ts, and the world-model command
-                        surface from src/tools/world-model.ts; index.ts is 16,503 lines after
-                        the stage-3 split (target: no file above 3,000).
+                        surface from src/tools/world-crud.ts, the world-model command
+                        surface from src/tools/world-model.ts, and the synthesis router
+                        from src/tools/synthesis.ts; index.ts is 16,349 lines after the
+                        stage-4 split (target: no file above 3,000).
                         Registers tools through the registry, then binds MCP.
                         Entry point for STDIO transport, guarded by
                         HOLONOVEL_NO_AUTOSTART. Badge gating via

@@ -2,7 +2,7 @@
 /**
  * check-context-audit.ts — the checked context audit table (REQ-661/T798). [gate]
  *
- * Parses every `requireNovel()` call site in the four tool-surface files,
+ * Parses every `requireNovel()` call site in the five tool-surface files,
  * attributes each to its enclosing tool registration and `case` label (or to
  * `guard` when the call sits at handler/helper scope), and compares the
  * observed multiset with `src/core/context-audit.ts`. Fails when a site has no
@@ -30,6 +30,7 @@ import type { AuditRow } from "../src/core/context-audit.js";
 const ROOT = join(import.meta.dirname, "..");
 const FILES = [
   "src/index.ts",
+  "src/tools/synthesis.ts",
   "src/tools/knowledge.ts",
   "src/tools/world-crud.ts",
   "src/tools/world-model.ts",
