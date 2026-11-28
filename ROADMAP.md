@@ -12,7 +12,7 @@
   this rule; `## Non-goals` is exempt.
 -->
 
-## AIP bot identity and token provisioning (P1) — 2026-11-27
+## AIP bot identity and token provisioning — 2026-11-27 (P1)
 
 - The Holonovel board currently reuses the operator identity: the pilot's five
   bot users are absent from the restored database, and their old role tokens
