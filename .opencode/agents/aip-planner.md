@@ -33,7 +33,10 @@ Write `plans/<YYYY-MM-DD>-<slug>/` under `PLANS` with:
   - `## Context` — what is true today and why this card exists.
   - `## What changes` — the reader-facing outcome, not a task list.
   - `## Files expected` — every repo-relative path you intend to touch, each in
-    backticks. The dispatcher refuses a change outside this list. A step that
+    backticks. The dispatcher refuses a change outside this list, so it must
+    also name this plan's own `plan.md`, `tasks.md`, `evidence.json` and
+    `aar.md`: the close step commits them and cannot exclude them from the
+    increment. A step that
     regenerates an artifact must name its output here: `npm run assemble`
     rewrites `holonovel.md` and `spec/build-phase-map.md`; a version bump moves
     `package.json`, the server `package.json`/`server.json`/lockfile and
