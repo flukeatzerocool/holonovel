@@ -12,18 +12,6 @@
   this rule; `## Non-goals` is exempt.
 -->
 
-## AIP bot identity and token provisioning — 2026-11-27 (P1)
-
-- The Holonovel board currently reuses the operator identity: the pilot's five
-  bot users are absent from the restored database, and their old role tokens
-  return HTTP 401.
-- Create `bot-impl-1`, `bot-impl-2`, and `bot-verifier` (admin), write their ids
-  to `harness/state/holonovel/agents.json`, and their tokens to `tokens.env` at
-  0600.
-
-**Trigger:** before the first supervised A2 card; closes when the dispatcher
-claims a card as `bot-impl-1` and the `v-manual` verifier path resolves.
-
 ## Ruleset-defined creation workflow and the remaining fixture packages (P2)
 
 - Add a ruleset-declared interactive creation surface under REQ-042 so a
