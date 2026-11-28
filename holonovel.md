@@ -7613,7 +7613,6 @@ switching. See §6.3 and REQ-399 for the creation data contract; REQ-104, REQ-15
 
 | Environment variable | Required | Meaning                                            |
 | -------------------- | -------- | -------------------------------------------------- |
-| `TTRPG_RULESET`      | No       | Build-time path list for single-ruleset fixture builds (Appendices B/N); the runtime host loads ruleset packages and never reads ruleset Markdown (REQ-389a, REQ-390) |
 | `TTRPG_BADGE`      | No       | Default active badge on startup (`player`, `game_master`, `observer`, `none`). `none` is the Editor badge — full access, default on Novel creation and resume. |
 | `TTRPG_AI_ROLE`   | No       | AI narrative role — `counterpart` (default, opposite of active badge), `game_master`, or `player`. Determines orientation content in `badge_briefing` per REQ-304. Read at startup, applies to all connections. |
 | `TTRPG_AUTONOMY`   | No       | Launch-time seed for new-Novel autonomy slider defaults, comma-separated `level,confirmation,safety,creativity` (e.g. `mechanical_prompt,prompt,safe,standard`). Read at startup; overridable per-Novel via `manage_staging (action: autonomy)` (REQ-306). The four slider defaults are `mechanical_prompt`, `prompt`, `safe`, `standard` when absent. Behavioral — couples per P45. |
@@ -9228,8 +9227,8 @@ section with independent witness values.
 _Tin Lanterns is a synthetic test fixture — a dark-fantasy holo-novel in the tradition_
 _of the Captain Proton program. Like Appendix N, its mechanics are fabricated for_
 _testing and bear no relation to any published game._
-<!-- fixture version 2 -->
-<!-- fixture changelog: v2 (2026-11-27) — session health/recap replaced by manage_diagnostics.health / manage_context.recap; the creation chain replaced by the infrastructure character setup; infrastructure responses regenerated from the running server; fixture-specific records marked [ruleset-package] or [ruleset-vocabulary] (REQ-277, REQ-072, REQ-413/REQ-581). -->
+<!-- fixture version 3 -->
+<!-- fixture changelog: v3 (2026-11-28) — B.3's three ruleset records replay against the committed tin-lanterns package, and the search render is corrected to the emitted JSON payload (REQ-032, REQ-277); v2 (2026-11-27) — session health/recap replaced by manage_diagnostics.health / manage_context.recap; the creation chain replaced by the infrastructure character setup; infrastructure responses regenerated from the running server; fixture-specific records marked [ruleset-package] or [ruleset-vocabulary] (REQ-277, REQ-072, REQ-413/REQ-581). -->
 
 ### B.1 Fixture ruleset (`tin_lanterns.md`)
 
@@ -9331,8 +9330,9 @@ See also [Delver Advancement](advancement.md#xp).
 ```
 
 The fixture set also includes `tin_lanterns_gear.md` (Section B.5) for cross-file
-extraction tests; G2 uses only this file. Both files are provided via
-`TTRPG_RULESET` as comma-separated paths.
+extraction tests; G2 uses only this file. G2 supplies both files as the build
+intake — `build-ruleset tin-lanterns=<dir>` (REQ-395a) — and loads the emitted
+package; the runtime host never reads ruleset Markdown (REQ-389a, REQ-390).
 
 ### B.2 Expected model excerpt
 
@@ -9374,11 +9374,14 @@ A correct extraction of the fixture includes at least:
 ### B.3 Golden transcript
 
 Session badge: `player` (the fixture names the role "delver"). The transcript records
-the replayable infrastructure subset against a stock server with `TTRPG_SEED` pinned.
-Ruleset-derived records are marked `[ruleset-package]`; fixture-defined conditions are
-marked `[ruleset-vocabulary]`. The seeded `combat` turn order is the only dice the
-replayed subset consumes; B.4 remains the witness contract for the ruleset moves the
-replay does not perform (REQ-050, REQ-277).
+the replayable infrastructure subset against a stock server with `TTRPG_SEED` pinned and
+the committed `tin-lanterns` package installed (REQ-563). Its three generic `ruleset`
+records — the Keeper-only table roll, the `Pushing` search, and the shared Knacks roll —
+replay against that package. The `create_delver`/`respond` creation chain, its roster
+import, and `roll_move` remain dispositioned because no ruleset-defined creation surface
+exists (REQ-042, REQ-050). Records still dispositioned are marked `[ruleset-package]`;
+fixture-defined conditions are marked `[ruleset-vocabulary]`. B.4 remains the witness
+contract for the ruleset moves the replay does not perform (REQ-277).
 
 ```
 → novel {"action":"create","name":"Tin Lanterns Replay"}
@@ -9426,18 +9429,34 @@ Outcome: failure; the Keeper makes a move
 
 # [ruleset-package] ruleset-derived tool or decision (REQ-032); REQ gap
 → ruleset {"action":"roll","table":"undermarsh-encounters"}
-[ERROR] [FORBIDDEN] "undermarsh-encounters" is Keeper-only.
-Corrective action: ask the Keeper to roll, or switch to game_master badge via `set_badge`.
+[ERROR] [FORBIDDEN] Table 'undermarsh-encounters' is Game Master only. Corrective action: use badge_briefing to list tables your badge can access, or switch badges with set_badge.
+Corrective action: Switch badges with set_badge to gain access, or use a permitted tool.
 
-# [ruleset-package] ruleset-derived tool or decision (REQ-032); REQ gap
 → ruleset {"action":"search","query":"pushing"}
-[OK] 1 result
-- tin_lanterns.md#pushing [confidence: LOW] — raw text available; unmodeled
-(contradicts tin_lanterns.md#dice)
+{
+  "id": "tin-lanterns-pushing",
+  "anchor": "Pushing",
+  "source_file": "tin_lanterns.md",
+  "content": "Pushing: a delver may push a failed roll to try again: reroll, but a second failure means the Keeper makes a hard move. On a pushed roll, a total of 7-9 is a failure. Contradicts Dice, where 7-9 is a partial success; Dice is canonical and this raw text stays searchable.",
+  "category": "concepts",
+  "confidence": "LOW",
+  "source_anchor": {
+    "file": "tin_lanterns.md",
+    "heading": "pushing",
+    "line_range": null
+  }
+}
+---
+tin_lanterns.md#pushing
+Pushing: a delver may push a failed roll to try again: reroll, but a second failure means the Keeper makes a hard move. On a pushed roll, a total of 7-9 is a failure. Contradicts Dice, where 7-9 is a partial success; Dice is canonical and this raw text stays searchable.
 
-# [ruleset-package] ruleset-derived tool or decision (REQ-032); REQ gap
 → ruleset {"action":"roll","table":"knacks","seed":42}
-[OK] Knacks (knacks): rolled 2 — Iron Stomach: immune to ingested poisons
+[OK] Table: knacks
+Dice: 1d6
+Roll: 2
+Range: 2-2
+Result: Iron Stomach: immune to ingested poisons
+[WARNING] [seed-conflict] Per-call seed '42' overrides session seed '20261127'; the per-call seed wins for this draw.
 
 # --- same Novel, new connection, badge: Lantern Keeper ---
 → combat {"action":"init","participants":["character_01"],"dangers":[{"name":"hollow-man"}]}
@@ -12645,7 +12664,9 @@ Heavy, and Huge (≥100 indexed items).
 
 ### N.1 Fixture files
 
-Each file is provided via `TTRPG_RULESET` as comma-separated paths. G2 (N fixture)
+Each file is supplied as the build intake — `build-ruleset captain-proton=<dir>`
+(REQ-395a) — and the emitted package is loaded; the runtime host never reads
+ruleset Markdown (REQ-389a, REQ-390). G2 (N fixture)
 uses all three; the structural pass (G0a) runs against every file.
 
 #### `captain_proton_rules.md`

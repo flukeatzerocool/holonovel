@@ -1,0 +1,307 @@
+{
+  "plan_sha256": "33f0741e74ddc537fe93fbb54d1a4fe267ff5ece53cc874029d6e524aea59002",
+  "planPath": "docs/plans/2026-11-28-ruleset-fixture-emitter-tin-lanterns-v3/plan.md",
+  "planSha256": "33f0741e74ddc537fe93fbb54d1a4fe267ff5ece53cc874029d6e524aea59002",
+  "targets": [
+    {
+      "path": "docs/plans/2026-11-28-ruleset-fixture-emitter-tin-lanterns-v3/plan.md",
+      "exists": true,
+      "tracked": false
+    },
+    {
+      "path": "docs/plans/2026-11-28-ruleset-fixture-emitter-tin-lanterns-v3/tasks.md",
+      "exists": true,
+      "tracked": false
+    },
+    {
+      "path": "docs/plans/2026-11-28-ruleset-fixture-emitter-tin-lanterns-v3/evidence.json",
+      "exists": true,
+      "tracked": false
+    },
+    {
+      "path": "docs/plans/2026-11-28-ruleset-fixture-emitter-tin-lanterns-v3/aar.md",
+      "exists": false,
+      "tracked": false
+    },
+    {
+      "path": "docs/plans/2026-11-28-ruleset-fixture-emitter-tin-lanterns/aar.md",
+      "exists": false,
+      "tracked": false
+    },
+    {
+      "path": "docs/plans/2026-11-28-ruleset-fixture-emitter-tin-lanterns/plan.md",
+      "exists": true,
+      "tracked": false
+    },
+    {
+      "path": "docs/plans/2026-11-28-ruleset-fixture-emitter-tin-lanterns/tasks.md",
+      "exists": true,
+      "tracked": false
+    },
+    {
+      "path": "docs/plans/2026-11-28-ruleset-fixture-emitter-tin-lanterns/evidence.json",
+      "exists": true,
+      "tracked": false
+    },
+    {
+      "path": "scripts/lib/ruleset-build-kit.mjs",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "scripts/ruleset-builds/fixture/build-package.mjs",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "scripts/ruleset-builds/tin-lanterns/build-package.mjs",
+      "exists": false,
+      "tracked": false
+    },
+    {
+      "path": "scripts/check-fixture-emitter.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "scripts/check-reference-server-cleanliness.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "scripts/version-bump.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": ".gitignore",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/testdata/rulesets/tin-lanterns/manifest.json",
+      "exists": false,
+      "tracked": false
+    },
+    {
+      "path": "holonovel/testdata/rulesets/tin-lanterns/index.json",
+      "exists": false,
+      "tracked": false
+    },
+    {
+      "path": "holonovel/testdata/rulesets/tin-lanterns/model.json",
+      "exists": false,
+      "tracked": false
+    },
+    {
+      "path": "holonovel/testdata/rulesets/tin-lanterns/tools.json",
+      "exists": false,
+      "tracked": false
+    },
+    {
+      "path": "holonovel/testdata/rulesets/tin-lanterns/resources.json",
+      "exists": false,
+      "tracked": false
+    },
+    {
+      "path": "holonovel/testdata/rulesets/tin-lanterns/prompts.json",
+      "exists": false,
+      "tracked": false
+    },
+    {
+      "path": "holonovel/scripts/test-golden-replay.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "spec/04-runtime.md",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "spec/appendices-fixtures.md",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "spec/audit/review-register.md",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/DECISIONS.md",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "ROADMAP.md",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "CHANGELOG.md",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "README.md",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel.md",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "spec/build-phase-map.md",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/holonovel.md",
+      "exists": true,
+      "tracked": false
+    },
+    {
+      "path": "spec/audit/req-coverage.md",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/src/generated/g7-attestation.ts",
+      "exists": true,
+      "tracked": true
+    }
+  ],
+  "req_matches": [
+    {
+      "req": "REQ-563",
+      "cite": "spec/02-requirements.md:4062",
+      "matched": true
+    },
+    {
+      "req": "REQ-561",
+      "cite": "spec/02-requirements.md:4056",
+      "matched": true
+    },
+    {
+      "req": "REQ-277",
+      "cite": "spec/02-requirements.md:83",
+      "matched": true
+    },
+    {
+      "req": "REQ-042a",
+      "cite": "spec/02-requirements.md:1096",
+      "matched": true
+    },
+    {
+      "req": "REQ-043",
+      "cite": "spec/02-requirements.md:176",
+      "matched": true
+    },
+    {
+      "req": "REQ-050",
+      "cite": "spec/02-requirements.md:384",
+      "matched": true
+    },
+    {
+      "req": "REQ-032",
+      "cite": "spec/01a-constitution.md:17",
+      "matched": true
+    },
+    {
+      "req": "REQ-389a",
+      "cite": "spec/02-requirements.md:3975",
+      "matched": true
+    },
+    {
+      "req": "REQ-390a",
+      "cite": "spec/02-requirements.md:3994",
+      "matched": true
+    },
+    {
+      "req": "REQ-395a",
+      "cite": "spec/02-requirements.md:4026",
+      "matched": true
+    },
+    {
+      "req": "REQ-379a",
+      "cite": "spec/02-requirements.md:3912",
+      "matched": true
+    },
+    {
+      "req": "REQ-558",
+      "cite": "spec/02-requirements.md:4050",
+      "matched": true
+    },
+    {
+      "req": "REQ-430",
+      "cite": "spec/02-requirements.md:764",
+      "matched": true
+    },
+    {
+      "req": "REQ-559",
+      "cite": "spec/02-requirements.md:542",
+      "matched": true
+    },
+    {
+      "req": "REQ-560",
+      "cite": "spec/02-requirements.md:4053",
+      "matched": true
+    },
+    {
+      "req": "REQ-210d",
+      "cite": "spec/02-requirements.md:503",
+      "matched": true
+    }
+  ],
+  "head": "51da2a90fa1c4015cdaf96060d7899b6a8b359a2",
+  "gitStatus": [
+    "?? docs/plans/2026-11-28-ruleset-fixture-emitter-tin-lanterns-v2/",
+    "?? docs/plans/2026-11-28-ruleset-fixture-emitter-tin-lanterns-v3/",
+    "?? docs/plans/2026-11-28-ruleset-fixture-emitter-tin-lanterns/"
+  ],
+  "git_status": [
+    "?? docs/plans/2026-11-28-ruleset-fixture-emitter-tin-lanterns-v2/",
+    "?? docs/plans/2026-11-28-ruleset-fixture-emitter-tin-lanterns-v3/",
+    "?? docs/plans/2026-11-28-ruleset-fixture-emitter-tin-lanterns/"
+  ],
+  "changedFiles": [],
+  "plannedFiles": [
+    "docs/plans/2026-11-28-ruleset-fixture-emitter-tin-lanterns-v3/plan.md",
+    "docs/plans/2026-11-28-ruleset-fixture-emitter-tin-lanterns-v3/tasks.md",
+    "docs/plans/2026-11-28-ruleset-fixture-emitter-tin-lanterns-v3/evidence.json",
+    "docs/plans/2026-11-28-ruleset-fixture-emitter-tin-lanterns-v3/aar.md",
+    "docs/plans/2026-11-28-ruleset-fixture-emitter-tin-lanterns/aar.md",
+    "docs/plans/2026-11-28-ruleset-fixture-emitter-tin-lanterns/plan.md",
+    "docs/plans/2026-11-28-ruleset-fixture-emitter-tin-lanterns/tasks.md",
+    "docs/plans/2026-11-28-ruleset-fixture-emitter-tin-lanterns/evidence.json",
+    "scripts/lib/ruleset-build-kit.mjs",
+    "scripts/ruleset-builds/fixture/build-package.mjs",
+    "scripts/ruleset-builds/tin-lanterns/build-package.mjs",
+    "scripts/check-fixture-emitter.ts",
+    "scripts/check-reference-server-cleanliness.ts",
+    "scripts/version-bump.ts",
+    ".gitignore",
+    "holonovel/testdata/rulesets/tin-lanterns/manifest.json",
+    "holonovel/testdata/rulesets/tin-lanterns/index.json",
+    "holonovel/testdata/rulesets/tin-lanterns/model.json",
+    "holonovel/testdata/rulesets/tin-lanterns/tools.json",
+    "holonovel/testdata/rulesets/tin-lanterns/resources.json",
+    "holonovel/testdata/rulesets/tin-lanterns/prompts.json",
+    "holonovel/scripts/test-golden-replay.ts",
+    "spec/04-runtime.md",
+    "spec/appendices-fixtures.md",
+    "spec/audit/review-register.md",
+    "holonovel/DECISIONS.md",
+    "ROADMAP.md",
+    "CHANGELOG.md",
+    "README.md",
+    "holonovel.md",
+    "spec/build-phase-map.md",
+    "holonovel/holonovel.md",
+    "spec/audit/req-coverage.md",
+    "holonovel/src/generated/g7-attestation.ts"
+  ]
+}

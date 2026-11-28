@@ -24,19 +24,16 @@
 **Trigger:** before the first supervised A2 card; closes when the dispatcher
 claims a card as `bot-impl-1` and the `v-manual` verifier path resolves.
 
-## Ruleset fixture emitters, X.3, and the TTRPG_RULESET consumer (P2)
+## Ruleset-defined creation workflow and the remaining fixture packages (P2)
 
-- Author `scripts/ruleset-builds/{tin-lanterns,captain-proton,court-intrigue}/build-package.mjs`
-  and their package parts, then replay the records the golden harness marks
-  `[ruleset-package]` (REQ-042, REQ-043, REQ-050).
-- Author the Appendix X.3 transcript and its X.4 witness values once the Court
-  Intrigue emitter exists (REQ-277).
-- Give `TTRPG_RULESET` a consumer or correct its §7.6/B.1/N.1 wording; the
-  runtime reads `TTRPG_RULESETS` (REQ-395a, REQ-390).
+- Add a ruleset-declared interactive creation surface under REQ-042 so a
+  package can express `create_delver`/`create_hero`/`create_courtier` with its
+  own decision ids.
+- Then author the captain-proton and court-intrigue packages plus Appendix
+  X.3/X.4 from the tin-lanterns pattern (REQ-277).
 
-**Trigger:** the next increment that touches ruleset extraction or a fixture
-emitter; closes when B/N/X replay every record or the remainder is
-re-dispositioned.
+**Trigger:** the next change to the ruleset tool-kind taxonomy (REQ-379) or to
+a fixture transcript.
 
 ## Deterministic lens breadth
 

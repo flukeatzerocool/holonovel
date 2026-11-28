@@ -3163,23 +3163,23 @@ retired with the `Loop-gate fix-up rate re-measurement` section.
 
 ### 2026-11-27 golden replay B/N/X — readiness gaps
 
-- **F-BNX-1 — no fixture emitter exists for Appendix B, N, or X. Scheduled-roadmap.**
-  Predicate: `scripts/ruleset-builds/fixture/build-package.mjs` and the shared
-  kit (`scripts/lib/ruleset-build-kit.mjs`) exist, while
-  `scripts/ruleset-builds/{tin-lanterns,captain-proton,court-intrigue}/` does
-  not; `scripts/build-ruleset.ts:185-189` resolves an emitter per slug and
-  leaves the Build workflow to author one when it is absent. Tracked by the
-  ROADMAP "Ruleset fixture emitters, X.3, and the TTRPG_RULESET consumer"
-  section.
+- **F-BNX-1 — fixture emitters exist for Appendix B but not N or X.
+  Scheduled-roadmap.** Predicate:
+  `scripts/ruleset-builds/fixture/build-package.mjs`,
+  `scripts/ruleset-builds/tin-lanterns/build-package.mjs`, and the shared kit
+  (`scripts/lib/ruleset-build-kit.mjs`) exist, while
+  `scripts/ruleset-builds/{captain-proton,court-intrigue}/` does not;
+  `scripts/build-ruleset.ts:185-189` resolves an emitter per slug and leaves the
+  Build workflow to author one when it is absent. The `create_*` and `roll_*`
+  records cannot replay without a ruleset-defined creation surface. Tracked by
+  the ROADMAP "Ruleset-defined creation workflow and the remaining fixture
+  packages" section.
 - **F-BNX-2 — Appendix X has no X.3 transcript. Scheduled-roadmap.**
   Predicate: `spec/appendices-fixtures.md` ends Appendix X at X.2, and
   `grep -n "### X.3" spec/appendices-fixtures.md` is empty. REQ-277 cites
-  `X.3` prospectively. Tracked by the same ROADMAP section.
-- **F-BNX-3 — the normative `TTRPG_RULESET` path list has no consumer.
-  Scheduled-roadmap.** Predicate: `holonovel/src/index.ts:2237` reads
-  `TTRPG_RULESETS` (installed slugs), and
-  `grep -rn "process.env.TTRPG_RULESET\b" holonovel/scripts scripts` is empty.
-  Tracked by the same ROADMAP section.
+  `X.3` prospectively, and authoring it needs the court-intrigue package and
+  the ruleset-defined creation surface. Tracked by the ROADMAP "Ruleset-defined
+  creation workflow and the remaining fixture packages" section.
 
 ### 2026-11-17 index.ts split (P2) — the anchor window cannot follow a block move
 
@@ -4086,3 +4086,13 @@ Closed by `docs/plans/2026-11-16-release-hardening/` (P1 and P2 executed).
   `createRosterEntity` records the creating badge (`holonovel/src/core/state.ts:3205`).
   T800 exercises both campaign-less creates and asserts the persisted provenance and
   the absent Novel directory.
+
+## Resolved — 2026-11-28 ruleset fixture emitter
+
+- **F-BNX-3 — the normative build-time ruleset path-list variable has no
+  consumer. Resolved 2026-11-28.** Predicate:
+  `grep -rn "TTRPG_RULE[S]ET\b" spec holonovel.md holonovel/src
+  holonovel/scripts scripts` is empty, while `holonovel/src/index.ts:2238` reads
+  the installed-slug list and `scripts/build-ruleset.ts:150-200` parses
+  `<slug>=<path>`. §7.6 no longer declares the variable, and B.1/N.1 name
+  `build-ruleset` as the build intake (REQ-395a, REQ-389a, REQ-390).

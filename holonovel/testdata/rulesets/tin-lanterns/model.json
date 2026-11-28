@@ -1,0 +1,148 @@
+{
+  "info": {
+    "core_mechanic": {
+      "name": "Dice",
+      "description": "Risky actions are resolved with 2d6 plus a stat. A total of 10+ is a clean success; 7-9 is a partial success (it works, with a complication); 6 or less is a failure, and the Keeper makes a move. A natural 2 always fails; a natural 12 always succeeds cleanly."
+    }
+  },
+  "concepts": {
+    "grit": {
+      "name": "Grit",
+      "description": "brawn and endurance"
+    },
+    "nerve": {
+      "name": "Nerve",
+      "description": "steadiness under fear"
+    },
+    "wits": {
+      "name": "Wits",
+      "description": "sharpness of eye and mind"
+    }
+  },
+  "conditions": {
+    "shaken": {
+      "name": "Shaken",
+      "description": "-1 to Steady rolls. Expires after one scene of rest."
+    },
+    "bleeding": {
+      "name": "Bleeding",
+      "description": "+1 Harm at the end of each round. Expires when the wound is bound (one action)."
+    }
+  },
+  "moves": {
+    "delve": {
+      "name": "Delve",
+      "description": "Push deeper into the marsh. Roll +Grit."
+    }
+  },
+  "knacks": {
+    "marshwise": {
+      "name": "Marshwise",
+      "description": "+1 to Delve in wetlands"
+    },
+    "iron-stomach": {
+      "name": "Iron Stomach",
+      "description": "immune to ingested poisons"
+    },
+    "quiet-step": {
+      "name": "Quiet Step"
+    },
+    "old-wounds": {
+      "name": "Old Wounds",
+      "description": "once per session, ignore 1 Harm"
+    },
+    "lantern-lore": {
+      "name": "Lantern Lore"
+    },
+    "briar-born": {
+      "name": "Briar-born",
+      "description": "+1 armor in thickets"
+    }
+  },
+  "resolution": {
+    "core_mechanic": {
+      "name": "Dice",
+      "description": "2d6 plus a stat. 10+ is a clean success; 7-9 is a partial success; 6 or less is a failure. A natural 2 always fails; a natural 12 always succeeds cleanly."
+    }
+  },
+  "roles": {
+    "delver": {
+      "name": "Delver",
+      "description": "Each player controls a delver."
+    },
+    "lantern-keeper": {
+      "name": "Lantern Keeper",
+      "description": "The Lantern Keeper — the Game Master — portrays the marsh and its dangers."
+    }
+  },
+  "generation_tables": {
+    "knacks": {
+      "name": "Knacks",
+      "dice_expression": "1d6",
+      "ranges": [
+        {
+          "min": 1,
+          "max": 1,
+          "result": "Marshwise: +1 to Delve in wetlands"
+        },
+        {
+          "min": 2,
+          "max": 2,
+          "result": "Iron Stomach: immune to ingested poisons"
+        },
+        {
+          "min": 3,
+          "max": 3,
+          "result": "Quiet Step"
+        },
+        {
+          "min": 4,
+          "max": 4,
+          "result": "Old Wounds: once per session, ignore 1 Harm"
+        },
+        {
+          "min": 5,
+          "max": 5,
+          "result": "Lantern Lore"
+        },
+        {
+          "min": 6,
+          "max": 6,
+          "result": "Briar-born: +1 armor in thickets"
+        }
+      ]
+    },
+    "undermarsh-encounters": {
+      "name": "Undermarsh Encounters",
+      "dice_expression": "2d6",
+      "badge_scope": "game_master",
+      "ranges": [
+        {
+          "min": 2,
+          "max": 2,
+          "result": "A hollow man, hostile"
+        },
+        {
+          "min": 3,
+          "max": 5,
+          "result": "Lantern flies (harmless, unsettling)"
+        },
+        {
+          "min": 6,
+          "max": 8,
+          "result": "Sinkhole! Delve or fall"
+        },
+        {
+          "min": 9,
+          "max": 11,
+          "result": "A weeping willow-witch, bargaining"
+        },
+        {
+          "min": 12,
+          "max": 12,
+          "result": "The Drowned Chapel"
+        }
+      ]
+    }
+  }
+}

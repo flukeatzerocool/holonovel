@@ -7,8 +7,10 @@
  * rulesets; no per-book build assets belong here — converted sources, build
  * tooling, and emitted packages live in the deploy content pipeline. This gate
  * fails when:
- *   (a) a tracked file under `scripts/ruleset-builds/` exists outside the one
- *       sanctioned covered package (`scripts/ruleset-builds/fixture/`); or
+ *   (a) a tracked file under `scripts/ruleset-builds/` exists outside the
+ *       sanctioned synthetic Appendix B/N/X fixture emitters
+ *       (`scripts/ruleset-builds/fixture/` and
+ *       `scripts/ruleset-builds/tin-lanterns/`); or
  *   (b) a ruleset package triple (manifest.json + model.json + index.json) is
  *       tracked outside the sanctioned fixtures / gitignored build output; or
  *   (c) a vendored narrative corpus, its Appendix U row, and its attribution
@@ -21,11 +23,16 @@ import { execSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-// Reference rulesets whose build assets are committed to this repository:
-// exactly one — the non-commercial `fixture` package emitted by
-// `scripts/ruleset-builds/fixture/build-package.mjs` (REQ-563). Every other
+// Reference rulesets whose build assets are committed to this repository: the
+// synthetic Appendix B/N/X fixtures — the non-commercial `fixture` package
+// emitted by `scripts/ruleset-builds/fixture/build-package.mjs` and the
+// Appendix B `tin-lanterns` package emitted by
+// `scripts/ruleset-builds/tin-lanterns/build-package.mjs` (REQ-563). Every
 // per-book asset lives in the deploy content pipeline (DECISIONS.md).
-const SANCTIONED_BUILD_PREFIXES = ["scripts/ruleset-builds/fixture/"];
+const SANCTIONED_BUILD_PREFIXES = [
+  "scripts/ruleset-builds/fixture/",
+  "scripts/ruleset-builds/tin-lanterns/",
+];
 const SANCTIONED_PACKAGE_PREFIXES = ["holonovel/testdata/rulesets/"];
 
 const root = execSync("git rev-parse --show-toplevel", { encoding: "utf-8" }).trim();

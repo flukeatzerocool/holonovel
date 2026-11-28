@@ -1,0 +1,77 @@
+[
+  {
+    "name": "core_mechanic",
+    "title": "Core Mechanic",
+    "description": "The base 2d6-plus-stat resolution rule. Use when: a check needs the core mechanic's success bands. Do NOT use when: rolling a random table — use knacks_table.",
+    "kind": "info",
+    "group": "table",
+    "phases": [
+      "none",
+      "setup",
+      "scene",
+      "closed"
+    ],
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    }
+  },
+  {
+    "name": "search_rules",
+    "title": "Search Rules",
+    "description": "Search the Tin Lanterns index for a rule, concept, or table. Use when: you need the source text for a named rule or Knack. Do NOT use when: rolling on a random table — use knacks_table.",
+    "kind": "search",
+    "group": "lookup",
+    "phases": [
+      "none",
+      "setup",
+      "scene",
+      "combat",
+      "downtime",
+      "closed"
+    ],
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "description": "Text to search for in the Tin Lanterns index."
+        }
+      },
+      "required": [
+        "query"
+      ]
+    }
+  },
+  {
+    "name": "knacks_table",
+    "title": "Knacks Table",
+    "description": "Roll the d6 Knacks table for a delver's starting knack. Use when: a delver needs a starting knack from the table. Do NOT use when: you need table prose — use search_rules.",
+    "kind": "table",
+    "collection": "generation_tables",
+    "group": "lookup",
+    "phases": [
+      "none",
+      "setup",
+      "scene",
+      "combat",
+      "downtime",
+      "closed"
+    ],
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "table": {
+          "type": "string",
+          "enum": [
+            "knacks"
+          ],
+          "description": "Generation table to roll; only the Knacks table is defined."
+        }
+      },
+      "required": [
+        "table"
+      ]
+    }
+  }
+]

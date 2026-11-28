@@ -1,0 +1,75 @@
+[
+  {
+    "id": "tin-lanterns-dice",
+    "anchor": "Dice",
+    "source_file": "tin_lanterns.md",
+    "content": "Risky actions are resolved with 2d6 plus a stat. A total of 10+ is a clean success; 7-9 is a partial success (it works, with a complication); 6 or less is a failure, and the Keeper makes a move. A natural 2 always fails; a natural 12 always succeeds cleanly.",
+    "category": "concepts",
+    "confidence": "HIGH"
+  },
+  {
+    "id": "tin-lanterns-delvers",
+    "anchor": "Delvers",
+    "source_file": "tin_lanterns.md",
+    "content": "A delver has: Name: a short call-sign. Grit: brawn and endurance. Nerve: steadiness under fear. Wits: sharpness of eye and mind. Harm: proximity to going Down; starts at 0, and at 6 the delver is Down and cannot act until aided. Conditions: temporary states; see Conditions.",
+    "category": "concepts",
+    "confidence": "HIGH"
+  },
+  {
+    "id": "tin-lanterns-knacks",
+    "anchor": "Knacks",
+    "source_file": "tin_lanterns.md",
+    "content": "The d6 Knacks table: 1 Marshwise (+1 to Delve in wetlands); 2 Iron Stomach (immune to ingested poisons); 3 Quiet Step; 4 Old Wounds (once per session, ignore 1 Harm); 5 Lantern Lore; 6 Briar-born (+1 armor in thickets). Rows 3 and 5 have no description (content finding).",
+    "category": "tables",
+    "confidence": "HIGH"
+  },
+  {
+    "id": "tin-lanterns-undermarsh-encounters",
+    "anchor": "Undermarsh Encounters",
+    "source_file": "tin_lanterns.md",
+    "content": "Roll 2d6 when the delvers linger: 2 A hollow man, hostile; 3-5 Lantern flies (harmless, unsettling); 6-8 Sinkhole! Delve or fall; 9-11 A weeping willow-witch, bargaining; 12 The Drowned Chapel.",
+    "category": "tables",
+    "confidence": "HIGH",
+    "badge_scope": "game_master"
+  },
+  {
+    "id": "tin-lanterns-pushing",
+    "anchor": "Pushing",
+    "source_file": "tin_lanterns.md",
+    "content": "Pushing: a delver may push a failed roll to try again: reroll, but a second failure means the Keeper makes a hard move. On a pushed roll, a total of 7-9 is a failure. Contradicts Dice, where 7-9 is a partial success; Dice is canonical and this raw text stays searchable.",
+    "category": "concepts",
+    "confidence": "LOW"
+  },
+  {
+    "id": "tin-lanterns-conditions",
+    "anchor": "Conditions",
+    "source_file": "tin_lanterns.md",
+    "content": "Shaken: -1 to Steady rolls. Expires after one scene of rest. Bleeding: +1 Harm at the end of each round. Expires when the wound is bound (one action).",
+    "category": "concepts",
+    "confidence": "HIGH"
+  },
+  {
+    "id": "tin-lanterns-dangers",
+    "anchor": "Dangers",
+    "source_file": "tin_lanterns.md",
+    "content": "Dangers have no stats and never roll. When a delver fails a roll in a confrontation, the Keeper's move is that a danger deals that delver 1 Harm. On their own turns, dangers threaten, maneuver, or close in, with no mechanical effect.",
+    "category": "concepts",
+    "confidence": "HIGH"
+  },
+  {
+    "id": "tin-lanterns-confrontations",
+    "anchor": "Confrontations",
+    "source_file": "tin_lanterns.md",
+    "content": "When violence starts, open a confrontation. Each round, every participant takes one turn: delvers act first in any order they choose, then dangers act in the Keeper's chosen order. Resolve each round as a whole. The confrontation ends when every participant on one side is Down, fled, or surrendered.",
+    "category": "concepts",
+    "confidence": "HIGH"
+  },
+  {
+    "id": "tin-lanterns-roles",
+    "anchor": "Roles",
+    "source_file": "tin_lanterns.md",
+    "content": "Each player controls a delver. The Lantern Keeper — the Game Master — portrays the marsh and its dangers. Sections marked Keeper only are secret from players.",
+    "category": "roles",
+    "confidence": "HIGH"
+  }
+]

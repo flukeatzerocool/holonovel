@@ -58,25 +58,27 @@ drift (REQ-277).
 ### G2 B/N/X replay readiness and coverage gaps — 2026-11-27
 
 This is a **readiness and coverage-gap record, not a workflow-G2
-attestation**. §8 G2 requires a server built from a fixture; no fixture emitter
-exists for Appendix B, N, or X, so this increment replays the infrastructure
-subset and records the rest.
+attestation**. §8 G2 requires a server built from a fixture; the Appendix B
+fixture now has a committed emitter and package
+(`scripts/ruleset-builds/tin-lanterns/`, REQ-563), while Appendix N and X do
+not, so this increment replays B's package-served records and records the rest.
 
 - Pins: Node v24; linux x64; protocol 2025-06-18; spec hash
-  `cb5c4854c99463d4fad13a358f898db5f87086b0079bebbe153e3535b933441e`;
+  `7ec031238405dbd66391168383427a60dff2bdef127347e89f69d2cbf9ca0779`;
   `TTRPG_SEED=20261127`.
-- Appendix B: 17 replayed, 8 `[ruleset-package]`, 1
+- Appendix B: 20 replayed, 5 `[ruleset-package]`, 1
   `[ruleset-vocabulary]`; every replayed prefix and `isError` agrees.
 - Appendix N: 21 replayed, 6 `[ruleset-package]`, 1
   `[ruleset-vocabulary]`; every replayed prefix and `isError` agrees.
 - Appendix X: no `### X.3` transcript exists; dispositioned, not authored.
 - Coverage gaps, recorded for operator disposition per G2 completeness:
-  REQ-042 (the creation workflows are package-derived), REQ-043 (the custom
-  condition vocabulary is not generic), REQ-050 (the ruleset move rolls are
-  package-derived), and the X transcript itself.
+  REQ-042 (the creation workflows need a ruleset-defined creation surface, so
+  `create_delver`/`respond` and the roster import stay skipped), REQ-043 (the
+  custom condition vocabulary is not generic), REQ-050 (the ruleset move rolls
+  are package-derived and `roll_move` stays skipped), and the X transcript.
 - Command: `npm --prefix holonovel run test:golden-replay` → PASS.
-- Tracked by the `ROADMAP.md` item "Ruleset fixture emitters, X.3, and the
-  `TTRPG_RULESET` consumer".
+- Tracked by the `ROADMAP.md` item "Ruleset-defined creation workflow and the
+  remaining fixture packages".
 
 ### Input-contract guard — 2026-11-16
 
@@ -1267,17 +1269,19 @@ that carries it.
 
 ### Covered reference package — 2026-11-10
 
-- **Decision.** Exactly one non-commercial reference package is authored in
-  this repository: `holonovel/testdata/rulesets/fixture`, emitted by the
-  committed `scripts/ruleset-builds/fixture/build-package.mjs` from its
-  committed durable parts. This satisfies REQ-563's committed-emitter
+- **Decision.** Two non-commercial fixture packages are authored in this
+  repository: `holonovel/testdata/rulesets/fixture`, emitted by the committed
+  `scripts/ruleset-builds/fixture/build-package.mjs`, and the synthetic
+  Appendix B `holonovel/testdata/rulesets/tin-lanterns`, emitted by
+  `scripts/ruleset-builds/tin-lanterns/build-package.mjs`. Both are emitted
+  from committed durable parts, satisfying REQ-563's committed-emitter
   requirement without re-introducing per-book commercial assets.
-  `check-reference-server-cleanliness` sanctions that one prefix; `.gitignore`
-  keeps every other slug out of the tree.
-- **Determinism.** The emitter pins `built_at`, reads `host_version` from
+  `check-reference-server-cleanliness` sanctions those two prefixes;
+  `.gitignore` keeps every other slug out of the tree.
+- **Determinism.** Each emitter pins `built_at`, reads `host_version` from
   `package.json`, and reads `package_format` from the generated contract
-  fingerprints, so re-emission is byte-identical. `version-bump` re-emits the
-  package, and `check-fixture-emitter` (wired into `check`/`check:fast`) fails
+  fingerprints, so re-emission is byte-identical. `version-bump` re-emits both
+  packages, and `check-fixture-emitter` (wired into `check`/`check:fast`) fails
   on any drift with the stale file names.
 - **Deferred.** REQ-395a's arbitrary-new-package half — `build-ruleset
   example=<path>` producing a package from raw Markdown — remains deferred.
@@ -3375,7 +3379,6 @@ runtime (REQ-389a), so these are intended gaps, not host conformance gaps.
 
 | Variable | Disposition | Basis |
 |----------|-------------|-------|
-| `TTRPG_RULESET` | Builder-side | Build-time single-ruleset fixture path list (Appendices B/N); consumed by the fixture-build tooling, not the host. |
 | `TTRPG_ADVENTURE` | Builder-side | Build-time adventure Markdown path list (REQ-079); the runtime host reads the directory via `TTRPG_ADVENTURE_DIR`. |
 | `TTRPG_CONFIDENCE_FLOOR` | Builder-side | Supplementary-ruleset import admission floor (REQ-100); applied during build-time extraction. |
 | `TTRPG_WORLD_PROMINENCE` | Builder-side | World-model prominence tier selected at build time (REQ-309). |

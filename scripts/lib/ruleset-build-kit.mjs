@@ -11,6 +11,7 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
 import { computeContentHash } from "./ruleset-package.mjs";
 
@@ -318,4 +319,77 @@ export function emitFromBaseline({ slug, name, repoRoot, scriptDir, argv, defaul
   fs.rmSync(staging, { recursive: true, force: true });
   if (!opts.json) console.log(`\nWrote ${PACKAGE_FILES.length} files to ${outDir}`);
   return 0;
+}
+
+// REQ-563 — the shared emitter entry point. A per-slug `build-package.mjs` is a
+// header plus one call to this function, so `--help`, `--check`, the pinned
+// build timestamp, and the exit-code contract (0 = emitted/current, 1 = gate
+// refusal or drift, 2 = fatal) live in one place rather than a copy per slug.
+export function runEmitterCli({ slug, name, repoRoot, baselineDir, builtAt, argv = process.argv.slice(2) }) {
+  const usage = `usage: node scripts/ruleset-builds/${slug}/build-package.mjs [--out <dir>] [--baseline <dir>] [--dry-run] [--json] [--no-backup] [--check]`;
+  if (argv.includes("--help") || argv.includes("-h")) {
+    console.log(usage);
+    console.log("  --check  Emit to a temp dir and compare the six files with the committed package.");
+    return 0;
+  }
+
+  const check = argv.includes("--check");
+  const passthrough = argv.filter((a) => a !== "--check");
+  const scriptDir = path.join(repoRoot, "scripts", "ruleset-builds", slug);
+  const emit = (args) => {
+    process.env.HOLONOVEL_BUILD_TIMESTAMP ??= builtAt;
+    return emitFromBaseline({
+      slug,
+      name,
+      repoRoot,
+      scriptDir,
+      argv: args,
+      defaultBaselineDir: baselineDir,
+    });
+  };
+
+  if (!check) {
+    try {
+      return emit(passthrough);
+    } catch (e) {
+      console.error(`build-package (${slug}): ${e.message}`);
+      return 2;
+    }
+  }
+
+  // ── --check: freshness comparison (REQ-563) ──────────────────────────────
+  const scratch = fs.mkdtempSync(path.join(tmpdir(), `holonovel-${slug}-check-`));
+  let status = 0;
+  try {
+    const rc = emit([...passthrough, "--out", scratch, "--no-backup"]);
+    if (rc !== 0) {
+      console.error("check-fixture-emitter: emission failed, cannot compare");
+      status = 1;
+    } else {
+      const drifted = PACKAGE_FILES.filter((file) => {
+        try {
+          return fs.readFileSync(path.join(scratch, file), "utf-8") !== fs.readFileSync(path.join(baselineDir, file), "utf-8");
+        } catch {
+          // A missing committed file is drift, not a crash.
+          return true;
+        }
+      });
+      if (drifted.length > 0) {
+        console.error(`check-fixture-emitter: committed package is stale: ${drifted.join(", ")}`);
+        console.error(
+          `Fix: node scripts/ruleset-builds/${slug}/build-package.mjs ` +
+            `--out ${path.relative(repoRoot, baselineDir)} --no-backup`,
+        );
+        status = 1;
+      } else {
+        console.log(`PASS: ${slug} package is current (${PACKAGE_FILES.length} files)`);
+      }
+    }
+  } catch (e) {
+    console.error(`check-fixture-emitter: ${e.message}`);
+    status = 2;
+  } finally {
+    fs.rmSync(scratch, { recursive: true, force: true });
+  }
+  return status;
 }

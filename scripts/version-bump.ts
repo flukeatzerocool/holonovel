@@ -143,19 +143,21 @@ if (serverChanged) {
   console.log(`  OK   holonovel/server.json: already ${canonical}`);
 }
 
-// REQ-563 — the covered reference package's manifest carries `host_version`,
-// so a version advance re-emits it in the same step. The freshness gate
-// (`check-fixture-emitter`) verifies the committed package afterwards.
-const emit = spawnSync("node", [
-  join(root, "scripts", "ruleset-builds", "fixture", "build-package.mjs"),
-  "--out", join(root, "holonovel", "testdata", "rulesets", "fixture"),
-  "--no-backup",
-], { cwd: root, encoding: "utf-8" });
-if (emit.status !== 0) {
-  console.error(`  FAIL covered reference package re-emit: ${(emit.stdout ?? "")}${(emit.stderr ?? "")}`);
-  process.exit(1);
+// REQ-563 — every fixture package manifest carries `host_version`, so a
+// version advance re-emits each one in the same step. The freshness gate
+// (`check-fixture-emitter`) verifies the committed packages afterwards.
+for (const slug of ["fixture", "tin-lanterns"]) {
+  const emit = spawnSync("node", [
+    join(root, "scripts", "ruleset-builds", slug, "build-package.mjs"),
+    "--out", join(root, "holonovel", "testdata", "rulesets", slug),
+    "--no-backup",
+  ], { cwd: root, encoding: "utf-8" });
+  if (emit.status !== 0) {
+    console.error(`  FAIL ${slug} package re-emit: ${(emit.stdout ?? "")}${(emit.stderr ?? "")}`);
+    process.exit(1);
+  }
+  console.log(`  OK   ${slug} package: re-emitted`);
 }
-console.log("  OK   covered reference package: re-emitted");
 
 console.log(`\nAll version references bumped to ${version}.`);
 process.exit(0);

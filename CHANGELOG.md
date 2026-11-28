@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026-11-28 — Ruleset fixture emitter: Tin Lanterns package and the TTRPG_RULESET removal
+
+The first synthetic Appendix B fixture package is committed with a deterministic emitter, so
+three of B.3's ruleset records now replay instead of being dispositioned. The remaining
+fixture work moves behind the missing ruleset-defined creation surface.
+
+- Add `scripts/ruleset-builds/tin-lanterns/build-package.mjs`, its committed durable parts,
+  and the shared `runEmitterCli`/`--check` entry point; generalize `check-fixture-emitter` to
+  every emitter/package pair and sanction the second synthetic asset (REQ-563, REQ-561)
+- Install the package in the golden-replay harness with a per-fixture data directory, and map
+  the `ruleset` token to `resolve_mechanic (action: roll)` / `manage_ruleset (action: search)`;
+  B.3 now replays 20/5/1 and N stays 21/6/1 (REQ-032, REQ-277)
+- Correct B.3's three ruleset responses to captured output and bump the fixture to v3
+  (REQ-032, REQ-277)
+- Remove the `TTRPG_RULESET` row from §7.6 and name `build-ruleset` as the B.1/N.1 build
+  intake; the runtime never reads ruleset Markdown (REQ-389a, REQ-390, REQ-395a)
+- Retire the ROADMAP section, resolve F-BNX-3, and re-disposition F-BNX-1/F-BNX-2 onto the
+  ruleset-defined creation workflow (REQ-042, REQ-277)
+- Amend the covered-reference-package decision to two synthetic fixtures
+
 ## 2026-11-28 — MCP conformance: REQ-022b resources, capabilities, and run_workflow intent
 
 Every Appendix D check now runs as a gate against the Appendix W.1 fixture, and the nine

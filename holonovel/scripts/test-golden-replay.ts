@@ -21,7 +21,7 @@
  * REQ-073 (countdowns), REQ-413/REQ-581 (retired surfaces).
  */
 
-import { mkdtempSync, rmSync, readFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { installHarnessGuard, harnessComplete } from "./lib/harness-guard.js";
@@ -39,10 +39,14 @@ installHarnessGuard();
 
 const SERVER_SCRIPT = join(import.meta.dirname!, "..", "src", "index.ts");
 const SPEC_PATH = join(import.meta.dirname!, "..", "..", "spec", "appendices-fixtures.md");
-const DATA_DIR = mkdtempSync(join(tmpdir(), "holonovel-golden-replay-"));
 const SEED = "20261127";
 
 const specText = readFileSync(SPEC_PATH, "utf-8");
+
+interface FixturePackage {
+  slug: string;
+  partsDir: string;
+}
 
 interface Fixture {
   key: "b" | "n";
@@ -50,6 +54,8 @@ interface Fixture {
   block: string;
   novelName: string;
   characterName: string;
+  /** A committed package installed into this fixture's data dir before boot. */
+  package?: FixturePackage;
 }
 
 const FIXTURES: Fixture[] = [
@@ -59,6 +65,10 @@ const FIXTURES: Fixture[] = [
     block: fencedBlockAfter(specText, "### B.3", "spec/appendices-fixtures.md"),
     novelName: "Tin Lanterns Replay",
     characterName: "Moss",
+    package: {
+      slug: "tin-lanterns",
+      partsDir: join(import.meta.dirname!, "..", "testdata", "rulesets", "tin-lanterns"),
+    },
   },
   {
     key: "n",
@@ -97,7 +107,7 @@ interface Observation {
 
 // ── Classification ─────────────────────────────────────────────────
 
-function classify(rec: TranscriptRecord): Classification {
+function classify(rec: TranscriptRecord, hasPackage: boolean): Classification {
   const marker = rec.comment?.match(/\[(ruleset-package|ruleset-vocabulary)\]/);
   let cls: ClassName = "replay";
   let reason = "infrastructure surface";
@@ -116,6 +126,13 @@ function classify(rec: TranscriptRecord): Classification {
     }
   }
   if (marker) cls = marker[1] as ClassName;
+  // A package installed for this fixture makes the generic `ruleset` records
+  // replayable. Checked after the marker override and only for the `ruleset`
+  // token, so create_*, respond, roll_move, and the roster import stay skipped.
+  if (hasPackage && rec.token === "ruleset") {
+    cls = "replay";
+    reason = "ruleset package installed for this fixture (REQ-032)";
+  }
   return { cls, reason };
 }
 
@@ -205,6 +222,20 @@ function mapCall(rec: TranscriptRecord, fixture: Fixture, dynamic: Map<string, s
     case "npc": return { token: rec.token, name: "manage_npc", args: a };
     case "scene": return { token: rec.token, name: "manage_scene", args: a };
     case "set_badge": return { token: rec.token, name: "set_badge", args: { ...a, badge: mapBadge(a.badge) } };
+    case "ruleset": {
+      // REQ-558 — the fixture package's slug makes both calls Novel-independent.
+      const slug = fixture.package?.slug;
+      if (!slug) throw new Error(`ruleset record without a fixture package (${fixture.label})`);
+      const action = String(a.action ?? "");
+      if (action === "roll") {
+        const args: Record<string, unknown> = { ...a, action: "roll", slug };
+        // The fixture records a numeric seed; the host schema takes a string.
+        if (args.seed !== undefined) args.seed = String(args.seed);
+        return { token: rec.token, name: "resolve_mechanic", args };
+      }
+      if (action === "search") return { token: rec.token, name: "manage_ruleset", args: { ...a, slug } };
+      throw new Error(`unmapped ruleset action '${action}' (${fixture.label})`);
+    }
     default:
       throw new Error(`unmapped transcript token '${rec.token}' (${fixture.label})`);
   }
@@ -265,7 +296,7 @@ async function replayFixture(client: ReplayClient, fixture: Fixture, capture: bo
   }
 
   for (const rec of records) {
-    const { cls, reason } = classify(rec);
+    const { cls, reason } = classify(rec, Boolean(fixture.package));
     if (cls !== "replay") {
       result.skips.push({ record: rec, cls, reason });
       if (capture) {
@@ -304,6 +335,12 @@ async function replayFixture(client: ReplayClient, fixture: Fixture, capture: bo
       const expectError = rec.expected[0] === "ERROR";
       if (res.isError !== expectError)
         result.mismatches.push(`${fixture.label}: ${rec.token} isError=${res.isError} for ${rec.expected.join(" ")}`);
+    } else if (res.isError) {
+      // A record with no bracket prefix (a JSON payload) asserts only that the
+      // call did not fail; a [NOT_FOUND] body would still be caught below.
+      result.mismatches.push(
+        `${fixture.label}: ${rec.token} isError=true for a null-expected record — ${res.text.slice(0, 120)}`,
+      );
     }
     if (/^\[ERROR\] \[(NOT_FOUND|STATE_CONFLICT|INVALID_INPUT)\]/.test(res.text)) {
       result.mismatches.push(
@@ -357,6 +394,16 @@ function parseArgs(argv: string[]): { fixture: "b" | "n" | null; capture: boolea
   return { fixture, capture };
 }
 
+// Install a committed fixture package into a fixture's data directory in the
+// layout the server scans: `<dataDir>/rulesets/<slug>/` (REQ-389).
+function installFixturePackage(dataDir: string, pkg: FixturePackage): void {
+  const target = join(dataDir, "rulesets", pkg.slug);
+  mkdirSync(target, { recursive: true });
+  for (const file of ["manifest.json", "index.json", "model.json", "tools.json", "resources.json", "prompts.json"]) {
+    cpSync(join(pkg.partsDir, file), join(target, file));
+  }
+}
+
 async function main(): Promise<void> {
   const options = parseArgs(process.argv.slice(2));
   const selected = options.fixture ? FIXTURES.filter((f) => f.key === options.fixture) : FIXTURES;
@@ -366,35 +413,47 @@ async function main(): Promise<void> {
   console.log(`  seed:   ${SEED}`);
 
   let failed = 0;
-  let client: ReplayClient | null = null;
   try {
-    client = await bootReplayClient({
-      serverScript: SERVER_SCRIPT,
-      dataDir: DATA_DIR,
-      env: { TTRPG_SEED: SEED, TTRPG_STARTER_NOVEL: "off" },
-      clientName: "golden-replay",
-    });
-
     for (const fixture of selected) {
-      if (options.capture) process.stdout.write(`\n## ${fixture.label}\n`);
-      const result = await replayFixture(client, fixture, options.capture);
-      const replayCount = result.observations.length;
-      const packageCount = result.skips.filter((s) => s.cls === "ruleset-package").length;
-      const vocabCount = result.skips.filter((s) => s.cls === "ruleset-vocabulary").length;
-      console.log(
-        `  ${fixture.label}: replayed ${replayCount}, [ruleset-package] ${packageCount}, [ruleset-vocabulary] ${vocabCount}`,
-      );
-      if (!options.capture) {
-        for (const skip of result.skips) {
-          console.log(
-            `    [${skip.cls}] ${skip.record.token} ${JSON.stringify(skip.record.args).slice(0, 80)} — ${skip.reason}`,
-          );
+      // Per-fixture isolation: a package installed for B is invisible to N.
+      const dataDir = mkdtempSync(join(tmpdir(), `holonovel-golden-replay-${fixture.key}-`));
+      let client: ReplayClient | null = null;
+      try {
+        if (fixture.package) installFixturePackage(dataDir, fixture.package);
+        client = await bootReplayClient({
+          serverScript: SERVER_SCRIPT,
+          dataDir,
+          env: { TTRPG_SEED: SEED, TTRPG_STARTER_NOVEL: "off" },
+          clientName: `golden-replay-${fixture.key}`,
+        });
+
+        if (options.capture) process.stdout.write(`\n## ${fixture.label}\n`);
+        const result = await replayFixture(client, fixture, options.capture);
+        const replayCount = result.observations.length;
+        const packageCount = result.skips.filter((s) => s.cls === "ruleset-package").length;
+        const vocabCount = result.skips.filter((s) => s.cls === "ruleset-vocabulary").length;
+        console.log(
+          `  ${fixture.label}: replayed ${replayCount}, [ruleset-package] ${packageCount}, [ruleset-vocabulary] ${vocabCount}`,
+        );
+        if (!options.capture) {
+          for (const skip of result.skips) {
+            console.log(
+              `    [${skip.cls}] ${skip.record.token} ${JSON.stringify(skip.record.args).slice(0, 80)} — ${skip.reason}`,
+            );
+          }
+          if (result.mismatches.length > 0) {
+            failed += 1;
+            for (const mismatch of result.mismatches.slice(0, 6)) console.error(`  FAIL ${mismatch}`);
+          } else {
+            console.log(`  PASS ${fixture.label}: every replayed prefix and isError agrees`);
+          }
         }
-        if (result.mismatches.length > 0) {
-          failed += 1;
-          for (const mismatch of result.mismatches.slice(0, 6)) console.error(`  FAIL ${mismatch}`);
-        } else {
-          console.log(`  PASS ${fixture.label}: every replayed prefix and isError agrees`);
+      } finally {
+        if (client) await client.close();
+        try {
+          rmSync(dataDir, { recursive: true, force: true });
+        } catch {
+          /* best-effort temp cleanup */
         }
       }
     }
@@ -410,13 +469,6 @@ async function main(): Promise<void> {
     console.error(`FATAL: ${(error as Error).message}`);
     process.exitCode = 2;
     return;
-  } finally {
-    if (client) await client.close();
-    try {
-      rmSync(DATA_DIR, { recursive: true, force: true });
-    } catch {
-      /* best-effort temp cleanup */
-    }
   }
 
   if (!options.capture) {
