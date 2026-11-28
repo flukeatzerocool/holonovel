@@ -1,0 +1,382 @@
+{
+  "concepts": {
+    "might": {
+      "name": "Might",
+      "description": "physical power and combat prowess"
+    },
+    "genius": {
+      "name": "Genius",
+      "description": "intellect, gadgetry, and scientific insight"
+    },
+    "nerve": {
+      "name": "Nerve",
+      "description": "courage, charisma, and steadiness under fire"
+    },
+    "dash": {
+      "name": "Dash",
+      "description": "speed, agility, and daring acrobatics"
+    },
+    "peril": {
+      "name": "Peril",
+      "description": "proximity to a dramatic cliffhanger; starts at 0, and at 8 the Hero is at Chaotica's mercy"
+    }
+  },
+  "conditions": {
+    "shaken": {
+      "name": "Shaken",
+      "description": "disadvantage on Nerve and Dash tests. Expires after one scene of rest."
+    },
+    "energized": {
+      "name": "Energized",
+      "description": "as long as the ion field holds, +1 to Dash tests. Ends after the first Dash test or when the scene changes."
+    }
+  },
+  "heroic_feats": {
+    "brawl": {
+      "name": "Brawl",
+      "description": "trade blows with Chaotica's minions. Roll +Might."
+    },
+    "outwit": {
+      "name": "Outwit",
+      "description": "hack a console, jury-rig a gadget. Roll +Genius."
+    },
+    "stand_firm": {
+      "name": "Stand Firm",
+      "description": "hold steady under terror or rally allies. Roll +Nerve."
+    },
+    "sprint": {
+      "name": "Sprint",
+      "description": "dodge, chase, or parkour through the set. Roll +Dash."
+    }
+  },
+  "boons": {
+    "ace-pilot": {
+      "name": "Ace Pilot",
+      "description": "+1 to Dash tests while piloting"
+    },
+    "iron-will": {
+      "name": "Iron Will",
+      "description": "once per session, ignore 1 Peril"
+    },
+    "lucky-charm": {
+      "name": "Lucky Charm"
+    },
+    "gadgeteer": {
+      "name": "Gadgeteer",
+      "description": "+1 to Genius tests with technology"
+    },
+    "daring-escape": {
+      "name": "Daring Escape"
+    },
+    "static-touched": {
+      "name": "Static-Touched",
+      "description": "reroll one Brawl per session"
+    }
+  },
+  "gadgets": {
+    "proton-gun": {
+      "name": "Proton Gun",
+      "description": "2d6 energy, one-handed"
+    },
+    "rocket-boots": {
+      "name": "Rocket Boots",
+      "description": "+2 to Dash tests"
+    },
+    "shield-belt": {
+      "name": "Shield Belt",
+      "description": "+2 Armor against energy"
+    },
+    "de-coherence-ray": {
+      "name": "De-Coherence Ray",
+      "description": "1d10, ignores armor"
+    },
+    "grapple-gauntlet": {
+      "name": "Grapple Gauntlet",
+      "description": "climb or pull"
+    }
+  },
+  "minions": {
+    "lightning-fiend": {
+      "name": "Lightning Fiend",
+      "description": "fast, crackling with static"
+    },
+    "death-bot": {
+      "name": "Death-Bot",
+      "description": "slow, armored"
+    },
+    "drone-swarm": {
+      "name": "Drone Swarm",
+      "description": "many, weak"
+    },
+    "mind-leech": {
+      "name": "Mind-Leech",
+      "description": "psychic"
+    },
+    "iron-chancellor": {
+      "name": "The Iron Chancellor",
+      "description": "boss"
+    }
+  },
+  "hazards": {
+    "ion-storm": {
+      "name": "Ion Storm",
+      "description": "All Heroes take 1 Peril and must Stand Firm",
+      "badge_scope": "game_master"
+    },
+    "gravity-inversion": {
+      "name": "Gravity Inversion",
+      "description": "Sprint or be pinned to the ceiling",
+      "badge_scope": "game_master"
+    },
+    "floor-panels": {
+      "name": "Floor Panels Retract",
+      "description": "Brawl or fall into the Static void",
+      "badge_scope": "game_master"
+    },
+    "alarm-klaxons": {
+      "name": "Alarm Klaxons",
+      "description": "reinforcements arrive in 2 rounds",
+      "badge_scope": "game_master"
+    }
+  },
+  "roles": {
+    "hero": {
+      "name": "Hero of the Spaceways",
+      "description": "Each player controls a Hero of the Spaceways."
+    },
+    "chaotica": {
+      "name": "Dr. Chaotica",
+      "description": "The Game Master portrays the villain, his minions, and the perils of the Static Prison."
+    }
+  },
+  "generation_tables": {
+    "boons": {
+      "name": "Boons of the Spaceways",
+      "dice_expression": "1d6",
+      "ranges": [
+        {
+          "min": 1,
+          "max": 1,
+          "result": "Ace Pilot: +1 to Dash tests while piloting"
+        },
+        {
+          "min": 2,
+          "max": 2,
+          "result": "Iron Will: once per session, ignore 1 Peril"
+        },
+        {
+          "min": 3,
+          "max": 3,
+          "result": "Lucky Charm"
+        },
+        {
+          "min": 4,
+          "max": 4,
+          "result": "Gadgeteer: +1 to Genius tests with technology"
+        },
+        {
+          "min": 5,
+          "max": 5,
+          "result": "Daring Escape"
+        },
+        {
+          "min": 6,
+          "max": 6,
+          "result": "Static-Touched: reroll one Brawl per session"
+        }
+      ]
+    },
+    "gadgets": {
+      "name": "Gadgets of the Spaceways",
+      "dice_expression": "1d6",
+      "ranges": [
+        {
+          "min": 1,
+          "max": 1,
+          "result": "Proton Gun: 2d6 energy, one-handed"
+        },
+        {
+          "min": 2,
+          "max": 2,
+          "result": "Rocket Boots: +2 to Dash tests"
+        },
+        {
+          "min": 3,
+          "max": 3,
+          "result": "Shield Belt: +2 Armor against energy"
+        },
+        {
+          "min": 4,
+          "max": 4,
+          "result": "De-Coherence Ray: 1d10, ignores armor"
+        },
+        {
+          "min": 5,
+          "max": 5,
+          "result": "Proton Gun (see row 1)"
+        },
+        {
+          "min": 6,
+          "max": 6,
+          "result": "Grapple Gauntlet: climb or pull"
+        }
+      ]
+    },
+    "chaotica-minions": {
+      "name": "Chaotica's Minions",
+      "dice_expression": "1d6",
+      "badge_scope": "game_master",
+      "ranges": [
+        {
+          "min": 1,
+          "max": 1,
+          "result": "Lightning Fiend (fast, crackling with static)"
+        },
+        {
+          "min": 2,
+          "max": 2,
+          "result": "Death-Bot (slow, armored)"
+        },
+        {
+          "min": 3,
+          "max": 3,
+          "result": "Drone Swarm (many, weak)"
+        },
+        {
+          "min": 4,
+          "max": 4,
+          "result": "Mind-Leech (psychic)"
+        },
+        {
+          "min": 5,
+          "max": 5,
+          "result": "The Iron Chancellor (boss)"
+        },
+        {
+          "min": 6,
+          "max": 6,
+          "result": "Roll twice — combine!"
+        }
+      ]
+    },
+    "static-prison-foes": {
+      "name": "Static Prison Hazards",
+      "dice_expression": "2d6",
+      "badge_scope": "game_master",
+      "ranges": [
+        {
+          "min": 2,
+          "max": 2,
+          "result": "Ion storm! All Heroes take 1 Peril and must Stand Firm"
+        },
+        {
+          "min": 3,
+          "max": 5,
+          "result": "Gravity inversion — Sprint or be pinned to the ceiling"
+        },
+        {
+          "min": 6,
+          "max": 8,
+          "result": "Floor panels retract — Brawl or fall into the Static void"
+        },
+        {
+          "min": 9,
+          "max": 11,
+          "result": "Alarm klaxons — reinforcements arrive in 2 rounds"
+        },
+        {
+          "min": 12,
+          "max": 12,
+          "result": "Chaotica himself appears, monologuing"
+        }
+      ]
+    }
+  },
+  "creation": {
+    "create_hero": {
+      "entity": "Hero",
+      "id_prefix": "hero",
+      "steps": [
+        {
+          "id": "stat-array",
+          "question": "Assign +4, +3, +2, and +1 to Might, Genius, Nerve, and Dash in any order.",
+          "options": [
+            {
+              "value": "might-forward",
+              "label": "Might +4",
+              "grant": {
+                "Might": 4,
+                "Genius": 1,
+                "Nerve": 3,
+                "Dash": 2
+              }
+            },
+            {
+              "value": "genius-forward",
+              "label": "Genius +4",
+              "grant": {
+                "Might": 1,
+                "Genius": 4,
+                "Nerve": 3,
+                "Dash": 2
+              }
+            },
+            {
+              "value": "nerve-forward",
+              "label": "Nerve +4",
+              "grant": {
+                "Might": 1,
+                "Genius": 3,
+                "Nerve": 4,
+                "Dash": 2
+              }
+            },
+            {
+              "value": "dash-forward",
+              "label": "Dash +4",
+              "grant": {
+                "Might": 1,
+                "Genius": 3,
+                "Nerve": 2,
+                "Dash": 4
+              }
+            }
+          ]
+        },
+        {
+          "id": "boon",
+          "question": "Choose one boon from the Boons of the Spaceways table.",
+          "options": [
+            {
+              "value": "ace-pilot",
+              "label": "Ace Pilot"
+            },
+            {
+              "value": "iron-will",
+              "label": "Iron Will"
+            },
+            {
+              "value": "lucky-charm",
+              "label": "Lucky Charm"
+            },
+            {
+              "value": "gadgeteer",
+              "label": "Gadgeteer"
+            },
+            {
+              "value": "daring-escape",
+              "label": "Daring Escape"
+            },
+            {
+              "value": "static-touched",
+              "label": "Static-Touched"
+            }
+          ]
+        }
+      ],
+      "stats": {
+        "Peril": "0/8"
+      }
+    }
+  }
+}

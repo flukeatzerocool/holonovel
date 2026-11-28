@@ -86,11 +86,23 @@ function goodParts() {
       info: { core_mechanic: { name: "Core", content: "Roll d100." } },
       tables: {}, generation_tables: { "gen-1": { name: "Random Hit Location", rows: [["01", "Head"]] } },
       concepts: {}, resolution: {}, roles: {},
+      creation: {
+        create_hero: {
+          entity: "Hero",
+          id_prefix: "hero",
+          steps: [
+            { id: "stat-array", question: "Assign +4, +3, +2, and +1.", options: [{ value: "might-forward", label: "Might +4", grant: { Might: 4, Nerve: 3 } }] },
+            { id: "boon", question: "Choose one boon.", options: [{ value: "ace-pilot", label: "Ace Pilot" }] },
+          ],
+          stats: { Peril: "0/8" },
+        },
+      },
     },
     tools: [
       { name: "core_mechanic", title: "Core", description: "Core mechanic. Use when: asked. Do NOT use when: rolling — use roll_check.", kind: "info", group: "table", phases: ["none", "setup", "scene", "closed"], inputSchema: { type: "object", properties: {} } },
       { name: "roll_check", title: "Roll", description: "Roll a d100 check. Use when: checking. Do NOT use when: info — use core_mechanic.", kind: "roll", group: "resolve", phases: ["scene", "combat", "downtime"], defaultDice: "1d100", inputSchema: { type: "object", properties: { modifier: { type: "number", description: "mod" } }, required: ["modifier"] } },
       { name: "lookup_thing", title: "Thing", description: "Look up a thing. Use when: resolving. Do NOT use when: unknown — use core_mechanic.", kind: "lookup", group: "lookup", phases: ["none", "setup", "scene", "combat", "downtime", "closed"], collection: "things", inputSchema: { type: "object", properties: { key: { type: "string", description: "k" } }, required: ["key"] } },
+      { name: "create_hero", title: "Create Hero", description: "Create a hero. Use when: starting play. Do NOT use when: looking up — use lookup_thing.", kind: "create", group: "author", phases: ["none", "setup", "scene", "closed"], inputSchema: { type: "object", properties: { name: { type: "string", description: "name" } }, required: ["name"] } },
     ],
   };
 }
@@ -130,6 +142,46 @@ test("T652/REQ-559: roll defaultDice contradicting the description fails", () =>
   const r = runGate(dir);
   assert(r.code === 1, `expected exit 1, got ${r.code}`);
   assert(r.out.includes("does not match"), `finding not reported: ${r.out}`);
+});
+
+test("T652/REQ-559: create tool with no declaration fails", () => {
+  const dir = join(TMP, "bad-create-missing");
+  const p = goodParts();
+  delete (p.model.creation as any).create_hero;
+  emitPackage(dir, p);
+  const r = runGate(dir);
+  assert(r.code === 1, `expected exit 1, got ${r.code}`);
+  assert(r.out.includes("no model.creation['create_hero']"), `finding not reported: ${r.out}`);
+});
+
+test("T652/REQ-559: duplicate creation step id fails", () => {
+  const dir = join(TMP, "bad-create-dup");
+  const p = goodParts();
+  (p.model.creation.create_hero.steps as any[])[1].id = "stat-array";
+  emitPackage(dir, p);
+  const r = runGate(dir);
+  assert(r.code === 1, `expected exit 1, got ${r.code}`);
+  assert(r.out.includes("duplicate step id 'stat-array'"), `finding not reported: ${r.out}`);
+});
+
+test("T652/REQ-559: creation option missing a label fails", () => {
+  const dir = join(TMP, "bad-create-option");
+  const p = goodParts();
+  delete (p.model.creation.create_hero.steps as any[])[1].options[0].label;
+  emitPackage(dir, p);
+  const r = runGate(dir);
+  assert(r.code === 1, `expected exit 1, got ${r.code}`);
+  assert(r.out.includes("has an option with no label"), `finding not reported: ${r.out}`);
+});
+
+test("T652/REQ-559: malformed creation id_prefix fails", () => {
+  const dir = join(TMP, "bad-create-prefix");
+  const p = goodParts();
+  (p.model.creation.create_hero as any).id_prefix = "Hero_1";
+  emitPackage(dir, p);
+  const r = runGate(dir);
+  assert(r.code === 1, `expected exit 1, got ${r.code}`);
+  assert(r.out.includes("id_prefix 'Hero_1' is not kebab-cased"), `finding not reported: ${r.out}`);
 });
 
 test("T655/REQ-562: colophon headings are excluded, ruleset headings kept", () => {

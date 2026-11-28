@@ -1,0 +1,422 @@
+{
+  "plan_sha256": "890045ef63a5ced7aff6700c01962a0579cc603b18a31c2ab39e158911e96217",
+  "planPath": "docs/plans/2026-11-28-ruleset-creation-workflow-v3/plan.md",
+  "planSha256": "890045ef63a5ced7aff6700c01962a0579cc603b18a31c2ab39e158911e96217",
+  "targets": [
+    {
+      "path": "docs/plans/2026-11-28-ruleset-creation-workflow-v3/plan.md",
+      "exists": true,
+      "tracked": false
+    },
+    {
+      "path": "docs/plans/2026-11-28-ruleset-creation-workflow-v3/tasks.md",
+      "exists": true,
+      "tracked": false
+    },
+    {
+      "path": "docs/plans/2026-11-28-ruleset-creation-workflow-v3/evidence.json",
+      "exists": true,
+      "tracked": false
+    },
+    {
+      "path": "docs/plans/2026-11-28-ruleset-creation-workflow-v3/aar.md",
+      "exists": false,
+      "tracked": false
+    },
+    {
+      "path": "holonovel/src/rulesets.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/src/index.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/src/core/state.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/scripts/test-workflow.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/scripts/test-golden-replay.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/scripts/test-ruleset-nonovel.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/scripts/test-ruleset-gates.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "scripts/check-ruleset-model.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "scripts/lib/ruleset-build-kit.mjs",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "scripts/check-reference-server-cleanliness.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "scripts/version-bump.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": ".gitignore",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/AGENTS.md",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "scripts/ruleset-builds/captain-proton/build-package.mjs",
+      "exists": false,
+      "tracked": false
+    },
+    {
+      "path": "scripts/ruleset-builds/court-intrigue/build-package.mjs",
+      "exists": false,
+      "tracked": false
+    },
+    {
+      "path": "holonovel/testdata/rulesets/tin-lanterns/manifest.json",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/testdata/rulesets/tin-lanterns/index.json",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/testdata/rulesets/tin-lanterns/model.json",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/testdata/rulesets/tin-lanterns/tools.json",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/testdata/rulesets/tin-lanterns/resources.json",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/testdata/rulesets/tin-lanterns/prompts.json",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/testdata/rulesets/captain-proton/manifest.json",
+      "exists": false,
+      "tracked": false
+    },
+    {
+      "path": "holonovel/testdata/rulesets/captain-proton/index.json",
+      "exists": false,
+      "tracked": false
+    },
+    {
+      "path": "holonovel/testdata/rulesets/captain-proton/model.json",
+      "exists": false,
+      "tracked": false
+    },
+    {
+      "path": "holonovel/testdata/rulesets/captain-proton/tools.json",
+      "exists": false,
+      "tracked": false
+    },
+    {
+      "path": "holonovel/testdata/rulesets/captain-proton/resources.json",
+      "exists": false,
+      "tracked": false
+    },
+    {
+      "path": "holonovel/testdata/rulesets/captain-proton/prompts.json",
+      "exists": false,
+      "tracked": false
+    },
+    {
+      "path": "holonovel/testdata/rulesets/court-intrigue/manifest.json",
+      "exists": false,
+      "tracked": false
+    },
+    {
+      "path": "holonovel/testdata/rulesets/court-intrigue/index.json",
+      "exists": false,
+      "tracked": false
+    },
+    {
+      "path": "holonovel/testdata/rulesets/court-intrigue/model.json",
+      "exists": false,
+      "tracked": false
+    },
+    {
+      "path": "holonovel/testdata/rulesets/court-intrigue/tools.json",
+      "exists": false,
+      "tracked": false
+    },
+    {
+      "path": "holonovel/testdata/rulesets/court-intrigue/resources.json",
+      "exists": false,
+      "tracked": false
+    },
+    {
+      "path": "holonovel/testdata/rulesets/court-intrigue/prompts.json",
+      "exists": false,
+      "tracked": false
+    },
+    {
+      "path": "spec/02-requirements.md",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "spec/appendices-reference.md",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "spec/appendices-fixtures.md",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/DECISIONS.md",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "ROADMAP.md",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "spec/audit/review-register.md",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "CHANGELOG.md",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "README.md",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "spec/audit/req-coverage.md",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "spec/audit/evidence-linkage-baseline.json",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel.md",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "spec/build-phase-map.md",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/holonovel.md",
+      "exists": true,
+      "tracked": false
+    },
+    {
+      "path": "holonovel/src/generated/g7-attestation.ts",
+      "exists": true,
+      "tracked": true
+    }
+  ],
+  "req_matches": [
+    {
+      "req": "REQ-042g",
+      "cite": "spec/02-requirements.md (inserted after REQ-042f)",
+      "matched": false,
+      "note": "added by this plan"
+    },
+    {
+      "req": "REQ-042a",
+      "cite": "spec/02-requirements.md:1096",
+      "matched": true
+    },
+    {
+      "req": "REQ-042f",
+      "cite": "spec/02-requirements.md:1111",
+      "matched": true
+    },
+    {
+      "req": "REQ-190",
+      "cite": "spec/02-requirements.md:1113",
+      "matched": true
+    },
+    {
+      "req": "REQ-191",
+      "cite": "spec/02-requirements.md:1130",
+      "matched": true
+    },
+    {
+      "req": "REQ-277",
+      "cite": "spec/02-requirements.md:83",
+      "matched": true
+    },
+    {
+      "req": "REQ-379a",
+      "cite": "spec/02-requirements.md:3912",
+      "matched": true
+    },
+    {
+      "req": "REQ-379b",
+      "cite": "spec/02-requirements.md:3915",
+      "matched": true
+    },
+    {
+      "req": "REQ-379c",
+      "cite": "spec/02-requirements.md:3918",
+      "matched": true
+    },
+    {
+      "req": "REQ-430",
+      "cite": "spec/02-requirements.md:3984",
+      "matched": true
+    },
+    {
+      "req": "REQ-450",
+      "cite": "spec/02-requirements.md:754",
+      "matched": true
+    },
+    {
+      "req": "REQ-558",
+      "cite": "spec/02-requirements.md:4050",
+      "matched": true
+    },
+    {
+      "req": "REQ-559",
+      "cite": "spec/02-requirements.md:542",
+      "matched": true
+    },
+    {
+      "req": "REQ-560",
+      "cite": "spec/02-requirements.md:4053",
+      "matched": true
+    },
+    {
+      "req": "REQ-561",
+      "cite": "spec/02-requirements.md:4056",
+      "matched": true
+    },
+    {
+      "req": "REQ-563",
+      "cite": "spec/02-requirements.md:4062",
+      "matched": true
+    },
+    {
+      "req": "REQ-043a",
+      "cite": "spec/02-requirements.md:1528",
+      "matched": true
+    },
+    {
+      "req": "REQ-050a",
+      "cite": "spec/02-requirements.md:2324",
+      "matched": true
+    }
+  ],
+  "head": "7abc12acc53845c2b18b9a7c0d0e799d6f179c78",
+  "gitStatus": [
+    "?? docs/plans/2026-11-28-index-split-5/",
+    "?? docs/plans/2026-11-28-ruleset-creation-workflow-v2/",
+    "?? docs/plans/2026-11-28-ruleset-creation-workflow-v3/",
+    "?? docs/plans/2026-11-28-ruleset-creation-workflow/"
+  ],
+  "git_status": [
+    "?? docs/plans/2026-11-28-index-split-5/",
+    "?? docs/plans/2026-11-28-ruleset-creation-workflow-v2/",
+    "?? docs/plans/2026-11-28-ruleset-creation-workflow-v3/",
+    "?? docs/plans/2026-11-28-ruleset-creation-workflow/"
+  ],
+  "changedFiles": [],
+  "plannedFiles": [
+    "docs/plans/2026-11-28-ruleset-creation-workflow-v3/plan.md",
+    "docs/plans/2026-11-28-ruleset-creation-workflow-v3/tasks.md",
+    "docs/plans/2026-11-28-ruleset-creation-workflow-v3/evidence.json",
+    "docs/plans/2026-11-28-ruleset-creation-workflow-v3/aar.md",
+    "holonovel/src/rulesets.ts",
+    "holonovel/src/index.ts",
+    "holonovel/src/core/state.ts",
+    "holonovel/scripts/test-workflow.ts",
+    "holonovel/scripts/test-golden-replay.ts",
+    "holonovel/scripts/test-ruleset-nonovel.ts",
+    "holonovel/scripts/test-ruleset-gates.ts",
+    "scripts/check-ruleset-model.ts",
+    "scripts/lib/ruleset-build-kit.mjs",
+    "scripts/check-reference-server-cleanliness.ts",
+    "scripts/version-bump.ts",
+    ".gitignore",
+    "holonovel/AGENTS.md",
+    "scripts/ruleset-builds/captain-proton/build-package.mjs",
+    "scripts/ruleset-builds/court-intrigue/build-package.mjs",
+    "holonovel/testdata/rulesets/tin-lanterns/manifest.json",
+    "holonovel/testdata/rulesets/tin-lanterns/index.json",
+    "holonovel/testdata/rulesets/tin-lanterns/model.json",
+    "holonovel/testdata/rulesets/tin-lanterns/tools.json",
+    "holonovel/testdata/rulesets/tin-lanterns/resources.json",
+    "holonovel/testdata/rulesets/tin-lanterns/prompts.json",
+    "holonovel/testdata/rulesets/captain-proton/manifest.json",
+    "holonovel/testdata/rulesets/captain-proton/index.json",
+    "holonovel/testdata/rulesets/captain-proton/model.json",
+    "holonovel/testdata/rulesets/captain-proton/tools.json",
+    "holonovel/testdata/rulesets/captain-proton/resources.json",
+    "holonovel/testdata/rulesets/captain-proton/prompts.json",
+    "holonovel/testdata/rulesets/court-intrigue/manifest.json",
+    "holonovel/testdata/rulesets/court-intrigue/index.json",
+    "holonovel/testdata/rulesets/court-intrigue/model.json",
+    "holonovel/testdata/rulesets/court-intrigue/tools.json",
+    "holonovel/testdata/rulesets/court-intrigue/resources.json",
+    "holonovel/testdata/rulesets/court-intrigue/prompts.json",
+    "spec/02-requirements.md",
+    "spec/appendices-reference.md",
+    "spec/appendices-fixtures.md",
+    "holonovel/DECISIONS.md",
+    "ROADMAP.md",
+    "spec/audit/review-register.md",
+    "CHANGELOG.md",
+    "README.md",
+    "spec/audit/req-coverage.md",
+    "spec/audit/evidence-linkage-baseline.json",
+    "holonovel.md",
+    "spec/build-phase-map.md",
+    "holonovel/holonovel.md",
+    "holonovel/src/generated/g7-attestation.ts"
+  ]
+}

@@ -146,7 +146,7 @@ if (serverChanged) {
 // REQ-563 — every fixture package manifest carries `host_version`, so a
 // version advance re-emits each one in the same step. The freshness gate
 // (`check-fixture-emitter`) verifies the committed packages afterwards.
-for (const slug of ["fixture", "tin-lanterns"]) {
+for (const slug of ["fixture", "tin-lanterns", "captain-proton", "court-intrigue"]) {
   const emit = spawnSync("node", [
     join(root, "scripts", "ruleset-builds", slug, "build-package.mjs"),
     "--out", join(root, "holonovel", "testdata", "rulesets", slug),

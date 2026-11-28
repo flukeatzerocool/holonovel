@@ -58,27 +58,26 @@ drift (REQ-277).
 ### G2 B/N/X replay readiness and coverage gaps — 2026-11-27
 
 This is a **readiness and coverage-gap record, not a workflow-G2
-attestation**. §8 G2 requires a server built from a fixture; the Appendix B
-fixture now has a committed emitter and package
-(`scripts/ruleset-builds/tin-lanterns/`, REQ-563), while Appendix N and X do
-not, so this increment replays B's package-served records and records the rest.
+attestation**. §8 G2 requires a server built from a fixture; the Appendix B,
+N, and X fixtures now each have a committed emitter and package
+(`scripts/ruleset-builds/tin-lanterns/`, `captain-proton/`, `court-intrigue/`,
+REQ-563), and all three transcripts replay against them.
 
 - Pins: Node v24; linux x64; protocol 2025-06-18; spec hash
-  `7ec031238405dbd66391168383427a60dff2bdef127347e89f69d2cbf9ca0779`;
+  `4a02e5e3e196c7cb17a66f1755a5509ef2ad8879610f9e9e95f2ac2f76e20378`;
   `TTRPG_SEED=20261127`.
-- Appendix B: 20 replayed, 5 `[ruleset-package]`, 1
+- Appendix B: 24 replayed, 1 `[ruleset-package]`, 1
   `[ruleset-vocabulary]`; every replayed prefix and `isError` agrees.
-- Appendix N: 21 replayed, 6 `[ruleset-package]`, 1
+- Appendix N: 27 replayed, 0 `[ruleset-package]`, 1
   `[ruleset-vocabulary]`; every replayed prefix and `isError` agrees.
-- Appendix X: no `### X.3` transcript exists; dispositioned, not authored.
+- Appendix X: 18 replayed, 0 `[ruleset-package]`, 1
+  `[ruleset-vocabulary]`; every replayed prefix and `isError` agrees.
 - Coverage gaps, recorded for operator disposition per G2 completeness:
-  REQ-042 (the creation workflows need a ruleset-defined creation surface, so
-  `create_delver`/`respond` and the roster import stay skipped), REQ-043 (the
-  custom condition vocabulary is not generic), REQ-050 (the ruleset move rolls
-  are package-derived and `roll_move` stays skipped), and the X transcript.
+  REQ-043 (the custom condition vocabulary is not generic) and REQ-050 (the
+  ruleset move rolls are package-derived and `roll_move` stays skipped).
 - Command: `npm --prefix holonovel run test:golden-replay` → PASS.
-- Tracked by the `ROADMAP.md` item "Ruleset-defined creation workflow and the
-  remaining fixture packages".
+- The roadmap item that tracked this readiness record has retired; the two
+  register findings are `Resolved` in `spec/audit/review-register.md`.
 
 ### Input-contract guard — 2026-11-16
 
@@ -1269,20 +1268,24 @@ that carries it.
 
 ### Covered reference package — 2026-11-10
 
-- **Decision.** Two non-commercial fixture packages are authored in this
+- **Decision.** Four non-commercial fixture packages are authored in this
   repository: `holonovel/testdata/rulesets/fixture`, emitted by the committed
-  `scripts/ruleset-builds/fixture/build-package.mjs`, and the synthetic
-  Appendix B `holonovel/testdata/rulesets/tin-lanterns`, emitted by
-  `scripts/ruleset-builds/tin-lanterns/build-package.mjs`. Both are emitted
+  `scripts/ruleset-builds/fixture/build-package.mjs`; the synthetic Appendix B
+  `holonovel/testdata/rulesets/tin-lanterns`, emitted by
+  `scripts/ruleset-builds/tin-lanterns/build-package.mjs`; the synthetic
+  Appendix N `holonovel/testdata/rulesets/captain-proton`, emitted by
+  `scripts/ruleset-builds/captain-proton/build-package.mjs`; and the synthetic
+  Appendix X `holonovel/testdata/rulesets/court-intrigue`, emitted by
+  `scripts/ruleset-builds/court-intrigue/build-package.mjs`. All are emitted
   from committed durable parts, satisfying REQ-563's committed-emitter
   requirement without re-introducing per-book commercial assets.
-  `check-reference-server-cleanliness` sanctions those two prefixes;
+  `check-reference-server-cleanliness` sanctions those four prefixes;
   `.gitignore` keeps every other slug out of the tree.
 - **Determinism.** Each emitter pins `built_at`, reads `host_version` from
   `package.json`, and reads `package_format` from the generated contract
-  fingerprints, so re-emission is byte-identical. `version-bump` re-emits both
-  packages, and `check-fixture-emitter` (wired into `check`/`check:fast`) fails
-  on any drift with the stale file names.
+  fingerprints, so re-emission is byte-identical. `version-bump` re-emits all
+  four packages, and `check-fixture-emitter` (wired into `check`/`check:fast`)
+  fails on any drift with the stale file names.
 - **Deferred.** REQ-395a's arbitrary-new-package half — `build-ruleset
   example=<path>` producing a package from raw Markdown — remains deferred.
   Extraction is not deterministic, so a new slug records intake and prints the
@@ -3863,7 +3866,7 @@ specification cites nothing. This index reports the specification's citations, n
 record's evidence inventory. Checked by `npm run check-req-index` against T29's row and
 test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is H6's scope.
 
-1330 requirements; 719 name a test id, 4 name a non-test surface, 607 name nothing.
+1331 requirements; 720 name a test id, 4 name a non-test surface, 607 name nothing.
 
 | REQ | Title | Appendix E date | Evidence |
 | --- | --- | --- | --- |
@@ -4047,6 +4050,7 @@ test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is 
 | REQ-042d | Workflow decisions (Part d) | 2026-08-11 | — |
 | REQ-042e | Workflow decisions (Part e) | 2026-08-11 | — |
 | REQ-042f | Workflow decisions (Part f) | 2026-08-11 | T32, T138, T157; G2; S22 |
+| REQ-042g | Ruleset-declared creation workflows | 2026-11-28 | T801 |
 | REQ-190 | Respond drain result | 2026-08-11 | T138 |
 | REQ-191 | Option display-label pairs | 2026-08-11 | T32 |
 | REQ-192 | Batch-respond collision | 2026-08-11 | S22 |

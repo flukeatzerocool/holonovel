@@ -6,9 +6,11 @@
 // shared data directory.
 
 import { spawn, ChildProcess } from "node:child_process";
-import { mkdtempSync, rmSync, mkdirSync } from "node:fs";
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { computeContentHash } from "../src/rulesets.js";
+import { PACKAGE_FORMAT } from "../src/generated/contract-fingerprints.js";
 import { installHarnessGuard, harnessComplete } from "./lib/harness-guard.js";
 installHarnessGuard();
 
@@ -91,6 +93,97 @@ function kill(proc: ChildProcess): Promise<void> {
 }
 
 function sleep(ms: number) { return new Promise((r) => setTimeout(r, ms)); }
+
+// ── T801 declared-creation fixture (REQ-042g) ───────────────────────
+// A self-contained package declaring two creation workflows with different
+// step ids, so a chain keyed on the workflow object (rather than the tool)
+// cannot make the second declaration unreachable. Written into the run's own
+// data directory (never the shared one) so the package is invisible to the
+// other cases.
+function installDeclaredPackage(dataDir: string): void {
+  const slug = "t801";
+  const model: any = {
+    creation: {
+      create_hero: {
+        entity: "Hero",
+        id_prefix: "hero",
+        steps: [
+          {
+            id: "stat-array",
+            question: "Assign +4, +3, +2, and +1 to Might, Genius, Nerve, and Dash in any order.",
+            options: [
+              { value: "might-forward", label: "Might +4", grant: { Might: 4, Genius: 1, Nerve: 3, Dash: 2 } },
+              { value: "genius-forward", label: "Genius +4", grant: { Might: 1, Genius: 4, Nerve: 3, Dash: 2 } },
+            ],
+          },
+          {
+            id: "boon",
+            question: "Choose one boon from the Boons of the Spaceways table.",
+            options: [
+              { value: "ace-pilot", label: "Ace Pilot" },
+              { value: "iron-will", label: "Iron Will" },
+            ],
+          },
+        ],
+        stats: { Peril: "0/8" },
+      },
+      create_courtier: {
+        entity: "Courtier",
+        id_prefix: "courtier",
+        steps: [
+          {
+            id: "stat-array",
+            question: "Assign +2, +1, and 0 to Charm, Insight, and Presence in any order.",
+            options: [
+              { value: "charm-forward", label: "Charm +2", grant: { Charm: 2, Insight: 1, Presence: 0 } },
+              { value: "insight-forward", label: "Insight +2", grant: { Charm: 1, Insight: 2, Presence: 0 } },
+            ],
+          },
+          {
+            id: "faction",
+            question: "Choose the courtier's home faction.",
+            options: [
+              { value: "house-vale", label: "House Vale" },
+              { value: "house-rye", label: "House Rye" },
+            ],
+          },
+        ],
+        stats: { Standing: "0" },
+      },
+    },
+  };
+  const tools: any[] = [
+    {
+      name: "create_hero", title: "Create Hero",
+      description: "Create a Hero through a declared workflow. Use when: starting a Hero. Do NOT use when: creating a Courtier — use create_courtier.",
+      kind: "create", group: "author", phases: ["none", "setup", "scene", "closed"],
+      inputSchema: { type: "object", properties: { name: { type: "string", description: "Hero name." } }, required: ["name"] },
+    },
+    {
+      name: "create_courtier", title: "Create Courtier",
+      description: "Create a Courtier through a declared workflow. Use when: starting a Courtier. Do NOT use when: creating a Hero — use create_hero.",
+      kind: "create", group: "author", phases: ["none", "setup", "scene", "closed"],
+      inputSchema: { type: "object", properties: { name: { type: "string", description: "Courtier name." } }, required: ["name"] },
+    },
+  ];
+  const index: any[] = [];
+  const resources: any[] = [];
+  const prompts: any[] = [];
+  const manifest = {
+    slug,
+    name: "Declared Creation Fixture (REQ-042g)",
+    host_version: "0.0.0",
+    package_format: PACKAGE_FORMAT,
+    content_hash: computeContentHash(index, model, tools, resources, prompts),
+    built_at: "2026-11-28T00:00:00.000Z",
+    counts: {},
+  };
+  const dir = join(dataDir, "rulesets", slug);
+  mkdirSync(dir, { recursive: true });
+  for (const [name, obj] of Object.entries({ "manifest.json": manifest, "index.json": index, "model.json": model, "tools.json": tools, "resources.json": resources, "prompts.json": prompts })) {
+    writeFileSync(join(dir, name), JSON.stringify(obj, null, 2) + "\n");
+  }
+}
 
 // ── Main ────────────────────────────────────────────────────────────
 
@@ -363,6 +456,73 @@ async function main() {
       if (h.synthesis_auto_trigger !== "on") throw new Error(`expected synthesis_auto_trigger 'on', got ${JSON.stringify(h.synthesis_auto_trigger)}`);
     });
     await kill(proc);
+  }
+
+  // ── T801 — ruleset-declared creation workflows (REQ-042g) ──────────
+  // Two declaration shapes with different step ids; a per-object chain key
+  // would leave the second shape unreachable.
+  {
+    const t801Dir = mkdtempSync(join(tmpdir(), "holonovel-t801-"));
+    mkdirSync(t801Dir, { recursive: true });
+    installDeclaredPackage(t801Dir);
+    const proc = await boot({ TTRPG_DATA_DIR: t801Dir, TTRPG_STARTER_NOVEL: "off" });
+    await call(proc, "manage_novel", { action: "create", name: "t801-hero" });
+
+    await test("T801/REQ-042g: declared create_hero raises its first step", async () => {
+      const raised = await call(proc, "t801_create_hero", { name: "Buster" });
+      assertContains(raised, "[NEED_INPUT]");
+      assertContains(raised, "Decision: stat-array");
+    });
+
+    await test("T801/REQ-042g: the chain drains and renders the published completion line", async () => {
+      const second = await call(proc, "respond_decision", { decision: "stat-array", option: "might-forward" });
+      assertContains(second, "[NEED_INPUT]");
+      assertContains(second, "Decision: boon");
+      const done = await call(proc, "respond_decision", { decision: "boon", option: "ace-pilot" });
+      assertContains(done, "[OK]");
+      assertContains(done, "roster://hero_01");
+      assertContains(done, "Might +4");
+      assertContains(done, "Nerve +3");
+      assertContains(done, "Peril 0/8");
+      assertContains(done, "Boon: Ace Pilot");
+    });
+
+    await test("T801/REQ-190: respond after completion returns STATE_CONFLICT", async () => {
+      const after = await call(proc, "respond_decision", { decision: "boon", option: "ace-pilot" });
+      assertContains(after, "[ERROR] [STATE_CONFLICT]");
+    });
+
+    await test("T801/REQ-042g: a second declaration with different step ids is reachable", async () => {
+      await call(proc, "manage_novel", { action: "create", name: "t801-court" });
+      const first = await call(proc, "t801_create_courtier", { name: "Vesper" });
+      assertContains(first, "Decision: stat-array");
+      const second = await call(proc, "respond_decision", { decision: "stat-array", option: "charm-forward" });
+      assertContains(second, "Decision: faction");
+      const done = await call(proc, "respond_decision", { decision: "faction", option: "house-vale" });
+      assertContains(done, "[OK]");
+      assertContains(done, "roster://courtier_01");
+    });
+
+    await test("T801/REQ-042g: cancel leaves the roster byte-identical", async () => {
+      const before = await call(proc, "manage_character", { action: "roster_list" });
+      const raised = await call(proc, "t801_create_hero", { name: "Unused" });
+      assertContains(raised, "Decision: stat-array");
+      const cancelled = await call(proc, "respond_decision", { decision: "stat-array", option: "cancel" });
+      assertContains(cancelled, "cancelled");
+      const after = await call(proc, "manage_character", { action: "roster_list" });
+      if (after !== before) throw new Error(`roster changed across cancel: ${after.slice(0, 300)}`);
+    });
+
+    await test("T801/REQ-042g: creation with no active Novel returns STATE_CONFLICT", async () => {
+      await call(proc, "manage_novel", { action: "end" });
+      const ended = await call(proc, "respond_decision", { decision: "end_novel", option: "yes" });
+      assertContains(ended, "[OK]");
+      const noNovel = await call(proc, "t801_create_hero", { name: "Nobody" });
+      assertContains(noNovel, "[ERROR] [STATE_CONFLICT]");
+    });
+
+    await kill(proc);
+    rmSync(t801Dir, { recursive: true, force: true });
   }
 
   harnessComplete();

@@ -150,6 +150,10 @@ export function sanitizeReadOnlyDescription(d) {
 // declares surfaces by one rule.
 export const ALL_PHASES = ["none", "setup", "scene", "combat", "downtime", "closed"];
 export function surfaceFor(tool) {
+  // REQ-042g — a creation tool mutates the Novel and roster, so it is an
+  // authoring surface rather than a lookup; it opens in setup and closes with
+  // the Novel.
+  if (tool.kind === "create") return { group: "author", phases: ["none", "setup", "scene", "closed"] };
   const group = tool.user_goal
     ?? (tool.name === "core_mechanic" ? "table" : tool.kind === "roll" ? "resolve" : "lookup");
   if (group === "table") return { group, phases: ["none", "setup", "scene", "closed"] };

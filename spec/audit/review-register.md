@@ -3161,26 +3161,6 @@ retired with the `Loop-gate fix-up rate re-measurement` section.
 
 ## Scheduled-roadmap
 
-### 2026-11-27 golden replay B/N/X — readiness gaps
-
-- **F-BNX-1 — fixture emitters exist for Appendix B but not N or X.
-  Scheduled-roadmap.** Predicate:
-  `scripts/ruleset-builds/fixture/build-package.mjs`,
-  `scripts/ruleset-builds/tin-lanterns/build-package.mjs`, and the shared kit
-  (`scripts/lib/ruleset-build-kit.mjs`) exist, while
-  `scripts/ruleset-builds/{captain-proton,court-intrigue}/` does not;
-  `scripts/build-ruleset.ts:185-189` resolves an emitter per slug and leaves the
-  Build workflow to author one when it is absent. The `create_*` and `roll_*`
-  records cannot replay without a ruleset-defined creation surface. Tracked by
-  the ROADMAP "Ruleset-defined creation workflow and the remaining fixture
-  packages" section.
-- **F-BNX-2 — Appendix X has no X.3 transcript. Scheduled-roadmap.**
-  Predicate: `spec/appendices-fixtures.md` ends Appendix X at X.2, and
-  `grep -n "### X.3" spec/appendices-fixtures.md` is empty. REQ-277 cites
-  `X.3` prospectively, and authoring it needs the court-intrigue package and
-  the ruleset-defined creation surface. Tracked by the ROADMAP "Ruleset-defined
-  creation workflow and the remaining fixture packages" section.
-
 ### 2026-11-17 index.ts split (P2) — the anchor window cannot follow a block move
 
 Stage 1 (`docs/plans/2026-11-17-index-split-1`) found that `refresh-predicates`
@@ -4098,3 +4078,17 @@ Closed by `docs/plans/2026-11-16-release-hardening/` (P1 and P2 executed).
   the installed-slug list and `scripts/build-ruleset.ts:150-200` parses
   `<slug>=<path>`. §7.6 no longer declares the variable, and B.1/N.1 name
   `build-ruleset` as the build intake (REQ-395a, REQ-389a, REQ-390).
+
+## Resolved — 2026-11-28 ruleset creation workflow and fixtures
+
+- **F-BNX-1 — fixture emitters exist for Appendix B but not N or X. Resolved
+  2026-11-28.** Predicate: `scripts/ruleset-builds/captain-proton/build-package.mjs`
+  and `scripts/ruleset-builds/court-intrigue/build-package.mjs` now exist beside
+  the B emitter and the shared kit, `check-fixture-emitter` reports
+  `PASS: 4 emitted package(s) current`, and the declared `create` kind
+  (`holonovel/src/rulesets.ts`) replays `create_delver`/`create_hero`/
+  `create_courtier` with their own decision ids (REQ-042g).
+- **F-BNX-2 — Appendix X has no X.3 transcript. Resolved 2026-11-28.**
+  Predicate: `grep -n "### X.3" spec/appendices-fixtures.md` now returns
+  `### X.3 Golden transcript`, and `test:golden-replay --fixture x` reports
+  `18/0/1` with one `[ruleset-vocabulary]` condition (REQ-277, REQ-043).

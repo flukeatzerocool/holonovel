@@ -1,0 +1,107 @@
+[
+  {
+    "name": "create_courtier",
+    "title": "Create Courtier",
+    "description": "Create a Courtier through the declared stat-array and boon workflow. Use when: a player needs a starting Courtier with Charm, Insight, Presence, Standing, and a Boon. Do NOT use when: rolling a social gambit — use roll_gambit.",
+    "kind": "create",
+    "group": "author",
+    "phases": [
+      "none",
+      "setup",
+      "scene",
+      "closed"
+    ],
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Courtier name."
+        }
+      },
+      "required": [
+        "name"
+      ]
+    }
+  },
+  {
+    "name": "roll_gambit",
+    "title": "Roll Gambit",
+    "description": "Roll a 2d6 social gambit plus a stat. Use when: a Courtier attempts a social maneuver. Do NOT use when: creating a Courtier — use create_courtier.",
+    "kind": "roll",
+    "defaultDice": "2d6",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "modifier": {
+          "type": "number",
+          "description": "Stat modifier for the gambit."
+        }
+      }
+    },
+    "group": "resolve",
+    "phases": [
+      "scene",
+      "combat",
+      "downtime"
+    ]
+  },
+  {
+    "name": "search_rules",
+    "title": "Search Rules",
+    "description": "Search the Court Intrigue index for a rule, concept, or table. Use when: you need the source text for a named rule. Do NOT use when: rolling on a table — use court_boons_table.",
+    "kind": "search",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "description": "Text to search for in the Court Intrigue index."
+        }
+      },
+      "required": [
+        "query"
+      ]
+    },
+    "group": "lookup",
+    "phases": [
+      "none",
+      "setup",
+      "scene",
+      "combat",
+      "downtime",
+      "closed"
+    ]
+  },
+  {
+    "name": "court_boons_table",
+    "title": "Court Boons Table",
+    "description": "Roll the d6 Court Boons table. Use when: a Courtier needs a starting Boon. Do NOT use when: you need rule prose — use search_rules.",
+    "kind": "table",
+    "collection": "generation_tables",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "table": {
+          "type": "string",
+          "enum": [
+            "court-boons"
+          ],
+          "description": "Table to roll; only the Court Boons table is defined."
+        }
+      },
+      "required": [
+        "table"
+      ]
+    },
+    "group": "lookup",
+    "phases": [
+      "none",
+      "setup",
+      "scene",
+      "combat",
+      "downtime",
+      "closed"
+    ]
+  }
+]

@@ -1,0 +1,51 @@
+[
+  {
+    "id": "static-prison-hazards",
+    "anchor": "Static Prison Hazards",
+    "source_file": "captain_proton_foes.md",
+    "content": "Ion storm! All Heroes take 1 Peril and must Stand Firm",
+    "category": "tables",
+    "confidence": "HIGH"
+  },
+  {
+    "id": "boons-of-the-spaceways",
+    "anchor": "Boons of the Spaceways",
+    "source_file": "captain_proton_foes.md",
+    "content": "Ace Pilot, Iron Will, Lucky Charm, Gadgeteer, Daring Escape, Static-Touched.",
+    "category": "tables",
+    "confidence": "HIGH"
+  },
+  {
+    "id": "gadgets-of-the-spaceways",
+    "anchor": "Gadgets of the Spaceways",
+    "source_file": "captain_proton_gadgets.md",
+    "content": "Proton Gun, Rocket Boots, Shield Belt, De-Coherence Ray, Grapple Gauntlet.",
+    "category": "tables",
+    "confidence": "HIGH"
+  },
+  {
+    "id": "chaoticas-minions",
+    "anchor": "Chaotica's Minions",
+    "source_file": "captain_proton_foes.md",
+    "content": "Lightning Fiend, Death-Bot, Drone Swarm, Mind-Leech, The Iron Chancellor.",
+    "category": "tables",
+    "confidence": "HIGH",
+    "badge_scope": "game_master"
+  },
+  {
+    "id": "creating-a-hero",
+    "anchor": "Creating a Hero",
+    "source_file": "captain_proton_rules.md",
+    "content": "Choose a name; assign +4, +3, +2, and +1; choose a boon; set Peril to 0.",
+    "category": "concepts",
+    "confidence": "HIGH"
+  },
+  {
+    "id": "heroic-feats",
+    "anchor": "Heroic Feats",
+    "source_file": "captain_proton_rules.md",
+    "content": "Brawl, Outwit, Stand Firm, Sprint.",
+    "category": "concepts",
+    "confidence": "HIGH"
+  }
+]

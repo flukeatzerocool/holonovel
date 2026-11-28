@@ -73,5 +73,30 @@
         "table"
       ]
     }
+  },
+  {
+    "name": "create_delver",
+    "title": "Create Delver",
+    "description": "Create a delver through the declared stat-array and knack workflow. Use when: a player needs a starting delver with Grit, Nerve, Wits, and a Knack. Do NOT use when: rolling on the Knacks table — use knacks_table.",
+    "kind": "create",
+    "group": "author",
+    "phases": [
+      "none",
+      "setup",
+      "scene",
+      "closed"
+    ],
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Delver name."
+        }
+      },
+      "required": [
+        "name"
+      ]
+    }
   }
 ]

@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // Ruleset no-Novel access harness (REQ-558). Exercises T651 [gate]: an installed
-// package serves every derived tool — search, lookup, roll, table, info — with no
-// active Novel and no eager-hydration env, and `spec_health` reports the installed
-// packages. Also asserts info tools return [NOT_FOUND] (not their own description)
+// package serves every Novel-independent derived tool — search, lookup, roll,
+// table, info — with no active Novel and no eager-hydration env, and `spec_health`
+// reports the installed packages. A `create` tool (REQ-042g) is Novel-dependent:
+// with no active Novel it refuses with [STATE_CONFLICT] rather than serving a
+// result. Also asserts info tools return [NOT_FOUND] (not their own description)
 // when no model entry backs them, name/alias resolution, and declared defaultDice.
 //
 // Uses a self-contained synthetic package fixture, so the reference server's test
@@ -83,6 +85,16 @@ function installFixture(opts: { slug?: string; legacy?: boolean } = {}): string 
     tables: {},
     resolution: {},
     roles: {},
+    // REQ-042g — a declared creation surface proves the kind is Novel-dependent:
+    // with no active Novel it refuses with [STATE_CONFLICT], not [NOT_FOUND].
+    creation: {
+      create_hero: {
+        entity: "Hero",
+        id_prefix: "hero",
+        steps: [{ id: "boon", question: "Choose one boon.", options: [{ value: "ace-pilot", label: "Ace Pilot" }] }],
+        stats: { Peril: "0/8" },
+      },
+    },
   };
   const tools = [
     { name: "search_rules", title: "Search Rules", description: "Search the fixture. Use when: term unknown. Do NOT use when: type known — use lookup_thing.", kind: "search", inputSchema: { type: "object", properties: { query: { type: "string", description: "Term." } }, required: ["query"] } },
@@ -91,6 +103,7 @@ function installFixture(opts: { slug?: string; legacy?: boolean } = {}): string 
     { name: "roll_on_table", title: "Roll on Table", description: "Roll on a fixture table. Use when: resolving a table. Do NOT use when: looking up a thing — use lookup_thing.", kind: "table", collection: "tables", inputSchema: { type: "object", properties: { table: { type: "string", description: "Table name." } }, required: ["table"] } },
     { name: "core_mechanic", title: "Core Mechanic", description: "Return the fixture core mechanic. Use when: asked how a check resolves. Do NOT use when: rolling — use roll_check.", kind: "info", inputSchema: { type: "object", properties: {} } },
     { name: "orphan_info", title: "Orphan Info", description: "An info tool with no backing model entry. Use when: testing. Do NOT use when: real use — use core_mechanic.", kind: "info", inputSchema: { type: "object", properties: {} } },
+    { name: "create_hero", title: "Create Hero", description: "Create a Hero through a declared workflow. Use when: starting a hero. Do NOT use when: looking a thing up — use lookup_thing.", kind: "create", group: "author", phases: ["none", "setup", "scene", "closed"], inputSchema: { type: "object", properties: { name: { type: "string", description: "Hero name." } }, required: ["name"] } },
   ];
   const resources: any[] = [];
   const prompts: any[] = [];
@@ -217,8 +230,14 @@ async function main() {
         const name = `${SLUG}_${tool.name}`;
         assertContains(names.join(","), name, `tool ${name} registered`);
         const out = await call(p, name, replayArgs(tool, parts.index, parts.model));
-        assertNotContains(out, "[ERROR] [NOT_FOUND]", `replay ${name} answered`);
-        assertNotContains(out, "[ERROR]", `replay ${name} did not error`);
+        if (tool.kind === "create") {
+          // REQ-042g — creation is Novel-dependent: with no active Novel it
+          // refuses with [STATE_CONFLICT], not [NOT_FOUND] and not a silent pass.
+          assertContains(out, "[ERROR] [STATE_CONFLICT]", `replay ${name} refused without a Novel`);
+        } else {
+          assertNotContains(out, "[ERROR] [NOT_FOUND]", `replay ${name} answered`);
+          assertNotContains(out, "[ERROR]", `replay ${name} did not error`);
+        }
         called++;
       }
       console.log(`  replay: ${called} declared tool(s)`);
@@ -401,15 +420,22 @@ async function main() {
       assertContains(names.join(","), t, `tool ${t} registered`);
     }
     // Canonical argument per tool kind: first lookup key, first table name, info, roll.
-    const calls: Array<[string, Record<string, unknown>]> = [
-      [`${SLUG}_search_rules`, { query: "thing" }],
-      [`${SLUG}_lookup_thing`, { key: "the-thing-2" }],
-      [`${SLUG}_roll_check`, { modifier: 50 }],
-      [`${SLUG}_roll_on_table`, { table: "random hit location" }],
-      [`${SLUG}_core_mechanic`, {}],
+    const calls: Array<[string, Record<string, unknown>, string]> = [
+      [`${SLUG}_search_rules`, { query: "thing" }, "search"],
+      [`${SLUG}_lookup_thing`, { key: "the-thing-2" }, "lookup"],
+      [`${SLUG}_roll_check`, { modifier: 50 }, "roll"],
+      [`${SLUG}_roll_on_table`, { table: "random hit location" }, "table"],
+      [`${SLUG}_core_mechanic`, {}, "info"],
+      [`${SLUG}_create_hero`, { name: "Nobody" }, "create"],
     ];
-    for (const [name, args] of calls) {
+    for (const [name, args, kind] of calls) {
       const out = await call(p, name, args);
+      if (kind === "create") {
+        // REQ-042g — a create tool is Novel-dependent and must refuse, not
+        // serve a no-Novel result or report the tool missing.
+        assertContains(out, "[ERROR] [STATE_CONFLICT]", `replay ${name} refused without a Novel`);
+        continue;
+      }
       assertNotContains(out, "[ERROR] [NOT_FOUND]", `replay ${name} answered`);
       assertNotContains(out, "[ERROR]", `replay ${name} did not error`);
     }

@@ -83,7 +83,7 @@ export interface RulesetToolSchema {
   name: string;
   title: string;
   description: string;
-  kind: "lookup" | "search" | "roll" | "table" | "info";
+  kind: "lookup" | "search" | "roll" | "table" | "info" | "create";
   group?: string;
   phases?: string[];
   collection?: string;
@@ -91,6 +91,43 @@ export interface RulesetToolSchema {
   // none (e.g. a percentile `1d100` skill check); absent → host default `1d20`.
   defaultDice?: string;
   inputSchema: any;
+}
+
+// REQ-042g — a ruleset-declared interactive creation workflow. The host reads
+// these from `model.creation[tool.name]`; the `model` record type is unchanged,
+// so a package that declares no creation surface loads exactly as before.
+export interface RulesetCreationOption {
+  value: string;
+  label: string;
+  // A grant is merged into the roster entry's stats in step order. A granting
+  // option is rendered as the merged stats, never as a `Step: Label` tail.
+  grant?: Record<string, number | string>;
+}
+
+export interface RulesetCreationStep {
+  id: string;
+  question: string;
+  options: RulesetCreationOption[];
+}
+
+export interface RulesetCreationDeclaration {
+  entity: string;
+  // Roster-id prefix (`hero` → `hero_01`). Absent falls back to the tool name
+  // after `create_`, then `character`.
+  id_prefix?: string;
+  steps: RulesetCreationStep[];
+  // Static starting stats overlaid on the merged grants (e.g. `{ Peril: "0/8" }`).
+  stats?: Record<string, number | string>;
+}
+
+// The pending-workflow payload for a declared chain (REQ-042g).
+export interface RulesetCreationWorkflowState {
+  kind: "ruleset_creation";
+  slug: string;
+  tool: string;
+  name: string;
+  stepIndex: number;
+  answers: Array<{ stepId: string; value: string; label: string; grant?: Record<string, number | string> }>;
 }
 
 export interface RulesetPrompt {
@@ -288,12 +325,17 @@ export type RulesetToolAnnotations = {
   openWorldHint: boolean;
 };
 
-// Ruleset-derived tools read indexed data (lookup/search/info) or generate a
-// roll/table result; none mutates Novel state. Read-only is therefore honest,
-// while idempotency differs by kind (REQ-450).
+// REQ-450 — kind-specific tool annotations. `lookup`/`search`/`info` read
+// indexed data and are idempotent; `roll`/`table` synthesize a result and are
+// non-idempotent. `create` (REQ-042g) is the one mutating kind: it writes the
+// pending workflow to the Novel and the final drain writes a roster entry, so
+// read-only would be false.
 export function rulesetAnnotations(kind: RulesetToolSchema["kind"]): RulesetToolAnnotations {
   if (kind === "lookup" || kind === "search" || kind === "info") {
     return { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+  }
+  if (kind === "create") {
+    return { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
   }
   return { readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: false };
 }

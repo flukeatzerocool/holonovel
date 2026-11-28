@@ -12,17 +12,6 @@
   this rule; `## Non-goals` is exempt.
 -->
 
-## Ruleset-defined creation workflow and the remaining fixture packages (P2)
-
-- Add a ruleset-declared interactive creation surface under REQ-042 so a
-  package can express `create_delver`/`create_hero`/`create_courtier` with its
-  own decision ids.
-- Then author the captain-proton and court-intrigue packages plus Appendix
-  X.3/X.4 from the tin-lanterns pattern (REQ-277).
-
-**Trigger:** the next change to the ruleset tool-kind taxonomy (REQ-379) or to
-a fixture transcript.
-
 ## Split `index.ts` (P2)
 
 - Stage 1 landed 2026-11-17 (`docs/plans/2026-11-17-index-split-1`): `--repath` on

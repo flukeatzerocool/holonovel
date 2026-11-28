@@ -96,7 +96,7 @@ import type { WorldGenRole, GeneratedSecret, GeneratedWitness, WorldGenTable, Wo
 import { dispatchCommand, resolveGoMovement, ParserResult, roomIsLit, isVisibleFrom, visibleHere, isAudibleFrom, thingRoom, bareName } from "./world/parser.js";
 import {
   RulesetManager, rollDice, computeContentHash, APPENDIX_U_LICENSES,
-  RulesetToolSchema, RulesetPrompt, RulesetIndexEntry, rulesetAnnotations,
+  RulesetToolSchema, RulesetPrompt, RulesetIndexEntry, rulesetAnnotations, RulesetCreationDeclaration, RulesetCreationWorkflowState,
 } from "./rulesets.js";
 import { conformanceReport, type ToolDefinition } from "./core/tdqs.js";
 import { ToolRegistry, bindMcp, type RegisteredTool, type ToolAnnotations } from "./tool-registry.js";
@@ -2579,8 +2579,8 @@ function gatedRulesetTool(slug: string, schema: RulesetToolSchema, toolName: str
         // defect; return [NOT_FOUND] rather than echoing the tool description.
         return err("NOT_FOUND", `No model entry backs info tool '${schema.name}' in ruleset '${slug}'.`);
       }
-      default:
-        return err("UNIMPLEMENTED", `Ruleset tool kind '${(schema as any).kind}' is not supported by this host.`);
+      case "create": return declaredCreateWorkflow(slug, schema, pkg, args);
+      default: return err("UNIMPLEMENTED", `Ruleset tool kind '${(schema as any).kind}' is not supported by this host.`);
     }
   };
 }
@@ -2607,8 +2607,8 @@ function registerPackageTools(slug: string): void {
   for (const schema of schemas) {
     const toolName = `${slug}_${schema.name}`;
     // REQ-450/REQ-430 — ruleset-derived tools read indexed data
-    // (lookup/search/info) or generate a roll/table result; none mutates Novel
-    // state, so read-only is honest and destructiveHint is false throughout.
+    // (lookup/search/info) or generate a roll/table result; `create` (REQ-042g)
+    // is the one mutating kind (pending workflow + roster entry), so hints are kind-specific.
     const annotations: ToolAnnotation = rulesetAnnotations(schema.kind);
     try {
       server.registerTool(toolName, {
@@ -4609,10 +4609,10 @@ server.registerTool("respond_decision", {
     state.saveNovel(novel);
     audit("set_autonomy", { safety: target, confirmed: true });
     return ok(`Safety tier raised to '${target}'.`);
-  }
+  } if ((pw as any).creation?.kind === "ruleset_creation") return drainDeclaredCreation(novel, pw, opt, option);
   if (kind === "character_creation" || kwMatch(dec, ["character creation"])) {
-    const wf = ("creation" in pw ? pw.creation : undefined);
-    if (!wf) return err("STATE_CONFLICT", "No character-creation workflow in progress.");
+    const wf = ("creation" in pw ? (pw.creation as CreationWorkflowState | undefined) : undefined);
+    if (!wf || wf.kind !== "character_creation") return err("STATE_CONFLICT", "No character-creation workflow in progress.");
     const steps = creationSteps(wf.rules ?? undefined);
     const step = steps[wf.stepIndex] ?? "name";
     const ans = opt;
@@ -16346,4 +16346,109 @@ function withSystemEnvelope(handler: any, name: string) {
       return systemError(name, e);
     }
   };
+}
+
+// REQ-042g — start a ruleset-declared creation workflow. Creation is
+// Novel-dependent: it writes a pending workflow to the active Novel and the
+// final drain writes a roster entry, so REQ-558's Novel-independent list
+// (search/lookup/roll/table/info) excludes it by design. Kept at the end of the
+// entry point so the ruleset dispatch stays one line and the holosuite evidence
+// anchors that pin mid-file lines keep their positions.
+function declaredCreateWorkflow(
+  slug: string,
+  schema: RulesetToolSchema,
+  pkg: ReturnType<typeof rulesets.hydrate>,
+  args: any,
+) {
+  const novel = state.activeNovel;
+  if (!novel) {
+    return err("STATE_CONFLICT", `Creation with ruleset '${slug}' requires an active Novel.`, "Create or resume a Novel first with manage_novel (action: create or resume).");
+  }
+  if (novel.pending_workflow) {
+    return err("STATE_CONFLICT", "A workflow decision is pending. Resolve it with respond before starting a new one.");
+  }
+  const model = pkg.model as any;
+  const declaration: RulesetCreationDeclaration | undefined = model?.creation?.[schema.name];
+  if (!declaration || !Array.isArray(declaration.steps) || declaration.steps.length === 0) {
+    return err("UNIMPLEMENTED", `Ruleset '${slug}' declares no 'creation.${schema.name}' workflow in its model.`);
+  }
+  const step = declaration.steps[0]!;
+  const values = (step.options ?? []).map((o) => String(o.value));
+  const question = `Decision: ${step.id}\nQuestion: ${step.question}\nOptions: ${[...values, "cancel"].join(", ")}`;
+  return raiseWorkflow(novel, {
+    decision: step.id,
+    question,
+    options: [...values, "cancel"],
+    creation: {
+      kind: "ruleset_creation",
+      slug,
+      tool: schema.name,
+      name: String(args?.name ?? declaration.entity),
+      stepIndex: 0,
+      answers: [],
+    },
+  });
+}
+
+// REQ-042g — drain one step of a ruleset-declared creation workflow. The
+// declaration is re-hydrated per step so a reinstalled package cannot leave a
+// half-typed chain pointing at options the caller can no longer see.
+function drainDeclaredCreation(novel: NovelState, pw: any, opt: string, option: string) {
+  const wf = pw.creation as RulesetCreationWorkflowState;
+  let pkg: ReturnType<typeof rulesets.hydrate>;
+  try {
+    pkg = rulesets.hydrate(wf.slug);
+  } catch {
+    return err("STATE_CONFLICT", `Creation workflow '${wf.tool}' lost its ruleset '${wf.slug}'; reinstall it and restart the workflow.`);
+  }
+  const declaration: RulesetCreationDeclaration | undefined = (pkg.model as any)?.creation?.[wf.tool];
+  const step = declaration?.steps?.[wf.stepIndex];
+  if (!declaration || !step) {
+    return err("STATE_CONFLICT", `Creation workflow '${wf.tool}' has no declaration step ${wf.stepIndex}; start the workflow again.`);
+  }
+  const chosen = (step.options ?? []).find((o) => o.value === opt);
+  if (!chosen) {
+    return err("NOT_FOUND", `Option '${option}' is not valid for this decision. Valid values: ${(step.options ?? []).map((o) => o.value).join(", ")}.`);
+  }
+  wf.answers.push({
+    stepId: step.id,
+    value: chosen.value,
+    label: chosen.label,
+    ...(chosen.grant ? { grant: chosen.grant } : {}),
+  });
+  wf.stepIndex++;
+  if (wf.stepIndex < declaration.steps.length) {
+    const next = declaration.steps[wf.stepIndex]!;
+    const values = (next.options ?? []).map((o) => String(o.value));
+    const question = `Decision: ${next.id}\nQuestion: ${next.question}\nOptions: ${[...values, "cancel"].join(", ")}`;
+    return raiseWorkflow(novel, {
+      decision: next.id,
+      question,
+      options: [...values, "cancel"],
+      snapshot: pw.snapshot,
+      creation: wf,
+    });
+  }
+  // REQ-190 — compute the whole entity before the drain, then clear the
+  // pending workflow so the next respond is the standard drained refusal.
+  const grants: Record<string, number | string> = {};
+  for (const answer of wf.answers) {
+    if (!answer.grant) continue;
+    for (const [key, value] of Object.entries(answer.grant)) grants[key] = value;
+  }
+  const stats: Record<string, number | string> = { ...grants, ...(declaration.stats ?? {}) };
+  const prefix = declaration.id_prefix ?? /^create_(.+)$/.exec(wf.tool)?.[1] ?? "character";
+  const id = state.createRosterEntity(wf.name, undefined, stats, wf.slug, getBadge(), prefix);
+  audit("create_character", { entity_id: id, name: wf.name, store: "roster", ruleset: wf.slug });
+  novel.pending_workflow = null;
+  state.saveNovel(novel);
+  const title = (s: string) => s.replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+  const grantText = Object.entries(grants).map(([key, value]) => `${key} +${value}`).join(", ");
+  const staticText = Object.entries(declaration.stats ?? {}).map(([key, value]) => `${key} ${value}`).join(", ");
+  const tails = wf.answers.filter((a) => !a.grant).map((a) => `${title(a.stepId)}: ${a.label}`);
+  const line = [`${declaration.entity} created: ${wf.name} (roster://${id}).`];
+  if (grantText) line.push(`${grantText}.`);
+  if (staticText) line.push(`${staticText}.`);
+  if (tails.length) line.push(tails.map((t) => `${t}.`).join(" "));
+  return ok(line.join(" "));
 }

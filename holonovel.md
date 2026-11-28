@@ -1690,6 +1690,18 @@ Pending workflow state belongs to the Novel tier: it persists with the Novel to 
 
 **REQ-042f — Workflow decisions (Part f).**
 Session-tier fields (connection-scoped transient state) are re-initialized from the Novel's persisted values on resume. The active entity is Novel-scoped (REQ-030) and persists with the Novel. *Acceptance criterion:* `respond_decision("cancel")` restores pre-workflow state; a second `manage_character (action: create)` during a pending step-by-step workflow returns `[STATE_CONFLICT]`; the pending decision survives server restart. _Check:_ T32, T138, T157; G2; S22.
+**REQ-042g — Ruleset-declared creation workflows.**
+A package MAY declare a creation workflow per creation tool under its model's
+`creation` key: an entity name, ordered steps, and optional static starting stats.
+Each step carries a stable id, a question, and options pairing a kebab-cased value,
+a label, and an optional stat grant. The host SHALL register each as a `create` kind
+tool, raise the first step as `[NEED_INPUT]` whose `Decision:` equals the step id, and
+drain later steps through `respond_decision` (REQ-042a to REQ-042f), merging grants
+into the roster entry the final response creates. Creation requires an active Novel.
+*Acceptance criterion:* a declared chain yields a roster entry with merged grants and
+static stats; cancel leaves none; no active Novel returns `[STATE_CONFLICT]`.
+_Check:_ T801.
+
 **REQ-190 — Respond drain result.** WHEN `respond_decision(decision, option)` drains a
 pending workflow decision, THE system SHALL return `[OK]` with the decision
 text, the selected option, and the resulting state change (if any) in a
@@ -9227,8 +9239,8 @@ section with independent witness values.
 _Tin Lanterns is a synthetic test fixture — a dark-fantasy holo-novel in the tradition_
 _of the Captain Proton program. Like Appendix N, its mechanics are fabricated for_
 _testing and bear no relation to any published game._
-<!-- fixture version 3 -->
-<!-- fixture changelog: v3 (2026-11-28) — B.3's three ruleset records replay against the committed tin-lanterns package, and the search render is corrected to the emitted JSON payload (REQ-032, REQ-277); v2 (2026-11-27) — session health/recap replaced by manage_diagnostics.health / manage_context.recap; the creation chain replaced by the infrastructure character setup; infrastructure responses regenerated from the running server; fixture-specific records marked [ruleset-package] or [ruleset-vocabulary] (REQ-277, REQ-072, REQ-413/REQ-581). -->
+<!-- fixture version 4 -->
+<!-- fixture changelog: v4 (2026-11-28) — the package-declared create_delver/respond creation chain and its roster import now replay against the committed tin-lanterns package, leaving only roll_move dispositioned (REQ-042g, REQ-050, REQ-277); v3 (2026-11-28) — B.3's three ruleset records replay against the committed tin-lanterns package, and the search render is corrected to the emitted JSON payload (REQ-032, REQ-277); v2 (2026-11-27) — session health/recap replaced by manage_diagnostics.health / manage_context.recap; the creation chain replaced by the infrastructure character setup; infrastructure responses regenerated from the running server; fixture-specific records marked [ruleset-package] or [ruleset-vocabulary] (REQ-277, REQ-072, REQ-413/REQ-581). -->
 
 ### B.1 Fixture ruleset (`tin_lanterns.md`)
 
@@ -9349,7 +9361,8 @@ A correct extraction of the fixture includes at least:
   — participants, round counter, turn order — not an entity (REQ-043). Dangers are
   non-entity participants (REQ-043).
 - **Actions**: `roll_move` (Resolution, MUST), `create_delver` (Command, MUST —
-  a REQ-042 workflow raising sequential `[NEED_INPUT]` decisions: stat array, then knack),
+  a package-declared `create` kind (REQ-042g) raising sequential `[NEED_INPUT]` decisions:
+  stat array, then knack),
   `manage_condition (action: apply)` / `manage_condition (action: remove)` (Command, MUST), `start_confrontation` /
   `advance_confrontation` / `end_confrontation` (Command, MUST), `resolve_mechanic (action: roll)`
   (Generation, MUST), `snapshot_confrontation` / `load_confrontation` (Command, SHOULD).
@@ -9377,11 +9390,12 @@ Session badge: `player` (the fixture names the role "delver"). The transcript re
 the replayable infrastructure subset against a stock server with `TTRPG_SEED` pinned and
 the committed `tin-lanterns` package installed (REQ-563). Its three generic `ruleset`
 records — the Keeper-only table roll, the `Pushing` search, and the shared Knacks roll —
-replay against that package. The `create_delver`/`respond` creation chain, its roster
-import, and `roll_move` remain dispositioned because no ruleset-defined creation surface
-exists (REQ-042, REQ-050). Records still dispositioned are marked `[ruleset-package]`;
-fixture-defined conditions are marked `[ruleset-vocabulary]`. B.4 remains the witness
-contract for the ruleset moves the replay does not perform (REQ-277).
+replay against that package, and the package-declared `create_delver`/`respond` creation
+chain and its roster import replay through the declared `create` kind (REQ-042g).
+`roll_move` remains dispositioned because the package declares no move tool (REQ-050);
+that record is marked `[ruleset-package]`, and fixture-defined conditions are marked
+`[ruleset-vocabulary]`. B.4 remains the witness contract for the ruleset moves the
+replay does not perform (REQ-277).
 
 ```
 → novel {"action":"create","name":"Tin Lanterns Replay"}
@@ -9400,25 +9414,21 @@ context: novel (tin-lanterns-replay)
 → set_badge {"badge":"player"}
 [OK] Active badge: player
 
-# [ruleset-package] ruleset-derived tool or decision (REQ-042); REQ gap
 → create_delver {"name":"Moss"}
 [NEED_INPUT] Decision: stat-array
 Question: Assign +2, +1, and 0 to Grit, Nerve, and Wits in any order.
 Options: grit-forward, nerve-forward, wits-forward, cancel
 
-# [ruleset-package] ruleset-derived tool or decision (REQ-042); REQ gap
 → respond {"decision":"stat-array","option":"grit-forward"}
 [NEED_INPUT] Decision: knack
 Question: Choose one knack from the Knacks table.
 Options: marshwise, iron-stomach, quiet-step, old-wounds, lantern-lore, briar-born, cancel
 
-# [ruleset-package] ruleset-derived tool or decision (REQ-042); REQ gap
 → respond {"decision":"knack","option":"quiet-step"}
 [OK] Delver created: Moss (roster://delver_01). Grit +2, Nerve +1, Wits +0. Harm 0/6. Knack: Quiet Step.
 
-# [ruleset-package] roster import follows the skipped creation chain (REQ-042); REQ gap
 → character {"action":"import","roster_id":"delver_01"}
-[OK] Delver imported: Moss (entity://delver_01) from roster://delver_01. Grit +2, Nerve +1, Wits +0. Harm 0/6. Knack: Quiet Step.
+[OK] Character 'Moss' imported.
 
 # [ruleset-package] ruleset-derived tool or decision (REQ-050); REQ gap
 → roll_move {"move":"delve","entity":"delver_01","seed":42}
@@ -9427,7 +9437,6 @@ Dice: 2d6 = [2, 1]
 Modifiers: Grit +2
 Outcome: failure; the Keeper makes a move
 
-# [ruleset-package] ruleset-derived tool or decision (REQ-032); REQ gap
 → ruleset {"action":"roll","table":"undermarsh-encounters"}
 [ERROR] [FORBIDDEN] Table 'undermarsh-encounters' is Game Master only. Corrective action: use badge_briefing to list tables your badge can access, or switch badges with set_badge.
 Corrective action: Switch badges with set_badge to gain access, or use a permitted tool.
@@ -9475,12 +9484,12 @@ Actions: character_01 took no action.
 → diagnostics {"action":"health"}
 {
   "spec_repo_url": "https://git.gay/flukeatzerocool/Holonovel",
-  "spec_version": "2026.11.27",
-  "spec_hash": "3ae7beb8d26c79a93caebaa48c514e132c98132b2981a1db44b66ef666d976d3",
+  "spec_version": "2026.11.28",
+  "spec_hash": "4a02e5e3e196c7cb17a66f1755a5509ef2ad8879610f9e9e95f2ac2f76e20378",
   "spec_hash_current": true,
-  "source_hash": "03d819cf8ad40a7ca0cf981e359fe5cb13a38ce0ab9c7664b5c88cfaabcc5562",
+  "source_hash": "93dbc87405ad7ba6d28d05688fed54cfe37d84cc787c112627099b0158ced300",
   "build_drift": [],
-  "ruleset_hash": "ruleset-free",
+  "ruleset_hash": "tin-lanterns",
   … <spec_health body omitted>
 
 → scene {"action":"set","description":"marsh clearing, lantern flies flickering"}
@@ -9856,6 +9865,7 @@ date-stamps matching CHANGELOG entries.
 | REQ-042d | Workflow decisions (Part d) | 2026-08-11 |
 | REQ-042e | Workflow decisions (Part e) | 2026-08-11 |
 | REQ-042f | Workflow decisions (Part f) | 2026-08-11 |
+| REQ-042g | Ruleset-declared creation workflows | 2026-11-28 |
 | REQ-190 | Respond drain result | 2026-08-11 |
 | REQ-191 | Option display-label pairs | 2026-08-11 |
 | REQ-192 | Batch-respond collision | 2026-08-11 |
@@ -11569,6 +11579,7 @@ diet.
 | T798 | Automated | Context audit gate: `check-context-audit` reports zero unclassified call sites and zero count mismatches against a complete table, and exits 1 when one row is removed (`unclassified call site`) or the generated page is stale. | REQ-661 |
 | T799 | Automated | Command-outcome agreement: a move through an open door, a put into an open container, a drop by partial name, and a close of a carried container change the named state and leave an audit entry; an obstacle returns `[WARNING]`/`[ERROR]` with the state unchanged; every state-claiming catalog verb has an Appendix W.5 row. | REQ-196g |
 | T800 | Automated | Campaign-less provenance: with no active Novel, `manage_character (action: create)` persists `created_at` and `created_by` to the roster, `manage_npc (action: create)` persists `imported_at` and `codex_modified_at` to the Codex entry, and no Novel file is written, so no Novel audit chain exists. | REQ-040a |
+| T801 | Automated | Ruleset-declared creation: call a package's declared `create` tool, answer each declared step with `respond_decision`, assert the roster entry carries the merged grants and static stats, assert the post-drain `respond_decision` returns `[STATE_CONFLICT]`, assert `cancel` leaves no new roster entry, and assert a call with no active Novel returns `[ERROR] [STATE_CONFLICT]`. | REQ-042g |
 | T554 | Automated | Admission states: suppressed evidence creates no stance and remains listable; unresolved evidence is excluded from the stance. | REQ-464 |
 | T555 | Automated | Stance materialization: support at the acceptance threshold with the required margin is accepted; strong opposition yields an unresolved stance. | REQ-465 |
 | T556 | Automated | Independent corroboration: correlated evidence from one source does not compound while independent sources accumulate; a repeated reconciliation returns identical stances. | REQ-466 |
@@ -12651,8 +12662,8 @@ a spec-maintainer signal, not a build requirement.
 ---
 
 ## Appendix N: Complex Fixture
-<!-- fixture version 2 -->
-<!-- fixture changelog: v2 (2026-11-27) — session health/recap replaced by manage_diagnostics.health / manage_context.recap; the creation chain replaced by the infrastructure character setup; infrastructure responses regenerated from the running server; fixture-specific records marked [ruleset-package] or [ruleset-vocabulary] (REQ-277, REQ-072, REQ-413/REQ-581). -->
+<!-- fixture version 3 -->
+<!-- fixture changelog: v3 (2026-11-28) — the package-declared create_hero/respond creation chain, its roster import, the ruleset table roll, and the ion-storm search now replay against the committed captain-proton package (REQ-042g, REQ-050, REQ-032, REQ-277); v2 (2026-11-27) — session health/recap replaced by manage_diagnostics.health / manage_context.recap; the creation chain replaced by the infrastructure character setup; infrastructure responses regenerated from the running server; fixture-specific records marked [ruleset-package] or [ruleset-vocabulary] (REQ-277, REQ-072, REQ-413/REQ-581). -->
 
 _This fixture is synthetic — a test instrument, not a published game. Production rulesets_
 _are selected from the permissively-licensed catalog in [Appendix I](#appendix-i-permissively-licensed-ruleset-catalog)._
@@ -12898,8 +12909,8 @@ A correct extraction of the fixture includes at least:
   — participants, round counter, turn order — not an entity (REQ-043). Dangers
   are non-entity participants (REQ-043).
 - **Actions**: `roll_heroic_feat` (Resolution, MUST), `create_hero` (Command,
-  MUST — REQ-042 workflow with sequential `[NEED_INPUT]` decisions: stat array,
-  then boon), `manage_condition (action: apply)` / `manage_condition (action: remove)` (Command, MUST),
+  MUST — a package-declared `create` kind (REQ-042g) with sequential `[NEED_INPUT]`
+  decisions: stat array, then boon), `manage_condition (action: apply)` / `manage_condition (action: remove)` (Command, MUST),
   `init_cliffhanger` / `advance_cliffhanger` / `end_cliffhanger` (Command,
   MUST), `resolve_mechanic (action: roll)` (Generation, MUST), `manage_ruleset (action: search)` (Canonical, MUST),
   `manage_diagnostics (action: health)` (Meta, MUST — its report serves the
@@ -12938,10 +12949,12 @@ A correct extraction of the fixture includes at least:
 
 Session badge: `player` (the fixture names the role "Hero of the Spaceways"). The
 transcript records the replayable infrastructure subset against a stock server with
-`TTRPG_SEED` pinned. Ruleset-derived records are marked `[ruleset-package]`;
-fixture-defined conditions are marked `[ruleset-vocabulary]`. The seeded `combat` turn
-order is the only dice the replayed subset consumes; N.4 remains the witness contract
-for the ruleset moves the replay does not perform (REQ-050, REQ-277).
+`TTRPG_SEED` pinned and the committed `captain-proton` package installed (REQ-563). The
+package-declared `create_hero`/`respond` chain and its roster import replay, and the
+seeded `ruleset` table roll and `ion storms` search resolve against the package. Only the
+fixture-defined condition is marked `[ruleset-vocabulary]`. The seeded `combat` turn
+order is the only replayed dice; N.4 remains the witness contract for the ruleset moves
+the replay does not perform (REQ-050, REQ-277).
 
 ```
 → novel {"action":"create","name":"Captain Proton Replay"}
@@ -12960,38 +12973,46 @@ context: novel (captain-proton-replay)
 → set_badge {"badge":"player"}
 [OK] Active badge: player
 
-# [ruleset-package] ruleset-derived tool or decision (REQ-042); REQ gap
 → create_hero {"name":"Buster Kincaid"}
 [NEED_INPUT] Decision: stat-array
 Question: Assign +4, +3, +2, and +1 to Might, Genius, Nerve, and Dash in any order.
 Options: might-forward, genius-forward, nerve-forward, dash-forward, cancel
 
-# [ruleset-package] ruleset-derived tool or decision (REQ-042); REQ gap
 → respond {"decision":"stat-array","option":"might-forward"}
 [NEED_INPUT] Decision: boon
 Question: Choose one boon from the Boons of the Spaceways table.
 Options: ace-pilot, iron-will, lucky-charm, gadgeteer, daring-escape, static-touched, cancel
 
-# [ruleset-package] ruleset-derived tool or decision (REQ-042); REQ gap
 → respond {"decision":"boon","option":"ace-pilot"}
 [OK] Hero created: Buster Kincaid (roster://hero_01). Might +4, Genius +1, Nerve +3, Dash +2. Peril 0/8. Boon: Ace Pilot.
 
-# [ruleset-package] roster import follows the skipped creation chain (REQ-042); REQ gap
 → character {"action":"import","roster_id":"hero_01"}
-[OK] Hero imported: Buster Kincaid (entity://hero_01) from roster://hero_01. Might +4, Genius +1, Nerve +3, Dash +2. Peril 0/8. Boon: Ace Pilot.
+[OK] Character 'Buster Kincaid' imported.
 
 → set_badge {"badge":"player"}
 [OK] Active badge: player
 
-# [ruleset-package] ruleset-derived tool or decision (REQ-032); REQ gap
 → ruleset {"action":"roll","table":"static-prison-foes"}
-[ERROR] [FORBIDDEN] "static-prison-foes" is Chaotica's eyes only.
-Corrective action: ask Dr. Chaotica to roll, or switch to game_master badge via `set_badge`.
+[ERROR] [FORBIDDEN] Table 'static-prison-foes' is Game Master only. Corrective action: use badge_briefing to list tables your badge can access, or switch badges with set_badge.
+Corrective action: Switch badges with set_badge to gain access, or use a permitted tool.
 
-# [ruleset-package] ruleset-derived tool or decision (REQ-032); REQ gap
 → ruleset {"action":"search","query":"ion storms"}
-[OK] 1 result
-- captain_proton_foes.md#static-prison-hazards [HIGH] — Ion storm! All Heroes take 1 Peril and must Stand Firm
+{
+  "id": "static-prison-hazards",
+  "anchor": "Static Prison Hazards",
+  "source_file": "captain_proton_foes.md",
+  "content": "Ion storm! All Heroes take 1 Peril and must Stand Firm",
+  "category": "tables",
+  "confidence": "HIGH",
+  "source_anchor": {
+    "file": "captain_proton_foes.md",
+    "heading": "static-prison-hazards",
+    "line_range": null
+  }
+}
+---
+captain_proton_foes.md#static-prison-hazards
+Ion storm! All Heroes take 1 Peril and must Stand Firm
 
 # --- switch badge ---
 → set_badge {"badge":"game_master"}
@@ -13055,12 +13076,12 @@ Actions: character_01 took no action.
 → diagnostics {"action":"health"}
 {
   "spec_repo_url": "https://git.gay/flukeatzerocool/Holonovel",
-  "spec_version": "2026.11.27",
-  "spec_hash": "3ae7beb8d26c79a93caebaa48c514e132c98132b2981a1db44b66ef666d976d3",
+  "spec_version": "2026.11.28",
+  "spec_hash": "4a02e5e3e196c7cb17a66f1755a5509ef2ad8879610f9e9e95f2ac2f76e20378",
   "spec_hash_current": true,
-  "source_hash": "03d819cf8ad40a7ca0cf981e359fe5cb13a38ce0ab9c7664b5c88cfaabcc5562",
+  "source_hash": "93dbc87405ad7ba6d28d05688fed54cfe37d84cc787c112627099b0158ced300",
   "build_drift": [],
-  "ruleset_hash": "ruleset-free",
+  "ruleset_hash": "captain-proton",
   … <spec_health body omitted>
 ```
 
@@ -14338,7 +14359,8 @@ commands in either cell.
 ---
 
 ## Appendix X: Social Interaction Fixture
-<!-- fixture version 1 -->
+<!-- fixture version 2 -->
+<!-- fixture changelog: v2 (2026-11-28) — added X.3 golden transcript and X.4 RNG witness values: the package-declared create_courtier chain, roster import, court-boons table roll, faction search, and one [ruleset-vocabulary] condition replay against the committed court-intrigue package (REQ-042g, REQ-043, REQ-277); v1 (2026-11-27) — initial fixture. -->
 
 _A synthetic test fixture for rulesets where the primary resolution mechanic is
 social — persuasion, bargaining, faction politics — rather than combat. Like
@@ -14434,7 +14456,7 @@ A correct extraction of the fixture includes at least:
   modeled [HIGH]; advancement is undefined (the cross-reference is broken —
   defect 1), so no advance tool exists.
 - **Actions**: `roll_gambit` (Resolution, MUST), `create_courtier` (Command, MUST —
-  REQ-042 workflow with sequential `[NEED_INPUT]` decisions), `manage_condition (action: apply)` /
+  a package-declared `create` kind (REQ-042g) with sequential `[NEED_INPUT]` decisions), `manage_condition (action: apply)` /
   `manage_condition (action: remove)` (Command, MUST), `resolve_mechanic (action: roll)` (Generation, MUST). Four MUST
   tools registered.
 - **Tables**: Court Boons (lookup + generation — rows 3 and 5 lack descriptions,
@@ -14444,6 +14466,130 @@ A correct extraction of the fixture includes at least:
 - **Defects**: (1) broken cross-reference to `court_advancement.md`; (2) Boons
   rows 3 (Born to Rule) and 5 (Well-Connected) lack descriptions — well-formed
   rows with no mechanical text.
+
+### X.3 Golden transcript
+
+Session badge: `player` (the fixture names the role "Courtier"). The transcript records
+the replayable subset against a stock server with `TTRPG_SEED` pinned and the committed
+`court-intrigue` package installed (REQ-563). The ruleset-declared creation chain and
+its roster import replay through the package's declared `create` tool (REQ-042g); the
+seeded gambit and table rolls and the faction search replay against the package.
+Fixture-defined conditions are marked `[ruleset-vocabulary]`.
+
+```
+→ novel {"action":"create","name":"Court Intrigue Replay"}
+[OK] Novel created: court-intrigue-replay (novel://current)
+
+Next step: run the novel_setup guide to add characters, choose a story source, and hold a session zero before play.
+
+→ character {"action":"create","name":"Lady Vesper"}
+[OK] ## Lady Vesper
+
+_World-model only — no mechanical stats._
+
+Character 'Lady Vesper' created (profile-only — no mechanical stats). Entity id character_01.
+context: novel (court-intrigue-replay)
+
+→ set_badge {"badge":"player"}
+[OK] Active badge: player
+
+→ create_courtier {"name":"Lady Vesper"}
+[NEED_INPUT] Decision: stat-array
+Question: Assign +2, +1, and 0 to Charm, Insight, and Presence in any order.
+Options: charm-forward, insight-forward, presence-forward, cancel
+
+→ respond {"decision":"stat-array","option":"charm-forward"}
+[NEED_INPUT] Decision: boon
+Question: Choose one boon from the Court Boons table.
+Options: silver-tongue, eyes-everywhere, born-to-rule, iron-resolve, well-connected, master-of-secrets, cancel
+
+→ respond {"decision":"boon","option":"silver-tongue"}
+[OK] Courtier created: Lady Vesper (roster://courtier_01). Charm +2, Insight +1, Presence +0. Standing 0. Boon: Silver Tongue.
+
+→ character {"action":"import","roster_id":"courtier_01"}
+[OK] Character 'Lady Vesper' imported.
+
+→ set_badge {"badge":"game_master"}
+[OK] Active badge: game_master
+
+→ ruleset {"action":"roll","table":"court-boons","seed":42}
+[OK] Table: court-boons
+Dice: 1d6
+Roll: 2
+Range: 2-2
+Result: Eyes Everywhere: once per session, ask one question the GM must answer truthfully
+[WARNING] [seed-conflict] Per-call seed '42' overrides session seed '20261127'; the per-call seed wins for this draw.
+
+→ ruleset {"action":"search","query":"factions"}
+{
+  "id": "factions",
+  "anchor": "Factions",
+  "source_file": "court_intrigue.md",
+  "content": "Court factions hold a Standing track for each Courtier and may retaliate when crossed.",
+  "category": "concepts",
+  "confidence": "HIGH",
+  "source_anchor": {
+    "file": "court_intrigue.md",
+    "heading": "factions",
+    "line_range": null
+  }
+}
+---
+court_intrigue.md#factions
+Court factions hold a Standing track for each Courtier and may retaliate when crossed.
+
+→ scene {"action":"set","description":"The Grand Ballroom — chandeliers blaze, whispers ripple behind silk fans"}
+[OK] Scene set: The Grand Ballroom — chandeliers blaze, whispers ripple behind silk fans
+
+→ npc {"action":"create","name":"Duke Orsino","description":"The Duke watches the dance floor, counting every favor owed."}
+[OK] NPC 'Duke Orsino' created (<npc-id>).
+
+→ countdown {"action":"set","name":"scandal-clock","ticks":3,"type":"round"}
+[OK] Countdown 'scandal-clock' set (3 ticks, round).
+
+# [ruleset-vocabulary] fixture condition 'disgraced' (REQ-043); REQ gap
+→ condition {"action":"apply","entity_id":"courtier_01","condition":"disgraced"}
+
+→ roll_gambit {"modifier":2,"seed":42}
+[OK] 2d6 (2d6 + 2) → **10** → (3 + 5) → modifier + 2
+
+→ undo {"action":"undo"}
+[OK] Undo successful.
+
+→ context {"action":"recap"}
+[OK] narrative_orientation: [No narrative history yet — your story begins here.]
+
+→ diagnostics {"action":"health"}
+{
+  "spec_repo_url": "https://git.gay/flukeatzerocool/Holonovel",
+  "spec_version": "2026.11.28",
+  "spec_hash": "4a02e5e3e196c7cb17a66f1755a5509ef2ad8879610f9e9e95f2ac2f76e20378",
+  "spec_hash_current": true,
+  "source_hash": "93dbc87405ad7ba6d28d05688fed54cfe37d84cc787c112627099b0158ced300",
+  "build_drift": [],
+  "ruleset_hash": "court-intrigue",
+  … <spec_health body omitted>
+
+→ character {"action":"sheet","entity_id":"courtier_01"}
+[OK] ## Lady Vesper
+
+### Mechanical Stats
+**Charm:** 2
+**Insight:** 1
+**Presence:** 0
+```
+
+### X.4 RNG witness values
+
+The reference randomizer (REQ-050) must reproduce these sequences exactly for the
+seeded records; the generator is the same 32-bit LCG documented in B.4 — state
+`← (state × 1664525 + 1013904223) mod 2³²` with initial state `parseInt(seed, 10)`.
+A d6 draw is `⌊next() × 6⌋ + 1`.
+
+| Seed | First 10 d6 faces            |
+| ---- | ---------------------------- |
+| 42   | 2, 1, 4, 2, 3, 1, 3, 1, 6, 6 |
+| 7    | 2, 6, 4, 6, 1, 6, 3, 1, 1, 6 |
 
 ---
 

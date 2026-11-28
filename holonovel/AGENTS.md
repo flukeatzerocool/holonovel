@@ -183,9 +183,10 @@ mutation-class hints (`readOnlyHint`, `destructiveHint`, `idempotentHint`,
 `src/index.ts`. All 37 tools are command/hybrid (`destructiveHint: true`);
 `openWorldHint` is `false` everywhere (REQ-051 — no network). Registering a host
 tool without a map entry throws at startup; ruleset-derived tools (REQ-379)
-compute their hints from `schema.kind` — all are read-only (none mutates Novel
-state), with `idempotentHint` true for lookup/search/info and false for
-roll/table (REQ-430). Adding a tool requires a corresponding
+compute their hints from `schema.kind` in three classes: lookup/search/info are
+read-only and idempotent; roll/table are read-only and non-idempotent; `create`
+(REQ-042g) is mutating (`readOnlyHint: false`) because it writes the pending
+workflow and, at drain, a roster entry (REQ-430). Adding a tool requires a corresponding
 `TOOL_ANNOTATIONS` entry — T536 (in `scripts/test-security.ts`) enforces the
 four-hint contract. The deterministic TDQS conformance report (hard gates,
 dimension proxies, coherence, shadowing) is exposed as `spec_health.tdqs`

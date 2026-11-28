@@ -1,5 +1,38 @@
 # Changelog
 
+## 2026-11-28 — Ruleset-declared creation workflows, the N/X fixture packages, and X.3/X.4
+
+A ruleset package can now declare an interactive creation workflow per creation tool, and the
+host serves it as a new mutating `create` tool kind. The `captain-proton` (Appendix N) and
+`court-intrigue` (Appendix X) packages ship with deterministic emitters, so all four fixture
+packages re-emit current and all three transcripts replay their declared creation chains.
+
+- Add REQ-042g and test T801: a package declares `model.creation[tool]` with an entity, ordered
+  steps, per-step options carrying an optional stat grant, and optional static stats; the host
+  raises each step as `[NEED_INPUT]`, drains it through `respond_decision`, and creates a
+  roster entry with the declared id prefix (`delver_01`, `hero_01`, `courtier_01`)
+- `holonovel/src/rulesets.ts`: the `create` kind, `RulesetCreationStep`/`RulesetCreationDeclaration`/
+  `RulesetCreationWorkflowState`, and a mutating annotation class (`readOnlyHint: false`,
+  `destructiveHint: false`, `idempotentHint: false`); `rulesetAnnotations` now documents three
+  classes rather than claiming every ruleset tool is read-only (REQ-450)
+- `holonovel/src/index.ts`: `case "create"` in `gatedRulesetTool` requires an active Novel and
+  refuses while a workflow is pending; the `respond_decision` drain merges grants in step order,
+  overlays the declared static stats, allocates the prefixed roster id, audits `create_character`,
+  and clears `pending_workflow` (REQ-190)
+- `holonovel/src/core/state.ts`: `createRosterEntity` takes an optional `idPrefix`; the pending
+  workflow payload admits the declared state
+- `scripts/check-ruleset-model.ts` clause (g) and `test-ruleset-gates` good/bad cases; the
+  no-Novel replay asserts a `create` tool refuses with `[STATE_CONFLICT]` in both loops
+  (REQ-559, REQ-558)
+- Add the `captain-proton` and `court-intrigue` emitters and durable parts, sanction both
+  prefixes, and re-emit tin-lanterns with a declared `create_delver`; `check-fixture-emitter`
+  reports `PASS: 4 emitted package(s) current` (REQ-563, REQ-561)
+- Author X.3/X.4 and rewrite B.3/N.3 from captured output: B 24/1/1, N 27/0/1, X 18/0/1, all
+  PASS; the fixture versions bump to B v4, N v3, X v2 (REQ-277, REQ-043)
+- Retire the ROADMAP section, resolve F-BNX-1/F-BNX-2, record the four covered packages and the
+  new replay counts in DECISIONS, and move `REQ-042g`/`T801` into the requirement index
+- `check:fast` green; `test:golden-replay` PASS; `test-workflow` 28/28
+
 ## 2026-11-28 — Deterministic lens breadth: 22 lens cases and three transcript-derived signals
 
 The §8 mutation audit's lens stratum grows from 5 counted cases to 22 across all eight deterministic lenses, and the three formerly tautological lenses now derive their signal from the transcript instead of re-emitting an oracle field. The lens-only Wilson interval reaches width 0.1487 at zero misses, and the `under-powered` label becomes conditional on a 22-case minimum and a 0.15 width ceiling.

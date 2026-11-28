@@ -32,6 +32,8 @@ import { join } from "node:path";
 const SANCTIONED_BUILD_PREFIXES = [
   "scripts/ruleset-builds/fixture/",
   "scripts/ruleset-builds/tin-lanterns/",
+  "scripts/ruleset-builds/captain-proton/",
+  "scripts/ruleset-builds/court-intrigue/",
 ];
 const SANCTIONED_PACKAGE_PREFIXES = ["holonovel/testdata/rulesets/"];
 

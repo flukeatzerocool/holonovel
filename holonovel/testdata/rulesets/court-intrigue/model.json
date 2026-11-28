@@ -1,0 +1,171 @@
+{
+  "concepts": {
+    "charm": {
+      "name": "Charm",
+      "description": "silver tongues and warm smiles"
+    },
+    "insight": {
+      "name": "Insight",
+      "description": "reading faces, catching lies"
+    },
+    "presence": {
+      "name": "Presence",
+      "description": "commanding a room, projecting authority"
+    },
+    "standing": {
+      "name": "Standing",
+      "description": "the Courtier's favor at court; starts at 0 and ranges from −5 to +5"
+    }
+  },
+  "conditions": {
+    "disgraced": {
+      "name": "Disgraced",
+      "description": "−1 to Command and Persuade rolls. Expires after one scene of public vindication."
+    },
+    "indebted": {
+      "name": "Indebted",
+      "description": "the Courtier owes a favor; the creditor may call it in once per session to force a Persuade or Bargain reroll."
+    }
+  },
+  "gambits": {
+    "persuade": {
+      "name": "Persuade",
+      "description": "convince someone to act. Roll +Charm."
+    },
+    "read_person": {
+      "name": "Read Person",
+      "description": "discern motives, catch a lie. Roll +Insight."
+    },
+    "command": {
+      "name": "Command",
+      "description": "assert authority, silence dissent. Roll +Presence."
+    },
+    "bargain": {
+      "name": "Bargain",
+      "description": "negotiate terms, call in a debt. Roll +Charm or Presence."
+    }
+  },
+  "factions": {
+    "house-vale": {
+      "name": "House Vale",
+      "standing": 0
+    },
+    "house-rye": {
+      "name": "House Rye",
+      "standing": 0
+    }
+  },
+  "tables": {},
+  "creation": {
+    "create_courtier": {
+      "entity": "Courtier",
+      "id_prefix": "courtier",
+      "steps": [
+        {
+          "id": "stat-array",
+          "question": "Assign +2, +1, and 0 to Charm, Insight, and Presence in any order.",
+          "options": [
+            {
+              "value": "charm-forward",
+              "label": "Charm +2",
+              "grant": {
+                "Charm": 2,
+                "Insight": 1,
+                "Presence": 0
+              }
+            },
+            {
+              "value": "insight-forward",
+              "label": "Insight +2",
+              "grant": {
+                "Charm": 1,
+                "Insight": 2,
+                "Presence": 0
+              }
+            },
+            {
+              "value": "presence-forward",
+              "label": "Presence +2",
+              "grant": {
+                "Charm": 1,
+                "Insight": 0,
+                "Presence": 2
+              }
+            }
+          ]
+        },
+        {
+          "id": "boon",
+          "question": "Choose one boon from the Court Boons table.",
+          "options": [
+            {
+              "value": "silver-tongue",
+              "label": "Silver Tongue"
+            },
+            {
+              "value": "eyes-everywhere",
+              "label": "Eyes Everywhere"
+            },
+            {
+              "value": "born-to-rule",
+              "label": "Born to Rule"
+            },
+            {
+              "value": "iron-resolve",
+              "label": "Iron Resolve"
+            },
+            {
+              "value": "well-connected",
+              "label": "Well-Connected"
+            },
+            {
+              "value": "master-of-secrets",
+              "label": "Master of Secrets"
+            }
+          ]
+        }
+      ],
+      "stats": {
+        "Standing": "0"
+      }
+    }
+  },
+  "generation_tables": {
+    "court-boons": {
+      "name": "Court Boons",
+      "dice_expression": "1d6",
+      "ranges": [
+        {
+          "min": 1,
+          "max": 1,
+          "result": "Silver Tongue: +1 to Persuade"
+        },
+        {
+          "min": 2,
+          "max": 2,
+          "result": "Eyes Everywhere: once per session, ask one question the GM must answer truthfully"
+        },
+        {
+          "min": 3,
+          "max": 3,
+          "result": "Born to Rule"
+        },
+        {
+          "min": 4,
+          "max": 4,
+          "result": "Iron Resolve: +1 to Presence"
+        },
+        {
+          "min": 5,
+          "max": 5,
+          "result": "Well-Connected"
+        },
+        {
+          "min": 6,
+          "max": 6,
+          "result": "Master of Secrets: +1 to Read Person"
+        }
+      ]
+    }
+  }
+}

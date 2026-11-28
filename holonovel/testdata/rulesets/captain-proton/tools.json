@@ -1,0 +1,169 @@
+[
+  {
+    "name": "create_hero",
+    "title": "Create Hero",
+    "description": "Create a Hero of the Spaceways through the declared stat-array and boon workflow. Use when: a player needs a starting Hero with Might, Genius, Nerve, Dash, Peril, and a Boon. Do NOT use when: rolling a Heroic Feat — use roll_heroic_feat.",
+    "kind": "create",
+    "group": "author",
+    "phases": [
+      "none",
+      "setup",
+      "scene",
+      "closed"
+    ],
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Hero name."
+        }
+      },
+      "required": [
+        "name"
+      ]
+    }
+  },
+  {
+    "name": "roll_heroic_feat",
+    "title": "Roll Heroic Feat",
+    "description": "Roll a d20 Heroic Feat plus a stat against a difficulty target. Use when: a Hero attempts a dramatic action during a cliffhanger. Do NOT use when: creating a Hero — use create_hero.",
+    "kind": "roll",
+    "defaultDice": "1d20",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "modifier": {
+          "type": "number",
+          "description": "Stat modifier for the feat."
+        }
+      }
+    },
+    "group": "resolve",
+    "phases": [
+      "scene",
+      "combat",
+      "downtime"
+    ]
+  },
+  {
+    "name": "search_rules",
+    "title": "Search Rules",
+    "description": "Search the Captain Proton index for a rule, concept, table, or hazard. Use when: you need the source text for a named rule. Do NOT use when: rolling on a table — use boons_table.",
+    "kind": "search",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "description": "Text to search for in the Captain Proton index."
+        }
+      },
+      "required": [
+        "query"
+      ]
+    },
+    "group": "lookup",
+    "phases": [
+      "none",
+      "setup",
+      "scene",
+      "combat",
+      "downtime",
+      "closed"
+    ]
+  },
+  {
+    "name": "boons_table",
+    "title": "Boons Table",
+    "description": "Roll the d6 Boons of the Spaceways table. Use when: a Hero needs a starting Boon. Do NOT use when: you need gadget prose — use gadget_table.",
+    "kind": "table",
+    "collection": "generation_tables",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "table": {
+          "type": "string",
+          "enum": [
+            "boons"
+          ],
+          "description": "Generation table to roll; only the Boons table is defined."
+        }
+      },
+      "required": [
+        "table"
+      ]
+    },
+    "group": "lookup",
+    "phases": [
+      "none",
+      "setup",
+      "scene",
+      "combat",
+      "downtime",
+      "closed"
+    ]
+  },
+  {
+    "name": "gadget_table",
+    "title": "Gadget Table",
+    "description": "Roll the d6 Gadgets of the Spaceways table. Use when: a Hero needs starting equipment. Do NOT use when: you need Boon prose — use boons_table.",
+    "kind": "table",
+    "collection": "generation_tables",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "table": {
+          "type": "string",
+          "enum": [
+            "gadgets"
+          ],
+          "description": "Generation table to roll; only the Gadgets table is defined."
+        }
+      },
+      "required": [
+        "table"
+      ]
+    },
+    "group": "lookup",
+    "phases": [
+      "none",
+      "setup",
+      "scene",
+      "combat",
+      "downtime",
+      "closed"
+    ]
+  },
+  {
+    "name": "static_prison_foes_table",
+    "title": "Static Prison Hazards Table",
+    "description": "Roll the 2d6 Static Prison Hazards table as Chaotica. Use when: the Heroes pause or a countdown expires. Do NOT use when: rolling gadgets — use gadget_table.",
+    "kind": "table",
+    "collection": "generation_tables",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "table": {
+          "type": "string",
+          "enum": [
+            "static-prison-foes"
+          ],
+          "description": "Generation table to roll; only the Static Prison Hazards table is defined."
+        }
+      },
+      "required": [
+        "table"
+      ]
+    },
+    "group": "lookup",
+    "phases": [
+      "none",
+      "setup",
+      "scene",
+      "combat",
+      "downtime",
+      "closed"
+    ]
+  }
+]

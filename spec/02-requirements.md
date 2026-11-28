@@ -1110,6 +1110,18 @@ Pending workflow state belongs to the Novel tier: it persists with the Novel to 
 
 **REQ-042f — Workflow decisions (Part f).**
 Session-tier fields (connection-scoped transient state) are re-initialized from the Novel's persisted values on resume. The active entity is Novel-scoped (REQ-030) and persists with the Novel. *Acceptance criterion:* `respond_decision("cancel")` restores pre-workflow state; a second `manage_character (action: create)` during a pending step-by-step workflow returns `[STATE_CONFLICT]`; the pending decision survives server restart. _Check:_ T32, T138, T157; G2; S22.
+**REQ-042g — Ruleset-declared creation workflows.**
+A package MAY declare a creation workflow per creation tool under its model's
+`creation` key: an entity name, ordered steps, and optional static starting stats.
+Each step carries a stable id, a question, and options pairing a kebab-cased value,
+a label, and an optional stat grant. The host SHALL register each as a `create` kind
+tool, raise the first step as `[NEED_INPUT]` whose `Decision:` equals the step id, and
+drain later steps through `respond_decision` (REQ-042a to REQ-042f), merging grants
+into the roster entry the final response creates. Creation requires an active Novel.
+*Acceptance criterion:* a declared chain yields a roster entry with merged grants and
+static stats; cancel leaves none; no active Novel returns `[STATE_CONFLICT]`.
+_Check:_ T801.
+
 **REQ-190 — Respond drain result.** WHEN `respond_decision(decision, option)` drains a
 pending workflow decision, THE system SHALL return `[OK]` with the decision
 text, the selected option, and the resulting state change (if any) in a

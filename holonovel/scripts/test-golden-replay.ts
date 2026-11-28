@@ -1,24 +1,25 @@
 #!/usr/bin/env node
 /**
- * test-golden-replay.ts — Appendix B/N golden-transcript replay. [gate]
+ * test-golden-replay.ts — Appendix B/N/X golden-transcript replay. [gate]
  *
- * Reads B.3 and N.3 out of `spec/appendices-fixtures.md`, classifies each
+ * Reads B.3, N.3, and X.3 out of `spec/appendices-fixtures.md`, classifies each
  * record as replayable infrastructure, `[ruleset-package]`, or
  * `[ruleset-vocabulary]`, and replays the replayable subset against a stock
  * server with a clean data directory and a pinned `TTRPG_SEED`. Assertions are
  * status prefixes, `isError`, gating decisions, and structural fields — never
  * prose (REQ-277).
  *
- * Appendix X has no X.3 transcript; the harness prints a disposition line and
- * never fails on it.
+ * Each fixture block is resolved lazily inside `main()`, so `--fixture b` runs
+ * before `### X.3` exists and a missing block is a named exit-1 failure rather
+ * than a module-load fatal.
  *
- * Usage: npx tsx scripts/test-golden-replay.ts [--fixture b|n] [--capture]
+ * Usage: npx tsx scripts/test-golden-replay.ts [--fixture b|n|x] [--capture]
  * Exit codes: 0 = pass, 1 = a check failed, 2 = fatal (fixture unreadable).
  *
  * REQ citations: REQ-277 (fixture evolution), REQ-001/REQ-002 (envelope and
- * errors), REQ-032 (badge gating), REQ-041 (undo), REQ-042 (decisions),
- * REQ-043 (conditions), REQ-050 (seeded dice), REQ-072 (recap),
- * REQ-073 (countdowns), REQ-413/REQ-581 (retired surfaces).
+ * errors), REQ-032 (badge gating), REQ-041 (undo), REQ-042/REQ-042g (decisions
+ * and ruleset-declared creation), REQ-043 (conditions), REQ-050 (seeded dice),
+ * REQ-072 (recap), REQ-073 (countdowns), REQ-413/REQ-581 (retired surfaces).
  */
 
 import { cpSync, mkdirSync, mkdtempSync, rmSync, readFileSync } from "node:fs";
@@ -49,9 +50,9 @@ interface FixturePackage {
 }
 
 interface Fixture {
-  key: "b" | "n";
+  key: "b" | "n" | "x";
   label: string;
-  block: string;
+  heading: string;
   novelName: string;
   characterName: string;
   /** A committed package installed into this fixture's data dir before boot. */
@@ -62,7 +63,7 @@ const FIXTURES: Fixture[] = [
   {
     key: "b",
     label: "Appendix B",
-    block: fencedBlockAfter(specText, "### B.3", "spec/appendices-fixtures.md"),
+    heading: "### B.3",
     novelName: "Tin Lanterns Replay",
     characterName: "Moss",
     package: {
@@ -73,11 +74,34 @@ const FIXTURES: Fixture[] = [
   {
     key: "n",
     label: "Appendix N",
-    block: fencedBlockAfter(specText, "### N.3", "spec/appendices-fixtures.md"),
+    heading: "### N.3",
     novelName: "Captain Proton Replay",
     characterName: "Buster Kincaid",
+    package: {
+      slug: "captain-proton",
+      partsDir: join(import.meta.dirname!, "..", "testdata", "rulesets", "captain-proton"),
+    },
+  },
+  {
+    key: "x",
+    label: "Appendix X",
+    heading: "### X.3",
+    novelName: "Court Intrigue Replay",
+    characterName: "Lady Vesper",
+    package: {
+      slug: "court-intrigue",
+      partsDir: join(import.meta.dirname!, "..", "testdata", "rulesets", "court-intrigue"),
+    },
   },
 ];
+
+// The tool names a fixture's installed package declares, so a `create_*` or
+// roll record replays only when that package actually ships the tool.
+function declaredToolNames(pkg: FixturePackage | undefined): Set<string> {
+  if (!pkg) return new Set();
+  const tools = JSON.parse(readFileSync(join(pkg.partsDir, "tools.json"), "utf-8")) as Array<{ name: string }>;
+  return new Set(tools.map((t) => t.name));
+}
 
 const GENERIC_CONDITIONS = new Set([
   "blinded", "charmed", "deafened", "frightened", "grappled", "incapacitated",
@@ -107,7 +131,7 @@ interface Observation {
 
 // ── Classification ─────────────────────────────────────────────────
 
-function classify(rec: TranscriptRecord, hasPackage: boolean): Classification {
+function classify(rec: TranscriptRecord, hasPackage: boolean, declaredTools: Set<string>): Classification {
   const marker = rec.comment?.match(/\[(ruleset-package|ruleset-vocabulary)\]/);
   let cls: ClassName = "replay";
   let reason = "infrastructure surface";
@@ -125,10 +149,29 @@ function classify(rec: TranscriptRecord, hasPackage: boolean): Classification {
       reason = `fixture condition '${condition}' (REQ-043)`;
     }
   }
+  // A fixture package that declares a surface makes its records replayable.
+  // These upgrades run BEFORE the marker override, so a `[ruleset-package]`
+  // comment still forces the skip (the marker is removed only when the surface
+  // is proven). `roll_move` is never upgraded because no package declares it.
+  if (hasPackage) {
+    if (/^create_/.test(rec.token) && declaredTools.has(rec.token)) {
+      cls = "replay";
+      reason = "package declares the creation tool (REQ-042g)";
+    } else if ((rec.token === "roll_heroic_feat" || rec.token === "roll_gambit") && declaredTools.has(rec.token)) {
+      cls = "replay";
+      reason = "package declares the roll tool (REQ-050)";
+    } else if (rec.token === "respond") {
+      cls = "replay";
+      reason = "creation chain drains through respond_decision (REQ-042)";
+    } else if (rec.token === "character" && rec.args.action === "import") {
+      cls = "replay";
+      reason = "roster import follows the declared creation chain (REQ-042g)";
+    }
+  }
   if (marker) cls = marker[1] as ClassName;
-  // A package installed for this fixture makes the generic `ruleset` records
-  // replayable. Checked after the marker override and only for the `ruleset`
-  // token, so create_*, respond, roll_move, and the roster import stay skipped.
+  // The generic `ruleset` records have always been replayable once a package is
+  // installed (the marker on a badge-gated table is the surface it exercises),
+  // so this upgrade stays after the marker override.
   if (hasPackage && rec.token === "ruleset") {
     cls = "replay";
     reason = "ruleset package installed for this fixture (REQ-032)";
@@ -140,7 +183,9 @@ function classify(rec: TranscriptRecord, hasPackage: boolean): Classification {
 
 function rewriteIds<T>(value: T, dynamic: Map<string, string>): T {
   if (typeof value === "string") {
-    let out = value.replace(/\b(delver_01|hero_01)\b/g, "character_01");
+    // Declared creation prefixes (delver_01, hero_01, courtier_01) are real
+    // roster ids, so only dynamic NPC ids are rewritten.
+    let out = value;
     for (const [from, to] of dynamic) out = out.split(from).join(to);
     return out as unknown as T;
   }
@@ -236,6 +281,26 @@ function mapCall(rec: TranscriptRecord, fixture: Fixture, dynamic: Map<string, s
       if (action === "search") return { token: rec.token, name: "manage_ruleset", args: { ...a, slug } };
       throw new Error(`unmapped ruleset action '${action}' (${fixture.label})`);
     }
+    case "create_delver":
+    case "create_hero":
+    case "create_courtier": {
+      // REQ-042g — a declared creation tool registers as `<slug>_<name>`.
+      const slug = fixture.package?.slug;
+      if (!slug) throw new Error(`creation record without a fixture package (${fixture.label})`);
+      return { token: rec.token, name: `${slug}_${rec.token}`, args: a };
+    }
+    case "respond":
+      // The declared chain drains through the ordinary decision surface.
+      return { token: rec.token, name: "respond_decision", args: a };
+    case "roll_heroic_feat":
+    case "roll_gambit": {
+      const slug = fixture.package?.slug;
+      if (!slug) throw new Error(`roll record without a fixture package (${fixture.label})`);
+      const args: Record<string, unknown> = { ...a };
+      // The fixture records a numeric seed; the host schema takes a string.
+      if (args.seed !== undefined) args.seed = String(args.seed);
+      return { token: rec.token, name: `${slug}_${rec.token}`, args };
+    }
     default:
       throw new Error(`unmapped transcript token '${rec.token}' (${fixture.label})`);
   }
@@ -270,8 +335,9 @@ function captureText(token: string, action: unknown, text: string): string {
   return out;
 }
 
-async function replayFixture(client: ReplayClient, fixture: Fixture, capture: boolean): Promise<FixtureResult> {
-  const records = parseTranscript(fixture.block, `spec/appendices-fixtures.md (${fixture.label})`);
+async function replayFixture(client: ReplayClient, fixture: Fixture, block: string, capture: boolean): Promise<FixtureResult> {
+  const records = parseTranscript(block, `spec/appendices-fixtures.md (${fixture.label})`);
+  const declaredTools = declaredToolNames(fixture.package);
   const result: FixtureResult = { observations: [], skips: [], mismatches: [], setup: [] };
   const dynamic = new Map<string, string>();
   let badge = "player";
@@ -296,7 +362,7 @@ async function replayFixture(client: ReplayClient, fixture: Fixture, capture: bo
   }
 
   for (const rec of records) {
-    const { cls, reason } = classify(rec, Boolean(fixture.package));
+    const { cls, reason } = classify(rec, Boolean(fixture.package), declaredTools);
     if (cls !== "replay") {
       result.skips.push({ record: rec, cls, reason });
       if (capture) {
@@ -368,20 +434,20 @@ async function replayFixture(client: ReplayClient, fixture: Fixture, capture: bo
 
 // ── Main ───────────────────────────────────────────────────────────
 
-function parseArgs(argv: string[]): { fixture: "b" | "n" | null; capture: boolean } {
-  let fixture: "b" | "n" | null = null;
+function parseArgs(argv: string[]): { fixture: "b" | "n" | "x" | null; capture: boolean } {
+  let fixture: "b" | "n" | "x" | null = null;
   let capture = false;
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]!;
     if (arg === "--help" || arg === "-h") {
-      process.stdout.write("usage: test-golden-replay.ts [--fixture b|n] [--capture]\n");
+      process.stdout.write("usage: test-golden-replay.ts [--fixture b|n|x] [--capture]\n");
       process.exit(0);
     }
     if (arg === "--capture") capture = true;
     else if (arg === "--fixture") {
       const value = argv[i + 1];
-      if (value !== "b" && value !== "n") {
-        process.stderr.write("--fixture must be b or n\n");
+      if (value !== "b" && value !== "n" && value !== "x") {
+        process.stderr.write("--fixture must be b, n, or x\n");
         process.exit(2);
       }
       fixture = value;
@@ -415,6 +481,17 @@ async function main(): Promise<void> {
   let failed = 0;
   try {
     for (const fixture of selected) {
+      // Resolve the block lazily: a fixture may select a heading that does not
+      // exist yet, and that must be a named exit-1 failure, never a module-load
+      // fatal (revision 1's defect).
+      const block = specText.includes(fixture.heading)
+        ? fencedBlockAfter(specText, fixture.heading, "spec/appendices-fixtures.md")
+        : null;
+      if (block === null) {
+        failed += 1;
+        console.error(`FATAL: ${fixture.key}: ${fixture.heading} not authored`);
+        continue;
+      }
       // Per-fixture isolation: a package installed for B is invisible to N.
       const dataDir = mkdtempSync(join(tmpdir(), `holonovel-golden-replay-${fixture.key}-`));
       let client: ReplayClient | null = null;
@@ -428,7 +505,7 @@ async function main(): Promise<void> {
         });
 
         if (options.capture) process.stdout.write(`\n## ${fixture.label}\n`);
-        const result = await replayFixture(client, fixture, options.capture);
+        const result = await replayFixture(client, fixture, block, options.capture);
         const replayCount = result.observations.length;
         const packageCount = result.skips.filter((s) => s.cls === "ruleset-package").length;
         const vocabCount = result.skips.filter((s) => s.cls === "ruleset-vocabulary").length;
@@ -458,13 +535,6 @@ async function main(): Promise<void> {
       }
     }
 
-    if (!specText.includes("### X.3")) {
-      console.log(
-        "  Appendix X: no ### X.3 transcript — dispositioned; see DECISIONS.md readiness block and ROADMAP.md",
-      );
-    } else {
-      console.log("  Appendix X: X.3 present; add it to the fixture table in a follow-up");
-    }
   } catch (error) {
     console.error(`FATAL: ${(error as Error).message}`);
     process.exitCode = 2;

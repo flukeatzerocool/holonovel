@@ -144,5 +144,79 @@
         }
       ]
     }
+  },
+  "creation": {
+    "create_delver": {
+      "entity": "Delver",
+      "id_prefix": "delver",
+      "steps": [
+        {
+          "id": "stat-array",
+          "question": "Assign +2, +1, and 0 to Grit, Nerve, and Wits in any order.",
+          "options": [
+            {
+              "value": "grit-forward",
+              "label": "Grit-forward",
+              "grant": {
+                "Grit": 2,
+                "Nerve": 1,
+                "Wits": 0
+              }
+            },
+            {
+              "value": "nerve-forward",
+              "label": "Nerve-forward",
+              "grant": {
+                "Grit": 1,
+                "Nerve": 2,
+                "Wits": 0
+              }
+            },
+            {
+              "value": "wits-forward",
+              "label": "Wits-forward",
+              "grant": {
+                "Grit": 1,
+                "Nerve": 0,
+                "Wits": 2
+              }
+            }
+          ]
+        },
+        {
+          "id": "knack",
+          "question": "Choose one knack from the Knacks table.",
+          "options": [
+            {
+              "value": "marshwise",
+              "label": "Marshwise"
+            },
+            {
+              "value": "iron-stomach",
+              "label": "Iron Stomach"
+            },
+            {
+              "value": "quiet-step",
+              "label": "Quiet Step"
+            },
+            {
+              "value": "old-wounds",
+              "label": "Old Wounds"
+            },
+            {
+              "value": "lantern-lore",
+              "label": "Lantern Lore"
+            },
+            {
+              "value": "briar-born",
+              "label": "Briar-born"
+            }
+          ]
+        }
+      ],
+      "stats": {
+        "Harm": "0/6"
+      }
+    }
   }
 }

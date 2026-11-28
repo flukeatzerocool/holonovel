@@ -1,0 +1,42 @@
+[
+  {
+    "id": "court-boons",
+    "anchor": "Court Boons",
+    "source_file": "court_intrigue.md",
+    "content": "Silver Tongue, Eyes Everywhere, Born to Rule, Iron Resolve, Well-Connected, Master of Secrets.",
+    "category": "tables",
+    "confidence": "HIGH"
+  },
+  {
+    "id": "factions",
+    "anchor": "Factions",
+    "source_file": "court_intrigue.md",
+    "content": "Court factions hold a Standing track for each Courtier and may retaliate when crossed.",
+    "category": "concepts",
+    "confidence": "HIGH"
+  },
+  {
+    "id": "conditions",
+    "anchor": "Conditions",
+    "source_file": "court_intrigue.md",
+    "content": "Disgraced and Indebted.",
+    "category": "concepts",
+    "confidence": "HIGH"
+  },
+  {
+    "id": "gambits",
+    "anchor": "Gambits",
+    "source_file": "court_intrigue.md",
+    "content": "Persuade, Read Person, Command, Bargain.",
+    "category": "concepts",
+    "confidence": "HIGH"
+  },
+  {
+    "id": "creating-a-courtier",
+    "anchor": "Creating a Courtier",
+    "source_file": "court_intrigue.md",
+    "content": "Choose a name and house; assign +2, +1, and 0; choose a boon; set Standing to 0.",
+    "category": "concepts",
+    "confidence": "HIGH"
+  }
+]

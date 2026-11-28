@@ -13,7 +13,9 @@
  *   (c) every `roll` tool's `defaultDice` is valid notation and, when the
  *       description names a die, matches it;
  *   (d) no table entry keeps only an auto-generated `${file}-${headers}-${rows}`
- *       key without a human `name`.
+ *       key without a human `name`;
+ *   (g) every `create` tool carries a resolvable `model.creation[tool.name]`
+ *       declaration (REQ-042g).
  *
  * Usage: npx tsx scripts/check-ruleset-model.ts <package-dir> [--report-only]
  * Exit codes: 0 = conformant (or report-only clean), 1 = violations, 2 = fatal.
@@ -134,6 +136,57 @@ for (const tool of tools) {
     const descDie = desc.match(/\b(?:1)?d(\d{2,3})\b/i)?.[1];
     if (descDie && !dd.toLowerCase().includes(`d${descDie}`)) {
       violations.push(`roll tool '${tool.name}' defaultDice '${dd}' does not match the 'd${descDie}' named in its description`);
+    }
+  }
+  if (tool.kind === "create") {
+    // (g) REQ-042g — a create tool must carry a resolvable creation declaration:
+    // a non-empty entity, at least one step with a unique non-empty id, at least
+    // one option per step with a value and a label, grants that are objects with
+    // non-empty keys, and a kebab-cased id_prefix when declared.
+    const creation = (model as any)?.creation;
+    const decl = creation && typeof creation === "object" ? creation[tool.name] : undefined;
+    if (!decl || typeof decl !== "object" || Array.isArray(decl)) {
+      violations.push(`create tool '${tool.name}' has no model.creation['${tool.name}'] declaration`);
+    } else {
+      if (typeof decl.entity !== "string" || decl.entity.trim() === "") {
+        violations.push(`creation '${tool.name}' has no non-empty entity`);
+      }
+      if (!Array.isArray(decl.steps) || decl.steps.length === 0) {
+        violations.push(`creation '${tool.name}' has no steps`);
+      } else {
+        const stepIds = new Set<string>();
+        decl.steps.forEach((step: any, index: number) => {
+          if (typeof step?.id !== "string" || step.id.trim() === "") {
+            violations.push(`creation '${tool.name}' step ${index} has no non-empty id`);
+          } else if (stepIds.has(step.id)) {
+            violations.push(`creation '${tool.name}' has duplicate step id '${step.id}'`);
+          } else {
+            stepIds.add(step.id);
+          }
+          if (!Array.isArray(step?.options) || step.options.length === 0) {
+            violations.push(`creation '${tool.name}' step '${step?.id ?? index}' has no options`);
+            return;
+          }
+          for (const opt of step.options) {
+            if (typeof opt?.value !== "string" || opt.value.trim() === "") {
+              violations.push(`creation '${tool.name}' step '${step.id}' has an option with no value`);
+            }
+            if (typeof opt?.label !== "string" || opt.label.trim() === "") {
+              violations.push(`creation '${tool.name}' step '${step.id}' has an option with no label`);
+            }
+            if (opt?.grant !== undefined) {
+              if (!opt.grant || typeof opt.grant !== "object" || Array.isArray(opt.grant)) {
+                violations.push(`creation '${tool.name}' option '${opt.value ?? "?"}' has a non-object grant`);
+              } else if (Object.keys(opt.grant).some((key) => key.trim() === "")) {
+                violations.push(`creation '${tool.name}' option '${opt.value ?? "?"}' has a grant with an empty key`);
+              }
+            }
+          }
+        });
+      }
+      if (decl.id_prefix !== undefined && !/^[a-z][a-z0-9-]*$/.test(String(decl.id_prefix))) {
+        violations.push(`creation '${tool.name}' id_prefix '${decl.id_prefix}' is not kebab-cased`);
+      }
     }
   }
   // Lookup collections per tool; table collections are scanned once below.

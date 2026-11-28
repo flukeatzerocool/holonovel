@@ -25,7 +25,7 @@ import { normalizeIdentityMap } from "./identity.js";
 import { deriveArcTier, deriveCampaignTier } from "./memory.js";
 import { deriveSlug, fitSlug } from "./slug.js";
 import { auditNotation } from "./lonelog.js";
-import { hydrateSynthesisManifest, isEmptySynthesisStore } from "./synthesis.js";
+import { hydrateSynthesisManifest, isEmptySynthesisStore } from "./synthesis.js"; import type { RulesetCreationWorkflowState } from "../rulesets.js";
 
 const SPEC_VERSION: string = JSON.parse(
   fs.readFileSync(new URL("../../package.json", import.meta.url), "utf-8")
@@ -818,7 +818,7 @@ export interface NovelState {
   adventure_set: boolean;
   pending_workflow:
     | { decision: string; question?: string; options?: string[]; snapshot: WorkflowSnapshot | null; payload?: any }
-    | { decision: string; question?: string; options?: string[]; snapshot: WorkflowSnapshot | null; creation?: import("./character-creation.js").CreationWorkflowState; payload?: any }
+    | { decision: string; question?: string; options?: string[]; snapshot: WorkflowSnapshot | null; creation?: import("./character-creation.js").CreationWorkflowState | RulesetCreationWorkflowState; payload?: any }
     | null;
   connection_counter: number; // REQ-030 — single-user connection; incremented per session
   pending_staleness_counter: number;
@@ -3180,20 +3180,25 @@ ${turnOrder}`;
   // REQ-661 — create a roster entry with no Novel: allocate the next free
   // `character_NN` from the roster itself, then reuse addToRoster so identity
   // and the ruleset scope are seeded exactly as staging seeds them.
+  // REQ-042g — `idPrefix` lets a ruleset-declared creation allocate its own id
+  // family (`delver_01`, `hero_01`, `courtier_01`) so it never collides with the
+  // profile-only `character_NN` entity.
   createRosterEntity(
     name: string,
     personality: { description?: string; voice?: string; background?: string; goals?: string } | undefined,
     stats: Record<string, any> | undefined,
     ruleset: string | null,
     createdBy: Badge | null = null,
+    idPrefix: string = "character",
   ): string {
     let next = 0;
+    const idRe = new RegExp(`^${idPrefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}_(\\d+)$`);
     for (const id of this.roster.keys()) {
-      const m = /^character_(\d+)$/.exec(id);
+      const m = idRe.exec(id);
       if (m) next = Math.max(next, Number(m[1]));
     }
     const entity: NovelEntity = {
-      id: `character_${String(next + 1).padStart(2, "0")}`,
+      id: `${idPrefix}_${String(next + 1).padStart(2, "0")}`,
       name,
       personality,
       inventory: [],
