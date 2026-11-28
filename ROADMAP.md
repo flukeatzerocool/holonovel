@@ -35,20 +35,6 @@ claims a card as `bot-impl-1` and the `v-manual` verifier path resolves.
 **Trigger:** the next change to the ruleset tool-kind taxonomy (REQ-379) or to
 a fixture transcript.
 
-## Deterministic lens breadth
-
-- The aggregate catch rate is 35 of 35, but its lens stratum is only 5 of 35, so
-  a lens-only interval stays under-powered (5/5 `[0.5655, 1.0000]`). Three lens
-  mutants (`hallucinated_tool`, `unrecovered_error`, `state_divergence`) are
-  excluded as tautologies because the lens re-emits the field the mutant seeds.
-- Grow the stratum by de-tautologising those three (the lens derives its signal
-  from the transcript) and by giving each deterministic lens at least two fault
-  branches, with a clean control per branch. A tenth lens is a §8 change.
-
-**Trigger:** the next change to `computeLenses` — a new or revised lens, or a
-lens's signal handed to it; closes when no lens mutant is `ORACLE_DERIVED` and
-the lens stratum reaches at least 22 cases with a width ≤ 0.15 at zero misses.
-
 ## Split `index.ts` (P2)
 
 - Stage 1 landed 2026-11-17 (`docs/plans/2026-11-17-index-split-1`): `--repath` on

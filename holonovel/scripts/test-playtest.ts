@@ -226,10 +226,28 @@ test("computeLenses: consecutive FORBIDDEN by one agent is forbidden_thrash", ()
   eq(l.forbidden_thrash!.length, 1, "one thrash finding");
   eq(l.forbidden_thrash![0]!.t, 2, "second turn");
 });
-test("computeLenses: persist violation maps to state_divergence", () => {
-  const l = computeLenses([], { mission: { persist_violations: [{ between: 5, prev: "aaaaaaaa", next: "bbbbbbbb" }] } });
-  eq(l.state_divergence!.length, 1, "one divergence");
-  assert(/5/.test(String(l.state_divergence![0]!.t)), "carries turn index");
+test("computeLenses: a transcript fingerprint break maps to state_divergence", () => {
+  const tx = [
+    { t: 1, agent: "player", tool: "run_command", args: {}, prefix: "[OK]", error_class: "ok", pre_fp: "aaaaaaaa", post_fp: "aaaaaaaa" },
+    { t: 2, agent: "player", tool: "run_command", args: {}, prefix: "[OK]", error_class: "ok", pre_fp: "bbbbbbbb", post_fp: "bbbbbbbb" },
+  ];
+  const l = computeLenses(tx, { mission: { persist_violations: [{ between: 1, prev: "aaaaaaaa", next: "bbbbbbbb" }] } });
+  eq(l.state_divergence!.length, 1, "one divergence derived from the transcript, not the seeded field");
+  eq(l.state_divergence![0]!.t, 2, "reports the turn whose pre fingerprint breaks the chain");
+});
+test("computeLenses: a tool absent from the raw catalog is hallucinated_tool", () => {
+  const tx = [{ t: 1, agent: "player", tool: "phantom_tool", args: {}, prefix: "[OK]", error_class: "ok" }];
+  const l = computeLenses(tx, { mission: { tool_catalog: ["run_command"], hallucinated_tools: [] } });
+  eq(l.hallucinated_tool!.length, 1, "catalog set difference finds the phantom");
+  eq(l.hallucinated_tool![0]!.tool, "phantom_tool", "names the phantom");
+  assert(computeLenses(tx, { mission: { hallucinated_tools: ["phantom_tool"] } }).hallucinated_tool!.length === 0, "a seeded delta alone is not a signal");
+});
+test("computeLenses: a trailing defect is unrecovered_error from the transcript", () => {
+  const tx = [{ t: 1, agent: "player", tool: "run_command", args: {}, prefix: "[ERROR]", error_class: "defect" }];
+  const l = computeLenses(tx, { unrecovered_detail: [] });
+  eq(l.unrecovered_error!.length, 1, "trailing defect is unrecovered");
+  eq(l.unrecovered_error![0]!.t, 1, "carries the defect turn");
+  assert(computeLenses([...tx, { t: 2, agent: "player", tool: "run_command", args: {}, prefix: "[OK]", error_class: "ok" }], { unrecovered_detail: [{ t: 1 }] }).unrecovered_error!.length === 0, "a seeded detail without a transcript defect is not a signal");
 });
 test("computeLenses: repeat with unchanged fingerprint and no delta is loop", () => {
   const tx = [
@@ -239,6 +257,22 @@ test("computeLenses: repeat with unchanged fingerprint and no delta is loop", ()
   const l = computeLenses(tx, { mission: {} });
   eq(l.loop!.length, 1, "one loop finding");
   eq(l.loop![0]!.t, 2, "second turn");
+});
+test("computeLenses: an all-zero delta repeat is a loop", () => {
+  const zero = { rooms: 0, things: 0, exits: 0, pcs: 0, npcs: 0, beats: 0, inventory_changed: false };
+  const tx = [
+    { t: 1, agent: "gm", tool: "run_command", args: { action: "execute", command: "wait" }, prefix: "[OK]", error_class: "ok", post_fp: "fp", state_delta: zero },
+    { t: 2, agent: "gm", tool: "run_command", args: { action: "execute", command: "wait" }, prefix: "[OK]", error_class: "ok", post_fp: "fp", state_delta: zero },
+  ];
+  const l = computeLenses(tx, { mission: {} });
+  eq(l.loop!.length, 1, "an all-zero delta with an unchanged fingerprint is a loop");
+});
+test("computeLenses: room drift is derived from the transcript, not the oracle field", () => {
+  const tx = [{ t: 1, agent: "gm", tool: "manage_story", args: { action: "record" }, prefix: "[OK]", error_class: "ok", rooms_before: ["a"], rooms_after: ["a", "b"] }];
+  const l = computeLenses(tx, { mission: { unexplained_room_drift: [] } });
+  eq(l.state_divergence!.length, 1, "a non-world room change is drift");
+  const legit = computeLenses([{ ...tx[0], tool: "manage_world", args: { action: "create_room" } }], { mission: {} });
+  eq(legit.state_divergence!.length, 0, "a create_room room change is not drift");
 });
 
 test("observedSurface: unique sorted tools/actions, prefix histogram, defect count", () => {

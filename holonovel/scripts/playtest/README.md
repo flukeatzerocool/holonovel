@@ -157,8 +157,10 @@ each mutant bound to a detection predicate and paired with a clean control. The
 published rate is the fraction of seeded mutants whose predicate observes its
 fault, printed with a Wilson 95% interval, the composition by stratum
 (lens-derived, GM lane, harness invariant, contract evaluator), and each
-stratum's own rate — the lens stratum is labelled under-powered, because its
-interval is five cases and the aggregate is not lens precision. The tier ends
+stratum's own rate. The lens stratum is labelled under-powered only when its
+sample is below 22 cases or its interval width exceeds 0.15; the current lens
+stratum is 22 of 52 cases at width 0.1487, and the aggregate is still not lens
+precision. The tier ends
 with a `STATUS:` line (`CLEAN` or `FAIL <ids>`) so a defect is visible even
 though the command itself never fails. It is excluded from `--tier=all`; it runs
 as the `test:holosuite-mutation` manifest gate, which is advisory — it publishes

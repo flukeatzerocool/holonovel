@@ -164,8 +164,10 @@ try {
       assert(ci!.low === low && ci!.high === high, `${caught}/${seeded} bounds should be [${low}, ${high}], got [${ci!.low}, ${ci!.high}]`);
       assert(ci!.width === width, `${caught}/${seeded} width should be ${width}, got ${ci!.width}`);
     };
+    check(52, 52, 0.9312, 1, 0.0688);
     check(35, 35, 0.9011, 1, 0.0989);
     check(34, 35, 0.8547, 0.9949, 0.1403);
+    check(22, 22, 0.8513, 1, 0.1487);
     check(12, 12, 0.7575, 1, 0.2425);
     check(7, 7, 0.6457, 1, 0.3543);
     check(0, 35, 0, 0.0989, 0.0989);
@@ -174,7 +176,7 @@ try {
 
   test("mutation audit: every seeded case observes its fault and passes its control", () => {
     const seeded = CASES.filter((c) => c.derived);
-    assert(seeded.length === 35, `expected 35 seeded cases, got ${seeded.length}`);
+    assert(seeded.length === 52, `expected 52 seeded cases, got ${seeded.length}`);
     const failures: string[] = [];
     for (const c of seeded) {
       if (!detectsOf(c)) failures.push(`${c.id} missed its fault`);
@@ -182,7 +184,7 @@ try {
     }
     assert(failures.length === 0, `seeded cases failed: ${failures.join("; ")}`);
     const uncounted = CASES.filter((c) => !c.derived);
-    assert(uncounted.length === 5, `expected 5 uncounted cases, got ${uncounted.length}`);
+    assert(uncounted.length === 2, `expected 2 uncounted cases, got ${uncounted.length}`);
     for (const c of uncounted) {
       assert(detectsOf(c), `${c.id} should still observe its seeded fault`);
       assert(controlOf(c), `${c.id} should keep a clean control`);
@@ -204,8 +206,21 @@ try {
     const seeded = CASES.filter((c) => c.derived);
     const tally: Record<string, number> = {};
     for (const c of seeded) tally[c.stratum] = (tally[c.stratum] ?? 0) + 1;
-    assert(tally.lens === 5 && tally.lane === 2 && tally.invariant === 3 && tally.contract === 25, `unexpected composition ${JSON.stringify(tally)}`);
+    assert(tally.lens === 22 && tally.lane === 2 && tally.invariant === 3 && tally.contract === 25, `unexpected composition ${JSON.stringify(tally)}`);
     assert(new Set(CONTRACT_MUTANTS.map((c) => c.branch)).size === CONTRACT_MUTANTS.length, "contract branch keys must be unique");
+  });
+
+  test("mutation audit: every lens case is derived, branched, and unique per lens", () => {
+    const lensCases = CASES.filter((c) => c.stratum === "lens");
+    assert(lensCases.every((c) => c.derived), "no lens mutant may be ORACLE_DERIVED");
+    const branches = lensCases.map((c) => c.branch);
+    assert(branches.every((b): b is string => typeof b === "string" && b.length > 0), "every lens case needs a branch key");
+    assert(new Set(branches).size === branches.length, "lens branch keys must be unique");
+    const byLens: Record<string, number> = {};
+    for (const c of lensCases) byLens[c.lens ?? ""] = (byLens[c.lens ?? ""] ?? 0) + 1;
+    const deterministic = Object.entries(byLens).filter(([lens]) => lens !== "wrong_tool");
+    assert(deterministic.length === 8, `expected the eight deterministic lenses, got ${deterministic.map(([l]) => l).join(",")}`);
+    for (const [lens, count] of deterministic) assert(count >= 2, `${lens} has only ${count} branch(es)`);
   });
 } finally {
   rmSync(ROOT, { recursive: true, force: true });

@@ -18,6 +18,8 @@ export const OK_PREFIXES = new Set(["[OK]", "[WARNING]", "[PARTIAL]"]);
 export const REGISTER_DISPOSITIONS = new Set(["Resolved", "Scheduled-roadmap", "Closed-P3", "Deferred-by-user"]);
 /** Tools whose calls may legitimately change the room set. */
 export const WORLD_TOOLS = new Set(["manage_world", "manage_adventure", "run_command"]);
+/** `manage_world` actions that read the room set; a read that changes it is drift. */
+export const WORLD_READ_ACTIONS = new Set(["list", "get"]);
 
 /**
  * Extract the envelope prefix token from a tool result. When the server emits a
@@ -362,6 +364,75 @@ export function toEvalEvents(tx: any[]): EvalEvent[] {
   }));
 }
 
+/** A defect turn with no later correcting turn from the same agent. */
+export interface UnrecoveredDefect { t: number; tool: string; prefix: string; }
+/** A fingerprint mismatch between turn N's post value and turn N+1's pre value. */
+export interface FingerprintBreak { between: number; t: number; prev: string; next: string; }
+/** A room-set change that no legitimate world mutation explains. */
+export interface RoomDriftFinding { t: number; tool: string; before: number; after: number; }
+
+/** Derive the transcript's defect/correction chain (shared by the oracle and lens). */
+export function unrecoveredDefects(tx: any[]): UnrecoveredDefect[] {
+  const isDefect = (r: any) => (r?.error_class ? r.error_class === "defect" : DEFECT_PREFIXES.has(r?.prefix));
+  const out: UnrecoveredDefect[] = [];
+  for (let i = 0; i < tx.length; i++) {
+    const r = tx[i];
+    if (!isDefect(r)) continue;
+    const next = tx.slice(i + 1).find((x) => x.agent === r.agent);
+    // Recovery = the next same-agent turn is not itself a defect.
+    if (!next || isDefect(next)) out.push({ t: Number(r.t), tool: String(r.tool), prefix: String(r.prefix) });
+  }
+  return out;
+}
+
+/**
+ * Derive fingerprint chain breaks from the transcript. `between` is the
+ * boundary turn (the last matching turn) and `t` is the turn whose pre
+ * fingerprint breaks the chain; the oracle publishes `between`, the lens
+ * reports `t`.
+ */
+export function fingerprintBreaks(tx: any[]): FingerprintBreak[] {
+  const out: FingerprintBreak[] = [];
+  for (let i = 0; i < tx.length - 1; i++) {
+    const prev = tx[i];
+    const next = tx[i + 1];
+    if (prev.post_fp && next.pre_fp && prev.post_fp !== next.pre_fp) {
+      out.push({ between: Number(prev.t), t: Number(next.t), prev: String(prev.post_fp), next: String(next.pre_fp) });
+    }
+  }
+  return out;
+}
+
+/**
+ * Derive room-set drift. A change is legitimate only when the tool is a world
+ * tool and its action is not a read (`list`/`get`), so a read that moves the
+ * room set and a non-world tool that does are both drift.
+ */
+export function roomDrift(tx: any[]): RoomDriftFinding[] {
+  const out: RoomDriftFinding[] = [];
+  for (const r of tx) {
+    if (!r.rooms_before || !r.rooms_after) continue;
+    if (JSON.stringify(r.rooms_before) === JSON.stringify(r.rooms_after)) continue;
+    const action = typeof r.args?.action === "string" ? r.args.action : "";
+    if (WORLD_TOOLS.has(r.tool) && !WORLD_READ_ACTIONS.has(action)) continue;
+    out.push({ t: Number(r.t), tool: String(r.tool), before: r.rooms_before.length, after: r.rooms_after.length });
+  }
+  return out;
+}
+
+/** Transcript turns whose tool is absent from the raw `tools/list` catalog. */
+export function hallucinatedCalls(tx: any[], catalog: Iterable<string> | null | undefined): any[] {
+  if (!catalog) return [];
+  const known = new Set(catalog);
+  return tx.filter((r) => typeof r.tool === "string" && !known.has(r.tool));
+}
+
+/** True when a state delta records any movement (an all-zero object does not). */
+export function hasStateMovement(delta: any): boolean {
+  if (!delta || typeof delta !== "object") return false;
+  return Object.values(delta).some((value) => (typeof value === "number" ? value !== 0 : Boolean(value)));
+}
+
 /** Classify playtest turns into the nine lenses and the GM/interaction lanes. */
 export function computeLenses(tx: any[], oracle: any): Record<string, LensFinding[]> {
   const out: Record<string, LensFinding[]> = {};
@@ -369,10 +440,10 @@ export function computeLenses(tx: any[], oracle: any): Record<string, LensFindin
   const push = (lens: string, t: number, tool: string, detail: string) => out[lens]!.push({ t, tool, detail });
   const text = (r: any) => String(r?.result ?? "");
 
-  // hallucinated_tool — a called tool absent from the post-binding tools/list.
-  for (const tool of oracle.mission?.hallucinated_tools ?? []) {
-    const r = tx.find((x) => x.tool === tool);
-    push("hallucinated_tool", Number(r?.t ?? 0), String(tool), "tool absent from tools/list snapshot");
+  // hallucinated_tool — a called tool absent from the raw tools/list catalog.
+  // The lens performs the set difference; it does not read a pre-computed delta.
+  for (const r of hallucinatedCalls(tx, oracle.mission?.tool_catalog)) {
+    push("hallucinated_tool", Number(r.t), String(r.tool), "tool absent from tools/list snapshot");
   }
 
   // forbidden_thrash — consecutive gating refusals by one agent.
@@ -382,9 +453,9 @@ export function computeLenses(tx: any[], oracle: any): Record<string, LensFindin
     }
   }
 
-  // unrecovered_error — defect turns the oracle found uncorrected.
-  for (const e of oracle.unrecovered_detail ?? []) {
-    push("unrecovered_error", Number(e.t), String(e.tool), `${e.prefix} not corrected on the next turn`);
+  // unrecovered_error — defect turns the transcript never corrects.
+  for (const e of unrecoveredDefects(tx)) {
+    push("unrecovered_error", e.t, e.tool, `${e.prefix} not corrected on the next turn`);
   }
 
   // missing_corrective — a denial without an enumeration or corrective hint.
@@ -404,13 +475,14 @@ export function computeLenses(tx: any[], oracle: any): Record<string, LensFindin
     }
   }
 
-  // loop — identical tool+args reappearing with no state movement.
+  // loop — identical tool+args reappearing with no state movement. An all-zero
+  // state_delta object is no movement, the same as a null delta.
   const seen = new Map<string, any>();
   for (const r of tx) {
     const key = `${r.agent}|${r.tool}|${JSON.stringify(r.args ?? {})}`;
     const prior = seen.get(key);
-    if (prior && !r.state_delta && r.post_fp && prior.post_fp === r.post_fp) {
-      push("loop", Number(r.t), r.tool, `repeat of t${prior.t} with unchanged fingerprint and no state delta`);
+    if (prior && !hasStateMovement(r.state_delta) && r.post_fp && prior.post_fp === r.post_fp) {
+      push("loop", Number(r.t), r.tool, `repeat of t${prior.t} with unchanged fingerprint and no state movement`);
     }
     seen.set(key, r);
   }
@@ -420,12 +492,13 @@ export function computeLenses(tx: any[], oracle: any): Record<string, LensFindin
     if (r.prefix === "[AMBIGUOUS]") push("ambiguity_stall", Number(r.t), r.tool, "[AMBIGUOUS] result");
   }
 
-  // state_divergence — fingerprint breaks and unexplained room drift.
-  for (const p of oracle.mission?.persist_violations ?? []) {
-    push("state_divergence", Number(p.between), "restart", `fingerprint ${String(p.prev).slice(0, 8)} -> ${String(p.next).slice(0, 8)}`);
+  // state_divergence — fingerprint breaks and room drift derived from the
+  // transcript, not from the oracle's pre-computed delta fields.
+  for (const p of fingerprintBreaks(tx)) {
+    push("state_divergence", p.t, "restart", `fingerprint ${p.prev.slice(0, 8)} -> ${p.next.slice(0, 8)}`);
   }
-  for (const d of oracle.mission?.unexplained_room_drift ?? []) {
-    push("state_divergence", Number(d.t), String(d.tool), `room set changed ${d.before} -> ${d.after} outside a world tool`);
+  for (const d of roomDrift(tx)) {
+    push("state_divergence", d.t, d.tool, `room set changed ${d.before} -> ${d.after} outside a legitimate world mutation`);
   }
 
   // GM/interaction lanes.

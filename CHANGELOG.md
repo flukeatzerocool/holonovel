@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-11-28 — Deterministic lens breadth: 22 lens cases and three transcript-derived signals
+
+The §8 mutation audit's lens stratum grows from 5 counted cases to 22 across all eight deterministic lenses, and the three formerly tautological lenses now derive their signal from the transcript instead of re-emitting an oracle field. The lens-only Wilson interval reaches width 0.1487 at zero misses, and the `under-powered` label becomes conditional on a 22-case minimum and a 0.15 width ceiling.
+
+- `holonovel/scripts/lib/holosuite-mutation.ts`: 22 lens cases (2/3/3/3/3/3/2/3) with transcript-only faults, exact finding-turn/tool bounds, and a clean control each; the base fixture publishes the raw `mission.tool_catalog`; `LENS_MIN_CASES`/`LENS_MAX_WIDTH` exported; composition now 52 counted (lens 22, lane 2, invariant 3, contract 25)
+- `holonovel/scripts/lib/playtest-lib.ts`: `unrecoveredDefects`, `fingerprintBreaks`, `roomDrift`, `hallucinatedCalls`, `hasStateMovement`, and `WORLD_READ_ACTIONS` added; `hallucinated_tool`, `unrecovered_error`, `state_divergence`, and `loop` derive from the transcript, and an all-zero delta is no state movement
+- `holonovel/scripts/playtest.ts`: `missionTelemetry` publishes `tool_catalog` and routes `unrecovered_detail`, `persist_violations`, and `unexplained_room_drift` through the shared helpers with unchanged field shapes
+- `holonovel/scripts/holosuite.ts`: the lens label appends `under-powered` only below 22 cases or above width 0.15; the claim note reads 22 of 52
+- `holonovel/scripts/test-holosuite-evidence.ts` (52 seeded, 2 uncounted, lens-stratum branch/derived assertions) and `holonovel/scripts/test-playtest.ts` (catalog phantom, transcript defect, zero-delta loop, transcript chain break and room drift)
+- `holonovel/scripts/playtest/README.md`, `holonovel/DECISIONS.md`, `ROADMAP.md`, and `spec/audit/review-register.md` F9 record the closure and retire the roadmap section
+- `test:holosuite-mutation` 52/52, lens 22/22 `ci95=[0.8513, 1]` width 0.1487, `controls=52/52`, `STATUS: CLEAN`; `test:all` 60/60; `check:fast` green
+
 ## 2026-11-28 — index.ts split, stage 4: the synthesis router leaves the entry point
 
 The `manage_synthesis` registration — run/revert, activation, player authoring, citation verification, and the GM ruling ledger — moves out of `index.ts` into `src/tools/synthesis.ts`, behind a factory that takes the host context and an explicit 12-member ports object. `index.ts` drops from 16,730 to 16,349 lines with no behavioural change.

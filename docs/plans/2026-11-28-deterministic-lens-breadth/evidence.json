@@ -1,0 +1,24 @@
+{
+  "plan_sha256": "2e00389afb26b9602da5865237f3ab677f20ee6109d7c72cc902ca8636b44f0a",
+  "head": "4c5297b33806bf0a88bd872620bc8587b9f0329d",
+  "git_status": "?? docs/plans/2026-11-28-deterministic-lens-breadth/",
+  "req_matches": [],
+  "req_matches_note": "No REQ is edited or cited as changed. The increment implements the ROADMAP section 'Deterministic lens breadth' and the §8 method-audit prose; §8 is a non-REQ specification paragraph.",
+  "targets": [
+    { "path": "holonovel/scripts/lib/playtest-lib.ts", "exists": true, "tracked": true },
+    { "path": "holonovel/scripts/playtest.ts", "exists": true, "tracked": true },
+    { "path": "holonovel/scripts/lib/holosuite-mutation.ts", "exists": true, "tracked": true },
+    { "path": "holonovel/scripts/holosuite.ts", "exists": true, "tracked": true },
+    { "path": "holonovel/scripts/test-holosuite-evidence.ts", "exists": true, "tracked": true },
+    { "path": "holonovel/scripts/test-playtest.ts", "exists": true, "tracked": true },
+    { "path": "holonovel/scripts/playtest/README.md", "exists": true, "tracked": true },
+    { "path": "holonovel/DECISIONS.md", "exists": true, "tracked": true },
+    { "path": "ROADMAP.md", "exists": true, "tracked": true },
+    { "path": "spec/audit/review-register.md", "exists": true, "tracked": true },
+    { "path": "CHANGELOG.md", "exists": true, "tracked": true },
+    { "path": "docs/plans/2026-11-28-deterministic-lens-breadth/plan.md", "exists": true, "tracked": false },
+    { "path": "docs/plans/2026-11-28-deterministic-lens-breadth/tasks.md", "exists": true, "tracked": false },
+    { "path": "docs/plans/2026-11-28-deterministic-lens-breadth/evidence.json", "exists": true, "tracked": false },
+    { "path": "docs/plans/2026-11-28-deterministic-lens-breadth/aar.md", "exists": false, "tracked": false }
+  ]
+}

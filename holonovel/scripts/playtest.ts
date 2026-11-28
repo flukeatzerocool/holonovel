@@ -37,7 +37,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statS
 import { createHash } from "node:crypto";
 import { join, basename } from "node:path";
 import { tmpdir } from "node:os";
-import { DEFECT_PREFIXES, DENIAL_PREFIXES, WORLD_TOOLS, prefix, errorClass, classifyResult, roomSet, stateFingerprint, pcVitals, pcAlive, anchorPresent, runPhase, reachableRooms, authoredAdventureHash, partyRooms, entityCounts, stateDelta, LENSES, GM_LANES, JUDGMENT_LENSES, toEvalEvents, computeLenses, type LensFinding } from "./lib/playtest-lib.js";
+import { DEFECT_PREFIXES, DENIAL_PREFIXES, prefix, errorClass, classifyResult, roomSet, stateFingerprint, pcVitals, pcAlive, anchorPresent, runPhase, reachableRooms, authoredAdventureHash, partyRooms, entityCounts, stateDelta, LENSES, GM_LANES, JUDGMENT_LENSES, toEvalEvents, computeLenses, unrecoveredDefects, fingerprintBreaks, roomDrift as roomDriftTurns, type LensFinding } from "./lib/playtest-lib.js";
 import { canonicalJson, type EvalProvenance } from "./lib/eval-schema.js";
 import { gitSha } from "./lib/eval-provenance.js";
 
@@ -504,19 +504,8 @@ function missionTelemetry(run: string, cfg: RunConfig, novel: any, tx: any[]): a
   const hist: Record<string, number> = {};
   for (const r of tx) hist[r.prefix] = (hist[r.prefix] ?? 0) + 1;
 
-  const persists: any[] = [];
-  for (let i = 0; i < tx.length - 1; i++) {
-    if (tx[i].post_fp && tx[i + 1].pre_fp && tx[i].post_fp !== tx[i + 1].pre_fp) {
-      persists.push({ between: tx[i].t, prev: tx[i].post_fp, next: tx[i + 1].pre_fp });
-    }
-  }
-
-  const roomDrift: any[] = [];
-  for (const r of tx) {
-    if (r.rooms_before && r.rooms_after && JSON.stringify(r.rooms_before) !== JSON.stringify(r.rooms_after) && !WORLD_TOOLS.has(r.tool)) {
-      roomDrift.push({ t: r.t, tool: r.tool, before: r.rooms_before.length, after: r.rooms_after.length });
-    }
-  }
+  const persists = fingerprintBreaks(tx).map(({ between, prev, next }) => ({ between, prev, next }));
+  const roomDrift = roomDriftTurns(tx);
 
   // Include ruleset grounding searches so authoring-phase provenance counts
   // toward the lookup/anchor metrics, not only `lookup_*` ruleset tools.
@@ -531,6 +520,7 @@ function missionTelemetry(run: string, cfg: RunConfig, novel: any, tx: any[]): a
 
   return {
     catalog_size: catalog?.length ?? null,
+    tool_catalog: catalog,
     used_tools: usedTools,
     hallucinated_tools: hallucinated,
     prefix_histogram: hist,
@@ -613,18 +603,10 @@ function computeOracle(run: string): any {
   const leftAndReturned = want ? (leftEscape && returnedEscape) : true;
 
   const defects = playTx.filter((r) => (r.error_class ? r.error_class === "defect" : DEFECT_PREFIXES.has(r.prefix)));
-  const errors: any[] = [];
-  for (let i = 0; i < playTx.length; i++) {
-    const isDefect = playTx[i].error_class ? playTx[i].error_class === "defect" : DEFECT_PREFIXES.has(playTx[i].prefix);
-    if (!isDefect) continue;
-    const next = playTx.slice(i + 1).find((r) => r.agent === playTx[i].agent);
-    const nextIsDefect = next ? (next.error_class ? next.error_class === "defect" : DEFECT_PREFIXES.has(next.prefix)) : false;
-    // Recovery = the next same-agent turn is not itself a defect. Ruleset
-    // lookups return bare JSON (no [OK] envelope), so this is broader than an
-    // explicit OK/WARNING check.
-    const recovered = !!next && !nextIsDefect;
-    if (!recovered) errors.push({ t: playTx[i].t, tool: playTx[i].tool, prefix: playTx[i].prefix });
-  }
+  // Recovery = the next same-agent turn is not itself a defect. Ruleset
+  // lookups return bare JSON (no [OK] envelope), so this is broader than an
+  // explicit OK/WARNING check. The shared helper is the same one the lens uses.
+  const errors = unrecoveredDefects(playTx);
   const unrecovered = errors.length;
 
   const beatFraction = Math.min(1, (novel.story_beats ?? []).length / 6);

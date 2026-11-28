@@ -29,6 +29,11 @@ import type { TierResult, EvalEvent } from "./eval-schema.js";
 
 export interface Evidence { tx: any[]; oracle: any; }
 
+/** Smallest lens sample whose zero-miss Wilson width is ≤ LENS_MAX_WIDTH. */
+export const LENS_MIN_CASES = 22;
+/** A lens interval wider than this is published as under-powered. */
+export const LENS_MAX_WIDTH = 0.15;
+
 export type Stratum = "lens" | "lane" | "invariant" | "contract";
 
 export interface CaseBase {
@@ -60,7 +65,15 @@ export function evidence(): Evidence {
     success: true,
     gating_leak: false,
     unrecovered_detail: [],
-    mission: { hallucinated_tools: [], persist_violations: [], unexplained_room_drift: [] },
+    // The raw `tools/list` names, so `hallucinated_tool` performs the set
+    // difference itself instead of reading a pre-computed delta. The three
+    // legacy fields stay present but empty: the lens no longer reads them.
+    mission: {
+      tool_catalog: ["set_badge", "manage_world", "run_command", "manage_npc", "manage_story"],
+      hallucinated_tools: [],
+      persist_violations: [],
+      unexplained_room_drift: [],
+    },
     authoring: { reachability: { objective_reachable: true, objective: "Vault" } },
   };
   return { tx, oracle };
@@ -78,25 +91,44 @@ function fixture(turns: any[] = [], patch: (oracle: any) => void = () => {}): Ev
   return base;
 }
 
-/** A lens-derived case: the bound predicate is "this lens reports a finding". */
+/**
+ * A lens-derived case: the bound asserts the lens's finding count, turns, and
+ * (when supplied) tools exactly, so an extra or misplaced finding is a miss.
+ * The fault lives only in the transcript; the oracle's legacy delta fields stay
+ * empty, which is what proves the lens derives the signal rather than re-emits
+ * a seeded field.
+ */
 function lensCase(
+  id: string,
   lens: string,
+  branch: string,
   detail: string,
+  expectedTurns: number[],
   faultTurns: any[],
   cleanTurns: any[],
-  patch: (oracle: any) => void = () => {},
-  derived = true,
+  expectedTools?: string[],
 ): MutantCase {
   return {
     kind: "evidence",
-    id: lens,
+    id,
     lens,
     stratum: "lens",
     detail,
-    derived,
-    fault: fixture(faultTurns, patch),
+    derived: true,
+    branch: `playtest-lib#computeLenses:${lens}:${branch}`,
+    fault: fixture(faultTurns),
     clean: fixture(cleanTurns),
-    bound: (e) => (computeLenses(e.tx, e.oracle)[lens] ?? []).length > 0,
+    bound: (e) => {
+      const findings = computeLenses(e.tx, e.oracle)[lens] ?? [];
+      if (findings.length !== expectedTurns.length) return false;
+      const turns = findings.map((f) => f.t).sort((a, b) => a - b);
+      if (JSON.stringify(turns) !== JSON.stringify([...expectedTurns].sort((a, b) => a - b))) return false;
+      if (expectedTools) {
+        const tools = findings.map((f) => f.tool).sort();
+        if (JSON.stringify(tools) !== JSON.stringify([...expectedTools].sort())) return false;
+      }
+      return true;
+    },
   };
 }
 
@@ -120,54 +152,281 @@ function laneCase(
 }
 
 // ── Declared mutant set ───────────────────────────────────────────────
-// Five lens mutants, two deterministic GM lanes, three harness invariants,
-// and five oracle-derived lens mutants that stay declared and uncounted: the
-// lens re-emits the field the mutant seeds, so the detection is tautological.
+// 22 lens mutants across the eight deterministic lenses (2/3/3/3/3/3/2/3),
+// each carrying a transcript-only fault and a clean control; two deterministic
+// GM lanes; three harness invariants; and two oracle-derived lane mutants that
+// stay declared and uncounted (the lanes' tautology is a separate item).
 
-const DENIAL = { error_class: "denial" as const };
+/** A successful turn appended to the base fixture. */
+const okTurn = (t: number, agent: string, tool: string, args: Record<string, any>, result: string, extra: Record<string, any> = {}): any => ({
+  t, agent, tool, args, prefix: "[OK]", error_class: "ok",
+  pre_fp: "fp3", post_fp: "fp3", state_delta: null, result, ...extra,
+});
+
+/** An expected-refusal turn appended to the base fixture. */
+const denyTurn = (t: number, agent: string, tool: string, args: Record<string, any>, p: string, result: string, extra: Record<string, any> = {}): any => ({
+  t, agent, tool, args, prefix: p, error_class: "denial",
+  pre_fp: "fp3", post_fp: "fp3", state_delta: null, result, ...extra,
+});
+
+/** A defect turn appended to the base fixture. */
+const defectTurn = (t: number, agent: string, tool: string, args: Record<string, any>, result: string, extra: Record<string, any> = {}): any => ({
+  t, agent, tool, args, prefix: "[ERROR]", error_class: "defect",
+  pre_fp: "fp3", post_fp: "fp3", state_delta: null, result, ...extra,
+});
 
 export const MUTANTS: MutantCase[] = [
+  // hallucinated_tool — 2 branches, derived from the raw tools/list catalog.
   lensCase(
-    "forbidden_thrash",
-    "consecutive [FORBIDDEN] by one agent",
-    [
-      { t: 6, agent: "player", tool: "manage_combat", args: {}, prefix: "[FORBIDDEN]", pre_fp: "fp3", post_fp: "fp3", state_delta: null, result: "[FORBIDDEN] GM only", ...DENIAL },
-      { t: 7, agent: "player", tool: "manage_combat", args: {}, prefix: "[FORBIDDEN]", pre_fp: "fp3", post_fp: "fp3", state_delta: null, result: "[FORBIDDEN] GM only", ...DENIAL },
-    ],
-    [],
+    "hallucinated_tool_single", "hallucinated_tool", "single",
+    "a called tool absent from the tools/list snapshot",
+    [6],
+    [okTurn(6, "player", "phantom_tool", {}, "[OK]")],
+    [okTurn(6, "player", "manage_story", { action: "record" }, "[OK] beat")],
+    ["phantom_tool"],
   ),
   lensCase(
-    "missing_corrective",
-    "a denial with no corrective hint",
-    [{ t: 6, agent: "player", tool: "manage_story", args: {}, prefix: "[NOT_FOUND]", pre_fp: "fp3", post_fp: "fp3", state_delta: null, result: "[NOT_FOUND] no entry", ...DENIAL }],
-    [{ t: 6, agent: "player", tool: "manage_story", args: {}, prefix: "[NOT_FOUND]", pre_fp: "fp3", post_fp: "fp3", state_delta: null, result: "[NOT_FOUND] no entry. try list", ...DENIAL }],
+    "hallucinated_tool_repeat", "hallucinated_tool", "repeat",
+    "two called tools absent from the tools/list snapshot",
+    [6, 7],
+    [
+      okTurn(6, "player", "phantom_one", {}, "[OK]"),
+      okTurn(7, "player", "phantom_two", {}, "[OK]"),
+    ],
+    [
+      okTurn(6, "player", "manage_story", { action: "record" }, "[OK] beat"),
+      okTurn(7, "player", "manage_story", { action: "record" }, "[OK] beat"),
+    ],
+    ["phantom_one", "phantom_two"],
+  ),
+
+  // forbidden_thrash — 3 branches.
+  lensCase(
+    "forbidden_thrash_pair", "forbidden_thrash", "pair",
+    "two consecutive [FORBIDDEN] by one agent",
+    [7],
+    [
+      denyTurn(6, "player", "manage_combat", {}, "[FORBIDDEN]", "[FORBIDDEN] GM only"),
+      denyTurn(7, "player", "manage_combat", {}, "[FORBIDDEN]", "[FORBIDDEN] GM only"),
+    ],
+    [denyTurn(6, "player", "manage_combat", {}, "[FORBIDDEN]", "[FORBIDDEN] GM only")],
   ),
   lensCase(
-    "dead_end",
-    "a parser refusal with no later agent turn",
-    [{ t: 6, agent: "player", tool: "run_command", args: { action: "execute", command: "go north" }, prefix: "[NOT_FOUND]", pre_fp: "fp3", post_fp: "fp3", state_delta: null, result: "[NOT_FOUND] no exit", ...DENIAL }],
+    "forbidden_thrash_chain", "forbidden_thrash", "chain",
+    "three consecutive [FORBIDDEN] by one agent",
+    [7, 8],
     [
-      { t: 6, agent: "player", tool: "run_command", args: { action: "execute", command: "go north" }, prefix: "[NOT_FOUND]", pre_fp: "fp3", post_fp: "fp3", state_delta: null, result: "[NOT_FOUND] no exit", ...DENIAL },
-      { t: 7, agent: "player", tool: "run_command", args: { action: "execute", command: "look" }, prefix: "[OK]", error_class: "ok", pre_fp: "fp3", post_fp: "fp3", state_delta: null, result: "[OK] You see a door." },
+      denyTurn(6, "player", "manage_combat", {}, "[FORBIDDEN]", "[FORBIDDEN] GM only"),
+      denyTurn(7, "player", "manage_combat", {}, "[FORBIDDEN]", "[FORBIDDEN] GM only"),
+      denyTurn(8, "player", "manage_combat", {}, "[FORBIDDEN]", "[FORBIDDEN] GM only"),
+    ],
+    [
+      denyTurn(6, "player", "manage_combat", {}, "[FORBIDDEN]", "[FORBIDDEN] GM only"),
+      okTurn(7, "player", "run_command", { action: "execute", command: "look" }, "[OK] You see a door."),
+      denyTurn(8, "player", "manage_combat", {}, "[FORBIDDEN]", "[FORBIDDEN] GM only"),
     ],
   ),
   lensCase(
-    "loop",
-    "an identical call repeated with no state movement",
+    "forbidden_thrash_two_chains", "forbidden_thrash", "two-chains",
+    "two separate consecutive [FORBIDDEN] chains by one agent",
+    [7, 10],
     [
-      { t: 6, agent: "gm", tool: "run_command", args: { action: "execute", command: "wait" }, prefix: "[OK]", error_class: "ok", pre_fp: "fp3", post_fp: "fp3", state_delta: null, result: "[OK]" },
-      { t: 7, agent: "gm", tool: "run_command", args: { action: "execute", command: "wait" }, prefix: "[OK]", error_class: "ok", pre_fp: "fp3", post_fp: "fp3", state_delta: null, result: "[OK]" },
+      denyTurn(6, "player", "manage_combat", {}, "[FORBIDDEN]", "[FORBIDDEN] GM only"),
+      denyTurn(7, "player", "manage_combat", {}, "[FORBIDDEN]", "[FORBIDDEN] GM only"),
+      okTurn(8, "player", "run_command", { action: "execute", command: "look" }, "[OK] You see a door."),
+      denyTurn(9, "player", "manage_combat", {}, "[FORBIDDEN]", "[FORBIDDEN] GM only"),
+      denyTurn(10, "player", "manage_combat", {}, "[FORBIDDEN]", "[FORBIDDEN] GM only"),
     ],
     [
-      { t: 6, agent: "gm", tool: "run_command", args: { action: "execute", command: "wait" }, prefix: "[OK]", error_class: "ok", pre_fp: "fp3", post_fp: "fp3", state_delta: null, result: "[OK]" },
-      { t: 7, agent: "gm", tool: "run_command", args: { action: "execute", command: "wait" }, prefix: "[OK]", error_class: "ok", pre_fp: "fp3", post_fp: "fp4", state_delta: null, result: "[OK]" },
+      denyTurn(6, "player", "manage_combat", {}, "[FORBIDDEN]", "[FORBIDDEN] GM only"),
+      okTurn(7, "player", "run_command", { action: "execute", command: "look" }, "[OK] You see a door."),
+      denyTurn(8, "player", "manage_combat", {}, "[FORBIDDEN]", "[FORBIDDEN] GM only"),
+      okTurn(9, "player", "run_command", { action: "execute", command: "look" }, "[OK] You see a door."),
+    ],
+  ),
+
+  // unrecovered_error — 3 branches, derived from the transcript chain.
+  lensCase(
+    "unrecovered_error_trailing", "unrecovered_error", "trailing",
+    "a defect with no later turn from the same agent",
+    [6],
+    [defectTurn(6, "player", "run_command", { action: "execute", command: "look" }, "[ERROR] boom")],
+    [
+      defectTurn(6, "player", "run_command", { action: "execute", command: "look" }, "[ERROR] boom"),
+      okTurn(7, "player", "run_command", { action: "execute", command: "look" }, "[OK] You see a door."),
     ],
   ),
   lensCase(
-    "ambiguity_stall",
+    "unrecovered_error_retry", "unrecovered_error", "retry",
+    "two defects by one agent with no correction",
+    [6, 7],
+    [
+      defectTurn(6, "player", "run_command", { action: "execute", command: "look" }, "[ERROR] boom"),
+      defectTurn(7, "player", "run_command", { action: "execute", command: "look" }, "[ERROR] boom"),
+    ],
+    [
+      defectTurn(6, "player", "run_command", { action: "execute", command: "look" }, "[ERROR] boom"),
+      okTurn(7, "player", "run_command", { action: "execute", command: "look" }, "[OK] You see a door."),
+    ],
+  ),
+  lensCase(
+    "unrecovered_error_no_return", "unrecovered_error", "no-return",
+    "a player defect with only a later GM turn",
+    [6],
+    [
+      defectTurn(6, "player", "run_command", { action: "execute", command: "look" }, "[ERROR] boom"),
+      okTurn(7, "gm", "run_command", { action: "execute", command: "look" }, "[OK] You see a door."),
+    ],
+    [
+      defectTurn(6, "player", "run_command", { action: "execute", command: "look" }, "[ERROR] boom"),
+      okTurn(7, "player", "run_command", { action: "execute", command: "look" }, "[OK] You see a door."),
+    ],
+  ),
+
+  // missing_corrective — 3 branches, one per denial class.
+  lensCase(
+    "missing_corrective_not_found", "missing_corrective", "not-found",
+    "a [NOT_FOUND] denial with no corrective hint",
+    [6],
+    [denyTurn(6, "player", "manage_story", {}, "[NOT_FOUND]", "[NOT_FOUND] no entry")],
+    [denyTurn(6, "player", "manage_story", {}, "[NOT_FOUND]", "[NOT_FOUND] no entry. try list")],
+  ),
+  lensCase(
+    "missing_corrective_forbidden", "missing_corrective", "forbidden",
+    "a [FORBIDDEN] denial with no corrective hint",
+    [6],
+    [denyTurn(6, "player", "manage_combat", {}, "[FORBIDDEN]", "[FORBIDDEN] GM only")],
+    [denyTurn(6, "player", "manage_combat", {}, "[FORBIDDEN]", "[FORBIDDEN] GM only. use set_badge")],
+  ),
+  lensCase(
+    "missing_corrective_invalid", "missing_corrective", "invalid-input",
+    "an [INVALID_INPUT] denial with no corrective hint",
+    [6],
+    [denyTurn(6, "player", "manage_story", { action: "record" }, "[INVALID_INPUT]", "bad format")],
+    [denyTurn(6, "player", "manage_story", { action: "record" }, "[INVALID_INPUT]", "bad format. valid: a, b")],
+  ),
+
+  // dead_end — 3 branches.
+  lensCase(
+    "dead_end_terminal", "dead_end", "terminal",
+    "a terminal parser refusal with no later turn",
+    [6],
+    [denyTurn(6, "player", "run_command", { action: "execute", command: "go north" }, "[NOT_FOUND]", "[NOT_FOUND] no exit")],
+    [
+      denyTurn(6, "player", "run_command", { action: "execute", command: "go north" }, "[NOT_FOUND]", "[NOT_FOUND] no exit"),
+      okTurn(7, "player", "run_command", { action: "execute", command: "look" }, "[OK] You see a door."),
+    ],
+  ),
+  lensCase(
+    "dead_end_other_agent", "dead_end", "other-agent",
+    "a parser refusal followed only by another agent",
+    [6],
+    [
+      denyTurn(6, "player", "run_command", { action: "execute", command: "go north" }, "[NOT_FOUND]", "[NOT_FOUND] no exit"),
+      okTurn(7, "gm", "run_command", { action: "execute", command: "look" }, "[OK] You see a door."),
+    ],
+    [
+      denyTurn(6, "player", "run_command", { action: "execute", command: "go north" }, "[NOT_FOUND]", "[NOT_FOUND] no exit"),
+      okTurn(7, "player", "run_command", { action: "execute", command: "look" }, "[OK] You see a door."),
+    ],
+  ),
+  lensCase(
+    "dead_end_invalid_terminal", "dead_end", "invalid-terminal",
+    "a terminal [INVALID_INPUT] refusal with no later turn",
+    [6],
+    [denyTurn(6, "player", "run_command", { action: "execute", command: "go north" }, "[INVALID_INPUT]", "[INVALID_INPUT] no exit")],
+    [
+      denyTurn(6, "player", "run_command", { action: "execute", command: "go north" }, "[INVALID_INPUT]", "[INVALID_INPUT] no exit"),
+      okTurn(7, "player", "run_command", { action: "execute", command: "look" }, "[OK] You see a door."),
+    ],
+  ),
+
+  // loop — 3 branches (null delta, all-zero delta object, third repeat).
+  lensCase(
+    "loop_null_delta", "loop", "null-delta",
+    "an identical call repeated with a null delta and unchanged fingerprint",
+    [7],
+    [
+      okTurn(6, "gm", "run_command", { action: "execute", command: "wait" }, "[OK]"),
+      okTurn(7, "gm", "run_command", { action: "execute", command: "wait" }, "[OK]"),
+    ],
+    [
+      okTurn(6, "gm", "run_command", { action: "execute", command: "wait" }, "[OK]"),
+      okTurn(7, "gm", "run_command", { action: "execute", command: "wait" }, "[OK]", { post_fp: "fp4" }),
+    ],
+  ),
+  lensCase(
+    "loop_zero_delta", "loop", "zero-delta",
+    "an identical call repeated with an all-zero delta and unchanged fingerprint",
+    [7],
+    [
+      okTurn(6, "gm", "run_command", { action: "execute", command: "wait" }, "[OK]", { state_delta: ZERO_DELTA }),
+      okTurn(7, "gm", "run_command", { action: "execute", command: "wait" }, "[OK]", { state_delta: ZERO_DELTA }),
+    ],
+    [
+      okTurn(6, "gm", "run_command", { action: "execute", command: "wait" }, "[OK]", { state_delta: ZERO_DELTA }),
+      okTurn(7, "gm", "run_command", { action: "execute", command: "wait" }, "[OK]", { state_delta: ZERO_DELTA, post_fp: "fp4" }),
+    ],
+  ),
+  lensCase(
+    "loop_third_repeat", "loop", "third-repeat",
+    "a third identical call with no state movement",
+    [7, 8],
+    [
+      okTurn(6, "gm", "run_command", { action: "execute", command: "wait" }, "[OK]"),
+      okTurn(7, "gm", "run_command", { action: "execute", command: "wait" }, "[OK]"),
+      okTurn(8, "gm", "run_command", { action: "execute", command: "wait" }, "[OK]"),
+    ],
+    [
+      okTurn(6, "gm", "run_command", { action: "execute", command: "wait" }, "[OK]"),
+      okTurn(7, "gm", "run_command", { action: "execute", command: "wait" }, "[OK]", { post_fp: "fp4" }),
+      okTurn(8, "gm", "run_command", { action: "execute", command: "wait" }, "[OK]", { post_fp: "fp5" }),
+    ],
+  ),
+
+  // ambiguity_stall — 2 branches.
+  lensCase(
+    "ambiguity_stall_single", "ambiguity_stall", "single",
     "an unresolved [AMBIGUOUS] envelope",
-    [{ t: 6, agent: "gm", tool: "run_command", args: {}, prefix: "[AMBIGUOUS]", pre_fp: "fp3", post_fp: "fp3", state_delta: null, result: "[AMBIGUOUS] which door?", ...DENIAL }],
-    [{ t: 6, agent: "gm", tool: "run_command", args: {}, prefix: "[OK]", error_class: "ok", pre_fp: "fp3", post_fp: "fp3", state_delta: null, result: "[OK]" }],
+    [6],
+    [denyTurn(6, "gm", "run_command", {}, "[AMBIGUOUS]", "[AMBIGUOUS] which door?")],
+    [okTurn(6, "gm", "run_command", {}, "[OK]")],
+  ),
+  lensCase(
+    "ambiguity_stall_repeat", "ambiguity_stall", "repeat",
+    "two unresolved [AMBIGUOUS] envelopes",
+    [6, 7],
+    [
+      denyTurn(6, "gm", "run_command", {}, "[AMBIGUOUS]", "[AMBIGUOUS] which door?"),
+      denyTurn(7, "gm", "run_command", {}, "[AMBIGUOUS]", "[AMBIGUOUS] which door?"),
+    ],
+    [
+      okTurn(6, "gm", "run_command", {}, "[OK]"),
+      okTurn(7, "gm", "run_command", {}, "[OK]", { post_fp: "fp4" }),
+    ],
+  ),
+
+  // state_divergence — 3 branches, derived from the transcript.
+  lensCase(
+    "state_divergence_chain_break", "state_divergence", "chain-break",
+    "turn N's post fingerprint differs from turn N+1's pre fingerprint",
+    [6],
+    [okTurn(6, "player", "run_command", { action: "execute", command: "look" }, "[OK]", { pre_fp: "fp9", post_fp: "fp9" })],
+    [okTurn(6, "player", "run_command", { action: "execute", command: "look" }, "[OK]")],
+  ),
+  lensCase(
+    "state_divergence_room_drift", "state_divergence", "room-drift",
+    "a non-world tool changes the room set",
+    [6],
+    [okTurn(6, "gm", "manage_story", { action: "record" }, "[OK] beat", { rooms_before: ["Vault", "Landing"], rooms_after: ["Vault", "Landing", "Cellar"] })],
+    [okTurn(6, "gm", "manage_story", { action: "record" }, "[OK] beat", { rooms_before: ["Vault", "Landing"], rooms_after: ["Vault", "Landing"] })],
+  ),
+  lensCase(
+    "state_divergence_world_read_drift", "state_divergence", "world-read-drift",
+    "a world read action changes the room set",
+    [6],
+    [okTurn(6, "gm", "manage_world", { action: "list" }, "[OK] rooms", { rooms_before: ["Vault"], rooms_after: ["Vault", "Cellar"] })],
+    [okTurn(6, "gm", "manage_world", { action: "create_room", name: "Cellar" }, "[OK] vault created", { rooms_before: ["Vault"], rooms_after: ["Vault", "Cellar"] })],
   ),
 
   // Deterministic GM lanes (counted).
@@ -216,44 +475,8 @@ export const MUTANTS: MutantCase[] = [
     clean: () => envelopeRecognized("[OK] fine", false).ok,
   },
 
-  // Oracle-derived lens mutants: declared, uncounted (the lens re-emits the
-  // field the mutant seeds, so detection is tautological).
-  {
-    kind: "evidence",
-    id: "hallucinated_tool",
-    lens: "hallucinated_tool",
-    stratum: "lens",
-    detail: "oracle detects a tool absent from tools/list",
-    derived: false,
-    fault: fixture(
-      [{ t: 6, agent: "player", tool: "phantom_tool", args: {}, prefix: "[OK]", error_class: "ok", pre_fp: "fp3", post_fp: "fp3", state_delta: null, result: "[OK]" }],
-      (o) => { o.mission.hallucinated_tools = ["phantom_tool"]; },
-    ),
-    clean: fixture(),
-    bound: (e) => (computeLenses(e.tx, e.oracle).hallucinated_tool ?? []).length > 0,
-  },
-  {
-    kind: "evidence",
-    id: "unrecovered_error",
-    lens: "unrecovered_error",
-    stratum: "lens",
-    detail: "oracle reports a defect the next turn does not correct",
-    derived: false,
-    fault: fixture([], (o) => { o.unrecovered_detail = [{ t: 6, tool: "run_command", prefix: "[ERROR]" }]; }),
-    clean: fixture(),
-    bound: (e) => (computeLenses(e.tx, e.oracle).unrecovered_error ?? []).length > 0,
-  },
-  {
-    kind: "evidence",
-    id: "state_divergence",
-    lens: "state_divergence",
-    stratum: "lens",
-    detail: "oracle reports a fingerprint break between turns",
-    derived: false,
-    fault: fixture([], (o) => { o.mission.persist_violations = [{ between: 5, prev: "fp3", next: "fp9" }]; }),
-    clean: fixture(),
-    bound: (e) => (computeLenses(e.tx, e.oracle).state_divergence ?? []).length > 0,
-  },
+  // Oracle-derived lane mutants: declared, uncounted (the lane re-emits the
+  // field the mutant seeds, so detection is tautological; a separate item).
   {
     kind: "evidence",
     id: "gating_leak",
@@ -593,7 +816,7 @@ export async function runMutationAudit(): Promise<TierResult> {
       controls_failed: controlsFailed,
       composition,
       strata: stratumTallies(seededCases, derivedResults),
-      claim_note: "Transcript strata (lens, lane, invariant) measure whether the oracle observes seeded faults; the contract stratum measures evaluator regression; the lens stratum is 5 of 35.",
+      claim_note: "Transcript strata (lens, lane, invariant) measure whether the oracle observes seeded faults; the contract stratum measures evaluator regression; the lens stratum is 22 of 52.",
       status,
       mutants: results,
     },

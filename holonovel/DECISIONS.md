@@ -1783,6 +1783,34 @@ amended clause defines, and publishes its composition.
   all 35 two-direction cases, broken-clean test, composition and branch-key uniqueness);
   `test:all` 56/56; `check:fast` and `check` green.
 
+## Deterministic lens breadth, 2026-11-28
+
+The mutation audit's lens stratum grew from 5 counted cases to 22, so a lens-only zero-miss Wilson
+interval now satisfies the roadmap bar (width 0.1487 ≤ 0.15) at zero misses.
+
+- **Decision — 22 lens cases across the eight deterministic lenses.** The inventory is
+  2/3/3/3/3/3/2/3 for `hallucinated_tool`, `forbidden_thrash`, `unrecovered_error`,
+  `missing_corrective`, `dead_end`, `loop`, `ambiguity_stall`, and `state_divergence`. Every lens
+  has at least two branches and every branch its own clean control; `wrong_tool` stays a judgment
+  lens with no deterministic signal, and a tenth lens remains a §8 change.
+- **Decision — the three formerly tautological lenses derive from the transcript.**
+  `hallucinated_tool` diffs each turn's tool against the raw `tools/list` snapshot
+  (`oracle.mission.tool_catalog`); `unrecovered_error` scans the defect/correction chain through
+  `unrecoveredDefects`; `state_divergence` derives fingerprint breaks and room drift through
+  `fingerprintBreaks` and `roomDrift`. The oracle and the lens call the same pure helpers in
+  `playtest-lib.ts`, and the published `oracle.json` field shapes are unchanged.
+- **Decision — an all-zero `state_delta` is no state movement.** `hasStateMovement` treats a delta
+  whose every field is zero (with `inventory_changed: false`) the same as a null delta, so a
+  repeated call with a zero delta is a `loop`.
+- **Decision — the label is conditional, not the stratum token.** `LENS_MIN_CASES = 22` and
+  `LENS_MAX_WIDTH = 0.15`; `under-powered` is appended only when the seeded count is below 22, the
+  interval is absent, or its width exceeds 0.15. The composition is lens 22 / lane 2 / invariant 3 /
+  contract 25, so the aggregate is 52 counted with the two lane `ORACLE_DERIVED` cases still
+  declared. The interval remains case-level and overstates precision within a stratum.
+- **Verification.** `test:holosuite-mutation` 52/52, `controls=52/52`, lens 22/22
+  `ci95=[0.8513, 1]` (width 0.1487), `STATUS: CLEAN`; `test:holosuite-evidence` 15/15;
+  `test:playtest-lib` 39/39; `test:all` 60/60; `check:fast` green.
+
 ## Synthesis router module seam, 2026-11-28
 
 Stage 4 of the `index.ts` split moved the `manage_synthesis` registration (388 lines) into

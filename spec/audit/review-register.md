@@ -4003,8 +4003,10 @@ Closed by `docs/plans/2026-11-16-release-hardening/` (P1 and P2 executed).
 - **F9 — the mutation sample was too small. Resolved 2026-11-18.** The audit now publishes a
   stratified rate over 35 seeded cases (lens 5, GM lane 2, harness invariant 3, contract
   evaluator 25), all caught, `controls=35/35`, Wilson 95% `[0.9011, 1.0000]` (width 0.0989);
-  both former judgment lanes are computed and `JUDGMENT_GM_LANES` is deleted. The lens stratum
-  stays 5 and is labelled under-powered; its breadth is scheduled on `ROADMAP.md`.
+  both former judgment lanes are computed and `JUDGMENT_GM_LANES` is deleted. Breadth closed
+  2026-11-28: the lens stratum is 22 of 52 across the eight deterministic lenses with two or more
+  branches each, no lens mutant is `ORACLE_DERIVED`, lens Wilson 95% `[0.8513, 1.0000]` (width
+  0.1487), and `under-powered` now appears only below 22 cases or above width 0.15.
 - **F10 — §10 independent verification never run. Resolved 2026-11-25.** Report:
   `spec/audit/independent-verification-2026-11-25.md`; verdict NOT VERIFIED; operator score
   0.9652 (PASS band, four completeness gaps). Follow-ups scheduled on ROADMAP.md.

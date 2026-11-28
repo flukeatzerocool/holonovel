@@ -37,7 +37,7 @@ import { runInvariants } from "./lib/holosuite-invariants.js";
 import { runAdversarial } from "./lib/holosuite-adversarial.js";
 import { runDifferential } from "./lib/holosuite-differential.js";
 import { runNovel } from "./lib/holosuite-novel.js";
-import { runMutationAudit } from "./lib/holosuite-mutation.js";
+import { runMutationAudit, LENS_MIN_CASES, LENS_MAX_WIDTH } from "./lib/holosuite-mutation.js";
 import { appendEvent, canonicalJson, summarize, type EvalFinding, type EvalProvenance, type TierResult } from "./lib/eval-schema.js";
 import { deriveCoverage, validateCoverage } from "./lib/eval-coverage.js";
 import { anchor, unresolvedPredicates } from "./lib/eval-predicate.js";
@@ -324,11 +324,14 @@ async function main(): Promise<void> {
       if (composition) {
         console.log(`  ${r.tier} composition=${Object.entries(composition).map(([k, v]) => `${k}:${v}`).join(" ")}`);
       }
-      const strata = m.strata as Record<string, { caught: number; seeded: number; ci95: { low: number; high: number } | null }> | undefined;
+      const strata = m.strata as Record<string, { caught: number; seeded: number; ci95: { low: number; high: number; width: number } | null }> | undefined;
       if (strata) {
         const labels: Record<string, string> = { lane: "GM lane", invariant: "harness invariant", contract: "contract evaluator" };
         for (const [token, s] of Object.entries(strata)) {
-          const label = token === "lens" ? `lens (${s.caught}/${s.seeded}, under-powered)` : (labels[token] ?? token);
+          const underPowered = !s.ci95 || s.seeded < LENS_MIN_CASES || s.ci95.width > LENS_MAX_WIDTH;
+          const label = token === "lens"
+            ? `lens (${s.caught}/${s.seeded}${underPowered ? ", under-powered" : ""})`
+            : (labels[token] ?? token);
           console.log(`  ${r.tier} stratum ${label} ${s.caught}/${s.seeded}${s.ci95 ? ` ci95=[${s.ci95.low}, ${s.ci95.high}]` : ""}`);
         }
       }
