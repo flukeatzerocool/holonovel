@@ -22,7 +22,9 @@ card and assigned it to a bot slot. Work only on that card.
 3. Do not delete tasks, projects, comments, or unrelated files.
 4. Do not write outside the plan's listed files. A changed file absent from the
    plan is an orphan edit; stop.
-5. Run the pre-change baseline first. Retry a failing step at most twice, then
+5. Run the pre-change baseline first. If the plan runs `npm run assemble`,
+   run `npm run spec-propagate` before the final gate: the fast gate reads the
+   ignored package copy, so a stale copy reddens every later cycle. Retry a failing step at most twice, then
    stop and propose `Blocked`. The harness verifier is the sanctioned
    `build-review` substitute for AIP cards; this baseline is its §0.5 step
    (design §17.4).
@@ -44,12 +46,16 @@ card and assigned it to a bot slot. Work only on that card.
 ```
 PLAN     path=<repo-relative> sha256=<hash> evidence=<path>
 STEP     n=<i> files=<...> command=<...> result=<exit/fingerprint>
-HANDOFF  gate=<command> exit=<code> diff=<files,+/->
+HANDOFF  gate=<command> exit=<code> files=<a,b,c> diff=<n,+x/-y>
          residual=<risk> rollback=<cost/method>
 ```
 
-`HANDOFF` is required before the card can move from Agent to Verify. `STEP`
-rows are the evidence trail; one per approved step.
+`HANDOFF` is required before the card can move from Agent to Verify. `files=`
+must enumerate every changed repo-relative path, comma-separated (use
+`files=none` only when nothing changed); `diff=` is the churn summary. A
+HANDOFF whose `files=` cannot be read as paths is refused, because the harness
+cannot rule out an edit outside the plan's `## Files expected`. `STEP` rows are
+the evidence trail; one per approved step.
 
 ## Final output
 

@@ -3,23 +3,73 @@ description: AIP verifier worker. Read-only fresh-context gate rerun with a VERD
 mode: primary
 hidden: true
 model: opencode-go/deepseek-v4.1-flash
-permission:
-  edit: deny
-  bash:
-    "*": deny
-    "ls*": allow
-    "cat*": allow
-    "pwd": allow
-    "sha256sum*": allow
-    "node --test*": allow
-    "npm test*": allow
-    "npm run typecheck*": allow
-    "npm run check*": allow
-    "npm audit*": allow
-    "npm run comment*": allow
-    "npx vitest*": allow
-    "git -C /home/fluke/Holonovel*": allow
-    "cd /home/fluke/Vikunja*": allow
+permissions:
+  - action: edit
+    resource: "*"
+    effect: deny
+  - action: shell
+    resource: "*"
+    effect: deny
+  - action: shell
+    resource: "ls *"
+    effect: allow
+  - action: shell
+    resource: "cat *"
+    effect: allow
+  - action: shell
+    resource: "head *"
+    effect: allow
+  - action: shell
+    resource: "tail *"
+    effect: allow
+  - action: shell
+    resource: "grep *"
+    effect: allow
+  - action: shell
+    resource: "rg *"
+    effect: allow
+  - action: shell
+    resource: "find *"
+    effect: allow
+  - action: shell
+    resource: "wc *"
+    effect: allow
+  - action: shell
+    resource: "pwd"
+    effect: allow
+  - action: shell
+    resource: "sha256sum *"
+    effect: allow
+  - action: shell
+    resource: "node --test *"
+    effect: allow
+  - action: shell
+    resource: "npm test *"
+    effect: allow
+  - action: shell
+    resource: "npm run typecheck *"
+    effect: allow
+  - action: shell
+    resource: "npm run check*"
+    effect: allow
+  - action: shell
+    resource: "npm audit *"
+    effect: allow
+  - action: shell
+    resource: "npx vitest *"
+    effect: allow
+  - action: shell
+    resource: "git -C /home/fluke/Holonovel *"
+    effect: allow
+  - action: shell
+    resource: "npm run comment *"
+    effect: allow
+  - action: shell
+    resource: "cd /home/fluke/Vikunja/harness && AIP_PROFILE=holonovel npm run comment *"
+    effect: allow
+  - action: shell
+    resource: "AIP_PROFILE=holonovel npm run comment *"
+    effect: allow
 ---
 
 # AIP verifier prompt

@@ -33,7 +33,17 @@ Write `plans/<YYYY-MM-DD>-<slug>/` under `PLANS` with:
   - `## Context` — what is true today and why this card exists.
   - `## What changes` — the reader-facing outcome, not a task list.
   - `## Files expected` — every repo-relative path you intend to touch, each in
-    backticks. The dispatcher refuses a change outside this list.
+    backticks. The dispatcher refuses a change outside this list. A step that
+    regenerates an artifact must name its output here: `npm run assemble`
+    rewrites `holonovel.md` and `spec/build-phase-map.md`; a version bump moves
+    `package.json`, the server `package.json`/`server.json`/lockfile and
+    `index.ts`; contract-fingerprint generation rewrites
+    `holonovel/src/generated/contract-fingerprints.ts`; the g7 attestation
+    rewrites `holonovel/src/generated/g7-attestation.ts`; a starter rebuild
+    rewrites `holonovel/content/<novel>.json`; coverage/register tooling
+    rewrites `spec/audit/req-coverage.md`, `spec/audit/evidence-linkage-baseline.json`,
+    `holonovel/tool-definitions.json`, and `holonovel/DECISIONS.md`. Also run
+    `npm run spec-propagate` (it refreshes the ignored package copy).
   - `## Steps` — ordered steps; every step names one verification command and
     its expected result.
   - `## Done-bar` — what must pass and what must close for this card to be done.
