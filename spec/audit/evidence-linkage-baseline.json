@@ -112,12 +112,6 @@
       "evidence": "reconciliation-authority criteria and `[authority-tie]` defects on a three-section build; probe `authority-tie` → 0 hits"
     },
     {
-      "req": "REQ-149",
-      "tid": "T184",
-      "class": "server-drill",
-      "evidence": "MCP conformance gate: launch a server, run every Appendix D check; probe `MCP conformance` → 0 hits"
-    },
-    {
       "req": "REQ-150b",
       "tid": "T185",
       "class": "build-time",

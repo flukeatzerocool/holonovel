@@ -347,7 +347,7 @@ async function main() {
       const done = await call(p, "respond_decision", { decision: "compress_audit:2", option: "yes" });
       assertContains(done, "[OK]");
       assertContains(done, "compacted");
-      const archive = JSON.parse(await readResource(p, "audit://novel/archive"));
+      const archive = JSON.parse(await readResource(p, "audit://novel/archive?format=json"));
       if (!Array.isArray(archive) || archive.length !== 1 || archive[0].session_id !== "s1") {
         throw new Error(`archive wrong: ${JSON.stringify(archive)}`);
       }
@@ -369,7 +369,7 @@ async function main() {
       if (after.audit_log_entries < before.audit_log_entries) {
         throw new Error(`clone dropped audit entries: ${after.audit_log_entries} < ${before.audit_log_entries}`);
       }
-      const archive = JSON.parse(await readResource(p, "audit://novel/archive"));
+      const archive = JSON.parse(await readResource(p, "audit://novel/archive?format=json"));
       if (!Array.isArray(archive) || archive.length !== 1 || archive[0].session_id !== "s1") {
         throw new Error(`clone did not inherit audit_archive: ${JSON.stringify(archive)}`);
       }
@@ -443,7 +443,7 @@ async function main() {
       assertContains(ni, "most recent 1");
       const done = await call(p, "respond_decision", { decision: "compress_audit:1", option: "yes" });
       assertContains(done, "compacted");
-      const archive = JSON.parse(await readResource(p, "audit://novel/archive"));
+      const archive = JSON.parse(await readResource(p, "audit://novel/archive?format=json"));
       if (!Array.isArray(archive) || archive.length !== 2) {
         throw new Error(`expected 2 archived sessions with keep=1, got ${JSON.stringify(archive.map((a: any) => a.session_id))}`);
       }

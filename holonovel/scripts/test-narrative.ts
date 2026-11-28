@@ -181,7 +181,7 @@ async function main() {
       const created = await call(proc, "manage_faction", { action: "create",  name: "Merchant Guild", goals: ["Expand to East Dock"] });
       assertContains(created, "faction_");
       const id = (created.match(/faction_[a-z0-9]+/i) ?? [])[0];
-      const clockNow = async () => JSON.parse(await readResource(proc, `faction://${id}`)).clock as number;
+      const clockNow = async () => JSON.parse(await readResource(proc, `faction://${id}?format=json`)).clock as number;
       await call(proc, "manage_scene", { action: "set",  description: "Scene A" });
       await call(proc, "manage_scene", { action: "set",  description: "Scene B" });
       await call(proc, "manage_scene", { action: "set",  description: "Scene C" });
@@ -225,8 +225,8 @@ async function main() {
       goals: ["Expand to East Dock", "Control the river"] });
     assertContains(created, "faction_");
     const id = (created.match(/faction_[a-z0-9]+/i) ?? [])[0];
-    const readFaction = async () => JSON.parse(await readResource(proc, `faction://${id}`));
-    const readActiveClocks = async () => JSON.parse(await readResource(proc, "countdown://active"));
+    const readFaction = async () => JSON.parse(await readResource(proc, `faction://${id}?format=json`));
+    const readActiveClocks = async () => JSON.parse(await readResource(proc, "countdown://active?format=json"));
 
     await test("T269: create carries a faction clock and a mirrored countdown", async () => {
       const faction = await readFaction();
@@ -287,12 +287,12 @@ async function main() {
 
     await test("T269: a clockless authored faction is untouched by transitions", async () => {
       await call(proc, "manage_novel", { action: "resume", slug: "torre-nosferatu" });
-      const survivors = JSON.parse(await readResource(proc, "factions://")).find((f: any) => f.name === "The Survivors");
+      const survivors = JSON.parse(await readResource(proc, "factions://?format=json")).find((f: any) => f.name === "The Survivors");
       assert(!!survivors, "starter faction missing");
       assert(survivors.clock === undefined && survivors.clock_max === undefined, "starter faction carries a clock");
       await call(proc, "manage_scene", { action: "set", description: "A landing", location: "The Second Floor" });
       await call(proc, "manage_scene", { action: "set", description: "Dust and cold", location: "The Second Floor" });
-      const after = JSON.parse(await readResource(proc, "factions://")).find((f: any) => f.name === "The Survivors");
+      const after = JSON.parse(await readResource(proc, "factions://?format=json")).find((f: any) => f.name === "The Survivors");
       assert(after.clock === undefined && after.clock_max === undefined, "a clockless faction gained a clock");
     });
 
@@ -1132,14 +1132,14 @@ async function main() {
       await call(proc, "manage_lore", { action: "set", key: "g2", content: "Group two.", triggers: ["g2"] });
       await call(proc, "manage_lore", { action: "group", key: "g1", group: "vault-group" });
       await call(proc, "manage_lore", { action: "group", key: "g2", group: "vault-group" });
-      let groups = JSON.parse(await readResource(proc, "lore://groups"));
+      let groups = JSON.parse(await readResource(proc, "lore://groups?format=json"));
       assert(Array.isArray(groups["vault-group"]) && groups["vault-group"].includes("g1") && groups["vault-group"].includes("g2"), `groups missing members: ${JSON.stringify(groups)}`);
       await call(proc, "manage_lore", { action: "group", key: "g2", group: "other-group" });
-      groups = JSON.parse(await readResource(proc, "lore://groups"));
+      groups = JSON.parse(await readResource(proc, "lore://groups?format=json"));
       assert(!(groups["vault-group"] ?? []).includes("g2"), "regroup left the entry in the old group");
       assert((groups["other-group"] ?? []).includes("g2"), "regroup did not move the entry");
       await call(proc, "manage_lore", { action: "group", key: "g2", group: null });
-      groups = JSON.parse(await readResource(proc, "lore://groups"));
+      groups = JSON.parse(await readResource(proc, "lore://groups?format=json"));
       assert(!(groups["other-group"] ?? []).includes("g2"), "ungroup left the entry grouped");
       await call(proc, "set_badge", { badge: "player" });
       const forbidden = await callRaw(proc, "manage_lore", { action: "group", key: "g1", group: "player-group" });
@@ -1204,7 +1204,7 @@ async function main() {
       assertContains(ashKnows, "murder_confession");
       const greyKnows = await call(proc, "manage_lore", { action: "knowledge", entity_id: greyId });
       assertNotContains(greyKnows, "murder_confession");
-      const factionGm = JSON.parse(await readResource(proc, `faction://${ashId}`));
+      const factionGm = JSON.parse(await readResource(proc, `faction://${ashId}?format=json`));
       assert(Array.isArray(factionGm.secrets) && factionGm.secrets.some((s: any) => s.key === "murder_confession"), `faction:// omits the faction's secret: ${JSON.stringify(factionGm).slice(0, 200)}`);
       await call(proc, "set_badge", { badge: "player" });
       const factionPlayer = await readResource(proc, `faction://${ashId}`);
@@ -1380,7 +1380,7 @@ async function main() {
     await call(proc, "manage_scene", { action: "set", description: "sunlit glen", location: "Glen" });
     const current = await readResource(proc, "scene://current");
     assertContains(current, "sunlit glen");
-    const history = JSON.parse(await readResource(proc, "scene://history"));
+    const history = JSON.parse(await readResource(proc, "scene://history?format=json"));
     assert(Array.isArray(history) && history.length >= 2, `scene history is not an array: ${typeof history} ${JSON.stringify(history).slice(0, 200)}`);
     assertContains(JSON.stringify(history), "forest clearing");
     assertContains(JSON.stringify(history), "dark cavern");
@@ -1396,7 +1396,7 @@ async function main() {
     await call(proc, "set_badge", { badge: "game_master" });
     await call(proc, "manage_npc", { action: "create", name: "Quiet" });
     await call(proc, "manage_npc", { action: "create", name: "Loud" });
-    const npcs = JSON.parse(await readResource(proc, "npcs://"));
+    const npcs = JSON.parse(await readResource(proc, "npcs://?format=json"));
     const ids = Object.keys(npcs);
     const quiet = ids.find((id) => JSON.stringify(npcs[id]).includes("Quiet"))!;
     const loud = ids.find((id) => JSON.stringify(npcs[id]).includes("Loud"))!;

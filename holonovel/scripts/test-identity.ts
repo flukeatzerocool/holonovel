@@ -176,7 +176,7 @@ async function main() {
     const p = await boot(); await call(p, "manage_novel", { action: "create", name: "id8" }); await call(p, "set_badge", { badge: "game_master" });
     const cid = await makeCharacter(p, "Alice");
     await call(p, "manage_identity", { action: "bootstrap", character_id: cid, card: { name: "Alice", description: "a wanderer" } });
-    const viaResource = JSON.parse(await readRes(p, `identity://${cid}`));
+    const viaResource = JSON.parse(await readRes(p, `identity://${cid}?format=json`));
     assert(viaResource.character_id === cid, "identity resource missing character id");
     assert(Array.isArray(viaResource.structural) && Array.isArray(viaResource.core), "identity resource missing kernel groups");
     await kill(p);

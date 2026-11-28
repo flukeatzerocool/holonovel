@@ -46,6 +46,7 @@ const TESTS = [
   "test:hazard",
   "test:g7",
   "test:appendix-w",
+  "test:conformance",
   "test:golden-replay",
   "test:tool-definitions",
   "test:world-provider",

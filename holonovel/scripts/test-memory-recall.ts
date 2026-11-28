@@ -237,7 +237,7 @@ async function main() {
 
   let archivedPointers: number[] = [];
   await test("T698: summary source pointers traverse back to raw events", async () => {
-    const archive = JSON.parse(await readResource(proc, "audit://novel/archive"));
+    const archive = JSON.parse(await readResource(proc, "audit://novel/archive?format=json"));
     if (!Array.isArray(archive) || archive.length < 2) throw new Error(`expected archived sessions, got ${JSON.stringify(archive)}`);
     archivedPointers = [...new Set(archive.flatMap((s: any) => s.source_ordinals ?? []))].sort((a, b) => a - b) as number[];
     if (archivedPointers.length === 0) { const hist = await call(proc, "manage_diagnostics", { action: "history" }); throw new Error(`archived summaries carry no source_ordinals: ${JSON.stringify(archive)} history=${hist}`); }

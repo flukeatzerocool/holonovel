@@ -1048,15 +1048,15 @@ async function main() {
         const r = await send(proc, { method: "resources/read", params: { uri } });
         return ((r.result?.contents ?? []) as any[]).map((x: any) => x.text ?? "").join("\n");
       };
-      const ents = JSON.parse(await readRes("entities://"));
+      const ents = JSON.parse(await readRes("entities://?format=json"));
       const ids = Object.keys(ents);
       if (ids.length < 2) throw new Error(`expected ≥2 entities, got ${ids.length}`);
-      const party = JSON.parse(await readRes("party://current"));
+      const party = JSON.parse(await readRes("party://current?format=json"));
       const names = party.map((e: any) => e.name);
       assertContains(names.join(","), "MultiOne");
       assertContains(names.join(","), "MultiTwo");
       await call(proc, "manage_character", { action: "set_active", entity_id: ids[ids.length - 1] });
-      const after = JSON.parse(await readRes("party://current"));
+      const after = JSON.parse(await readRes("party://current?format=json"));
       const active = after.find((e: any) => e.active === true);
       if (!active) throw new Error("party://current reports no active entity after set_active");
     });
@@ -1572,7 +1572,7 @@ async function main() {
 
     await test("T133/T137/T331: scene-state ledger — set_scene_state stores location/time/atmosphere", async () => {
       await call(proc, "manage_scene", { action: "set",  description: "The hall echoes.", location: "Throne Room", time_of_day: "dusk", atmosphere: "tense" });
-      const sc = JSON.parse(await readResource(proc, "scene://current"));
+      const sc = JSON.parse(await readResource(proc, "scene://current?format=json"));
       assertContains(sc.location ?? "", "Throne Room");
       assertContains(sc.time_of_day ?? "", "dusk");
       assertContains(sc.atmosphere ?? "", "tense");
@@ -1656,7 +1656,7 @@ async function main() {
       await call(proc, "manage_synthesis", { action: "toggle", module: "lore_templates", enabled: false });
       const off = await getPrompt(proc, "badge_briefing", {});
       assertNotContains(off, "Lore templates");
-      const resOff = (await readResource(proc, "synthesis://lore_templates")).replace(/\s/g, "");
+      const resOff = (await readResource(proc, "synthesis://lore_templates?format=json")).replace(/\s/g, "");
       if (resOff !== "[]") throw new Error(`disabled module resource not empty: ${resOff.substring(0, 120)}`);
       await call(proc, "manage_synthesis", { action: "toggle", module: "lore_templates", enabled: true });
       const resOn = await readResource(proc, "synthesis://lore_templates");
@@ -1673,12 +1673,12 @@ async function main() {
       const list2 = JSON.parse(await call(proc, "manage_synthesis", { action: "list", module: "lore_templates" }));
       const row = list2.find((r: any) => r.key === key);
       assert(row && row.activated === false, "deactivated item still reported active");
-      const res = JSON.parse(await readResource(proc, "synthesis://lore_templates"));
+      const res = JSON.parse(await readResource(proc, "synthesis://lore_templates?format=json"));
       assert(!res.some((i: any) => i.key === key), "deactivated item still in module resource");
       const offBrief = await getPrompt(proc, "badge_briefing", {});
       assertNotContains(offBrief, preview);
       await call(proc, "manage_synthesis", { action: "activate", module: "lore_templates", key });
-      const res2 = JSON.parse(await readResource(proc, "synthesis://lore_templates"));
+      const res2 = JSON.parse(await readResource(proc, "synthesis://lore_templates?format=json"));
       assert(res2.some((i: any) => i.key === key), "reactivated item missing from module resource");
     });
 
@@ -1780,7 +1780,7 @@ async function main() {
     await call(proc, "manage_staging", { action: "presence", entity_ids: ["character_01", "character_02"] });
     await test("REQ-307/REQ-074: scene-location set places the present party together", async () => {
       await call(proc, "manage_scene", { action: "set", description: "Bay", location: "Bay" });
-      const party = JSON.parse(await readResource(proc, "party://current"));
+      const party = JSON.parse(await readResource(proc, "party://current?format=json"));
       const locs = party.map((p: any) => p.last_location);
       assert(locs.length === 2 && locs.every((r: string) => r === "Bay"), `party not co-located: ${JSON.stringify(locs)}`);
     });
@@ -1802,7 +1802,7 @@ async function main() {
     await call(proc, "manage_staging", { action: "presence", entity_ids: ["character_01", "character_02"] });
     await test("REQ-307/REQ-074: parser climb co-locates the present party", async () => {
       await call(proc, "run_command", { action: "execute", command: "climb ladder" });
-      const party = JSON.parse(await readResource(proc, "party://current"));
+      const party = JSON.parse(await readResource(proc, "party://current?format=json"));
       const locs = party.map((p: any) => p.last_location);
       assert(locs.length === 2 && locs.every((r: string) => r === "Loft"), `party not co-located after climb: ${JSON.stringify(locs)}`);
     });
@@ -1846,7 +1846,7 @@ async function main() {
       assert(hookAfter === before, "skip_transition_hook still wrote an audit entry");
 
       await call(proc, "set_badge", { badge: "player" });
-      const sceneHistory = JSON.parse(await readResource(proc, "scene://history"));
+      const sceneHistory = JSON.parse(await readResource(proc, "scene://history?format=json"));
       assert(Array.isArray(sceneHistory), "scene://history not an array");
       await call(proc, "set_badge", { badge: "game_master" });
     });
@@ -1855,12 +1855,12 @@ async function main() {
       await call(proc, "set_badge", { badge: "game_master" });
       await call(proc, "manage_synthesis", { action: "run", force: true });
       const vendorCount = (items: any[]) => items.filter((i: any) => String(i.provenance).startsWith("[vendor]")).length;
-      const before = JSON.parse(await readResource(proc, "synthesis://voice_examples"));
+      const before = JSON.parse(await readResource(proc, "synthesis://voice_examples?format=json"));
       const beforeVendor = vendorCount(before);
       assert(beforeVendor > 0, "vendor voice examples missing before revert");
       const reverted = await call(proc, "manage_synthesis", { action: "revert" });
       assertContains(reverted, "[OK]");
-      const voice = JSON.parse(await readResource(proc, "synthesis://voice_examples"));
+      const voice = JSON.parse(await readResource(proc, "synthesis://voice_examples?format=json"));
       assert(Array.isArray(voice), "synthesis://voice_examples not an array after revert");
       assert(vendorCount(voice) === beforeVendor, `Tier-1 count changed across revert: ${vendorCount(voice)} != ${beforeVendor}`);
       assert(voice.every((i: any) => String(i.provenance).startsWith("[vendor]")), `supplementary item survived revert: ${JSON.stringify(voice).slice(0, 200)}`);
@@ -1915,7 +1915,7 @@ async function main() {
       proc = await boot();
       await call(proc, "manage_novel", { action: "resume", slug: "p7b-probe" });
       await call(proc, "set_badge", { badge: "game_master" });
-      const voice = JSON.parse(await readResource(proc, "synthesis://voice_examples"));
+      const voice = JSON.parse(await readResource(proc, "synthesis://voice_examples?format=json"));
       assert(Array.isArray(voice) && voice.length > 0, "Tier-1 voice examples missing after restart");
       assert(voice.every((i: any) => String(i.provenance).startsWith("[vendor]")), `supplementary item survived restart: ${JSON.stringify(voice).slice(0, 200)}`);
     });
@@ -1973,7 +1973,7 @@ async function main() {
       const low = rows.find((r: any) => r.key === "novel-theme");
       assert(low && low.confidence === "LOW", `theme item missing or not LOW: ${JSON.stringify(low)}`);
       await call(proc, "manage_synthesis", { action: "activate", module: "supplementary_guidance", key: "novel-theme" });
-      const resource = JSON.parse(await readResource(proc, "synthesis://supplementary_guidance"));
+      const resource = JSON.parse(await readResource(proc, "synthesis://supplementary_guidance?format=json"));
       const arr = Array.isArray(resource) ? resource : [];
       const last = arr[arr.length - 1];
       assert(last?.confidence === "LOW", `LOW item not ordered last: ${JSON.stringify(arr.map((i: any) => i.confidence))}`);
@@ -2137,7 +2137,7 @@ async function main() {
       assertContains(brief, "[supplementary] [LOW]");
       const voices = await readResource(proc, "synthesis://narrative_voices");
       assertContains(voices, "[LOW]");
-      const resource = JSON.parse(await readResource(proc, "synthesis://supplementary_guidance"));
+      const resource = JSON.parse(await readResource(proc, "synthesis://supplementary_guidance?format=json"));
       const low = (Array.isArray(resource) ? resource : []).find((i: any) => i.key === "novel-theme");
       assert(low && String(low.provenance ?? "").includes("[LOW]"), `resource item carries no LOW provenance: ${JSON.stringify(low)?.slice(0, 200)}`);
       const rows = JSON.parse(await call(proc, "manage_synthesis", { action: "list", module: "supplementary_guidance" }));
@@ -2450,7 +2450,7 @@ async function main() {
     await call(proc, "manage_novel", { action: "create", name: "t56-novel" });
     await call(proc, "set_badge", { badge: "game_master" });
     await call(proc, "manage_npc", { action: "create", name: "Partial" });
-    const npcs = JSON.parse(await readRes(proc, "npcs://"));
+    const npcs = JSON.parse(await readRes(proc, "npcs://?format=json"));
     const id = Object.keys(npcs)[0];
     await call(proc, "manage_character", { action: "update", entity_id: id, stats: { Grit: 3 } });
     const before = await readRes(proc, `npc://${id}`);
@@ -2477,7 +2477,7 @@ async function main() {
   // ── §5.6 clock interaction models and combat turn report ──
 
   const clocks = async (proc: ChildProcess): Promise<Record<string, any>> =>
-    JSON.parse(await readResource(proc, "countdown://active"));
+    JSON.parse(await readResource(proc, "countdown://active?format=json"));
 
   await test("T271/REQ-073a2: clock types — racing win and tie, linked chain, tug retreat, mission resume", async () => {
     const proc = await boot();
@@ -2674,7 +2674,7 @@ async function main() {
     assertContains(dangerTurn, "[auto]");
     assertContains(dangerTurn, "goblin");
     // No mechanical change to the statless NPC.
-    const npcs = JSON.parse(await readResource(proc, "npcs://"));
+    const npcs = JSON.parse(await readResource(proc, "npcs://?format=json"));
     assert(Object.keys(npcs[npcId]?.stats ?? {}).length === 0, "auto-advance wrote mechanical stats");
     await call(proc, "manage_combat", { action: "end" });
     await kill(proc);
@@ -2690,7 +2690,7 @@ async function main() {
     await call(proc, "manage_character", { action: "create", name: "Rook", species: "Human" });
     const created = await call(proc, "manage_npc", { action: "create", name: "Goblin", ruleset_reference: "goblin" });
     const npcId = created.match(/\(([^)]+)\)/)?.[1] ?? "npc_1";
-    let npcs = JSON.parse(await readResource(proc, "npcs://"));
+    let npcs = JSON.parse(await readResource(proc, "npcs://?format=json"));
     assert(npcs[npcId]?.stats?.hp === 12, `ruleset_reference did not copy hp: ${JSON.stringify(npcs[npcId])}`);
     assert(npcs[npcId]?.stats?.ac === 13, "ruleset_reference did not copy ac");
 
@@ -2708,7 +2708,7 @@ async function main() {
     const total = Number(dmg.match(/= (\d+) damage/)?.[1]);
     const after = Number(dmg.match(/HP 12 → (\d+)/)?.[1]);
     assert(total >= 3 && after === 12 - total, `damage arithmetic wrong: ${dmg}`);
-    npcs = JSON.parse(await readResource(proc, "npcs://"));
+    npcs = JSON.parse(await readResource(proc, "npcs://?format=json"));
     assert(npcs[npcId].stats.hp === after, `npcs:// did not report stats.hp ${after}: ${JSON.stringify(npcs[npcId])}`);
     const auditLog = await readResource(proc, "audit://novel");
     assertContains(auditLog, "roll_weapon_damage");
@@ -2719,9 +2719,9 @@ async function main() {
     const c2 = await call(proc, "manage_npc", { action: "create", name: "Goblin Two", ruleset_reference: "goblin" });
     const npc2 = c2.match(/\(([^)]+)\)/)?.[1] ?? "npc_2";
     await call(proc, "manage_combat", { action: "damage", attacker_id: "character_01", target_id: npc2, amount: 3 });
-    assert(JSON.parse(await readResource(proc, "npcs://"))[npc2].stats.hp === 9, "damage did not reduce NPC HP by 3");
+    assert(JSON.parse(await readResource(proc, "npcs://?format=json"))[npc2].stats.hp === 9, "damage did not reduce NPC HP by 3");
     await call(proc, "manage_history", { action: "undo" });
-    assert(JSON.parse(await readResource(proc, "npcs://"))[npc2].stats.hp === 12, "undo did not restore the NPC's HP");
+    assert(JSON.parse(await readResource(proc, "npcs://?format=json"))[npc2].stats.hp === 12, "undo did not restore the NPC's HP");
 
     // Checkpoint, on a second NPC.
     const c3 = await call(proc, "manage_npc", { action: "create", name: "Goblin Three", ruleset_reference: "goblin" });
@@ -2731,7 +2731,7 @@ async function main() {
     const restore = await call(proc, "manage_archive", { action: "checkpoint_restore", label: "pre-damage" });
     assertContains(restore, "[NEED_INPUT]");
     await call(proc, "respond_decision", { decision: "restore_checkpoint:pre-damage", option: "yes" });
-    assert(JSON.parse(await readResource(proc, "npcs://"))[npc3].stats.hp === 12, "checkpoint restore did not restore the NPC's HP");
+    assert(JSON.parse(await readResource(proc, "npcs://?format=json"))[npc3].stats.hp === 12, "checkpoint restore did not restore the NPC's HP");
 
     // Unknown target.
     const missing = await call(proc, "manage_combat", { action: "damage", attacker_id: "character_01", target_id: "npc_missing", amount: 1 });
@@ -2746,12 +2746,12 @@ async function main() {
     const plain = await call(proc, "manage_npc", { action: "create", name: "No Stats" });
     const plainId = plain.match(/\(([^)]+)\)/)?.[1] ?? "npc_4";
     assertContains(await call(proc, "manage_combat", { action: "damage", attacker_id: "character_01", target_id: plainId, amount: 1 }), "[INVALID_INPUT]");
-    npcs = JSON.parse(await readResource(proc, "npcs://"));
+    npcs = JSON.parse(await readResource(proc, "npcs://?format=json"));
     assert(npcs[npcId].stats.hp === after, "a rejected damage call changed HP");
 
     // Ruleset-declared zero-health condition.
     await call(proc, "manage_combat", { action: "damage", attacker_id: "character_01", target_id: npcId, amount: 99 });
-    npcs = JSON.parse(await readResource(proc, "npcs://"));
+    npcs = JSON.parse(await readResource(proc, "npcs://?format=json"));
     assert(npcs[npcId].conditions.includes("downed"), `ruleset condition not applied: ${JSON.stringify(npcs[npcId].conditions)}`);
     assert(!npcs[npcId].conditions.includes("incapacitated"), "base condition applied despite the ruleset's declaration");
 
@@ -2844,7 +2844,7 @@ async function main() {
     const safeId = await mk(proc2, "SafeGoblin");
     const safeHit = await call(proc2, "manage_combat", { action: "damage", attacker_id: "npc_1", target_id: safeId, amount: 99 });
     assertContains(safeHit, "Safety (safe): no permanent death");
-    let npc = JSON.parse(await readResource(proc2, "npcs://"));
+    let npc = JSON.parse(await readResource(proc2, "npcs://?format=json"));
     assert(npc[safeId].conditions.includes("downed"), "safe tier lost the ruleset incap condition");
     assert(!npc[safeId].conditions.includes("destroyed"), "safe tier applied the death condition");
 
@@ -2857,7 +2857,7 @@ async function main() {
     const overId = await mk(proc2, "OverGoblin");
     const overHit = await call(proc2, "manage_combat", { action: "damage", attacker_id: "npc_1", target_id: overId, amount: 99 });
     assertContains(overHit, "Safety (moderate): killing blow");
-    npc = JSON.parse(await readResource(proc2, "npcs://"));
+    npc = JSON.parse(await readResource(proc2, "npcs://?format=json"));
     assert(npc[overId].conditions.includes("destroyed"), "moderate overkill did not apply the death condition");
 
     // hardcore — any zeroing blow kills, with no warning line.
@@ -2866,7 +2866,7 @@ async function main() {
     const hardId = await mk(proc2, "HardGoblin");
     const hardHit = await call(proc2, "manage_combat", { action: "damage", attacker_id: "npc_1", target_id: hardId, amount: 12 });
     assertContains(hardHit, "Safety (hardcore): death condition 'destroyed' applied");
-    npc = JSON.parse(await readResource(proc2, "npcs://"));
+    npc = JSON.parse(await readResource(proc2, "npcs://?format=json"));
     assert(npc[hardId].conditions.includes("destroyed"), "hardcore did not apply the death condition at zero HP");
 
     // No declared death condition: the tier degrades with an explicit advisory.

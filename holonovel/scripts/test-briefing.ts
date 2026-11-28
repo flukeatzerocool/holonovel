@@ -372,7 +372,7 @@ async function main() {
     const p = await boot(); await newNovel(p, "pers140");
     const created = await call(p, "manage_character", { action: "create", name: "Voice One", description: "Tall" });
     assert(created.includes("[OK]"), "entity creation failed: " + created.slice(0, 120));
-    const ents = JSON.parse(await resource(p, "entities://"));
+    const ents = JSON.parse(await resource(p, "entities://?format=json"));
     const id = Object.keys(ents)[0];
     await call(p, "manage_character", { action: "personality", entity_id: id, voice: "slow drawl, formal register", goals: "find the relic", persona: "patient, formal" });
     await call(p, "manage_character", { action: "voice", entity_id: id, examples: [{ context: "greeting", dialogue: "Well met, traveller.", tag: "neutral" }] });
@@ -393,7 +393,7 @@ async function main() {
   await test("T140/REQ-166: NPC personality carries an [NPC] marker and the empty state renders", async () => {
     const p = await boot(); await newNovel(p, "pers140b");
     await call(p, "manage_npc", { action: "create", name: "Smith", description: "A smith" });
-    const npcs = JSON.parse(await resource(p, "npcs://"));
+    const npcs = JSON.parse(await resource(p, "npcs://?format=json"));
     const nid = Object.keys(npcs)[0];
     await call(p, "manage_character", { action: "personality", entity_id: nid, voice: "gruff" });
     const brief = await promptText(p, "badge_briefing");
@@ -455,7 +455,7 @@ async function main() {
     await call(p, "manage_scene", { action: "set", description: "The forge", location: "smithy", scene_type: "social" });
     await call(p, "manage_npc", { action: "create", name: "Gruff", location: "smithy" });
     await call(p, "manage_npc", { action: "create", name: "Hidden", location: "smithy" });
-    const npcs = JSON.parse(await resource(p, "npcs://"));
+    const npcs = JSON.parse(await resource(p, "npcs://?format=json"));
     const ids = Object.keys(npcs).filter((k) => !k.startsWith("__"));
     const gruff = ids.find((k) => JSON.stringify(npcs[k]).includes("Gruff"))!;
     const hidden = ids.find((k) => JSON.stringify(npcs[k]).includes("Hidden"))!;
@@ -492,7 +492,7 @@ async function main() {
     await call(p, "set_badge", { badge: "game_master" });
     const created = await call(p, "manage_npc", { action: "create", name: "Web", description: "a nest of spiders" });
     assert(created.includes("[WARNING]") && created.includes("[OK]"), "NPC create suppressed the operation or lost the warning");
-    const npcs = JSON.parse(await resource(p, "npcs://"));
+    const npcs = JSON.parse(await resource(p, "npcs://?format=json"));
     const nid = Object.keys(npcs)[0];
     const updated = await call(p, "manage_npc", { action: "update", npc_id: nid, goals: "harvest spiders" });
     assert(updated.includes("[WARNING]") && updated.includes("[OK]"), "NPC update warning missing");
@@ -510,7 +510,7 @@ async function main() {
   await test("T65/REQ-077a: a sixth voice example is refused at the write path", async () => {
     const p = await boot(); await newNovel(p, "cap65");
     await call(p, "manage_character", { action: "create", name: "Capped" });
-    const ents = JSON.parse(await resource(p, "entities://"));
+    const ents = JSON.parse(await resource(p, "entities://?format=json"));
     const id = Object.keys(ents)[0];
     const examples = Array.from({ length: 6 }, (_, i) => ({ context: `c${i}`, dialogue: `line ${i}` }));
     const refused = await call(p, "manage_character", { action: "voice", entity_id: id, examples });

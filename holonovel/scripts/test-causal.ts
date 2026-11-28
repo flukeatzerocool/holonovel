@@ -150,7 +150,7 @@ async function main() {
   await test("T584/REQ-494: causal://state serves admitted state", async () => {
     const p = await boot(); await newNovel(p, "cs11");
     await admit(p, await propose(p, { entity: "hero", key: "location", value: "roomA" }));
-    const served = JSON.parse(await readRes(p, "causal://state"));
+    const served = JSON.parse(await readRes(p, "causal://state?format=json"));
     assert(served.length === 1 && served[0].value === "roomA", "causal state resource wrong: " + JSON.stringify(served));
     await kill(p);
   });

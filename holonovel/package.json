@@ -1,6 +1,6 @@
 {
   "name": "holonovel",
-  "version": "2026.11.27",
+  "version": "2026.11.28",
   "description": "Holonovel — a narrative simulation engine for tabletop RPG play. The MCP server is the reference adapter: rooms, parser commands, narrative state, and ruleset-free mechanics. Run it with npx holonovel; load ruleset packages alongside it without modifying the base.",
   "type": "module",
   "main": "./dist/index.js",
@@ -88,6 +88,7 @@
     "test:hazard": "tsx scripts/test-hazard.ts",
     "test:g7": "tsx scripts/test-g7.ts",
     "test:appendix-w": "tsx scripts/test-appendix-w.ts",
+    "test:conformance": "tsx scripts/test-conformance.ts",
     "test:golden-replay": "tsx scripts/test-golden-replay.ts",
     "test:tool-definitions": "tsx scripts/test-tool-definitions.ts",
     "test:world-provider": "tsx scripts/test-world-provider.ts",

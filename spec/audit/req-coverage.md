@@ -126,7 +126,7 @@ Bucket legend: A = certain gap (no source citation) · B = needs review (cited, 
 | REQ-146 | Reconciliation authority (Part a) (4 sub-parts) | 5.2 Extraction and Confidence | E | — | — |
 | REQ-147 | Confidence aggregation (Part a) (2 sub-parts) | 5.2 Extraction and Confidence | E | T181 | — |
 | REQ-148 | Structural integrity gate | 5.5 Badges and Access | E | S6 | — |
-| REQ-149 | MCP conformance gate | 5.5 Badges and Access | E | S6 | — |
+| REQ-149 | MCP conformance gate | 5.5 Badges and Access | E | T184, S6 | — |
 | REQ-150 | Golden transcript coverage completeness (Part a) (2 sub-parts) | 5.5 Badges and Access | E | S6 | — |
 | REQ-151 | Creation step enumeration (Part a) (2 sub-parts) | 5.4 Decision workflows | C | T32, T468 | — |
 | REQ-152 | Starting equipment assignment (Part a) (2 sub-parts) | 5.4 Decision workflows | C | T32, T468 | — |

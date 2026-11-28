@@ -74,6 +74,60 @@ export interface RunWorkflowContext {
   rulesetBound: boolean;
   toolNames: string[];
   categories?: ToolCategory[];
+  /** The player's natural-language intent (REQ-015/T155); absent for health probes. */
+  intent?: string;
+}
+
+export interface IntentToolMatch {
+  name: string;
+  category: string;
+  score: number;
+}
+
+// REQ-015/T155 — intent selection is token overlap against the live registry,
+// never a keyword table. The stopword list is fixed so the same intent always
+// selects the same tools.
+const INTENT_STOPWORDS = new Set([
+  "the", "a", "an", "my", "i", "want", "to", "of", "in", "on", "for", "and", "or", "with", "please", "how", "do",
+]);
+
+export function selectToolsForIntent(intent: string, categories: ToolCategory[], toolNames: string[]): IntentToolMatch[] {
+  const tokens = [...new Set((String(intent ?? "").toLowerCase().match(/[a-z0-9]+/g) ?? [])
+    .filter((token) => !INTENT_STOPWORDS.has(token)))];
+  if (tokens.length === 0 || toolNames.length === 0) return [];
+  const categoryOf = new Map<string, string>();
+  const categoryTokens = new Map<string, Set<string>>();
+  for (const group of categories ?? []) {
+    const tokensForGroup = new Set(group.category.toLowerCase().match(/[a-z0-9]+/g) ?? []);
+    categoryTokens.set(group.category, tokensForGroup);
+    for (const tool of group.tools) if (!categoryOf.has(tool)) categoryOf.set(tool, group.category);
+  }
+  const scored = toolNames
+    .map((name) => {
+      const segments = name.toLowerCase().split("_");
+      const category = categoryOf.get(name) ?? "uncategorized";
+      const groupTokens = categoryTokens.get(category) ?? new Set<string>();
+      let score = 0;
+      for (const token of tokens) {
+        if (segments.includes(token)) score += 2;
+        else if (token.length >= 4 && segments.some((segment) => segment.startsWith(token))) score += 1;
+        if (groupTokens.has(token)) score += 1;
+      }
+      return { name, category, score };
+    })
+    .filter((row) => row.score > 0);
+  scored.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+  return scored.slice(0, 5);
+}
+
+function renderSelectedTools(ctx: RunWorkflowContext, categories: ToolCategory[]): string {
+  if (ctx.intent === undefined) return "";
+  const selected = selectToolsForIntent(ctx.intent, categories, ctx.toolNames);
+  if (selected.length === 0) {
+    return `## Selected Tools for Intent\n\nIntent: ${ctx.intent}\n\nNo registered tool matches this intent by name or category. The full mapping below is the catalog.\n\n`;
+  }
+  const lines = selected.map((match) => `- **${match.name}** (${match.category})`).join("\n");
+  return `## Selected Tools for Intent\n\nIntent: ${ctx.intent}\n\n${lines}\n\n`;
 }
 
 function listOr(value: string[] | undefined, fallback: string): string {
@@ -301,6 +355,7 @@ describing what is ready and how to begin your first scene.`;
 
 export function composeRunWorkflow(ctx: RunWorkflowContext): string {
   const { inputs, rulesetBound, toolNames, categories } = ctx;
+  const selected = renderSelectedTools(ctx, categories ?? []);
   if (!categories || categories.length === 0) {
     const catalog = (names: string[]) => names.filter((n) => toolNames.includes(n)).join(", ");
     return `# Run Workflow
@@ -308,7 +363,7 @@ export function composeRunWorkflow(ctx: RunWorkflowContext): string {
 Map natural-language intent to the registered tool catalog. Derive associations
 from the live registry, not hardcoded strings.
 
-## Intent to Tool Mapping
+${selected}## Intent to Tool Mapping
 
 - **Spatial / movement / inspection**: ${rulesetBound ? catalog(["run_command"]) || "run_command (action: resolve), run_command (GM)" : "run_command (parser)"}
 - **Character creation / advancement**: ${catalog(["manage_character"]) || "character (create/import/sheet/set_active)"}
@@ -331,7 +386,7 @@ Map natural-language intent to the registered tool catalog. Associations below
 are derived from the live registry's action classifications, not hardcoded
 strings.${mechanic}
 
-## Intent to Tool Mapping
+${selected}## Intent to Tool Mapping
 
 ${mapping}
 

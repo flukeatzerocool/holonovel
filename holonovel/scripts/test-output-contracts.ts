@@ -261,7 +261,9 @@ async function main() {
     const p = await boot({ TTRPG_PROMPT_BUDGET: "400" });
     await call(p, "manage_novel", { action: "create",  name: "w1e2" });
     for (const name of ["session_zero", "novel_setup", "run_workflow"]) {
-      const text = await proto(p, "prompts/get", { name });
+      const text = await proto(p, "prompts/get", name === "run_workflow"
+        ? { name, arguments: { intent: "look around the room" } }
+        : { name });
       assertContains(text, "[truncated", `REQ-118 ${name} truncation marker`);
     }
     await kill(p);
@@ -398,7 +400,12 @@ async function main() {
       const res = await call(proc, "manage_diagnostics", { action: "context_report" });
       const resUri = res.match(/output:\/\/manage_diagnostics\/\d+/)?.[0];
       const full = resUri ? await proto(proc, "resources/read", { uri: resUri }) : res;
-      const report = JSON.parse(full.replace(/^\[OK\]\s*/, ""));
+      const payload = full
+        .split("\n")
+        .filter((line) => !/^> \*\*Source:\*\* `[^`]+`$/.test(line))
+        .join("\n")
+        .replace(/^\[OK\]\s*/, "");
+      const report = JSON.parse(payload);
       return (report.sections ?? []).find((s: any) => s.name === "last_tool_output")?.tokens ?? -1;
     };
     const gmTokens = await ledgerTokens(p5);
@@ -653,7 +660,7 @@ async function main() {
   // ── T155/REQ-023 — run_workflow derives from live action classifications ──
   await test("T155/REQ-023: run_workflow maps intents from live action classifications", async () => {
     const p = await boot();
-    const wf = await proto(p, "prompts/get", { name: "run_workflow" });
+    const wf = await proto(p, "prompts/get", { name: "run_workflow", arguments: { intent: "look around the room" } });
     if (!wf.includes("- **")) throw new Error("run_workflow has no derived category lines");
     if (!wf.includes("manage_context")) throw new Error("run_workflow does not name a live registered tool");
     if (wf.includes("combat (init/advance/end)")) throw new Error("run_workflow still uses the hardcoded category fallback");
@@ -820,7 +827,7 @@ async function main() {
     assertContains(switches[1], '"to":"player"', "T8 new badge recorded");
     const undone = await call(p, "manage_history", { action: "undo" });
     assertContains(undone, "[OK]", "T8 undo after switches");
-    const history = JSON.stringify(JSON.parse(await proto(p, "resources/read", { uri: "scene://history" })));
+    const history = JSON.stringify(JSON.parse(await proto(p, "resources/read", { uri: "scene://history?format=json" })));
     assertNotContains(history, "switch-target", "T8 undo reversed the mutation, not a switch");
     const brief = await proto(p, "prompts/get", { name: "badge_briefing" });
     assertContains(brief, "GAME_MASTER", "T8 badge unchanged by undo");
@@ -908,7 +915,7 @@ async function main() {
     await call(p, "set_badge", { badge: "player" });
     const playerPrompts = ((await send(p, { method: "prompts/list", params: {} })).result?.prompts ?? []).map((x: any) => x.name).sort();
     for (const n of playerPrompts) if (!gmPrompts.includes(n)) throw new Error(`player prompt '${n}' missing from GM list`);
-    const workflow = await proto(p, "prompts/get", { name: "run_workflow" });
+    const workflow = await proto(p, "prompts/get", { name: "run_workflow", arguments: { intent: "look around the room" } });
     if (workflow.includes("manage_world") || workflow.includes("manage_story")) throw new Error("run_workflow leaked a GM-only tool to Player");
     await kill(p);
   });
@@ -924,7 +931,7 @@ async function main() {
     // bond each, an unresolved decision, and a shared plus a GM-scope vow.
     await call(p, "manage_character", { action: "create", name: "Mira" });
     await call(p, "manage_character", { action: "create", name: "Tov" });
-    const ents = JSON.parse(await proto(p, "resources/read", { uri: "entities://" }));
+    const ents = JSON.parse(await proto(p, "resources/read", { uri: "entities://?format=json" }));
     const ids = Object.keys(ents);
     await call(p, "manage_character", { action: "set_active", entity_id: ids[0] });
     await call(p, "manage_story", { action: "record", type: "bond", entry: "Mira owes the ferryman" });
@@ -1006,7 +1013,7 @@ async function main() {
     assertContains(entRm, "[OK]", "REQ-176 entity removal");
     const reimport = await call(p, "manage_character", { action: "import",  roster_id: "character_01" });
     assertContains(reimport, "[OK]", "REQ-176 re-import after removal creates a fresh copy");
-    const party = await proto(p, "resources/read", { uri: "party://current" });
+    const party = await proto(p, "resources/read", { uri: "party://current?format=json" });
     assertContains(party, "\"present\": true", "REQ-176a presence cleared, not empty");
     const dup2 = await call(p, "manage_character", { action: "import",  roster_id: "character_01" });
     assertContains(dup2, "[STATE_CONFLICT]", "REQ-074c duplicate by roster source id");
@@ -1025,7 +1032,7 @@ async function main() {
     for (const description of ["one", "two", "three", "four"]) {
       await call(p, "manage_scene", { action: "set",  description });
     }
-    const history = JSON.parse(await proto(p, "resources/read", { uri: "scene://history" }));
+    const history = JSON.parse(await proto(p, "resources/read", { uri: "scene://history?format=json" }));
     assertContains(JSON.stringify(history[0]), "[truncated]", "REQ-076b2 truncation marker");
     assertContains(JSON.stringify(history[0]), "suppressed", "REQ-076b2 suppressed count");
     if (history.length !== 3) { failed++; console.error(`FAIL REQ-076b2 cap: expected marker + 2 entries, got ${history.length}`); }
@@ -1641,7 +1648,7 @@ async function main() {
     await call(p, "manage_novel", { action: "create",  name: "w5b" });
     await call(p, "set_badge", { badge: "game_master" });
     await call(p, "manage_npc", { action: "create",  name: "Guard", description: "Tall" });
-    const npcs = JSON.parse(await proto(p, "resources/read", { uri: "npcs://" }));
+    const npcs = JSON.parse(await proto(p, "resources/read", { uri: "npcs://?format=json" }));
     const id = Object.keys(npcs)[0];
     await call(p, "manage_character", { action: "personality",  entity_id: id, description: "Suspicious" });
     const res = await proto(p, "resources/read", { uri: `npc://${id}/personality` });
@@ -1665,7 +1672,7 @@ async function main() {
     await call(p, "set_badge", { badge: "game_master" });
     await call(p, "manage_character", { action: "create",  name: "Fighter" });
     await call(p, "manage_npc", { action: "create",  name: "Thug" });
-    const npcs = JSON.parse(await proto(p, "resources/read", { uri: "npcs://" }));
+    const npcs = JSON.parse(await proto(p, "resources/read", { uri: "npcs://?format=json" }));
     const id = Object.keys(npcs)[0];
     await call(p, "manage_combat", { action: "init",  participants: ["character_01", id] });
     await call(p, "manage_combat", { action: "advance" });
@@ -1682,7 +1689,7 @@ async function main() {
     await call(p, "manage_novel", { action: "create",  name: "w5d" });
     await call(p, "set_badge", { badge: "game_master" });
     await call(p, "manage_npc", { action: "create",  name: "Smith", description: "A smith" });
-    const npcs = JSON.parse(await proto(p, "resources/read", { uri: "npcs://" }));
+    const npcs = JSON.parse(await proto(p, "resources/read", { uri: "npcs://?format=json" }));
     const id = Object.keys(npcs)[0];
     await call(p, "manage_character", { action: "personality",  entity_id: id, voice: "gruff" });
     await call(p, "manage_character", { action: "voice",  entity_id: id, examples: [{ context: "greeting", dialogue: "What do you need?" }] });
@@ -1735,7 +1742,7 @@ async function main() {
     const boundaryLine = boundary.split("\n").find((line) => line.includes("[BOUNDARY_VIOLATION]")) ?? "";
     if (!boundaryLine.includes("| player |")) throw new Error(`REQ-133a boundary entry carries the wrong badge: ${boundaryLine.slice(0, 160)}`);
     await call(p, "manage_npc", { action: "create",  name: "Smith" });
-    const npcs = JSON.parse(await proto(p, "resources/read", { uri: "npcs://" }));
+    const npcs = JSON.parse(await proto(p, "resources/read", { uri: "npcs://?format=json" }));
     const id = Object.keys(npcs)[0];
     await call(p, "manage_npc", { action: "update",  npc_id: id, location: "smithy" });
     await call(p, "manage_character", { action: "voice",  entity_id: id, examples: [{ context: "hi", dialogue: "Gruff hello." }] });
@@ -1943,7 +1950,7 @@ async function main() {
     assertContains(g, "[NOT_FOUND]", "REQ-204 participant validation");
     const c1 = await call(p, "manage_combat", { action: "init",  participants: ["character_01", "npc_"] });
     void c1;
-    const npcs = JSON.parse(await proto(p, "resources/read", { uri: "npcs://" }));
+    const npcs = JSON.parse(await proto(p, "resources/read", { uri: "npcs://?format=json" }));
     const npcId = Object.keys(npcs)[0];
     await call(p, "manage_combat", { action: "init",  participants: ["character_01", npcId] });
     const again = await call(p, "manage_combat", { action: "init",  participants: ["character_01", npcId] });
@@ -2348,7 +2355,7 @@ async function main() {
     await call(p, "manage_scene", { action: "set",  description: "The throne room", location: "Throne Room" });
     const cur = await proto(p, "resources/read", { uri: "scene://current" });
     assertContains(cur, "Throne Room", "REQ-326 scene-world coupling room match");
-    const npcs = JSON.parse(await proto(p, "resources/read", { uri: "npcs://" }));
+    const npcs = JSON.parse(await proto(p, "resources/read", { uri: "npcs://?format=json" }));
     const id = Object.keys(npcs)[0];
     const upd = await call(p, "manage_npc", { action: "update",  npc_id: id, location: "Inn" });
     assertContains(upd, "[OK]", "REQ-327 update_npc location");
@@ -2482,7 +2489,7 @@ async function main() {
     const imported = await call(p, "manage_archive", { action: "import",  mode: "replace", data: JSON.stringify(bundle) });
     assertContains(imported, "imported (replace mode)", "REQ-325 import");
 
-    const gm = await proto(p, "resources/read", { uri: "constraints://active" });
+    const gm = await proto(p, "resources/read", { uri: "constraints://active?format=json" });
     assertContains(gm, "Knock", "REQ-325 GM sees attributed override");
     assertContains(gm, "Passwall", "REQ-325 GM sees other-entity override");
     assertContains(gm, "Darkvision", "REQ-325 GM sees match_all override");
@@ -2499,7 +2506,7 @@ async function main() {
     if (playerHealth.constraint_override_counts !== undefined) {
       throw new Error(`REQ-325a Player health must omit constraint_override_counts: ${JSON.stringify(playerHealth.constraint_override_counts)}`);
     }
-    const player = await proto(p, "resources/read", { uri: "constraints://active" });
+    const player = await proto(p, "resources/read", { uri: "constraints://active?format=json" });
     assertContains(player, "Knock", "REQ-325 Player sees own override");
     assertContains(player, "Darkvision", "REQ-325 Player sees match_all override");
     assertNotContains(player, "Passwall", "REQ-325 Player must not see another entity's override");
@@ -2755,8 +2762,8 @@ async function main() {
     const p = await boot();
     await call(p, "set_badge", { badge: "game_master" });
     // REQ-023b — every prompt carries a served title and every declared
-    // argument carries a description. Host prompts declare no arguments, so
-    // the argument leg is vacuous today and stays as a guard.
+    // argument carries a description. Host prompts declare no arguments except
+    // run_workflow's required `intent`; the argument leg stays as a guard.
     const listed = await send(p, { method: "prompts/list", params: {} });
     const promptList: any[] = listed?.result?.prompts ?? [];
     if (promptList.length === 0) throw new Error("REQ-023b: prompts/list is empty");
@@ -2773,7 +2780,8 @@ async function main() {
     }
     // REQ-023b — prompts/get returns exactly one user-role message.
     for (const prompt of promptList) {
-      const got = await send(p, { method: "prompts/get", params: { name: prompt.name, arguments: {} } });
+      const argumentsFor = prompt.name === "run_workflow" ? { intent: "look around the room" } : {};
+      const got = await send(p, { method: "prompts/get", params: { name: prompt.name, arguments: argumentsFor } });
       if (got?.error) throw new Error(`REQ-023b: prompts/get '${prompt.name}' failed: ${got.error.message}`);
       const messages = got?.result?.messages ?? [];
       if (messages.length !== 1 || messages[0]?.role !== "user") {
@@ -3194,7 +3202,7 @@ async function main() {
     assertContains(bad, "Supported formats", "T505 unsupported format enumerates");
     // resource ?format= markdown/json/html + byte-consistency via same renderer
     await call(p, "manage_npc", { action: "create",  name: "Goblin" });
-    const npcs = JSON.parse(await proto(p, "resources/read", { uri: "npcs://" }));
+    const npcs = JSON.parse(await proto(p, "resources/read", { uri: "npcs://?format=json" }));
     const npc_id = Object.keys(npcs)[0];
     const npcMd = await proto(p, "resources/read", { uri: `npc://${npc_id}` });
     assertContains(npcMd, "## Goblin", "T505 npc resource markdown default");
@@ -3449,15 +3457,15 @@ async function main() {
     await call(p, "set_badge", { badge: "game_master" });
     await call(p, "manage_character", { action: "create", name: "Alpha" });
     await call(p, "manage_character", { action: "create", name: "Beta" });
-    const ents = JSON.parse(await proto(p, "resources/read", { uri: "entities://" }));
+    const ents = JSON.parse(await proto(p, "resources/read", { uri: "entities://?format=json" }));
     assertContains(JSON.stringify(ents), "Alpha", "T55 entities:// lists Alpha");
     assertContains(JSON.stringify(ents), "Beta", "T55 entities:// lists Beta");
     const ids = Object.keys(ents);
-    const party = JSON.parse(await proto(p, "resources/read", { uri: "party://current" }));
+    const party = JSON.parse(await proto(p, "resources/read", { uri: "party://current?format=json" }));
     assertContains(JSON.stringify(party), "Alpha", "T55 party://current lists Alpha");
     assertContains(JSON.stringify(party), "Beta", "T55 party://current lists Beta");
     await call(p, "manage_character", { action: "set_active", entity_id: ids[1] });
-    const after = JSON.parse(await proto(p, "resources/read", { uri: "party://current" }));
+    const after = JSON.parse(await proto(p, "resources/read", { uri: "party://current?format=json" }));
     const active = after.find((e: any) => e.active === true);
     assertContains(JSON.stringify(active), "Beta", "T55 set_active targets the second entity");
     await kill(p);
@@ -3468,14 +3476,14 @@ async function main() {
     await call(p, "manage_novel", { action: "create", name: "t58" });
     await call(p, "set_badge", { badge: "game_master" });
     await call(p, "manage_character", { action: "create", name: "Drawl" });
-    const ents = JSON.parse(await proto(p, "resources/read", { uri: "entities://" }));
+    const ents = JSON.parse(await proto(p, "resources/read", { uri: "entities://?format=json" }));
     const id = Object.keys(ents)[0];
     await call(p, "manage_character", { action: "personality", entity_id: id, voice: "slow drawl, formal register", goals: "find the relic", persona: "patient, formal" });
     await call(p, "manage_character", { action: "voice", entity_id: id, examples: [
       { context: "greeting", dialogue: "Well met, traveller.", tag: "neutral" },
       { context: "oath", dialogue: "By my word.", tag: "neutral", source: "synthesis", source_url: "https://example.test/voice" },
     ] });
-    const raw = await proto(p, "resources/read", { uri: `entity://${id}/personality` });
+    const raw = await proto(p, "resources/read", { uri: `entity://${id}/personality?format=json` });
     const obj = JSON.parse(raw);
     assertContains(JSON.stringify(obj), id, "T167a resource carries entity_id");
     assertContains(JSON.stringify(obj), "Drawl", "T167a resource carries name");
@@ -3497,14 +3505,14 @@ async function main() {
     await call(p, "manage_novel", { action: "create", name: "t129" });
     await call(p, "set_badge", { badge: "game_master" });
     await call(p, "manage_npc", { action: "create", name: "Innkeeper" });
-    const npcs = JSON.parse(await proto(p, "resources/read", { uri: "npcs://" }));
+    const npcs = JSON.parse(await proto(p, "resources/read", { uri: "npcs://?format=json" }));
     const id = Object.keys(npcs)[0];
     await call(p, "set_badge", { badge: "player" });
     const forbidden = await call(p, "manage_character", { action: "personality", entity_id: id, voice: "denied" });
     assertContains(forbidden, "[FORBIDDEN]", "T129 Player NPC personality write refused");
     await call(p, "set_badge", { badge: "game_master" });
     await call(p, "manage_character", { action: "personality", entity_id: id, voice: "gruff, clipped sentences" });
-    const raw = await proto(p, "resources/read", { uri: `npc://${id}/personality` });
+    const raw = await proto(p, "resources/read", { uri: `npc://${id}/personality?format=json` });
     const obj = JSON.parse(raw);
     assertContains(JSON.stringify(obj), id, "T167a npc resource carries npc_id");
     assertContains(JSON.stringify(obj), "Innkeeper", "T167a npc resource carries name");
@@ -3520,7 +3528,7 @@ async function main() {
     await call(p, "manage_scene", { action: "set", description: "two" });
     await call(p, "manage_scene", { action: "set", description: "three" });
     await call(p, "manage_scene", { action: "set", description: "four" });
-    const history = JSON.parse(await proto(p, "resources/read", { uri: "scene://history" }));
+    const history = JSON.parse(await proto(p, "resources/read", { uri: "scene://history?format=json" }));
     if (history.length !== 3) throw new Error(`T132 expected marker + 2 entries, got ${history.length}`);
     assertContains(JSON.stringify(history[0]), "[truncated]", "T132 truncation marker");
     if (history[0].suppressed !== 1) throw new Error(`T132 suppressed count ${history[0].suppressed}`);

@@ -278,7 +278,7 @@ async function run(): Promise<void> {
       for (const alias of aliases) {
         assert(alias.retired === true, `alias ${alias.name} not reported retired`);
       }
-      const resource = await send(proc, { method: "resources/read", params: { uri: "holonovel://tool-groups" } });
+      const resource = await send(proc, { method: "resources/read", params: { uri: "holonovel://tool-groups?format=json" } });
       const text = resource?.result?.contents?.[0]?.text ?? "{}";
       const payload = JSON.parse(text);
       assert(Array.isArray(payload.aliases) && payload.aliases.length >= 4, `group directory aliases missing: ${text.slice(0, 200)}`);

@@ -284,6 +284,7 @@ async function main() {
       const map = await readResource(proc, "world://map");
       const graph = new Map<string, string[]>();
       for (const line of map.split("\n")) {
+        if (/^> \*\*Source:\*\*/.test(line)) continue;
         const idx = line.indexOf(":");
         if (idx < 0) continue;
         const room = line.slice(0, idx).trim();
@@ -351,15 +352,15 @@ async function main() {
     await call(proc, "manage_faction", { action: "create", name: "Crown Loyalists", goals: ["Protect the throne"] });
 
     await test("T516/REQ-296c: political, timeline, and geography projections are distinct", async () => {
-      const political = JSON.parse(await readResource(proc, "graph://novel/political"));
-      const timeline = JSON.parse(await readResource(proc, "graph://novel/timeline"));
-      const geography = JSON.parse(await readResource(proc, "graph://novel/geography"));
+      const political = JSON.parse(await readResource(proc, "graph://novel/political?format=json"));
+      const timeline = JSON.parse(await readResource(proc, "graph://novel/timeline?format=json"));
+      const geography = JSON.parse(await readResource(proc, "graph://novel/geography?format=json"));
       assert(political.projection === "political", "political projection marker missing");
       assert(timeline.projection === "timeline", "timeline projection marker missing");
       assert(geography.projection === "geography", "geography projection marker missing");
       assert((political.factions ?? []).length >= 2, "political view should list factions");
       assert((geography.rooms ?? []).length >= 2, "geography view should list rooms");
-      const defaultView = JSON.parse(await readResource(proc, "graph://novel"));
+      const defaultView = JSON.parse(await readResource(proc, "graph://novel?format=json"));
       assert(defaultView.entities !== undefined && defaultView.projection === undefined, "default adjacency list should not carry a projection");
     });
     proc.kill("SIGKILL");

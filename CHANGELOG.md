@@ -1,5 +1,30 @@
 # Changelog
 
+## 2026-11-28 — MCP conformance: REQ-022b resources, capabilities, and run_workflow intent
+
+Every Appendix D check now runs as a gate against the Appendix W.1 fixture, and the nine
+scored G0b failures from the 2026-11-25 independent verification are closed.
+
+- Add `test:conformance` to the fast and full gate manifest and to `test:all`
+  (59 → 60 commands); it boots the Appendix W.1 fixture and asserts the capability set,
+  tool uniqueness and output schemas, error semantics, list/template media types, Markdown
+  reads with a source header, the `?format=json` selector, the `intent` argument, badge
+  gating, and MCP Apps negotiation
+- Advertise exactly the implemented capability blocks: no `listChanged` on tools,
+  resources, or prompts and no `resources.subscribe`
+- Return `text/markdown` with a `> **Source:**` header from every non-`ui://` resource read;
+  keep the structured payload byte-identical behind `?format=json` (REQ-022b, REQ-425a) and
+  hide `ui://` from both list surfaces until the client negotiates the extension
+  (REQ-426c)
+- Declare a title and media type on every resource and template entry, preserving a
+  package's declared media type (REQ-389c)
+- Require `run_workflow`'s `intent` argument and derive a `## Selected Tools for Intent`
+  section from the live registry (REQ-015, REQ-023b, T155)
+- Move machine JSON readers across the harness suite to the `?format=json` selector
+- Retire the ROADMAP G0b section, resolve F-IV-2, and record the G0b evidence block with one
+  row per Appendix D check (REQ-149)
+- Bump the CalVer to 2026.11.28 (REQ-107a)
+
 ## 2026-11-28 — Campaign-less store audit carve-out
 
 A roster or Codex mutation made with no active Novel is now a named carve-out from the Novel

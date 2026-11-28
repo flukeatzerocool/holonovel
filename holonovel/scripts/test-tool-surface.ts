@@ -101,7 +101,7 @@ function toolNames(response: any): string[] {
   return (response?.result?.tools ?? []).map((tool: any) => tool.name);
 }
 async function readGroups(proc: ChildProcess): Promise<any[]> {
-  const response = await send(proc, { method: "resources/read", params: { uri: "holonovel://tool-groups" } });
+  const response = await send(proc, { method: "resources/read", params: { uri: "holonovel://tool-groups?format=json" } });
   if (response?.error) throw new Error(`resources/read failed: ${JSON.stringify(response.error)}`);
   const text = response?.result?.contents?.[0]?.text ?? "{}";
   return JSON.parse(text).groups ?? [];

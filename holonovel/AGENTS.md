@@ -1,4 +1,4 @@
-# AGENTS.md — holonovel engine (v2026.11.27)
+# AGENTS.md — holonovel engine (v2026.11.28)
 
 AI maintainer orientation for the holonovel engine and its reference MCP adapter.
 
@@ -145,6 +145,12 @@ src/library.ts          Package library entry: core and world namespaces plus
 - **manage_knowledge** (action: index_build/index_status/index_list/index_search/index_relations/graph_build/graph_status/graph_get/graph_nodes/graph_edges/graph_neighbors) — derived semantic index (REQ-504–REQ-509) and knowledge-graph projection (REQ-510–REQ-514); in-memory, advisory, read-only reads
 - **manage_agent** (action: create/list/get/start/advance/complete/fail/cancel) — durable NPC/agent task and action lifecycle (REQ-522–REQ-530)
 - **resolve_mechanic** (action: roll/fate_roll/fate_aspect/fate_point/fate_stress/ironsworn_momentum/ironsworn_move/ironsworn_progress/forged_action_roll/forged_stress/forged_downtime) — ruleset table rolls plus Fate, Ironsworn, and Forged in the Dark base capabilities; the retired `resolve_fate`, `resolve_ironsworn`, and `resolve_forged` tombstones return `[NOT_FOUND]` naming this tool (REQ-413/REQ-581)
+
+**Resources (REQ-022b).** Every non-`ui://` `resources/read` returns
+`text/markdown` with a `> **Source:** \`<uri>\`` header; a machine reader requests
+the structured payload with `?format=json`, and `ui://` views stay
+`text/html;profile=mcp-app` only for a client that negotiated the MCP Apps
+extension.
 
 **Prompts (REQ-023a, REQ-078a, REQ-138, REQ-389c, REQ-598).** The six host
 prompts are registered at startup. Five of them (`intro`, `badge_briefing`,

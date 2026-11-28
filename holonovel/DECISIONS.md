@@ -2048,7 +2048,7 @@ row). All other `TTRPG_*` variables are system or presentation.
 | Field | Value |
 |-------|-------|
 | Delta class | major |
-| Spec version | 2026.11.27 |
+| Spec version | 2026.11.28 |
 | Prior baseline | 2026-09-11 at spec hash `7effb44f…` |
 | Changed | spec + implementation + tooling — the §6.7 Update workflow run in full to reconcile the deployed server with the M1–M3/N1–N3 feature-parity program delivered after the prior baseline. State model changed (§7.7 gained the Event Log, Evidence, Belief State, Causal State, Transition Ledger, Knowledge Corpus, Agent Tasks, and Perception Ledger property groups) and the tool surface advanced 26 → 34 (`manage_belief`, `manage_identity`, `manage_causal`, `manage_corpus`, `manage_index`, `manage_graph`, `manage_agent`, `manage_perception`), so the delta classifies **major** and no fingerprint component was reusable. Also folded in the conformance-remediation work (REQ-129 cardinality, REQ-239 audit compaction, REQ-097 health fields, REQ-546 corpus bounds, REQ-388 `holodeck_config`, REQ-450 tool annotations). |
 | Reused | none — all five implementation-fingerprint components changed |
@@ -3627,6 +3627,31 @@ precondition, the procedure, and the record; the Appendix F row carries the dril
 - **Pass/fail** — pass.
 - **Findings** — no ruleset source exists, so §8's Standing Rule 9 exemption applies and the pass basis is "no ruleset — skipped"; no structural checklist was run against a ruleset.
 - **(a) exemption basis** — ruleset-free build with no `<slug>_RULESET_MODEL.md`; the §8 G0a prose names this basis.
+
+### G0b — MCP conformance (Appendix D)
+
+@section evidence-g0b
+
+- **Workflow** — G0b MCP conformance (REQ-149, Appendix D) against the Appendix W.1 fixture fixed by the 2026-11-26 G2 increment.
+- **Timestamp** — 2026-11-28T19:33Z.
+- **Environment pins** — Node v24.18.0, Linux x86_64, MCP protocol 2025-06-18, spec hash 1e59bf4a6ec0c7cb6f6fd77cf2f9ef55344b9c393fe63ee49d170bc1c35b930b.
+- **Commands and output** — `npm --prefix holonovel run test:conformance` → exit 0, `12 passed, 0 failed`; `npm --prefix holonovel run test:all` → exit 0, `60 commands — 60 passed, 0 failed`.
+- **Pass/fail** — pass.
+- **Findings** — the nine scored G0b failures in the 2026-11-25 independent verification are gone; F-IV-2 in `spec/audit/review-register.md` is Resolved. REQ-051 networking-disabled operation is covered elsewhere (`npm run test:package-smoke` runs the installed binary under `unshare -rn`), not re-run by the conformance harness.
+- **Waiver** — none.
+- **(a) Appendix D rows** — the table below records one row per Appendix D check with its verdict and predicate; all server-side rows pass and the networking row is delegated to `test:package-smoke`.
+
+| Appendix D check | Verdict | Predicate |
+|---|---|---|
+| `initialize` advertises exactly tools, resources, prompts, and the Apps extension; no `listChanged`; no `resources.subscribe` | PASS | `test:conformance` T184/APPENDIX-D |
+| `tools/list` unique names and valid schemas | PASS | `test:conformance` T184/REQ-548b; `npm run check-tool-surface` |
+| `tools/call` prefix and `isError` semantics; a known-absent lookup is a result, not a JSON-RPC error | PASS | `test:conformance` T184/REQ-001 |
+| Every tool declares an output schema and carries a structured result | PASS | `test:conformance` T184/REQ-548b; `test:output-contracts` |
+| `resources/list` and `resources/read` badge-gated, Markdown with a source header | PASS | `test:conformance` T184/REQ-022b, T184/REQ-032 |
+| `prompts/list` titles and argument descriptions; `run_workflow` requires `intent`; one user message | PASS | `test:conformance` T184/REQ-023b, T184/REQ-023b/REQ-015 |
+| All operations with networking disabled (REQ-051) | DELEGATED | `npm run test:package-smoke` (`unshare -rn` handshake and call) |
+| Both gated states exercised (Editor/GM and Player) | PASS | `test:conformance` T184/REQ-032 |
+| MCP Apps negotiated: `ui://` advertised and served as `text/html;profile=mcp-app`; absent otherwise | PASS | `test:conformance` T184/REQ-426a/c |
 
 ### G4 — derived test catalogue
 

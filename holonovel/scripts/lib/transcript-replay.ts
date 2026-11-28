@@ -141,6 +141,10 @@ export interface ReplayClient {
   listResources(): Promise<Array<{ uri: string } & Record<string, unknown>>>;
   read(uri: string): Promise<string>;
   getPrompt(name: string, args?: Record<string, string>): Promise<string>;
+  /** The raw JSON-RPC exchange, for methods the convenience wrappers do not cover. */
+  send(method: string, params: Record<string, unknown>): Promise<any>;
+  /** The `initialize` result's advertised capabilities. */
+  capabilities: Record<string, any>;
   close(): Promise<void>;
 }
 
@@ -150,6 +154,8 @@ export interface BootOptions {
   /** Extra environment for the spawned server; merged over `process.env`. */
   env?: Record<string, string | undefined>;
   clientName?: string;
+  /** Client capabilities sent at `initialize`; the Apps client negotiates here. */
+  capabilities?: Record<string, unknown>;
 }
 
 export async function bootReplayClient(options: BootOptions): Promise<ReplayClient> {
@@ -197,13 +203,16 @@ export async function bootReplayClient(options: BootOptions): Promise<ReplayClie
     });
   const init = await send("initialize", {
     protocolVersion: "2025-06-18",
-    capabilities: {},
+    capabilities: options.capabilities ?? {},
     clientInfo: { name: options.clientName ?? "transcript-replay", version: "1" },
   });
   if (init.error) fatal(`initialize failed: ${init.error.message}`);
   proc.stdin!.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n");
+  const capabilities = (init.result?.capabilities ?? {}) as Record<string, any>;
 
   return {
+    send,
+    capabilities,
     async call(name, args = {}) {
       const raw = await send("tools/call", { name, arguments: args });
       if (raw.error) return { text: raw.error.message ?? "RPC error", isError: true };

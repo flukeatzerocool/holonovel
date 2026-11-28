@@ -1,0 +1,279 @@
+{
+  "plan_sha256": "ece5646def756dc789c70deb761d958272e1647cb91e08cc34d680a296a6d86b",
+  "targets": [
+    {
+      "path": "docs/plans/2026-11-28-g0b-mcp-conformance/plan.md",
+      "exists": true,
+      "tracked": false
+    },
+    {
+      "path": "docs/plans/2026-11-28-g0b-mcp-conformance/tasks.md",
+      "exists": true,
+      "tracked": false
+    },
+    {
+      "path": "docs/plans/2026-11-28-g0b-mcp-conformance/aar.md",
+      "exists": false,
+      "tracked": false
+    },
+    {
+      "path": "holonovel/src/core/resource-markdown.ts",
+      "exists": false,
+      "tracked": false
+    },
+    {
+      "path": "holonovel/src/core/prompt-composition.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/src/index.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/scripts/lib/transcript-replay.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/scripts/test-conformance.ts",
+      "exists": false,
+      "tracked": false
+    },
+    {
+      "path": "holonovel/package.json",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/scripts/run-test-suite.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "scripts/lib/gate-manifest.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "AGENTS.md",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/AGENTS.md",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "ROADMAP.md",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "spec/audit/review-register.md",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/DECISIONS.md",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "CHANGELOG.md",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/scripts/test-output-contracts.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/scripts/test-backfill.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/scripts/test-briefing.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/scripts/test-narrative.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/scripts/test-competitive-gaps.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/scripts/test-limits.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/scripts/test-memory-recall.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/scripts/test-identity.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/scripts/test-causal.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/scripts/test-tool-surface.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/scripts/test-surface-guards.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/scripts/test-adventure.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/scripts/test-artifact-registry.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/scripts/test-fate.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/scripts/test-security.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/scripts/test-persistence-guardrails.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/scripts/test-ruleset-nonovel.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/scripts/test-selection.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/scripts/test-appendix-w.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/scripts/run_pattern_buffer.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/scripts/run_ruleset_pattern_buffer.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "spec/audit/performance-record.json",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/scripts/smoke-package.ts",
+      "exists": true,
+      "tracked": true
+    }
+  ],
+  "req_matches": [
+    {
+      "req": "REQ-022b",
+      "cite": "spec/02-requirements.md:703",
+      "matched": true
+    },
+    {
+      "req": "REQ-022a",
+      "cite": "spec/02-requirements.md:693",
+      "matched": true
+    },
+    {
+      "req": "REQ-023b",
+      "cite": "spec/02-requirements.md:737",
+      "matched": true
+    },
+    {
+      "req": "REQ-015",
+      "cite": "spec/02-requirements.md:409",
+      "matched": true
+    },
+    {
+      "req": "REQ-149",
+      "cite": "spec/02-requirements.md:1430",
+      "matched": true
+    },
+    {
+      "req": "REQ-425a",
+      "cite": "spec/02-requirements.md:253",
+      "matched": true
+    },
+    {
+      "req": "REQ-425c",
+      "cite": "spec/02-requirements.md:259",
+      "matched": true
+    },
+    {
+      "req": "REQ-426c",
+      "cite": "spec/02-requirements.md:728",
+      "matched": true
+    },
+    {
+      "req": "REQ-032a",
+      "cite": "spec/02-requirements.md:1239",
+      "matched": true
+    },
+    {
+      "req": "REQ-389c",
+      "cite": "spec/02-requirements.md:3981",
+      "matched": true
+    },
+    {
+      "req": "Appendix D",
+      "cite": "spec/appendices-reference.md:53",
+      "matched": true
+    },
+    {
+      "req": "T184",
+      "cite": "spec/appendices-reference.md:1699",
+      "matched": true
+    }
+  ],
+  "head": "38a3eb51145fbba41698ef0518ea5662bc48220e",
+  "git_status": [
+    "M .opencode/agents/aip-plan-reviewer.md",
+    " M .opencode/agents/aip-verifier.md",
+    "?? docs/plans/2026-11-28-campaign-less-audit-record-v2/",
+    "?? docs/plans/2026-11-28-campaign-less-audit-record-v3/",
+    "?? docs/plans/2026-11-28-campaign-less-audit-record-v4/",
+    "?? docs/plans/2026-11-28-campaign-less-audit-record-v5/",
+    "?? docs/plans/2026-11-28-campaign-less-audit-record-v6/",
+    "?? docs/plans/2026-11-28-campaign-less-audit-record-v7/evidence.json",
+    "?? docs/plans/2026-11-28-g0b-mcp-conformance/"
+  ]
+}

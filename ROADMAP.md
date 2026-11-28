@@ -24,18 +24,6 @@
 **Trigger:** before the first supervised A2 card; closes when the dispatcher
 claims a card as `bot-impl-1` and the `v-manual` verifier path resolves.
 
-## MCP conformance follow-up (G0b) — 2026-11-25 (P1)
-
-- The protocol conformance run fails nine Appendix D checks: `listChanged` is advertised
-  for tools, resources, and prompts; `ui://` is advertised without negotiation; resource
-  media types and source headers are missing; `run_workflow` declares no `intent` argument
-  (REQ-022b, REQ-426c, REQ-015). Ruled: full REQ-022b conformance — every resource read
-  returns Markdown with a source header, every resource declares a media type, `ui://` stays
-  hidden until negotiated, and `run_workflow` declares a required `intent` argument.
-
-**Trigger:** the next independent verification; closes when the conformance run passes
-against the Appendix W fixture fixed by the G2 increment.
-
 ## Ruleset fixture emitters, X.3, and the TTRPG_RULESET consumer (P2)
 
 - Author `scripts/ruleset-builds/{tin-lanterns,captain-proton,court-intrigue}/build-package.mjs`

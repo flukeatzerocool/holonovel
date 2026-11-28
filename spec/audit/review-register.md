@@ -3181,12 +3181,6 @@ retired with the `Loop-gate fix-up rate re-measurement` section.
   `grep -rn "process.env.TTRPG_RULESET\b" holonovel/scripts scripts` is empty.
   Tracked by the same ROADMAP section.
 
-### 2026-11-25 independent verification — follow-ups
-
-- **F-IV-2 — handshake and resource conformance. Scheduled-roadmap 2026-11-25.**
-  `listChanged` is advertised for tools/resources/prompts, `ui://` is advertised without
-  negotiation, and resource media types/source headers are missing. REQ-022b, REQ-426c, REQ-015.
-
 ### 2026-11-17 index.ts split (P2) — the anchor window cannot follow a block move
 
 Stage 1 (`docs/plans/2026-11-17-index-split-1`) found that `refresh-predicates`
@@ -4061,6 +4055,24 @@ Closed by `docs/plans/2026-11-16-release-hardening/` (P1 and P2 executed).
   coincidentally-carried line still self-validates, and the increment claims only the class "the
   recorded line no longer carries the symbol". A content-hash anchor argument was considered and
   rejected in the plan's D2 (39 call sites plus a re-blessing path for every legitimate edit).
+
+## Resolved — 2026-11-28 G0b MCP conformance
+
+- **F-IV-2 — handshake and resource conformance. Resolved 2026-11-28.**
+  `initialize` advertised `listChanged` for tools, resources, and prompts;
+  `ui://` was listed to a client that never negotiated the MCP Apps extension;
+  resource entries carried no media type and many no title; `resources/read`
+  returned a bare JSON object with no source header; and `run_workflow`
+  declared no `intent` argument. The capability merge now advertises exactly
+  the implemented blocks (`holonovel/src/index.ts:16663`), both list surfaces
+  type every entry and hide `ui://` until `appsNegotiated()`, every
+  non-`ui://` read renders Markdown with a source header
+  (`holonovel/src/core/resource-markdown.ts:15`), the structured payload
+  remains available at `?format=json` (REQ-425a), and `run_workflow` requires
+  its `intent` argument. Predicate:
+  `npm --prefix holonovel run test:conformance` passes every `T184/*` case
+  against the Appendix W.1 fixture (REQ-022b, REQ-426c, REQ-015, REQ-023b,
+  REQ-149).
 
 ## Resolved — 2026-11-28 campaign-less store audit carve-out
 

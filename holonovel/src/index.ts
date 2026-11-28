@@ -9,13 +9,14 @@
 
 import { McpServer, ResourceTemplate } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { CallToolRequestSchema, ListToolsRequestSchema, ListPromptsRequestSchema, GetPromptRequestSchema, ListResourcesRequestSchema, McpError, ErrorCode } from "@modelcontextprotocol/sdk/types.js";
+import { CallToolRequestSchema, ListToolsRequestSchema, ListPromptsRequestSchema, GetPromptRequestSchema, ListResourcesRequestSchema, ListResourceTemplatesRequestSchema, ReadResourceRequestSchema, McpError, ErrorCode } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import * as fs from "fs";
 import * as path from "path";
 import * as crypto from "crypto";
 
 import { expandMacros } from "./core/macros.js";
+import { insertSourceHeader, jsonToMarkdown } from "./core/resource-markdown.js";
 import { summaryEntries } from "./core/enumeration.js";
 import { buildSurfaceReport } from "./surface-report.js";
 import { composeBadgeOrientation, composeIntro, composeNarrativeTone, composeNovelSetup, composeRunWorkflow, composeSessionZero, type PromptInputs, type ToolCategory } from "./core/prompt-composition.js";
@@ -188,7 +189,7 @@ state.buildFingerprint.lastSpecReview = new Date().toISOString();
 
 const server = new McpServer({
   name: "holonovel",
-  version: "2026.11.27",
+  version: "2026.11.28",
 }, {
   // REQ-577 — the handshake carries the session-start path: a client that never
   // opens a prompt still learns the first call. Tool names only; no paths,
@@ -2628,6 +2629,16 @@ function registerPackageTools(slug: string): void {
 // would collide, so tools stay filtered by the installed set.
 const packageResourceKeys = new Set<string>();
 const packageResourceHandles = new Map<string, Array<{ remove(): void }>>();
+// REQ-389c — a package declares its resources' media type; the conformance
+// wrappers keep that declaration instead of imposing the catalog default.
+const packageResourceMedia = new Map<string, string>();
+const packageResourceUrisBySlug = new Map<string, string[]>();
+function isPackageResourceUri(uri: string): boolean {
+  return packageResourceMedia.has(uri);
+}
+function packageResourceMime(uri: string): string | undefined {
+  return packageResourceMedia.get(uri);
+}
 function registerPackageResources(slug: string): void {
   let declarations: any[];
   try {
@@ -2652,6 +2663,10 @@ function registerPackageResources(slug: string): void {
       const handles = packageResourceHandles.get(slug) ?? [];
       handles.push(handle as unknown as { remove(): void });
       packageResourceHandles.set(slug, handles);
+      packageResourceMedia.set(uri, mimeType);
+      const uris = packageResourceUrisBySlug.get(slug) ?? [];
+      uris.push(uri);
+      packageResourceUrisBySlug.set(slug, uris);
     } catch {
       // Duplicate URI/name: the first registration wins.
     }
@@ -2669,6 +2684,8 @@ function deregisterPackageResources(slug: string): void {
     }
   }
   packageResourceHandles.delete(slug);
+  for (const uri of packageResourceUrisBySlug.get(slug) ?? []) packageResourceMedia.delete(uri);
+  packageResourceUrisBySlug.delete(slug);
   for (const key of [...packageResourceKeys]) {
     if (key.startsWith(`pkg:${slug}:`)) packageResourceKeys.delete(key);
   }
@@ -15078,7 +15095,11 @@ function renderNovelSetupPrompt(): HostPromptRender {
   return { source, served: applyPromptBudget(source) };
 }
 
-function renderRunWorkflowPrompt(): HostPromptRender {
+// REQ-015/T155 — the intent prompt maps the caller's own words to the live
+// registry. The fixed probe intent keeps `spec_health.prompt_health` stable
+// when the health read measures the prompt without a caller intent (REQ-138).
+const WORKFLOW_PROBE_INTENT = "look around the room";
+function renderRunWorkflowPrompt(intent: string = WORKFLOW_PROBE_INTENT): HostPromptRender {
   const registeredTools: Record<string, any> = registeredToolMap();
   // REQ-032a/REQ-032c — the intent prompt is badge-filtered like `tools/list`:
   // filter before both the composition and the category derivation, so no
@@ -15094,18 +15115,19 @@ function renderRunWorkflowPrompt(): HostPromptRender {
     rulesetBound,
     toolNames,
     categories: runWorkflowCategories(toolNames),
+    intent,
   });
   return { source, served: applyPromptBudget(source) };
 }
 
-function renderHostPromptText(name: string, opts: { mutate?: boolean } = {}): HostPromptRender | null {
+function renderHostPromptText(name: string, opts: { mutate?: boolean; intent?: string } = {}): HostPromptRender | null {
   switch (name) {
     case "intro": return renderIntroPrompt();
     case "badge_briefing": return renderBadgeBriefingPrompt(opts.mutate === true);
     case "narrate": return renderNarratePrompt();
     case "session_zero": return renderSessionZeroPrompt();
     case "novel_setup": return renderNovelSetupPrompt();
-    case "run_workflow": return renderRunWorkflowPrompt();
+    case "run_workflow": return renderRunWorkflowPrompt(opts.intent);
     default: return null;
   }
 }
@@ -15130,8 +15152,8 @@ server.prompt("novel_setup", "Novel Setup Guidance", async () => {
   return promptMessage(renderHostPromptText("novel_setup")!.served);
 });
 
-server.prompt("run_workflow", "Map Intent to Tools", async () => {
-  return promptMessage(renderHostPromptText("run_workflow")!.served);
+server.prompt("run_workflow", "Map Intent to Tools", { intent: z.string().describe("Natural-language player intent to map to registered tools.") }, async ({ intent }) => {
+  return promptMessage(renderHostPromptText("run_workflow", { intent })!.served);
 });
 
 // REQ-166/REQ-282 — the entity personality group. Entity blocks render for
@@ -16494,10 +16516,16 @@ function installPackagePromptSurface(): void {
   });
 }
 
-// REQ-031a/REQ-032a/REQ-032c — `resources/list` is a badge-filtered surface.
-// Content-level filtering stays in each resource handler; this wrapper removes
-// entries that are wholly GM-only for the Player badge. The Observer keeps the
-// full state surface (REQ-305a).
+// REQ-022b/REQ-426c — every listed resource declares a title and media type;
+// `ui://` entries are absent to a client that has not negotiated the MCP Apps
+// extension. Package-declared resources keep the media type their manifest
+// declares (REQ-389c). Badge gating (REQ-031a/REQ-032a/REQ-032c) stays first:
+// the wrapper removes entries that are wholly GM-only for the Player badge.
+const CONFORMANT_MARKDOWN_MIME = "text/markdown";
+const CONFORMANT_UI_MIME = "text/html;profile=mcp-app";
+function conformantResourceMime(uri: string): string {
+  return packageResourceMime(uri) ?? (uri.startsWith("ui://") ? CONFORMANT_UI_MIME : CONFORMANT_MARKDOWN_MIME);
+}
 function installBadgeFilteredResourceList(): void {
   const low = (server as any).server;
   const original = low?._requestHandlers?.get?.("resources/list");
@@ -16508,9 +16536,135 @@ function installBadgeFilteredResourceList(): void {
   low.setRequestHandler(ListResourcesRequestSchema, async (req: any, extra: any) => {
     const result = await original(req, extra);
     const badge = getBadge();
-    const resources = (result?.resources ?? []).filter((resource: any) =>
-      resourceAllowed(RESOURCE_GATE, badge, String(resource?.uri ?? "")));
+    const negotiated = appsNegotiated();
+    const resources = (result?.resources ?? [])
+      .filter((resource: any) => !(String(resource?.uri ?? "").startsWith("ui://") && !negotiated))
+      .filter((resource: any) => resourceAllowed(RESOURCE_GATE, badge, String(resource?.uri ?? "")))
+      .map((resource: any) => {
+        const uri = String(resource?.uri ?? "");
+        return { ...resource, title: resource?.title ?? resource?.name ?? uri, mimeType: conformantResourceMime(uri) };
+      });
     return { ...result, resources };
+  });
+}
+
+// REQ-022b/REQ-426c — the template list follows the same two rules. Templates
+// are not badge-filtered today; only the media type and the `ui://` gate apply.
+function installConformantResourceTemplates(): void {
+  const low = (server as any).server;
+  const original = low?._requestHandlers?.get?.("resources/templates/list");
+  if (typeof original !== "function") {
+    process.stderr.write("[holonovel] resources/templates/list unavailable; serving full templates\n");
+    return;
+  }
+  low.setRequestHandler(ListResourceTemplatesRequestSchema, async (req: any, extra: any) => {
+    const result = await original(req, extra);
+    const negotiated = appsNegotiated();
+    const resourceTemplates = (result?.resourceTemplates ?? [])
+      .filter((template: any) => !(String(template?.uriTemplate ?? "").startsWith("ui://") && !negotiated))
+      .map((template: any) => {
+        const uriTemplate = String(template?.uriTemplate ?? "");
+        return {
+          ...template,
+          title: template?.title ?? template?.name ?? uriTemplate,
+          mimeType: packageResourceMime(uriTemplate) ?? (uriTemplate.startsWith("ui://") ? CONFORMANT_UI_MIME : CONFORMANT_MARKDOWN_MIME),
+        };
+      });
+    return { ...result, resourceTemplates };
+  });
+}
+
+// REQ-022b — `resources/read` returns Markdown with a source header. The
+// handler's own `?format=` handling is preserved: `json` passes a structured
+// payload through byte-for-byte (REQ-425a), `html` keeps the HTML renderer, and
+// the default renders Markdown. `ui://` and package-declared resources are
+// exempt (REQ-426a/REQ-389c).
+function installConformantResourceRead(): void {
+  const low = (server as any).server;
+  const original = low?._requestHandlers?.get?.("resources/read");
+  if (typeof original !== "function") {
+    process.stderr.write("[holonovel] resources/read unavailable; serving handler output unchanged\n");
+    return;
+  }
+  low.setRequestHandler(ReadResourceRequestSchema, async (req: any, extra: any) => {
+    const requested = String(req?.params?.uri ?? "");
+    let url: URL;
+    try {
+      url = new URL(requested);
+    } catch {
+      return original(req, extra);
+    }
+    // The SDK matches fixed registrations on the exact string, and a template
+    // with a literal suffix does not accept a query. A query therefore needs an
+    // explicit dispatch: fixed registrations always get the query-free URI, and
+    // a template gets it too unless the template is one of the three handlers
+    // that read `?format=` itself (they key on `resourceKey`, which strips the
+    // query). Every other template receives the query-free URI and the format
+    // branch below applies the catalog.
+    let dispatched = req;
+    if (url.search !== "") {
+      const bare = new URL(requested);
+      bare.search = "";
+      const bareString = bare.toString();
+      const registrations = server as any;
+      const templates: Record<string, any> = registrations._registeredResourceTemplates ?? {};
+      const FORMAT_AWARE_TEMPLATES = new Set(["npc-single", "lore-single", "codex-single"]);
+      const fixedBare = Boolean(registrations._registeredResources?.[bareString]);
+      const formatAwareAsGiven = Object.entries(templates).some(([name, template]) =>
+        FORMAT_AWARE_TEMPLATES.has(name) && template?.resourceTemplate?.uriTemplate?.match?.(requested));
+      const templateBare = Object.values(templates).some((template) => template?.resourceTemplate?.uriTemplate?.match?.(bareString));
+      // A fixed registration outranks a template that would also match the
+      // query string; otherwise a format-aware template keeps the query.
+      if (bareString !== requested && (fixedBare || (!formatAwareAsGiven && templateBare))) {
+        dispatched = { ...req, params: { ...req.params, uri: bareString } };
+      }
+    }
+    const result = await original(dispatched, extra);
+    if (requested.startsWith("ui://") || isPackageResourceUri(requested)) return result;
+    const format = url.searchParams.get("format") ?? "markdown";
+    const contents = (result?.contents ?? []).map((content: any) => {
+      const text = typeof content?.text === "string" ? content.text : "";
+      const mime = String(content?.mimeType ?? "");
+      if (format === "json") {
+        if (mime.startsWith("application/json")) return content;
+        return {
+          ...content,
+          text: `[ERROR] [INVALID_INPUT] Format 'json' is not supported for ${requested}. Supported: markdown, html.`,
+          mimeType: CONFORMANT_MARKDOWN_MIME,
+        };
+      }
+      if (format === "html") {
+        if (mime.startsWith("text/html")) return content;
+        return { ...content, text: toHtml(text), mimeType: "text/html" };
+      }
+      if (mime.startsWith("application/json")) {
+        let rendered: string;
+        try {
+          rendered = jsonToMarkdown(JSON.parse(text));
+        } catch {
+          rendered = text;
+        }
+        return { ...content, text: insertSourceHeader(rendered, requested), mimeType: CONFORMANT_MARKDOWN_MIME };
+      }
+      if (mime.startsWith("text/markdown") || mime.startsWith("text/plain") || mime === "") {
+        return { ...content, text: insertSourceHeader(text, requested), mimeType: CONFORMANT_MARKDOWN_MIME };
+      }
+      return content;
+    });
+    return { ...result, contents };
+  });
+}
+
+// Appendix D — the advertised capability set names exactly the surfaces the
+// server implements: no `listChanged` on tools, resources, or prompts and no
+// `resources.subscribe`. The SDK sets `listChanged: true` at first registration;
+// this merged override is the last word before the transport connects. The
+// capability blocks remain, so list-change notifications stay legal.
+function installConformantCapabilities(): void {
+  server.server.registerCapabilities({
+    tools: { listChanged: false },
+    resources: { listChanged: false },
+    prompts: { listChanged: false },
   });
 }
 
@@ -16521,6 +16675,9 @@ async function main() {
   installSurfaceGuards();
   installPackagePromptSurface();
   installBadgeFilteredResourceList();
+  installConformantResourceTemplates();
+  installConformantResourceRead();
+  installConformantCapabilities();
   await server.connect(transport);
   transportConnected = true;
   await warmCatalogCache();
