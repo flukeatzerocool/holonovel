@@ -1,19 +1,19 @@
 {
   "schema_version": 4,
   "tool_count": 37,
-  "tools_list_bytes": 121044,
+  "tools_list_bytes": 121059,
   "surface_footprint": {
     "estimator": "utf8-bytes-div-4-ceil",
     "profiles": {
       "full": {
         "tools": 37,
-        "bytes": 121044,
-        "tokens": 30261
+        "bytes": 121059,
+        "tokens": 30265
       },
       "standard": {
         "tools": 37,
-        "bytes": 105097,
-        "tokens": 26275
+        "bytes": 105112,
+        "tokens": 26278
       },
       "small": {
         "tools": 6,
@@ -596,8 +596,8 @@
     {
       "name": "manage_codex",
       "title": "Codex Library Management",
-      "description": "Manage the server-level library of reusable, cross-Novel content — stored entries, not generated synthesis or Novel-scoped lore. Entries cover NPCs, characters, scenes, encounters, lore, factions, rooms, things, templates, voice profiles, and adventures; they persist to `.holonovel-state/codex.json`, survive restarts, and mutations are audited. Requires the Editor or Game Master badge; reads are not badge-filtered. With no Novel active, the codex is the default store; `import`/`capture` need an active Novel. `set` needs `kind` + `name` (the id derives from them); merge=true shallow-merges content. `export` emits the library, or a `kind`/`id` selection, as one deterministic payload. Revert the most recent mutation with manage_history (action: undo). Use when: storing reusable content, enumerating/reading/deleting it, or taking the library with you. Do NOT use when: storing Novel-scoped content — use manage_lore (action: set) or manage_note (action: set).",
-      "description_bytes": 971,
+      "description": "Manage the server-level library of reusable, cross-Novel content — stored entries, not generated synthesis or Novel-scoped lore. Entries cover NPCs, characters, scenes, encounters, lore, factions, rooms, things, templates, voice profiles, and adventures; they persist to `.holonovel-state/codex.json`, survive restarts; imports into an active Novel are audited. Requires the Editor or Game Master badge; reads are not badge-filtered. With no Novel active, the codex is the default store; `import`/`capture` need an active Novel. `set` needs `kind` + `name` (the id derives from them); merge=true shallow-merges content. `export` emits the library, or a `kind`/`id` selection, as one deterministic payload. Revert the most recent mutation with manage_history (action: undo). Use when: storing reusable content, enumerating/reading/deleting it, or taking the library with you. Do NOT use when: storing Novel-scoped content — use manage_lore (action: set) or manage_note (action: set).",
+      "description_bytes": 986,
       "action_enum": [
         "set",
         "list",
@@ -653,8 +653,8 @@
         "hasOutputSchema": true,
         "hasAnnotations": true,
         "titleIsMeaningful": true,
-        "definitionBytes": 3572,
-        "descriptionBytes": 971
+        "definitionBytes": 3587,
+        "descriptionBytes": 986
       },
       "category": "",
       "gate": ""

@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026-11-28 — Campaign-less store audit carve-out
+
+A roster or Codex mutation made with no active Novel is now a named carve-out from the Novel
+audit chain instead of an undocumented gap. `audit()` appends only through the active Novel,
+so the two campaign-less creates already record their own provenance; REQ-040a now states
+that scope, and a live harness case locks it.
+
+- Add the REQ-040a carve-out: a roster or Codex mutation with no active Novel is not recorded
+  in `audit://novel`, and the entry carries `created_at`/`created_by` (roster) or
+  `imported_at`/`codex_modified_at` (Codex)
+- Add T800 to `test:context`, asserting both campaign-less creates persist provenance and
+  leave no `novels/` directory
+- Correct the `manage_codex` description: imports into an active Novel are audited, not every
+  mutation
+- Record the standing non-goal in `holonovel/DECISIONS.md` and retire the ROADMAP
+  "Campaign-less audit record" item
+- Resolve review finding F-CTX-1; refresh the coverage register, requirement index, surface
+  budgets, G7 attestation, contract fingerprints, and starter Novel
+- `test:context` 26/26; `check:fast` PASS
+
 ## 2026-11-27 — AIP autonomy: planner and plan-reviewer workers, loop scheduler, and a comment bridge
 
 The AIP board gains the two missing worker roles. A planner turns an Intake card

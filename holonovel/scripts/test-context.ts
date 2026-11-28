@@ -17,7 +17,7 @@
  * Exit codes: 0 = all checks passed, 1 = a check failed, 2 = fatal.
  */
 import { strict as assert } from "node:assert";
-import { mkdtempSync, rmSync, readFileSync, existsSync } from "node:fs";
+import { mkdtempSync, rmSync, readFileSync, readdirSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { resolveContext, withContext, contextLine } from "../src/core/context.js";
@@ -255,6 +255,25 @@ async function main(): Promise<void> {
       const explicitNovel = await client.call("manage_character", { action: "create", name: "Should Refuse", context: "novel" });
       assert.equal(explicitNovel.isError, true, "an explicit novel context with no Novel must refuse");
       assert.match(explicitNovel.text, /STATE_CONFLICT/);
+    });
+
+    await test("T800/REQ-040a: campaign-less stores carry provenance and no Novel audit log", async () => {
+      const rosterFile = join(dataDir, "roster.json");
+      assert.ok(existsSync(rosterFile), "roster.json must exist after a no-Novel create");
+      const roster = JSON.parse(readFileSync(rosterFile, "utf-8"));
+      const rosterEntry: any = Object.values(roster).find((v: any) => v && typeof v === "object" && "name" in v && v.name === "Nemes");
+      assert.ok(rosterEntry, "the campaign-less roster entry must be persisted");
+      assert.ok(!Number.isNaN(Date.parse(String(rosterEntry.created_at))), "created_at must parse as a date");
+      assert.equal(rosterEntry.created_by, "none", "a campaign-less create records the no-badge provenance");
+      const codexFile = join(dataDir, "codex.json");
+      assert.ok(existsSync(codexFile), "codex.json must exist after a no-Novel NPC create");
+      const codex = JSON.parse(readFileSync(codexFile, "utf-8"));
+      const codexEntry: any = codex["npc_the_caretaker"];
+      assert.ok(codexEntry, "the campaign-less codex entry must be persisted");
+      assert.ok(!Number.isNaN(Date.parse(String(codexEntry.imported_at))), "imported_at must parse as a date");
+      assert.ok(!Number.isNaN(Date.parse(String(codexEntry.codex_modified_at))), "codex_modified_at must parse as a date");
+      const novelsDir = join(dataDir, "novels");
+      assert.ok(!existsSync(novelsDir) || readdirSync(novelsDir).length === 0, "no Novel file may exist, so no Novel audit chain exists");
     });
 
     await client.close();

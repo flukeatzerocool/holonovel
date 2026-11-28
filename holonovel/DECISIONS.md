@@ -6,7 +6,7 @@
 
 **Recorded description budget:** 1000 bytes (REQ-024c)
 
-**Recorded surface budgets:** full 30,261 tokens; standard 26,275; small 1,180; estimator UTF-8 bytes / 4, rounded up (REQ-571, Appendix T.3)
+**Recorded surface budgets:** full 30,265 tokens; standard 26,278; small 1,180; estimator UTF-8 bytes / 4, rounded up (REQ-571, Appendix T.3)
 
 **Roadmap rule:** `ROADMAP.md` holds scheduled work only — one section per item, 1–3 bullets, and a `**Trigger:**` line. Standing facts live here; `npm run check-roadmap` enforces the split and resolves the `## Non-goals` pointer.
 
@@ -26,6 +26,10 @@ dated entries below record changes to this list.
   evaluator may read a compact default as incomplete. The full default stays;
   improve disambiguation and per-tool quality instead. (REQ-429, REQ-554,
   REQ-580)
+- **Non-Novel store audit chain.** A second tamper-evident audit chain for
+  roster and Codex mutations is out of scope; a mutation made with no active
+  Novel is not recorded in `audit://novel`, and the roster and Codex entry
+  carry their own provenance instead (REQ-040a).
 
 ### G2 golden fixture replay — 2026-11-27
 
@@ -3770,7 +3774,7 @@ specification cites nothing. This index reports the specification's citations, n
 record's evidence inventory. Checked by `npm run check-req-index` against T29's row and
 test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is H6's scope.
 
-1330 requirements; 718 name a test id, 4 name a non-test surface, 608 name nothing.
+1330 requirements; 719 name a test id, 4 name a non-test surface, 607 name nothing.
 
 | REQ | Title | Appendix E date | Evidence |
 | --- | --- | --- | --- |
@@ -4044,7 +4048,7 @@ test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is 
 | REQ-211c | Evidence record field contract (Part c) | 2026-08-11 | T253, T188 |
 | REQ-275 | Evidence hash commitment | 2026-08-11 | T295 |
 | REQ-276 | Independent verifier model criteria | 2026-08-11 | T296 |
-| REQ-040a | Audit log (Part a) | 2026-08-11 | — |
+| REQ-040a | Audit log (Part a) | 2026-08-11 | T8, T800 |
 | REQ-040b | Audit log (Part b) | 2026-08-11 | — |
 | REQ-040c | Audit log (Part c) | 2026-08-11 | — |
 | REQ-040d | Audit log (Part d) | 2026-08-11 | T8, T147 |

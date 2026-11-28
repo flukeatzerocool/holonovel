@@ -3186,18 +3186,6 @@ retired with the `Loop-gate fix-up rate re-measurement` section.
 - **F-IV-2 — handshake and resource conformance. Scheduled-roadmap 2026-11-25.**
   `listChanged` is advertised for tools/resources/prompts, `ui://` is advertised without
   negotiation, and resource media types/source headers are missing. REQ-022b, REQ-426c, REQ-015.
-### 2026-11-25 context resolver (A1 + A2) — campaign-less mutations write no audit entry
-
-- **F-CTX-1 — a roster-only or codex-only creation leaves no audit record. Scheduled-roadmap.**
-  Predicate: `audit()` (`holonovel/src/index.ts:2972`) writes only through
-  `state.activeNovel`, and `state.audit` appends to the Novel's chain
-  (`holonovel/src/core/state.ts:2358`), so with no active Novel the call is a
-  no-op while `manage_character (action: create)` and `manage_npc (action: create)`
-  still mutate `roster.json` and `codex.json`. The roster entry carries
-  `created_at` and `created_by` as a partial guard. Tracked by the ROADMAP
-  "Campaign-less audit record (P1)" section; REQ-040a's wording does not yet
-  distinguish the non-Novel stores.
-
 
 ### 2026-11-17 index.ts split (P2) — the anchor window cannot follow a block move
 
@@ -4073,3 +4061,16 @@ Closed by `docs/plans/2026-11-16-release-hardening/` (P1 and P2 executed).
   coincidentally-carried line still self-validates, and the increment claims only the class "the
   recorded line no longer carries the symbol". A content-hash anchor argument was considered and
   rejected in the plan's D2 (39 call sites plus a re-blessing path for every legitimate edit).
+
+## Resolved — 2026-11-28 campaign-less store audit carve-out
+
+- **F-CTX-1 — a roster-only or codex-only creation leaves no audit record. Resolved 2026-11-28.**
+  REQ-040a now names the carve-out: a roster or codex mutation made with no active
+  Novel is not recorded in `audit://novel`, and the entry carries its own provenance
+  (`created_at`/`created_by` on the roster, `imported_at`/`codex_modified_at` on the
+  codex). The sentence is scoped to the campaign-less path; `roster_remove` with an
+  active Novel still audits (`holonovel/src/index.ts:5582`). Predicate: `audit()`
+  appends only when `state.activeNovel` is set (`holonovel/src/index.ts:2963`), while
+  `createRosterEntity` records the creating badge (`holonovel/src/core/state.ts:3205`).
+  T800 exercises both campaign-less creates and asserts the persisted provenance and
+  the absent Novel directory.
