@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-11-27 — AIP autonomy: planner and plan-reviewer workers, loop scheduler, and a comment bridge
+
+The AIP board gains the two missing worker roles. A planner turns an Intake card
+into a stamped plan artifact; a fresh, read-only plan reviewer gates it before
+any implementer can claim the card. The dispatcher runs both phases, then the
+existing implement and verify phases, so one GO carries a card from Intake to
+Acceptance. The harness lives outside this repository; only the worker
+definitions and this record are tracked here.
+
+- Add `aip-planner` (stamped plan, evidence sidecar, `PLAN` comment) and
+  `aip-plan-reviewer` (fresh read-only `VERDICT` gate on the stamped plan)
+- Route worker protocol comments through the harness CLI with `AIP_PROFILE`
+  and restore the deny-by-default shell policy on the verifier and reviewer
+- Note the remaining precondition: the bot role tokens need the project-view
+  scope before the dispatcher itself can run as `bot-impl-1`
+
 ## 2026-11-27 — Golden replay (B, N, X): infrastructure replay and a readiness record
 
 B/N stop using the retired `session` surfaces and replay their infrastructure records out of the specification. Because no fixture emitter exists, the harness classifies every record and replays the infrastructure subset, recording the ruleset-package, ruleset-vocabulary, and X gaps instead of fabricating green.
