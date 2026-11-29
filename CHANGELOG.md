@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-11-29 — Unpushed-delta review program: worklist and baseline
+
+Pin the 30-commit review set, record the 220-path worklist, and snapshot the external harness before the review begins.
+
+- Pin `origin/main..7d9e66a` and hash the sorted path list
+- Generate the 220-path review worklist across six chunks
+- Record baseline `check:fast`, full `check`, and harness tests
+- Snapshot the harness without state, modules, or credentials
+
 ## 2026-11-28 — index.ts split, stage 7: the package-management surface leaves the entry point
 
 The consolidated `manage_ruleset` surface — the search, install, remove, list, bind, roll, import_supplementary, and remove_supplementary actions plus `extractSupplementaryWisdom` — moves out of `index.ts` into `src/tools/ruleset-packages.ts`, behind `registerRulesetPackageTool(server, ctx, ports)`. `index.ts` drops from 15,763 to 15,515 lines with no behavioural change: the three served list surfaces are byte-identical.
