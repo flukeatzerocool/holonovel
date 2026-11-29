@@ -70,6 +70,10 @@ scripts/lib/phase-map-hash.ts Build-phase-map content hash (REQ-278)
 scripts/lib/roadmap.ts        Shared ROADMAP.md section parser (gate view and export view)
 scripts/check-script-quality.ts Script quality gate: reachability (C1) plus duplicate-helper
                           (C2), repeated-parse (C3), and parser-bypass (C4) — all gated
+scripts/lib/derived-surfaces.ts  Pure Files-expected derived-surface rules
+scripts/check-plan-blast-radius.ts  Gate a plan's Files expected against generated
+                          surfaces and anchor libraries
+scripts/test-plan-blast-radius.ts  Self-tests for the plan blast-radius checker
 scripts/test-script-tooling.ts Self-tests for the discipline and quality detectors
 scripts/check-roadmap.ts      Roadmap admission-rule gate: scheduled work only, plus
                            the `## Non-goals` pointer resolving to DECISIONS.md
@@ -328,6 +332,7 @@ This runs (the table is generated from the gate manifest):
 | `check-context-audit` | yes | yes | Context audit table and generated page match the requireNovel() call sites (REQ-661) |
 | `test:spec-tooling` | yes | yes | Self-tests for spec-delta and assembly tooling |
 | `test:script-tooling` | yes | yes | Self-tests for the script discipline and quality detectors |
+| `test:plan-blast-radius` | yes | yes | Self-tests for the plan Files-expected derived-surface checker |
 | `test:workflows` | yes | yes | Self-tests for the CI workflow pin and job-hygiene detectors |
 | `test:commit-plan` | yes | yes | Self-tests for the session commit planner and subject hook |
 | `test:ruleset-gates` | yes | yes | Self-tests for the ruleset package gates |

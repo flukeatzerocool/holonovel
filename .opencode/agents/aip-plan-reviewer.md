@@ -98,6 +98,8 @@ for an AIP card: no implementer may claim the card until you pass it.
      `holonovel/src/generated/*.ts`, `holonovel/content/<novel>.json`, or
      `holonovel/tool-definitions.json`), or lists a path outside
      the repository;
+   - `npm run check-plan-blast-radius -- --plan <plan>` reports a missing
+     derived surface;
    - a step has no verification command, or its expected result is missing;
    - the done-bar or the rollback line is missing;
    - a derived chain or validity window has no red test that exercises

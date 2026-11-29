@@ -69,6 +69,12 @@ const RAW_GATES: Gate[] = [
     full: npm("test:script-tooling"),
   },
   {
+    name: "test:plan-blast-radius",
+    description: "Self-tests for the plan Files-expected derived-surface checker",
+    fast: npm("test:plan-blast-radius"),
+    full: npm("test:plan-blast-radius"),
+  },
+  {
     name: "test:workflows",
     description: "Self-tests for the CI workflow pin and job-hygiene detectors",
     fast: npm("test:workflows"),

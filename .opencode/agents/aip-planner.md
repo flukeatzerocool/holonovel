@@ -49,8 +49,14 @@ Write `plans/<YYYY-MM-DD>-<slug>/` under `PLANS` with:
     rewrites `holonovel/src/generated/g7-attestation.ts`; a starter rebuild
     rewrites `holonovel/content/<novel>.json`; coverage/register tooling
     rewrites `spec/audit/req-coverage.md`, `spec/audit/evidence-linkage-baseline.json`,
-    `holonovel/tool-definitions.json`, and `holonovel/DECISIONS.md`. Also run
-    `npm run spec-propagate` (it refreshes the ignored package copy).
+    `holonovel/tool-definitions.json`, and `holonovel/DECISIONS.md`. A line
+    shift in `holonovel/src/index.ts` also moves the evidence anchors, so name
+    `holonovel/scripts/lib/holosuite-adversarial.ts`,
+    `holosuite-conformance.ts`, `holosuite-invariants.ts`, and
+    `holosuite-novel.ts` when the plan can shift lines. Also run
+    `npm run spec-propagate` (it refreshes the ignored package copy). Before
+    posting PLAN, run `npm run check-plan-blast-radius -- --plan <this plan>`;
+    a finding means the Files-expected list is incomplete.
   - `## Steps` — ordered steps; every step names one verification command and
     its expected result.
   - `## Done-bar` — what must pass and what must close for this card to be done.

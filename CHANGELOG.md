@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-11-29 — Plan blast-radius checker: derived surfaces and anchor rules
+
+A plan that names a trigger path now fails a deterministic check if it omits the generated surfaces or anchor libraries that trigger rewrites.
+
+- Add the derived-surface rules, the checker CLI, and a seven-case self-test
+- Wire `test:plan-blast-radius` into the fast/full manifest
+- Require the checker in the planner and reviewer prompts
+- Add the runbook section and the AGENTS gate table row
+
 ## 2026-11-29 — Ruleset creation contract, close CalVer, and review remediation
 
 A ruleset-declared creation now persists every choice and cannot commit a stale

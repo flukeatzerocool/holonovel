@@ -58,6 +58,20 @@ AIP_PROFILE=holonovel npm run roadmap-sync -- --export /home/fluke/Holonovel/.ho
 - The dry run selects a seeded `Ready` card and launches nothing. A probe card
   is ignored by sync (`key=probe-…`).
 
+## Files-expected check
+
+```sh
+npm run check-plan-blast-radius -- --plan docs/plans/<date>-<slug>/plan.md
+npm run check-plan-blast-radius -- --all --since 2026-11-28
+```
+
+The checker refuses a plan that names a trigger path but omits the derived
+surfaces it rewrites: a spec edit requires the assembled and generated
+surfaces, a version bump requires the version surfaces, and an `index.ts` line
+shift with a structural edit requires the four holosuite anchor libraries. The
+planner runs it before posting PLAN; the reviewer refuses a plan when it
+reports a finding. `## Files excluded` suppresses a surface with a reason.
+
 ## Current state
 
 The 2026-11-28 supervised batch completed: six cards became nine increments,
