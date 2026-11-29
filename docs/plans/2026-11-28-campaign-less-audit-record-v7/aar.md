@@ -126,6 +126,8 @@ non-goal with a REQ citation, a current register and index, a current assembled 
   derived artifacts.
 - **User intervention.** None mid-execution; the card carried the approved plan.
 
+- **Planning-phase intervention.** 1 — one operator replan at 17:34 UTC.
+
 ## 6. Findings
 
 | ID | Finding | Disposition |

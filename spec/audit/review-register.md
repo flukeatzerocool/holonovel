@@ -4126,3 +4126,12 @@ Closed by `docs/plans/2026-11-29-unpushed-delta-review-i5/`.
   imports are split, the `run_workflow` intent is reduced to one line
   (`holonovel/src/core/prompt-composition.ts:123-133`), and the runbook reflects
   the completed batch and the `--increment` note.
+- **F-UD-A4 — derived-surface plan omissions were recorded as P3, but the class
+  recurred.** Task 41's AAR F3 and task 38 v3 §4.4 closed the omission as P3;
+  task 30, task 38 v1, task 41, and the I5 plan then repeated it. By the P2
+  definition (an improvement preventing a demonstrated failure), the class is
+  P2, not P3. Resolved 2026-11-29 by I6: `scripts/check-plan-blast-radius.ts`
+  applies the derived-surface rules, the planner/reviewer prompts require the
+  check, and `test:plan-blast-radius` is a fast/full gate. Predicate:
+  `npm run check-plan-blast-radius -- --all --since 2026-11-28` reports the
+  known omissions and no clean plan; the self-test is 7/7.

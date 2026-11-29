@@ -75,6 +75,12 @@ const RAW_GATES: Gate[] = [
     full: npm("test:plan-blast-radius"),
   },
   {
+    name: "check-aar-performance",
+    description: "AARs dated 2026-11-29+ carry a Session performance section and planning-intervention line",
+    fast: npm("check-aar-performance"),
+    full: npm("check-aar-performance"),
+  },
+  {
     name: "test:workflows",
     description: "Self-tests for the CI workflow pin and job-hygiene detectors",
     fast: npm("test:workflows"),

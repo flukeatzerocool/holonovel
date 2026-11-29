@@ -80,6 +80,15 @@ the block's title; a missing block warns and keeps the hand-written entry; a
 malformed block (no title, empty summary, no bullets, or more than eight) makes
 the close exit 1.
 
+## AAR performance section
+
+AARs dated 2026-11-29 or later carry a `## Session performance` section with:
+outcome vs done bar, scope adherence, verification quality, rework, cost and
+effort, **planning-phase intervention** (count and one line per operator
+replan/re-review, not only implementer-session intervention), and user
+intervention. `check-aar-performance` gates the section; the 2026-11-28 AARs
+are backfilled with the planning-phase counts from the board record.
+
 ## AAR terminal tokens
 
 Every `aar.md` ends with exactly one:

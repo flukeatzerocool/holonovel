@@ -100,6 +100,10 @@ Every plan step ran, with the forced additions recorded in §4.
 - The package gates refused nothing on the first emission because the parts followed the
   `goodParts` shape and the ranges covered the whole die.
 
+## Session performance
+
+- **Planning-phase intervention.** 1 — the v1/v2 pass was blocked; this v3 pass executed the approved plan.
+
 ## 6. What went wrong
 
 - The plan's `## Files expected` omission of the v2 directory is a planning gap; it did not

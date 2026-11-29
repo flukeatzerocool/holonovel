@@ -95,6 +95,10 @@ Every plan step ran, with four forced additions recorded in §4.
 - The package media-type exemption stayed small (`packageResourceMedia`), and the three
   format-aware templates are named in one set.
 
+## Session performance
+
+- **Planning-phase intervention.** 0 — the implementer had no operator replan; the plan-gate bypass is recorded in §4.
+
 ## 6. What went wrong
 
 - The plan's file list omitted the anchor files and the CalVer bump; both surfaced only when

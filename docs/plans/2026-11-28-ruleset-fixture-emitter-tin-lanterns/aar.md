@@ -12,4 +12,8 @@ dependency order (assemble → register → g7 → spec-propagate).
 
 Superseded — no action items.
 
+## Session performance
+
+- **Planning-phase intervention.** 1 — the increment was blocked and replanned as v3.
+
 LOOP PAUSED

@@ -96,6 +96,8 @@ Nothing failed in this run. One observation:
   `check:fast` after the docs, plus the close's own gates.
 - **User intervention.** None during execution.
 
+- **Planning-phase intervention.** 0 — no operator replan.
+
 ## 6. Findings
 
 **Project action items: zero.** Triage:

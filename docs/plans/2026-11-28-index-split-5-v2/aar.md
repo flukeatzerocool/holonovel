@@ -94,6 +94,8 @@ Nothing failed in this run. Two observations:
   after the docs, plus the close's own gates.
 - **User intervention.** None during execution.
 
+- **Planning-phase intervention.** 1 — one operator replan at 00:00 UTC.
+
 ## 6. Findings
 
 **Project action items: zero.** Triage:

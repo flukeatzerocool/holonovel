@@ -107,6 +107,8 @@ edited into the stamped plan:
   the approved plan and the harness verifier is the sanctioned build-review
   substitute.
 
+- **Planning-phase intervention.** 3 — operator replans at 22:57, 23:13, and 23:25 UTC.
+
 ## 6. Findings
 
 - **F1 (P3, record-and-close).** The plan's step 13 stated a replay count that

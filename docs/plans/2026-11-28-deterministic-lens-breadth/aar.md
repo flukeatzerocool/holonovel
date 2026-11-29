@@ -105,6 +105,8 @@ rewrite (step 4) the same 22 cases are caught.
 - **Cost.** `test:all` once (178.5 s); `check:fast` once in-step; `check:fast` again inside close.
 - **User intervention.** None during execution.
 
+- **Planning-phase intervention.** 0 — no operator replan.
+
 ## 6. Findings
 
 **Project action items: zero.** Triage:

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-11-29 — AAR performance fields and the P2 derived-surface classification
+
+New AARs must report planning-phase intervention; the 2026-11-28 records are backfilled, and the repeated derived-surface gap is P2.
+
+- Add the AAR performance rule, checker, and four-case self-test
+- Wire `check-aar-performance` into the fast/full manifest
+- Backfill ten 2026-11-28 AAR files with board-derived counts
+- Record the derived-surface P3→P2 reclassification and the I6 resolution
+
 ## 2026-11-29 — AIP run ledger and the reconstructed 2026-11-28 performance record
 
 The dispatcher now persists a cycle ledger and the report command summarizes it; the old run's metrics are reconstructed from the board record.

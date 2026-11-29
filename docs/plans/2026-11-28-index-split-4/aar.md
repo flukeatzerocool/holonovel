@@ -92,6 +92,8 @@ first failure is structural, not a regression. The moved module was re-verified 
   one inside the close.
 - **User intervention.** None during execution.
 
+- **Planning-phase intervention.** 2 — operator replans at 21:34 and 21:44 UTC.
+
 ## 6. Findings
 
 **Project action items: zero.** Triage:
