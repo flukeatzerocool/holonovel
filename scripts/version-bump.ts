@@ -13,6 +13,35 @@ import { join } from "node:path";
 
 const root = join(import.meta.dirname, "..");
 
+const USAGE = `Usage: npx tsx scripts/version-bump.ts [--date YYYY-MM-DD]
+
+  --date   Include a pending session date even before its CHANGELOG entry is
+           written. The target is the later of the root version, the latest
+           dated CHANGELOG entry, and this date.
+  --help   Show this message.`;
+
+const args = process.argv.slice(2);
+let requestedDate: string | null = null;
+for (let i = 0; i < args.length; i++) {
+  const arg = args[i]!;
+  if (arg === "--help" || arg === "-h") {
+    console.log(USAGE);
+    process.exit(0);
+  }
+  if (arg === "--date") {
+    const value = args[++i];
+    if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      console.error("version-bump: --date needs YYYY-MM-DD");
+      process.exit(1);
+    }
+    requestedDate = value.replaceAll("-", ".");
+    continue;
+  }
+  console.error(`version-bump: unknown argument ${arg}`);
+  console.error(USAGE);
+  process.exit(1);
+}
+
 const rootPkgPath = join(root, "package.json");
 const rootPkg = JSON.parse(readFileSync(rootPkgPath, "utf-8"));
 
@@ -29,9 +58,10 @@ function latestChangelogDate(): string | null {
 }
 
 const target = (() => {
-  const changelogDate = latestChangelogDate();
-  const current = rootPkg.version as string;
-  return changelogDate && changelogDate > current ? changelogDate : current;
+  const candidates = [rootPkg.version as string, latestChangelogDate(), requestedDate]
+    .filter((value): value is string => Boolean(value))
+    .sort();
+  return candidates[candidates.length - 1]!;
 })();
 const version = target;
 

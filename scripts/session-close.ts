@@ -388,6 +388,19 @@ function main(): void {
     process.exit(1);
   }
 
+  // REQ-107a — the pending entry's date is the CalVer target. Bump the version
+  // surfaces before the fast gate so a dated close cannot commit a stale
+  // version and leave `test:all` red on T493.
+  const bump = spawnSync("npm", ["run", "version-bump", "--", "--date", entry.date], {
+    cwd: ROOT,
+    stdio: "inherit",
+    shell: false,
+  });
+  if (bump.status !== 0) {
+    console.error("session-close: version-bump failed — nothing committed");
+    process.exit(1);
+  }
+
   const startedAt = new Date().toISOString();
   const gates = spawnSync("npm", ["run", "check:fast"], { cwd: ROOT, stdio: "inherit", shell: false });
   const finishedAt = new Date().toISOString();

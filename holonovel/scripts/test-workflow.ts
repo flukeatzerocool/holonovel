@@ -6,7 +6,7 @@
 // shared data directory.
 
 import { spawn, ChildProcess } from "node:child_process";
-import { mkdtempSync, rmSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { computeContentHash } from "../src/rulesets.js";
@@ -94,6 +94,15 @@ function kill(proc: ChildProcess): Promise<void> {
 
 function sleep(ms: number) { return new Promise((r) => setTimeout(r, ms)); }
 
+function persistedRosterEntry(dataDir: string, name: string): any {
+  const roster = JSON.parse(readFileSync(join(dataDir, "roster.json"), "utf-8"));
+  const entry = Object.values(roster).find(
+    (value: any) => value && typeof value === "object" && value.name === name,
+  );
+  if (!entry) throw new Error(`roster entry '${name}' was not persisted`);
+  return entry;
+}
+
 // ── T801 declared-creation fixture (REQ-042g) ───────────────────────
 // A self-contained package declaring two creation workflows with different
 // step ids, so a chain keyed on the workflow object (rather than the tool)
@@ -150,6 +159,23 @@ function installDeclaredPackage(dataDir: string): void {
         ],
         stats: { Standing: "0" },
       },
+      create_scout: {
+        entity: "Scout",
+        id_prefix: "scout",
+        steps: [
+          { id: "first", question: "First Nerve grant.", options: [{ value: "one", label: "One", grant: { Nerve: 1 } }] },
+          { id: "second", question: "Second Nerve grant.", options: [{ value: "two", label: "Two", grant: { Nerve: 2 } }] },
+        ],
+        stats: {},
+      },
+      create_broken: {
+        entity: "Broken",
+        id_prefix: "broken",
+        steps: [
+          { id: "duplicate", question: "First.", options: [{ value: "one", label: "One" }] },
+          { id: "duplicate", question: "Second.", options: [{ value: "two", label: "Two" }] },
+        ],
+      },
     },
   };
   const tools: any[] = [
@@ -164,6 +190,18 @@ function installDeclaredPackage(dataDir: string): void {
       description: "Create a Courtier through a declared workflow. Use when: starting a Courtier. Do NOT use when: creating a Hero — use create_hero.",
       kind: "create", group: "author", phases: ["none", "setup", "scene", "closed"],
       inputSchema: { type: "object", properties: { name: { type: "string", description: "Courtier name." } }, required: ["name"] },
+    },
+    {
+      name: "create_scout", title: "Create Scout",
+      description: "Create a Scout through two grant steps. Use when: testing a duplicate grant. Do NOT use when: creating a Hero — use create_hero.",
+      kind: "create", group: "author", phases: ["none", "setup", "scene", "closed"],
+      inputSchema: { type: "object", properties: { name: { type: "string", description: "Scout name." } }, required: ["name"] },
+    },
+    {
+      name: "create_broken", title: "Create Broken",
+      description: "A deliberately malformed declaration. Use when: testing refusal. Do NOT use when: creating a character — use create_hero.",
+      kind: "create", group: "author", phases: ["none", "setup", "scene", "closed"],
+      inputSchema: { type: "object", properties: { name: { type: "string", description: "Broken name." } }, required: ["name"] },
     },
   ];
   const index: any[] = [];
@@ -485,6 +523,10 @@ async function main() {
       assertContains(done, "Nerve +3");
       assertContains(done, "Peril 0/8");
       assertContains(done, "Boon: Ace Pilot");
+      const hero = persistedRosterEntry(t801Dir, "Buster");
+      if (hero.stats.Boon !== "Ace Pilot") throw new Error(`boon was not persisted: ${JSON.stringify(hero.stats)}`);
+      if (hero.stats.Peril !== "0/8") throw new Error(`static stat was not persisted: ${JSON.stringify(hero.stats)}`);
+      if (hero.stats.Might !== 4) throw new Error(`grant was not persisted: ${JSON.stringify(hero.stats)}`);
     });
 
     await test("T801/REQ-190: respond after completion returns STATE_CONFLICT", async () => {
@@ -501,6 +543,26 @@ async function main() {
       const done = await call(proc, "respond_decision", { decision: "faction", option: "house-vale" });
       assertContains(done, "[OK]");
       assertContains(done, "roster://courtier_01");
+      const courtier = persistedRosterEntry(t801Dir, "Vesper");
+      if (courtier.stats.Faction !== "House Vale") throw new Error(`label-only choice was not persisted: ${JSON.stringify(courtier.stats)}`);
+      if (courtier.stats.Standing !== "0") throw new Error(`static stat was not persisted: ${JSON.stringify(courtier.stats)}`);
+    });
+
+    await test("T801/REQ-042h: later grants win a duplicate key", async () => {
+      const raised = await call(proc, "t801_create_scout", { name: "Kit" });
+      assertContains(raised, "Decision: first");
+      const second = await call(proc, "respond_decision", { decision: "first", option: "one" });
+      assertContains(second, "Decision: second");
+      const done = await call(proc, "respond_decision", { decision: "second", option: "two" });
+      assertContains(done, "roster://scout_01");
+      const scout = persistedRosterEntry(t801Dir, "Kit");
+      if (scout.stats.Nerve !== 2) throw new Error(`later grant did not win: ${JSON.stringify(scout.stats)}`);
+    });
+
+    await test("T801/REQ-042h: a malformed declaration is refused", async () => {
+      const broken = await call(proc, "t801_create_broken", { name: "Bad" });
+      assertContains(broken, "[ERROR] [UNIMPLEMENTED]");
+      assertContains(broken, "malformed");
     });
 
     await test("T801/REQ-042g: cancel leaves the roster byte-identical", async () => {

@@ -54,7 +54,9 @@ refuses to commit an increment that fails it.
    c. Apply any fix it surfaces; re-run the AAR if a finding changed the work.
    d. Run `npm run session:close`. It derives the commit subject from the
       CHANGELOG heading, requires the increment's `aar.md` to end
-      `LOOP PAUSED`, runs the fast gates, and commits.
+      `LOOP PAUSED`, runs the fast gates, and commits. If the session crosses
+      midnight, pass `--increment <name>`; the date fallback otherwise uses the
+      newest directory by mtime and says so.
 
 ## The Changelog entry
 

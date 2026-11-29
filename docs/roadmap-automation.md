@@ -58,9 +58,22 @@ AIP_PROFILE=holonovel npm run roadmap-sync -- --export /home/fluke/Holonovel/.ho
 - The dry run selects a seeded `Ready` card and launches nothing. A probe card
   is ignored by sync (`key=probe-…`).
 
-## Next
+## Current state
 
-- **A2** is the first supervised card; it waits for your plan approval and your
-  acceptance. It also needs valid bot identities and role tokens: the pilot's
-  five bot users are absent from the current database, and their old role
-  tokens return HTTP 401. Provision them (admin) before the live card.
+The 2026-11-28 supervised batch completed: six cards became nine increments,
+each with a PLAN review, a HANDOFF, operator acceptance, and an AAR. The bot
+identities and role tokens are provisioned; the dispatcher claims as
+`bot-impl-1` and the `v-manual` path is resolved.
+
+`ROADMAP.md` is empty after the batch. Add a dated `##` section (1–3 bullets
+and a `**Trigger:**`) before the next export/import; an empty roadmap imports
+zero cards.
+
+Every imported card still defaults to `A2-review`, `v-manual`, and `blast-med`.
+To use the design's auto-accept path, relabel one eligible card after import as
+`v-build` or `v-tests` with `blast-low` or `blast-med` and no `cp-` label, then
+run the dispatcher in dry-run first. The harness README carries the exact
+predicate; the v-manual path remains the default.
+
+If a session crosses midnight, run `session:close --increment <name>` so the
+close does not have to fall back to the newest directory by mtime.

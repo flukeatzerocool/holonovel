@@ -1690,6 +1690,7 @@ Pending workflow state belongs to the Novel tier: it persists with the Novel to 
 
 **REQ-042f — Workflow decisions (Part f).**
 Session-tier fields (connection-scoped transient state) are re-initialized from the Novel's persisted values on resume. The active entity is Novel-scoped (REQ-030) and persists with the Novel. *Acceptance criterion:* `respond_decision("cancel")` restores pre-workflow state; a second `manage_character (action: create)` during a pending step-by-step workflow returns `[STATE_CONFLICT]`; the pending decision survives server restart. _Check:_ T32, T138, T157; G2; S22.
+
 **REQ-042g — Ruleset-declared creation workflows.**
 A package MAY declare a creation workflow per creation tool under its model's
 `creation` key: an entity name, ordered steps, and optional static starting stats.
@@ -1701,6 +1702,9 @@ into the roster entry the final response creates. Creation requires an active No
 *Acceptance criterion:* a declared chain yields a roster entry with merged grants and
 static stats; cancel leaves none; no active Novel returns `[STATE_CONFLICT]`.
 _Check:_ T801.
+
+**REQ-042h — Ruleset-declared creation details.**
+A declaration carries an optional `id_prefix` used for the roster id (`hero` → `hero_01`); absent, the host uses the tool name after `create_`, then `character`. Grants merge in step order, later keys overwrite earlier ones, and static stats overlay the result. A label-only option persists its label under the title-cased step id in the roster entry's stats. With an active Novel the entry is written to the global roster and audited in that Novel; `manage_character (action: import)` places it in the Novel. The host SHALL refuse a declaration with duplicate step ids, no steps, or an option lacking a value or label, returning `[ERROR] [UNIMPLEMENTED]` naming the tool. _Check:_ T801.
 
 **REQ-190 — Respond drain result.** WHEN `respond_decision(decision, option)` drains a
 pending workflow decision, THE system SHALL return `[OK]` with the decision
@@ -2083,7 +2087,7 @@ The match set SHALL be GM-only secret keys and content, GM-only lore and note ke
 #### Core State and Lifecycle
 
 **REQ-040a — Audit log (Part a).**
-Every tool call that mutates Novel state (character creation, condition changes, HP changes, combat state, table rolls with results) is recorded in an append-only audit log (`audit://novel`), including timestamp, badge, tool name, arguments, and output prefix. State queries are not logged. Each audit entry chains the hash of the preceding entry, producing a tamper-evident sequence. On load, the server verifies the chain end-to-end and reports a mismatch in `spec_health` and stderr. The log survives connection restarts for the same Novel. A roster or codex mutation with no active Novel is not recorded in `audit://novel`; a roster entry created without a Novel carries `created_at` and `created_by`, and a Codex entry carries `imported_at` and `codex_modified_at`. _Check:_ T8, T800.
+Every tool call that mutates Novel state (character creation, condition changes, HP changes, combat state, table rolls with results) is recorded in an append-only audit log (`audit://novel`), including timestamp, badge, tool name, arguments, and output prefix. State queries are not logged. Each audit entry chains the hash of the preceding entry, producing a tamper-evident sequence. On load, the server verifies the chain end-to-end and reports a mismatch in `spec_health` and stderr. The log survives connection restarts for the same Novel. A roster or codex mutation with no active Novel is not logged in `audit://novel`; a roster entry created without a Novel carries `created_at` and `created_by` (`none`), and a Codex entry carries `imported_at` and `codex_modified_at`. _Check:_ T8, T800.
 
 **REQ-040b — Audit log (Part b).**
 WHEN the server detects a new `TTRPG_SESSION_ID` value, it SHALL insert a `[session-boundary]` marker entry (REQ-237) before the session's first mutating entry. The marker counts as a mutating entry for hash-chain purposes and appears in `audit://novel` output. A hash chain that breaks at any point SHALL report a mismatch in `spec_health` and stderr; the server loads entries up to the break point. `manage_novel (action: end)` removes the audit log along with the rest of the Novel.
@@ -3898,6 +3902,7 @@ An ambiguous object reference SHALL return a disambiguation prompt listing all m
 
 **REQ-196f — Parser command dispatch (Part f).**
 When the world-model tier is empty (no rooms), all parser commands SHALL return a not-implemented result directing the user to populate the world model via an adventure module or CRUD tools. _Check:_ T239.
+
 **REQ-196g — Command outcome fidelity.**
 A parser command that asserts a persistent world-state change SHALL commit that change and record it in the audit log before the response is emitted; a change that cannot be applied refuses, naming the obstacle, and an internal target that vanished mid-call is a state conflict. The response prefix, the audit entry, and the committed state SHALL agree for every success that asserts a change to a thing's location, containment, a door's open or locked state, the actor's inventory, or a worn item. *Acceptance criterion:* a move through an open door, a put into an open container, a drop by partial name, and a close of a carried container all change the state they name and leave an audit entry; an obstacle returns `[WARNING]` or `[ERROR]` with the state unchanged. _Check:_ T799.
 **REQ-283a — Verb coverage tiers (Part a).**
@@ -9866,6 +9871,7 @@ date-stamps matching CHANGELOG entries.
 | REQ-042e | Workflow decisions (Part e) | 2026-08-11 |
 | REQ-042f | Workflow decisions (Part f) | 2026-08-11 |
 | REQ-042g | Ruleset-declared creation workflows | 2026-11-28 |
+| REQ-042h | Ruleset-declared creation details | 2026-11-29 |
 | REQ-190 | Respond drain result | 2026-08-11 |
 | REQ-191 | Option display-label pairs | 2026-08-11 |
 | REQ-192 | Batch-respond collision | 2026-08-11 |
@@ -11579,7 +11585,7 @@ diet.
 | T798 | Automated | Context audit gate: `check-context-audit` reports zero unclassified call sites and zero count mismatches against a complete table, and exits 1 when one row is removed (`unclassified call site`) or the generated page is stale. | REQ-661 |
 | T799 | Automated | Command-outcome agreement: a move through an open door, a put into an open container, a drop by partial name, and a close of a carried container change the named state and leave an audit entry; an obstacle returns `[WARNING]`/`[ERROR]` with the state unchanged; every state-claiming catalog verb has an Appendix W.5 row. | REQ-196g |
 | T800 | Automated | Campaign-less provenance: with no active Novel, `manage_character (action: create)` persists `created_at` and `created_by` to the roster, `manage_npc (action: create)` persists `imported_at` and `codex_modified_at` to the Codex entry, and no Novel file is written, so no Novel audit chain exists. | REQ-040a |
-| T801 | Automated | Ruleset-declared creation: call a package's declared `create` tool, answer each declared step with `respond_decision`, assert the roster entry carries the merged grants and static stats, assert the post-drain `respond_decision` returns `[STATE_CONFLICT]`, assert `cancel` leaves no new roster entry, and assert a call with no active Novel returns `[ERROR] [STATE_CONFLICT]`. | REQ-042g |
+| T801 | Automated | Ruleset-declared creation: call a package's declared `create` tool, answer each declared step with `respond_decision`, assert the roster entry carries the declared `id_prefix`, the merged grants, the static stats, and each label-only choice under its title-cased step id; assert a later step's grant wins a duplicate key; assert the post-drain `respond_decision` returns `[STATE_CONFLICT]`, `cancel` leaves no new roster entry, a call with no active Novel returns `[ERROR] [STATE_CONFLICT]`, and a malformed declaration returns `[ERROR] [UNIMPLEMENTED]`. | REQ-042g, REQ-042h |
 | T554 | Automated | Admission states: suppressed evidence creates no stance and remains listable; unresolved evidence is excluded from the stance. | REQ-464 |
 | T555 | Automated | Stance materialization: support at the acceptance threshold with the required margin is accepted; strong opposition yields an unresolved stance. | REQ-465 |
 | T556 | Automated | Independent corroboration: correlated evidence from one source does not compound while independent sources accumulate; a repeated reconciliation returns identical stances. | REQ-466 |

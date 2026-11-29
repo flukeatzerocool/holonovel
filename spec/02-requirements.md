@@ -1110,6 +1110,7 @@ Pending workflow state belongs to the Novel tier: it persists with the Novel to 
 
 **REQ-042f — Workflow decisions (Part f).**
 Session-tier fields (connection-scoped transient state) are re-initialized from the Novel's persisted values on resume. The active entity is Novel-scoped (REQ-030) and persists with the Novel. *Acceptance criterion:* `respond_decision("cancel")` restores pre-workflow state; a second `manage_character (action: create)` during a pending step-by-step workflow returns `[STATE_CONFLICT]`; the pending decision survives server restart. _Check:_ T32, T138, T157; G2; S22.
+
 **REQ-042g — Ruleset-declared creation workflows.**
 A package MAY declare a creation workflow per creation tool under its model's
 `creation` key: an entity name, ordered steps, and optional static starting stats.
@@ -1121,6 +1122,9 @@ into the roster entry the final response creates. Creation requires an active No
 *Acceptance criterion:* a declared chain yields a roster entry with merged grants and
 static stats; cancel leaves none; no active Novel returns `[STATE_CONFLICT]`.
 _Check:_ T801.
+
+**REQ-042h — Ruleset-declared creation details.**
+A declaration carries an optional `id_prefix` used for the roster id (`hero` → `hero_01`); absent, the host uses the tool name after `create_`, then `character`. Grants merge in step order, later keys overwrite earlier ones, and static stats overlay the result. A label-only option persists its label under the title-cased step id in the roster entry's stats. With an active Novel the entry is written to the global roster and audited in that Novel; `manage_character (action: import)` places it in the Novel. The host SHALL refuse a declaration with duplicate step ids, no steps, or an option lacking a value or label, returning `[ERROR] [UNIMPLEMENTED]` naming the tool. _Check:_ T801.
 
 **REQ-190 — Respond drain result.** WHEN `respond_decision(decision, option)` drains a
 pending workflow decision, THE system SHALL return `[OK]` with the decision
@@ -1503,7 +1507,7 @@ The match set SHALL be GM-only secret keys and content, GM-only lore and note ke
 #### Core State and Lifecycle
 
 **REQ-040a — Audit log (Part a).**
-Every tool call that mutates Novel state (character creation, condition changes, HP changes, combat state, table rolls with results) is recorded in an append-only audit log (`audit://novel`), including timestamp, badge, tool name, arguments, and output prefix. State queries are not logged. Each audit entry chains the hash of the preceding entry, producing a tamper-evident sequence. On load, the server verifies the chain end-to-end and reports a mismatch in `spec_health` and stderr. The log survives connection restarts for the same Novel. A roster or codex mutation with no active Novel is not recorded in `audit://novel`; a roster entry created without a Novel carries `created_at` and `created_by`, and a Codex entry carries `imported_at` and `codex_modified_at`. _Check:_ T8, T800.
+Every tool call that mutates Novel state (character creation, condition changes, HP changes, combat state, table rolls with results) is recorded in an append-only audit log (`audit://novel`), including timestamp, badge, tool name, arguments, and output prefix. State queries are not logged. Each audit entry chains the hash of the preceding entry, producing a tamper-evident sequence. On load, the server verifies the chain end-to-end and reports a mismatch in `spec_health` and stderr. The log survives connection restarts for the same Novel. A roster or codex mutation with no active Novel is not logged in `audit://novel`; a roster entry created without a Novel carries `created_at` and `created_by` (`none`), and a Codex entry carries `imported_at` and `codex_modified_at`. _Check:_ T8, T800.
 
 **REQ-040b — Audit log (Part b).**
 WHEN the server detects a new `TTRPG_SESSION_ID` value, it SHALL insert a `[session-boundary]` marker entry (REQ-237) before the session's first mutating entry. The marker counts as a mutating entry for hash-chain purposes and appears in `audit://novel` output. A hash chain that breaks at any point SHALL report a mismatch in `spec_health` and stderr; the server loads entries up to the break point. `manage_novel (action: end)` removes the audit log along with the rest of the Novel.
@@ -3318,6 +3322,7 @@ An ambiguous object reference SHALL return a disambiguation prompt listing all m
 
 **REQ-196f — Parser command dispatch (Part f).**
 When the world-model tier is empty (no rooms), all parser commands SHALL return a not-implemented result directing the user to populate the world model via an adventure module or CRUD tools. _Check:_ T239.
+
 **REQ-196g — Command outcome fidelity.**
 A parser command that asserts a persistent world-state change SHALL commit that change and record it in the audit log before the response is emitted; a change that cannot be applied refuses, naming the obstacle, and an internal target that vanished mid-call is a state conflict. The response prefix, the audit entry, and the committed state SHALL agree for every success that asserts a change to a thing's location, containment, a door's open or locked state, the actor's inventory, or a worn item. *Acceptance criterion:* a move through an open door, a put into an open container, a drop by partial name, and a close of a carried container all change the state they name and leave an audit entry; an obstacle returns `[WARNING]` or `[ERROR]` with the state unchanged. _Check:_ T799.
 **REQ-283a — Verb coverage tiers (Part a).**

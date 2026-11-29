@@ -281,6 +281,7 @@ date-stamps matching CHANGELOG entries.
 | REQ-042e | Workflow decisions (Part e) | 2026-08-11 |
 | REQ-042f | Workflow decisions (Part f) | 2026-08-11 |
 | REQ-042g | Ruleset-declared creation workflows | 2026-11-28 |
+| REQ-042h | Ruleset-declared creation details | 2026-11-29 |
 | REQ-190 | Respond drain result | 2026-08-11 |
 | REQ-191 | Option display-label pairs | 2026-08-11 |
 | REQ-192 | Batch-respond collision | 2026-08-11 |
@@ -1994,7 +1995,7 @@ diet.
 | T798 | Automated | Context audit gate: `check-context-audit` reports zero unclassified call sites and zero count mismatches against a complete table, and exits 1 when one row is removed (`unclassified call site`) or the generated page is stale. | REQ-661 |
 | T799 | Automated | Command-outcome agreement: a move through an open door, a put into an open container, a drop by partial name, and a close of a carried container change the named state and leave an audit entry; an obstacle returns `[WARNING]`/`[ERROR]` with the state unchanged; every state-claiming catalog verb has an Appendix W.5 row. | REQ-196g |
 | T800 | Automated | Campaign-less provenance: with no active Novel, `manage_character (action: create)` persists `created_at` and `created_by` to the roster, `manage_npc (action: create)` persists `imported_at` and `codex_modified_at` to the Codex entry, and no Novel file is written, so no Novel audit chain exists. | REQ-040a |
-| T801 | Automated | Ruleset-declared creation: call a package's declared `create` tool, answer each declared step with `respond_decision`, assert the roster entry carries the merged grants and static stats, assert the post-drain `respond_decision` returns `[STATE_CONFLICT]`, assert `cancel` leaves no new roster entry, and assert a call with no active Novel returns `[ERROR] [STATE_CONFLICT]`. | REQ-042g |
+| T801 | Automated | Ruleset-declared creation: call a package's declared `create` tool, answer each declared step with `respond_decision`, assert the roster entry carries the declared `id_prefix`, the merged grants, the static stats, and each label-only choice under its title-cased step id; assert a later step's grant wins a duplicate key; assert the post-drain `respond_decision` returns `[STATE_CONFLICT]`, `cancel` leaves no new roster entry, a call with no active Novel returns `[ERROR] [STATE_CONFLICT]`, and a malformed declaration returns `[ERROR] [UNIMPLEMENTED]`. | REQ-042g, REQ-042h |
 | T554 | Automated | Admission states: suppressed evidence creates no stance and remains listable; unresolved evidence is excluded from the stance. | REQ-464 |
 | T555 | Automated | Stance materialization: support at the acceptance threshold with the required margin is accepted; strong opposition yields an unresolved stance. | REQ-465 |
 | T556 | Automated | Independent corroboration: correlated evidence from one source does not compound while independent sources accumulate; a repeated reconciliation returns identical stances. | REQ-466 |

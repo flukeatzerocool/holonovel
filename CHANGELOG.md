@@ -1,5 +1,26 @@
 # Changelog
 
+## 2026-11-29 — Ruleset creation contract, close CalVer, and review remediation
+
+A ruleset-declared creation now persists every choice and cannot commit a stale
+CalVer on close. REQ-042h names `id_prefix`, the step-order grant merge, the
+static overlay, label-only persistence, the global-roster staging, and
+malformed-declaration refusal; REQ-040a names `created_by (none)`.
+
+- Add REQ-042h, the Appendix E row, and the expanded T801 catalogue row; the
+  edited REQ bodies stay under 800 bytes
+- Persist label-only answers under the title-cased step id and reject malformed
+  declarations before the first prompt
+- Extend T801 with `create_scout` (later grant wins) and `create_broken`
+  (refused), and read `roster.json` to assert the persisted stats and choices
+- Give `version-bump` a `--date` interface; `session-close` advances the pending
+  CalVer before the fast gate, closing the T493 recurrence
+- Update the automation runbook for the completed batch, the auto-accept label
+  path, and the midnight `--increment` note
+- Sanitize the `run_workflow` intent, split the `state.ts` imports, and separate
+  the new REQ headers
+- Full gate and `test:all` 60/60 on the final tree
+
 ## 2026-11-29 — Unpushed-delta review program: worklist and baseline
 
 Pin the 30-commit review set, record the 220-path worklist, and snapshot the external harness before the review begins.

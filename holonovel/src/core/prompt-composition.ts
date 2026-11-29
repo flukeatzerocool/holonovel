@@ -122,12 +122,14 @@ export function selectToolsForIntent(intent: string, categories: ToolCategory[],
 
 function renderSelectedTools(ctx: RunWorkflowContext, categories: ToolCategory[]): string {
   if (ctx.intent === undefined) return "";
-  const selected = selectToolsForIntent(ctx.intent, categories, ctx.toolNames);
+  // REQ-015/T155 — keep the intent one line so it cannot inject prompt structure.
+  const intent = String(ctx.intent).replace(/\s+/g, " ").trim().slice(0, 500);
+  const selected = selectToolsForIntent(intent, categories, ctx.toolNames);
   if (selected.length === 0) {
-    return `## Selected Tools for Intent\n\nIntent: ${ctx.intent}\n\nNo registered tool matches this intent by name or category. The full mapping below is the catalog.\n\n`;
+    return `## Selected Tools for Intent\n\nIntent: ${intent}\n\nNo registered tool matches this intent by name or category. The full mapping below is the catalog.\n\n`;
   }
   const lines = selected.map((match) => `- **${match.name}** (${match.category})`).join("\n");
-  return `## Selected Tools for Intent\n\nIntent: ${ctx.intent}\n\n${lines}\n\n`;
+  return `## Selected Tools for Intent\n\nIntent: ${intent}\n\n${lines}\n\n`;
 }
 
 function listOr(value: string[] | undefined, fallback: string): string {

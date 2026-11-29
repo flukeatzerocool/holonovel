@@ -25,7 +25,8 @@ import { normalizeIdentityMap } from "./identity.js";
 import { deriveArcTier, deriveCampaignTier } from "./memory.js";
 import { deriveSlug, fitSlug } from "./slug.js";
 import { auditNotation } from "./lonelog.js";
-import { hydrateSynthesisManifest, isEmptySynthesisStore } from "./synthesis.js"; import type { RulesetCreationWorkflowState } from "../rulesets.js";
+import { hydrateSynthesisManifest, isEmptySynthesisStore } from "./synthesis.js";
+import type { RulesetCreationWorkflowState } from "../rulesets.js";
 
 const SPEC_VERSION: string = JSON.parse(
   fs.readFileSync(new URL("../../package.json", import.meta.url), "utf-8")

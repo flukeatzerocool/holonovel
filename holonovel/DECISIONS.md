@@ -3972,7 +3972,7 @@ specification cites nothing. This index reports the specification's citations, n
 record's evidence inventory. Checked by `npm run check-req-index` against T29's row and
 test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is H6's scope.
 
-1331 requirements; 720 name a test id, 4 name a non-test surface, 607 name nothing.
+1332 requirements; 721 name a test id, 4 name a non-test surface, 607 name nothing.
 
 | REQ | Title | Appendix E date | Evidence |
 | --- | --- | --- | --- |
@@ -4157,6 +4157,7 @@ test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is 
 | REQ-042e | Workflow decisions (Part e) | 2026-08-11 | — |
 | REQ-042f | Workflow decisions (Part f) | 2026-08-11 | T32, T138, T157; G2; S22 |
 | REQ-042g | Ruleset-declared creation workflows | 2026-11-28 | T801 |
+| REQ-042h | Ruleset-declared creation details | 2026-11-29 | T801 |
 | REQ-190 | Respond drain result | 2026-08-11 | T138 |
 | REQ-191 | Option display-label pairs | 2026-08-11 | T32 |
 | REQ-192 | Batch-respond collision | 2026-08-11 | S22 |

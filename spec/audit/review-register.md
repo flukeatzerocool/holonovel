@@ -4092,3 +4092,37 @@ Closed by `docs/plans/2026-11-16-release-hardening/` (P1 and P2 executed).
   Predicate: `grep -n "### X.3" spec/appendices-fixtures.md` now returns
   `### X.3 Golden transcript`, and `test:golden-replay --fixture x` reports
   `18/0/1` with one `[ruleset-vocabulary]` condition (REQ-277, REQ-043).
+
+## Resolved — 2026-11-29 unpushed-delta review
+
+Closed by `docs/plans/2026-11-29-unpushed-delta-review-i5/`.
+
+- **F-UD-S1/S2/S3/S5, CR-1, CR-3, TR-2 — the ruleset-creation contract was
+  underspecified and the persisted entry omitted the chosen boon. Resolved
+  2026-11-29.** Predicate: REQ-042h now names `id_prefix`, step-order overwrite,
+  the static overlay, label-only persistence, the global-roster staging, and
+  malformed-declaration refusal (`spec/02-requirements.md:1126`); the drain
+  writes label-only answers into `stats` (`holonovel/src/index.ts:15505-15516`),
+  rejects malformed declarations (`:15437-15444`), and T801 reads `roster.json`
+  to assert the persisted boon, the static stat, the later-grant winner, and the
+  malformed refusal (`holonovel/scripts/test-workflow.ts:526-565`).
+- **F-UD-S4, TR-3 — `created_by` had no named value. Resolved 2026-11-29.**
+  Predicate: REQ-040a now says the campaign-less roster entry carries
+  `created_by` (`none`) (`spec/02-requirements.md:1506`), matching T800's
+  assertion (`holonovel/scripts/test-context.ts:267`).
+- **CR-2 — the chosen boon was rendered but not persisted. Resolved
+  2026-11-29.** Predicate: the label-only answer is written under the title-cased
+  step id (`holonovel/src/index.ts:15505-15516`) and T801 reads it back from
+  `roster.json` (`holonovel/scripts/test-workflow.ts:526-533`).
+- **TR-1 — a dated close could commit a stale CalVer. Resolved 2026-11-29.**
+  Predicate: `version-bump` accepts the pending `--date` and
+  `session-close` invokes it before the fast gate (`scripts/session-close.ts:390-404`);
+  the CalVer is `2026.11.29` and `test:all` 60/60.
+- **CR-0 — the I0 dated entry left the CalVer at 2026.11.28. Resolved
+  2026-11-29 by `8f9dc1c`.** Predicate: `test:all` T493 passes at
+  `2026.11.29`.
+- **F-UD-S6, CR-4, CR-5, TR-4, A-1 — the review's minor edits. Resolved
+  2026-11-29.** Predicate: the new REQ headers are separated, the `state.ts`
+  imports are split, the `run_workflow` intent is reduced to one line
+  (`holonovel/src/core/prompt-composition.ts:123-133`), and the runbook reflects
+  the completed batch and the `--increment` note.

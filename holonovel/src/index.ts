@@ -15433,6 +15433,15 @@ function declaredCreateWorkflow(
   if (!declaration || !Array.isArray(declaration.steps) || declaration.steps.length === 0) {
     return err("UNIMPLEMENTED", `Ruleset '${slug}' declares no 'creation.${schema.name}' workflow in its model.`);
   }
+  // REQ-042h — a malformed declaration is refused before the first prompt.
+  const stepIds = declaration.steps.map((entry: any) => String(entry?.id ?? "").trim());
+  const malformed = stepIds.some((id) => !id)
+    || new Set(stepIds).size !== stepIds.length
+    || declaration.steps.some((entry: any) => !Array.isArray(entry?.options) || entry.options.length === 0
+      || entry.options.some((option: any) => !option?.value || !option?.label));
+  if (malformed) {
+    return err("UNIMPLEMENTED", `Ruleset '${slug}' declares a malformed 'creation.${schema.name}' workflow.`);
+  }
   const step = declaration.steps[0]!;
   const values = (step.options ?? []).map((o) => String(o.value));
   const question = `Decision: ${step.id}\nQuestion: ${step.question}\nOptions: ${[...values, "cancel"].join(", ")}`;
@@ -15493,11 +15502,18 @@ function drainDeclaredCreation(novel: NovelState, pw: any, opt: string, option: 
   // REQ-190 — compute the whole entity before the drain, then clear the
   // pending workflow so the next respond is the standard drained refusal.
   const grants: Record<string, number | string> = {};
+  const choices: Record<string, string> = {};
   for (const answer of wf.answers) {
-    if (!answer.grant) continue;
-    for (const [key, value] of Object.entries(answer.grant)) grants[key] = value;
+    if (answer.grant) {
+      // REQ-042h — step order wins on a duplicate key.
+      for (const [key, value] of Object.entries(answer.grant)) grants[key] = value;
+    } else {
+      // REQ-042h — a label-only choice is a persisted trait, not a display-only tail.
+      const key = answer.stepId.replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+      choices[key] = answer.label;
+    }
   }
-  const stats: Record<string, number | string> = { ...grants, ...(declaration.stats ?? {}) };
+  const stats: Record<string, number | string> = { ...grants, ...choices, ...(declaration.stats ?? {}) };
   const prefix = declaration.id_prefix ?? /^create_(.+)$/.exec(wf.tool)?.[1] ?? "character";
   const id = state.createRosterEntity(wf.name, undefined, stats, wf.slug, getBadge(), prefix);
   audit("create_character", { entity_id: id, name: wf.name, store: "roster", ruleset: wf.slug });
