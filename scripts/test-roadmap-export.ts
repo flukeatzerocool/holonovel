@@ -131,7 +131,14 @@ function main(): void {
     liveSet.size === gateSet.size && [...liveSet].every((key) => gateSet.has(key)),
     "gate/export parity on the live ROADMAP.md",
   );
-  check(liveParsed.sections.length > 0, "the live export has sections (count is parser-derived)");
+  // An empty roadmap is valid: nothing is scheduled. What must hold is that
+  // every section the parser does find carries a key and a raw hash.
+  check(
+    liveParsed.sections.every(
+      (section) => section.key !== "" && /^[0-9a-f]{64}$/.test(section.sha256),
+    ),
+    "every live export section carries a key and hash (count is parser-derived)",
+  );
 
   const cli = ["tsx", "scripts/roadmap-export.ts"];
   const run = (): string =>
