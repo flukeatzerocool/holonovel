@@ -87,11 +87,12 @@ import { registerWorldCrudTools } from "./tools/world-crud.js";
 import { registerWorldModelTools, type WorldModelPorts } from "./tools/world-model.js";
 import { registerSynthesisTools, type SynthesisPorts } from "./tools/synthesis.js";
 import { createTransportSurface, type TransportPorts } from "./tools/transport.js";
+import { createRulesetSurface, type RulesetSurfacePorts } from "./tools/ruleset-surface.js";
 import type { WorldGenRole, GeneratedSecret, GeneratedWitness, WorldGenTable, WorldGenRoll } from "./world/generation-types.js";
 import { dispatchCommand, resolveGoMovement, ParserResult, roomIsLit, isVisibleFrom, visibleHere, isAudibleFrom, thingRoom, bareName } from "./world/parser.js";
 import {
   RulesetManager, rollDice, computeContentHash, APPENDIX_U_LICENSES,
-  RulesetToolSchema, RulesetPrompt, RulesetIndexEntry, rulesetAnnotations, RulesetCreationDeclaration, RulesetCreationWorkflowState,
+  RulesetToolSchema, RulesetPrompt, RulesetCreationDeclaration, RulesetCreationWorkflowState,
 } from "./rulesets.js";
 import { conformanceReport, type ToolDefinition } from "./core/tdqs.js";
 import { ToolRegistry, bindMcp, type RegisteredTool, type ToolAnnotations } from "./tool-registry.js";
@@ -2331,366 +2332,19 @@ if (startupNovel) {
   }
 }
 
-// Convert a JSON-Schema-style inputSchema (as shipped by a package's tools.json)
-// into a Zod raw shape registerTool accepts (REQ-389 — schemas-as-data).
-function jsonSchemaToZod(schema: any): any {
-  if (!schema || typeof schema !== "object") return z.any();
-  const t = schema.type;
-  if (t === "string") {
-    if (Array.isArray(schema.enum)) return z.enum(schema.enum as any);
-    return z.string();
-  }
-  if (t === "number" || t === "integer") return z.number();
-  if (t === "boolean") return z.boolean();
-  if (t === "array") return z.array(jsonSchemaToZod(schema.items ?? {}));
-  if (t === "object") {
-    const shape: Record<string, any> = {};
-    const requiredSet = new Set<string>(
-      Array.isArray(schema.required) ? schema.required : []
-    );
-    for (const [k, v] of Object.entries(schema.properties ?? {})) {
-      let zs = jsonSchemaToZod(v);
-      if (requiredSet.has(k)) {
-        if (zs && typeof zs === "object" && zs._def?.typeName === "ZodOptional") {
-          zs = zs.unwrap();
-        }
-      } else if (!zs || typeof zs !== "object" || zs._def?.typeName !== "ZodOptional") {
-        zs = zs.optional();
-      }
-      shape[k] = zs;
-    }
-    return z.object(shape);
-  }
-  if (schema.anyOf) {
-    const nonNull = schema.anyOf.filter((s: any) => s?.type !== "null");
-    if (nonNull.length === 1) return jsonSchemaToZod(nonNull[0]).optional();
-    return z.any();
-  }
-  return z.any();
-}
+// ── Ruleset surface (REQ-210c/REQ-210d, REQ-379, REQ-389, REQ-430, REQ-445, REQ-558) ──
 
-// REQ-210c/REQ-002c1/REQ-445 — extracted catalogue entries carry a declared
-// `badge_scope` (absent means `shared`). The Game Master and Editor badges see
-// every entry; Player and Observer treat a `game_master` entry as absent, so it
-// cannot be resolved, enumerated, hinted at, or read through an info tool.
-function rulesetEntryVisible(entry: any, badge: Badge): boolean {
-  if (badge === "game_master" || badge === "none") return true;
-  return entry?.badge_scope !== "game_master";
-}
-
-function visibleRulesetCollection(raw: unknown, badge: Badge): Record<string, any> {
-  const out: Record<string, any> = {};
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
-  for (const [key, entry] of Object.entries(raw as Record<string, any>)) {
-    if (rulesetEntryVisible(entry, badge)) out[key] = entry;
-  }
-  return out;
-}
-
-// REQ-210d — a search-index entry carries the same declared `badge_scope` as
-// the model entry it indexes, and the legacy `category` refusal (REQ-381b) is
-// preserved as a second signal so a package built before the field existed
-// never widens its visibility. The composed rule is a floor: an entry is
-// visible only when both signals admit it.
-function visibleIndexEntry(entry: any, badge: Badge): boolean {
-  if (!rulesetEntryVisible(entry, badge)) return false;
-  if (badge === "game_master" || badge === "none") return true;
-  return !["gm", "game_master"].includes(String(entry?.category ?? "").toLowerCase());
-}
-
-// REQ-210d/REQ-002c1/REQ-445 — every host search surface goes through this
-// helper: hits and the reported match total are both post-filter, and an
-// all-invisible result set is indistinguishable from no match.
-function searchIndexVisible(slug: string, query: string, maxResults: number, badge: Badge): RulesetIndexEntry[] {
-  return rulesets.search(slug, query, maxResults, (entry) => visibleIndexEntry(entry, badge));
-}
-
-// Generic ruleset tool handlers. Tools are expressed as data (REQ-389); the
-// host dispatches on the tool's `kind` so a package's tools serve without the
-// host re-parsing source Markdown.
-function gatedRulesetTool(slug: string, schema: RulesetToolSchema, toolName: string) {
-  return async (args: any) => {
-    if (!rulesets.isInstalled(slug)) {
-      return err("STATE_CONFLICT", `Ruleset '${slug}' is not installed.`);
-    }
-    // REQ-558 — ruleset content is host-level: an installed package serves its
-    // tools whether or not a Novel is bound. Hydrate lazily on first use; a
-    // hydration failure (content-hash mismatch, corrupt files) surfaces here.
-    let pkg: ReturnType<typeof rulesets.hydrate>;
-    try {
-      pkg = rulesets.hydrate(slug);
-    } catch (e: any) {
-      // REQ-389b — record the failed load so spec_health surfaces the rejection.
-  rulesets.recordLoadFailure(slug, e.message);
-  return err("STATE_CONFLICT", `Ruleset '${slug}' failed to load: ${e.message}`);
-    }
-    switch (schema.kind) {
-      case "lookup": {
-        const collection = schema.collection ?? "concepts";
-        const key = String(args.key ?? args.name ?? "").toLowerCase();
-        // REQ-002c1/REQ-445/REQ-210c — an entry declared `game_master` is
-        // absent for the Player and Observer badges: it neither resolves,
-        // enumerates, nor hints.
-        const coll = visibleRulesetCollection(pkg.model[collection], getBadge());
-        // REQ-558b — resolve a lookup by exact key, then by the entry's canonical
-        // `name`, then by any declared `alias`. Extraction keys are heading slugs
-        // (e.g. `the-veritech-fighters-2`); callers use natural names (e.g.
-        // `VF-1A Veritech Fighter`), so key-only resolution is not discoverable.
-        const wantNorm = normId(key);
-        let entry: any;
-        let matchedKey = key;
-        if (coll && key in coll) {
-          entry = coll[key];
-        } else {
-          for (const [k, v] of Object.entries(coll ?? {})) {
-            const cand = v as any;
-            if (normId(k) === wantNorm || normId(cand?.name) === wantNorm
-              || (Array.isArray(cand?.aliases) && cand.aliases.some((a: any) => normId(a) === wantNorm))) {
-              entry = cand;
-              matchedKey = k;
-              break;
-            }
-          }
-        }
-        if (entry) {
-          // REQ-060 — verbose output: full entry; REQ-061 source quoting;
-          // REQ-280 source-anchor citation — source block and source_anchor
-          // derived from the matching index entry. REQ-004 — truncate.
-          // REQ-112 — cross-reference discovery: when the entry's content names
-          // another indexed section by anchor, surface a non-recursive pointer.
-          const idxEntry = pkg.index.find((i: any) => normId(i.id) === normId(matchedKey) || normId(i.key) === normId(matchedKey));
-          const body = JSON.stringify({ ...entry, ...sourceAnchor(idxEntry ?? entry), ...discoverCrossRefs(pkg, entry, idxEntry) }, null, 2);
-          const payload = body + sourceBlock(idxEntry ?? entry);
-          return raw(payload);
-        }
-        // REQ-057 canonical lookup, REQ-059 parameter-canon validation, REQ-183
-        // live-index enumerations: unknown names return [NOT_FOUND] with the
-        // valid values enumerated from the visible collection (REQ-002c1) and
-        // a "Did you mean?" hint when a close match exists.
-        // REQ-058 — tool-result fidelity: no fabricated entries, no reading of
-        // ruleset Markdown after startup; lookups use the loaded index/model.
-        // REQ-558b — enumerate canonical names (falling back to keys) so the
-        // hint names what a caller can actually ask for.
-        const validValues = Object.entries(coll ?? {}).map(([k, v]: [string, any]) => v?.name ?? k);
-        const hint = closestMatch(key, validValues);
-        const enumList = validValues.length > 0 ? ` Valid values: ${validValues.slice(0, 25).join(", ")}${validValues.length > 25 ? "…" : ""}.` : "";
-        const didYouMean = hint ? ` Did you mean '${hint}'?` : "";
-        return err("NOT_FOUND", `No '${args.key}' found in ${collection}.${didYouMean}${enumList}`);
-      }
-      case "search": {
-        const q = String(args.query ?? "");
-        // REQ-210d — hits and the reported total are both badge-filtered; a
-        // blank query takes the same filter.
-        const hits = searchIndexVisible(slug, q, args.max_results ?? 10, getBadge());
-        if (hits.length === 0) return err("NOT_FOUND", `No ruleset entry matches '${q}'.`);
-        const body = hits.map((h: any) => JSON.stringify({ ...h, ...sourceAnchor(h) }, null, 2)).join("\n");
-        // REQ-113 — total match count vs returned count.
-        const total = searchIndexVisible(slug, q, 100000, getBadge()).length;
-        return raw(body + countReport(hits.length, total));
-      }
-      case "roll": {
-        try {
-          // REQ-558c — a roll tool may declare `defaultDice` when the notation is
-          // fixed by the ruleset (e.g. a percentile skill check). Caller-supplied
-          // dice/notation still override it.
-          const fallback = schema.defaultDice ?? "1d20";
-          const notation = String(args.dice ?? args.notation ?? fallback);
-          const label = args.skill ? `${args.skill} check` : (args.notation ?? args.dice ?? fallback);
-          let r = rollDice(notation, args.seed);
-          const extra = Number(args.modifier ?? 0);
-          if (extra !== 0) {
-            r = { total: r.total + extra, dice: r.dice, modifier: r.modifier + extra, notation: r.notation };
-          }
-          // REQ-003 — roll transparency: notation, per-die results, modifiers,
-          // total. The selected-faces contract (REQ-003b) is honored when the
-          // dice breakdown is reported individually, as here. A zero modifier
-          // is still reported so the modifier line is always present.
-          const parts = [`${label} (${r.notation}${extra !== 0 ? ` ${extra > 0 ? "+" : "-"} ${Math.abs(extra)}` : ""})`];
-          parts.push(`**${r.total}**`);
-          if (r.dice.length > 1) parts.push(`(${r.dice.join(" + ")})`);
-          if (extra !== 0) parts.push(`modifier ${extra > 0 ? "+" : "-"} ${Math.abs(extra)}`);
-          else parts.push(`modifier +0`);
-          return ok(parts.join(" → ") + seedWarningSuffix(args.seed));
-        } catch (e: any) {
-          return err("INVALID_INPUT", e.message);
-        }
-      }
-      case "table": {
-        const collection = schema.collection ?? "tables";
-        // REQ-558b — a table tool resolves against its declared collection and,
-        // when the caller names a generation table, against generation_tables too.
-        const tables = { ...(pkg.model.generation_tables ?? {}), ...(pkg.model[collection] ?? {}) } as Record<string, any>;
-        const name = String(args.table ?? args.name ?? "");
-        // REQ-558b — resolve by exact key, then entry `name`, then `alias`.
-        let table = name ? tables[name] ?? tables[name.toLowerCase()] : undefined;
-        if (!table && name) {
-          const wantNorm = normId(name);
-          const hit = Object.entries(tables).find(([k, v]: [string, any]) =>
-            normId(k) === wantNorm || normId(v?.name) === wantNorm
-            || (Array.isArray(v?.aliases) && v.aliases.some((a: any) => normId(a) === wantNorm)));
-          if (hit) table = hit[1];
-        }
-        if (!table) {
-          const valid = Object.entries(tables).map(([k, v]: [string, any]) => v?.name ?? k);
-          const hint = closestMatch(name, valid);
-          const didYouMean = hint ? ` Did you mean '${hint}'?` : "";
-          const enumList = valid.length > 0 ? ` Valid tables: ${valid.slice(0, 25).join(", ")}.` : "";
-          return err("NOT_FOUND", `No table '${name}' found.${didYouMean}${enumList}`);
-        }
-        const rows = Array.isArray(table) ? table : (Array.isArray(table.rows) ? table.rows : null);
-        if (rows) {
-          const rng = args.seed ? createRng(args.seed) : null;
-          const idx = rng ? rng.roll(rows.length) - 1 : sessionRoll(rows.length) - 1;
-          const row = rows[Math.max(0, Math.min(idx, rows.length - 1))];
-          return withSeedWarning(raw(JSON.stringify(row, null, 2)), args.seed);
-        }
-        return raw(JSON.stringify(table, null, 2));
-      }
-      case "info": {
-        // REQ-389 — an info-kind tool (e.g. core_mechanic) returns the model
-        // entry's content, not the tool's own description. REQ-558a — resolve
-        // explicitly from model.info[toolName] first, then scan collections for a
-        // key matching the tool name. REQ-210c — an entry declared
-        // `game_master` is absent for the Player and Observer badges.
-        const badge = getBadge();
-        const want = normId(schema.name);
-        const declared: any = (pkg.model as any).info?.[schema.name] ?? (pkg.model as any).info?.[want] ?? null;
-        let infoEntry: any = declared && rulesetEntryVisible(declared, badge) ? declared : null;
-        if (!infoEntry) {
-          for (const coll of Object.values(pkg.model) as any[]) {
-            if (!coll || typeof coll !== "object" || Array.isArray(coll)) continue;
-            const hit = Object.keys(coll).find((k) => normId(k) === want);
-            if (hit && rulesetEntryVisible(coll[hit], badge)) { infoEntry = coll[hit]; break; }
-          }
-        }
-        if (infoEntry) {
-          const text = typeof infoEntry.description === "string" ? infoEntry.description
-            : typeof infoEntry.content === "string" ? infoEntry.content
-            : typeof infoEntry.text === "string" ? infoEntry.text
-            : JSON.stringify(infoEntry, null, 2);
-          return ok(text + sourceBlock({ ...infoEntry, anchor: infoEntry.anchor ?? schema.name }));
-        }
-        // REQ-558a — an info tool with no backing model entry is an extraction
-        // defect; return [NOT_FOUND] rather than echoing the tool description.
-        return err("NOT_FOUND", `No model entry backs info tool '${schema.name}' in ruleset '${slug}'.`);
-      }
-      case "create": return declaredCreateWorkflow(slug, schema, pkg, args);
-      default: return err("UNIMPLEMENTED", `Ruleset tool kind '${(schema as any).kind}' is not supported by this host.`);
-    }
-  };
-}
-
-// Register ruleset-prefixed tools for every installed package (REQ-379).
-// REQ-389b/REQ-393 — a package that fails loading (e.g. content-hash mismatch)
-// is recorded and skipped; the host boots and serves the other packages.
-const rulesetLoadErrors: { slug: string; reason: string }[] = [];
-// REQ-558 — register one installed package's derived tools. Extracted from the
-// startup loop so `manage_ruleset (action: install)` serves a package
-// immediately, without a restart.
-function registerPackageTools(slug: string): void {
-  if (registeredPackageSlugs.has(slug)) return;
-  let schemas: ReturnType<typeof rulesets.toolSchemas>;
-  try {
-    schemas = rulesets.toolSchemas(slug);
-  } catch (e: any) {
-    rulesetLoadErrors.push({ slug, reason: e.message });
-    return;
-  }
-  registeredPackageSlugs.add(slug);
-  // REQ-430 — flag non-conformant declared tools at load (no index hydration).
-  rulesets.validateDeclaredToolSchemas(slug, schemas);
-  for (const schema of schemas) {
-    const toolName = `${slug}_${schema.name}`;
-    // REQ-450/REQ-430 — ruleset-derived tools read indexed data
-    // (lookup/search/info) or generate a roll/table result; `create` (REQ-042g)
-    // is the one mutating kind (pending workflow + roster entry), so hints are kind-specific.
-    const annotations: ToolAnnotation = rulesetAnnotations(schema.kind);
-    try {
-      server.registerTool(toolName, {
-        title: schema.title ?? schema.name,
-        description: `${schema.description ?? ""} (ruleset: ${slug})`,
-        inputSchema: jsonSchemaToZod(schema.inputSchema),
-        annotations,
-      }, gatedRulesetTool(slug, schema, toolName));
-    } catch (e: any) {
-      // Tool name already registered or schema unrecoverable — skip.
-    }
-  }
-}
-
-// REQ-389c — register a package's declared resources and keep the SDK handle so
-// removal can deregister them. The handle's remove() deletes the fixed or
-// template registration and emits resources/list_changed. Tools have no
-// equivalent in this host: ToolRegistry.define has no remove and a reinstall
-// would collide, so tools stay filtered by the installed set.
-const packageResourceKeys = new Set<string>();
-const packageResourceHandles = new Map<string, Array<{ remove(): void }>>();
-// REQ-389c — a package declares its resources' media type; the conformance
-// wrappers keep that declaration instead of imposing the catalog default.
-const packageResourceMedia = new Map<string, string>();
-const packageResourceUrisBySlug = new Map<string, string[]>();
-function isPackageResourceUri(uri: string): boolean {
-  return packageResourceMedia.has(uri);
-}
-function packageResourceMime(uri: string): string | undefined {
-  return packageResourceMedia.get(uri);
-}
-function registerPackageResources(slug: string): void {
-  let declarations: any[];
-  try {
-    declarations = rulesets.resourceDeclarations(slug);
-  } catch {
-    // An unreadable resources.json contributes nothing; tools still serve.
-    return;
-  }
-  for (const declaration of declarations) {
-    const name = typeof declaration?.name === "string" ? declaration.name.trim() : "";
-    if (!name) continue;
-    const key = `pkg:${slug}:${name}`;
-    if (packageResourceKeys.has(key)) continue;
-    const uri = typeof declaration?.uri === "string" && declaration.uri ? declaration.uri : `ruleset://${slug}/${name}`;
-    const mimeType = typeof declaration?.mimeType === "string" ? declaration.mimeType : "application/json";
-    const text = typeof declaration?.text === "string" ? declaration.text : JSON.stringify(declaration?.content ?? null);
-    try {
-      const handle = server.registerResource(key, uri, { title: declaration?.title ?? name, mimeType }, async () => ({
-        contents: rulesets.isInstalled(slug) ? [{ uri, text, mimeType }] : [],
-      }));
-      packageResourceKeys.add(key);
-      const handles = packageResourceHandles.get(slug) ?? [];
-      handles.push(handle as unknown as { remove(): void });
-      packageResourceHandles.set(slug, handles);
-      packageResourceMedia.set(uri, mimeType);
-      const uris = packageResourceUrisBySlug.get(slug) ?? [];
-      uris.push(uri);
-      packageResourceUrisBySlug.set(slug, uris);
-    } catch {
-      // Duplicate URI/name: the first registration wins.
-    }
-  }
-}
-
-// REQ-389c — deregister a removed package's resources and reopen its keys so a
-// reinstall can register the same URIs again.
-function deregisterPackageResources(slug: string): void {
-  for (const handle of packageResourceHandles.get(slug) ?? []) {
-    try {
-      handle.remove();
-    } catch {
-      // Already removed, or never registered; nothing left to deregister.
-    }
-  }
-  packageResourceHandles.delete(slug);
-  for (const uri of packageResourceUrisBySlug.get(slug) ?? []) packageResourceMedia.delete(uri);
-  packageResourceUrisBySlug.delete(slug);
-  for (const key of [...packageResourceKeys]) {
-    if (key.startsWith(`pkg:${slug}:`)) packageResourceKeys.delete(key);
-  }
-}
-
-for (const slug of rulesets.installedSlugs()) {
-  registerPackageTools(slug);
-  registerPackageResources(slug);
-}
+// REQ-389/REQ-389c — the generic ruleset tool handlers and the per-package
+// tool/resource registration live in `tools/ruleset-surface.ts`. `index.ts`
+// keeps the manager and the shared slug registry; the surface owns the package
+// resource maps and the load-error list it exposes to spec_health.
+const rulesetSurface = createRulesetSurface(server, {
+  rulesets, registeredPackageSlugs,
+  ok, err, raw, normId, closestMatch, sourceAnchor, sourceBlock,
+  discoverCrossRefs, countReport, seedWarningSuffix, withSeedWarning,
+  declaredCreateWorkflow,
+});
+rulesetSurface.registerInstalledPackages();
 
 // REQ-310 — campaign memory: engine-recorded facts derived from state-changing
 // tool calls, per-NPC/thread/location, prioritized by scene relevance in
@@ -11349,9 +11003,9 @@ server.registerTool("manage_ruleset", {
       };
       if (slug && rulesets.isInstalled(slug)) {
         // REQ-210d — hits and the reported total are both badge-filtered.
-        const hits = searchIndexVisible(slug, String(args.query), args.max_results ?? 10, getBadge());
+        const hits = rulesetSurface.searchIndexVisible(slug, String(args.query), args.max_results ?? 10, getBadge());
         if (hits.length === 0 && adventureRendered.length === 0) return err("NOT_FOUND", `No ruleset entry matches '${args.query}'.`);
-        const total = hits.length === 0 ? 0 : searchIndexVisible(slug, String(args.query), 100000, getBadge()).length;
+        const total = hits.length === 0 ? 0 : rulesetSurface.searchIndexVisible(slug, String(args.query), 100000, getBadge()).length;
         // REQ-588 — bound the context one search returns; report suppressed
         // results and truncate an oversized passage with a resource pointer.
         const budget = searchMaxTokens();
@@ -11400,8 +11054,8 @@ server.registerTool("manage_ruleset", {
         // REQ-558 — the installed package serves immediately; a registration
         // failure rolls the package back so it is never installed-but-inert.
         try {
-          registerPackageTools(pkg.slug);
-          registerPackageResources(pkg.slug);
+          rulesetSurface.registerPackageTools(pkg.slug);
+          rulesetSurface.registerPackageResources(pkg.slug);
         } catch (e: any) {
           rulesets.removePackage(pkg.slug);
           return err("STATE_CONFLICT", `Ruleset '${pkg.slug}' installed but could not be registered: ${e?.message ?? e}. The package was removed.`);
@@ -11422,7 +11076,7 @@ server.registerTool("manage_ruleset", {
         rulesets.removePackage(args.slug);
         // REQ-389c — deregister the package's resources, then tell clients the
         // tool and resource lists changed.
-        deregisterPackageResources(String(args.slug));
+        rulesetSurface.deregisterPackageResources(String(args.slug));
         reloadPackagePrompts();
         (server as any).sendPromptListChanged?.();
         (server as any).sendToolListChanged?.();
@@ -11865,7 +11519,7 @@ server.registerTool("manage_artifact", {
         rulesets.removePackage(slug);
         // REQ-389c — mirror manage_ruleset remove: package resources and
         // prompts are deregistered immediately and clients are told.
-        deregisterPackageResources(slug);
+        rulesetSurface.deregisterPackageResources(slug);
         reloadPackagePrompts();
         (server as any).sendPromptListChanged?.();
         (server as any).sendToolListChanged?.();
@@ -12491,7 +12145,7 @@ function buildSpecHealth(): Record<string, unknown> {
           ...rulesets.incompatibleSlugs(),
           // REQ-389b — packages that failed to load (e.g. content-hash mismatch),
           // recorded at startup so the rejection is surfaced in spec_health.
-          ...rulesetLoadErrors.map((e) => ({ slug: e.slug, reason: `[load-rejected] ${e.reason}` })),
+          ...rulesetSurface.loadErrors.map((e) => ({ slug: e.slug, reason: `[load-rejected] ${e.reason}` })),
           ...rulesets.loadFailuresFor(),
           ...rulesets.toolQualityAlerts().map((a) => ({ slug: a.slug, reason: `[tool-quality] ${a.tool}: ${a.defects.join("; ")}` })),
         ]
@@ -12892,7 +12546,7 @@ server.registerResource("ruleset-entry", new ResourceTemplate("ruleset://{slug}/
   // REQ-210d/REQ-381b — the resource applies the same composed visibility test
   // as search, and filters *before* the anchor lookup so a shared sibling still
   // resolves when a badge-invisible entry shares its anchor case-insensitively.
-  const visible = entries.filter((e) => visibleIndexEntry(e, getBadge()));
+  const visible = entries.filter((e) => rulesetSurface.visibleIndexEntry(e, getBadge()));
   const hit = visible.find((e) => e.id === anchor || e.anchor === anchor)
     ?? visible.find((e) => String(e.id ?? "").toLowerCase() === anchor.toLowerCase()
       || String(e.anchor ?? "").toLowerCase() === anchor.toLowerCase());
@@ -15936,7 +15590,9 @@ const transportPorts: TransportPorts = {
   surfaceRegistry, toolRegistry, toolsVisibleToBadge, annotateRulesetScope,
   packageToolVisible, packageSlugForTool, rulesets, scopedCatalog,
   projectToolList, packagePrompts, packagePromptList, applyPromptBudget,
-  appsNegotiated, toHtml, packageResourceMime, isPackageResourceUri,
+  appsNegotiated, toHtml,
+  packageResourceMime: rulesetSurface.packageResourceMime,
+  isPackageResourceUri: rulesetSurface.isPackageResourceUri,
 };
 const mcpSurface = createTransportSurface(server, transportPorts);
 

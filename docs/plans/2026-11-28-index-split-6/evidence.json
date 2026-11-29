@@ -1,0 +1,155 @@
+{
+  "plan_sha256": "46ed4ca0708040c51844602504dc5e175163f5d3b1f6e747f703836053d88921",
+  "planPath": "docs/plans/2026-11-28-index-split-6/plan.md",
+  "planSha256": "46ed4ca0708040c51844602504dc5e175163f5d3b1f6e747f703836053d88921",
+  "targets": [
+    {
+      "path": "holonovel/src/tools/ruleset-surface.ts",
+      "exists": false,
+      "tracked": false
+    },
+    {
+      "path": "holonovel/src/index.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/scripts/lib/holosuite-adversarial.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/scripts/lib/holosuite-conformance.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/scripts/lib/holosuite-invariants.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/scripts/lib/holosuite-novel.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/AGENTS.md",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/DECISIONS.md",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "ROADMAP.md",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "CHANGELOG.md",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/tool-definitions.json",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "docs/plans/2026-11-28-index-split-6/plan.md",
+      "exists": true,
+      "tracked": false
+    },
+    {
+      "path": "docs/plans/2026-11-28-index-split-6/tasks.md",
+      "exists": true,
+      "tracked": false
+    },
+    {
+      "path": "docs/plans/2026-11-28-index-split-6/evidence.json",
+      "exists": true,
+      "tracked": false
+    },
+    {
+      "path": "docs/plans/2026-11-28-index-split-6/aar.md",
+      "exists": false,
+      "tracked": false
+    }
+  ],
+  "req_matches": [
+    {
+      "req": "REQ-002c1",
+      "cite": "spec/02-requirements.md:111",
+      "matched": true
+    },
+    {
+      "req": "REQ-042g",
+      "cite": "spec/02-requirements.md:1113",
+      "matched": true
+    },
+    {
+      "req": "REQ-210c",
+      "cite": "spec/02-requirements.md:500",
+      "matched": true
+    },
+    {
+      "req": "REQ-210d",
+      "cite": "spec/02-requirements.md:503",
+      "matched": true
+    },
+    {
+      "req": "REQ-379a",
+      "cite": "spec/02-requirements.md:3924",
+      "matched": true
+    },
+    {
+      "req": "REQ-389a",
+      "cite": "spec/02-requirements.md:3987",
+      "matched": true
+    },
+    {
+      "req": "REQ-389b",
+      "cite": "spec/02-requirements.md:3990",
+      "matched": true
+    },
+    {
+      "req": "REQ-389c",
+      "cite": "spec/02-requirements.md:3993",
+      "matched": true
+    },
+    {
+      "req": "REQ-393",
+      "cite": "spec/02-requirements.md:4024",
+      "matched": true
+    },
+    {
+      "req": "REQ-430",
+      "cite": "spec/02-requirements.md:3996",
+      "matched": true
+    },
+    {
+      "req": "REQ-445",
+      "cite": "spec/02-requirements.md:2550",
+      "matched": true
+    },
+    {
+      "req": "REQ-450",
+      "cite": "spec/02-requirements.md:754",
+      "matched": true
+    },
+    {
+      "req": "REQ-558",
+      "cite": "spec/02-requirements.md:4062",
+      "matched": true
+    }
+  ],
+  "head": "8ecddb993ca305d87253037f92c7c238f5eb9b3c",
+  "git_status": [
+    "?? docs/plans/2026-11-28-index-split-6/",
+    "?? docs/plans/2026-11-28-ruleset-creation-workflow-v2/",
+    "?? docs/plans/2026-11-28-ruleset-creation-workflow/"
+  ]
+}

@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-11-28 — index.ts split, stage 6: the ruleset surface leaves the entry point
+
+The ruleset-derived tool/resource surface — `jsonSchemaToZod`, the badge-scope predicates, `gatedRulesetTool`, per-package tool/resource registration and lazy hydration, and the startup loop — moves out of `index.ts` into `src/tools/ruleset-surface.ts`, behind `createRulesetSurface(server, ports)`. `index.ts` drops from 16,107 to 15,763 lines with no behavioural change: the three served list surfaces are byte-identical.
+
+- `holonovel/src/tools/ruleset-surface.ts` (new): the 360-line ruleset surface with exactly one body line changed (`ToolAnnotation` dropped by inference), behind `createRulesetSurface(server, ports)`; the module owns the four package resource maps and the `loadErrors` list `spec_health` reports
+- `holonovel/src/index.ts`: a 14-member `RulesetSurfacePorts` literal and the factory call, with `registerInstalledPackages()` at the old top-level loop's position; the nine call sites now read the surface, and `packageResourceMime`/`isPackageResourceUri` cross through it to the transport ports
+- `declaredCreateWorkflow`, the `rulesets` manager, the shared `registeredPackageSlugs` registry, and the response envelope stay in `index.ts` and cross as ports or by reference
+- A runtime capture of `tools/list` (37), `prompts/list` (6), and `resources/list` (46) is byte-identical before and after, and the surface trio is unchanged: 300 actions, 30,265 catalog tokens
+- `check-context-audit` stays 177 keys / 186 call sites / 192 rows — the slice has zero context registrations, so the gate's source list is unchanged
+- 18 evidence anchors repaired by one measured `+1` declaration, 14 by one measured `−347` declaration, and the `registerResource` anchor repathed by hand to `ruleset-surface.ts:390`; `check-anchors` reports current
+- `holonovel/AGENTS.md`, `holonovel/DECISIONS.md`, and `ROADMAP.md` record the new module, the seam decisions, the measured 15,763, and the package-manager/startup block as what remains in the ruleset area
+- `test:all` 60/60; `check:fast` green
+
 ## 2026-11-28 — index.ts split, stage 5: the MCP request-handler surface leaves the entry point
 
 The MCP request-handler wrappers — the badge-filtered `tools/list`, the `prompts/list` and `prompts/get` patches, the conformant resource wrappers, and the Appendix D capability override — move out of `index.ts` into `src/tools/transport.ts`, behind `createTransportSurface(server, ports)`. `index.ts` drops from 16,454 to 16,107 lines with no behavioural change: the three served list surfaces are byte-identical.

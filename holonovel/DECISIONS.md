@@ -1814,6 +1814,41 @@ interval now satisfies the roadmap bar (width 0.1487 ≤ 0.15) at zero misses.
   `ci95=[0.8513, 1]` (width 0.1487), `STATUS: CLEAN`; `test:holosuite-evidence` 15/15;
   `test:playtest-lib` 39/39; `test:all` 60/60; `check:fast` green.
 
+## Ruleset surface seam, 2026-11-28
+
+Stage 6 of the `index.ts` split moved the ruleset-derived tool/resource surface (360 lines:
+`jsonSchemaToZod`, the badge-scope predicates, `gatedRulesetTool`, the per-package tool/resource
+registration, and the startup loop) into `src/tools/ruleset-surface.ts` behind
+`createRulesetSurface(server, ports)`.
+
+- **Decision — factory, not module scope.** `createRulesetSurface(server, ports)` destructures the
+  ports at the head, so every handler and registration body reads as it did. Rejected: importing
+  `../index.js` (a cycle the split exists to avoid); rejected: leaving the block behind because the
+  handlers are not a leaf.
+- **Decision — a 14-name ports object.** `rulesets` and the shared `registeredPackageSlugs` set cross
+  by reference because the entry point's package-tool visibility helpers
+  (`packageSlugForTool`/`packageToolVisible`) read the same registry; the envelope helpers, the
+  cross-reference helpers, and `declaredCreateWorkflow` cross by value. `declaredCreateWorkflow` stays
+  in `index.ts` because it owns the pending-workflow state and the roster write (REQ-042g).
+- **Decision — the module owns `loadErrors` and the resource maps; `visibleIndexEntry` is exported.**
+  The package resource maps and the rejected-package list move with the surface that writes them;
+  `spec_health` reads the list through `loadErrors`, and the `ruleset://` resource applies the same
+  composed visibility test through the exported `visibleIndexEntry` (REQ-210d).
+- **Decision — registration position unchanged.** `index.ts` calls
+  `rulesetSurface.registerInstalledPackages()` at the old top-level loop's position, after the
+  package-manager block and before campaign-memory registration, so startup order and the served
+  surface are unchanged.
+- **Decision — the two resource accessors move with the maps.** `packageResourceMime` and
+  `isPackageResourceUri` read `packageResourceMedia`, which the surface owns, so the transport ports
+  object now names them through `rulesetSurface`; the stage-5 note below is amended accordingly.
+- **Verification.** `check:fast` 50/50; `test:all` 60/60; `check-tool-surface` 300 actions / 30,265
+  catalog tokens and `surface-budget`/`surface-replay` unchanged; runtime captures of `tools/list`
+  (37), `prompts/list` (6), and `resources/list` (46) are byte-identical before and after;
+  `check-context-audit` 177 keys / 186 call sites / 192 rows (the slice has no `requireNovel()`
+  sites, so the gate's source list is unchanged); `index.ts` 16,107 → 15,763 lines and the module
+  442 lines; 18 evidence anchors repaired by one measured `+1` declaration, 14 by one `−347`
+  declaration, and one repathed to `ruleset-surface.ts:390`; `check-anchors` current.
+
 ## MCP transport surface seam, 2026-11-28
 
 Stage 5 of the `index.ts` split moved the MCP request-handler wrappers (358 lines: the badge-filtered
@@ -1834,6 +1869,7 @@ Appendix D capability override) into `src/tools/transport.ts` behind
   projection whose siblings (`projectToolList`, `scopedCatalog`, `packageSlugForTool`) also stay, and
   `packageResourceMime`/`isPackageResourceUri` read `packageResourceMedia`, which the registration
   surface still owns. Keeping them leaves every anchor above the cut with one uniform offset.
+  (stage 6 moved those accessors and the map with that surface)
 - **Decision — entry-point lifecycle stays.** `main()`, the autostart guard, and the `[SYSTEM]`
   dispatch error envelope remain in `index.ts`: `main()` is where the install order is observable, and
   the guard is what the library façade controls.

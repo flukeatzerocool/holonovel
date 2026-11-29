@@ -97,14 +97,25 @@ src/tools/transport.ts  MCP transport surface — the tools/list, prompts/*, res
                         the wrappers read; the two measurement caches cross as a setter
                         and an invalidator, and the active Novel as an accessor. main()
                         keeps its install order and asks the surface for each step.
+src/tools/ruleset-surface.ts
+                        Ruleset-derived tool/resource surface — jsonSchemaToZod, the badge-scope
+                        predicates (REQ-210c/REQ-210d, REQ-445), gatedRulesetTool (REQ-057–REQ-061,
+                        REQ-389, REQ-558), and per-package tool/resource registration with lazy
+                        hydration (REQ-379, REQ-389b/REQ-389c, REQ-430), moved from index.ts (split
+                        stage 6) behind createRulesetSurface(server, ports). Its 14-member
+                        `RulesetSurfacePorts` object carries the index-local helpers the bodies
+                        read; the module owns the package resource maps and the `loadErrors` list
+                        `spec_health` reports, and exports `visibleIndexEntry` for the `ruleset://`
+                        resource.
 src/index.ts            McpServer adapter: 37 action-discriminator tools, 47 resources and 23 resource templates, 6 host prompts (five model-composed) plus installed package prompts.
                         Registers tools through the registry, then binds MCP. Knowledge-family
                         tools register from src/tools/knowledge.ts, the world-model CRUD
                         surface from src/tools/world-crud.ts, the world-model command
                         surface from src/tools/world-model.ts, the synthesis router
-                        from src/tools/synthesis.ts, and the MCP request-handler wrappers
-                        from src/tools/transport.ts; index.ts is 16,107 lines after the
-                        stage-5 split (target: no file above 3,000).
+                        from src/tools/synthesis.ts, the MCP request-handler wrappers
+                        from src/tools/transport.ts, and the ruleset-derived tool/resource
+                        surface from src/tools/ruleset-surface.ts; index.ts is 15,763 lines
+                        after the stage-6 split (target: no file above 3,000).
                         Registers tools through the registry, then binds MCP.
                         Entry point for STDIO transport, guarded by
                         HOLONOVEL_NO_AUTOSTART. Badge gating via
