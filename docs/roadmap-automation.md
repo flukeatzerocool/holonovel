@@ -90,6 +90,19 @@ The 2026-11-28 run predates the ledger; its reconstructed record is
 `docs/plans/2026-11-29-unpushed-delta-review-i7/performance.md`. A dry-run cycle
 does not write a ledger record.
 
+## Auto-accept policy
+
+The dispatcher's predicate is `autoAcceptAllowed`: a card is eligible only when
+it carries `v-tests`, `v-register`, or `v-build`, carries `blast-low` or
+`blast-med`, and carries no `cp-` label. `v-manual`, `blast-high`, a missing
+blast label, or any checkpoint label keeps the human acceptance path.
+
+The 2026-11-28 batch applied `v-manual` to every import, so no card
+auto-accepted. A pilot keeps that default and relabels **one** eligible card
+after import, runs the dispatcher in dry-run first, and records a sampled audit
+of the accepted card. Relabeling it `v-manual` is the rollback; existing Done
+cards are not changed.
+
 ## Current state
 
 The 2026-11-28 supervised batch completed: six cards became nine increments,

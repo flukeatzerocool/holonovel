@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-29 — Auto-accept policy: predicate, manual default, and pilot
+
+The runbook now states the exact auto-accept predicate, keeps the manual default, and defines a one-card pilot with a label rollback.
+
+- Document the eligible verifier/blast labels and the `cp-` veto
+- Document the manual default and the one-card pilot
+- Add a seven-case harness test for `autoAcceptAllowed`
+
 ## 2026-11-29 — AAR performance fields and the P2 derived-surface classification
 
 New AARs must report planning-phase intervention; the 2026-11-28 records are backfilled, and the repeated derived-surface gap is P2.
