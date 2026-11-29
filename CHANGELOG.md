@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-11-29 — Unpushed-delta review program: close and outcomes
+
+The 30-commit / 220-path review closed with two Criticals fixed, the five process fixes landed, and the final gate green; no push was made.
+
+- Close the 11-increment review and remediation program
+- Fix the boon persistence and close-path CalVer Criticals
+- Land the derived-surface checker, run ledger, AAR gate, and auto-accept policy
+- Final `check`, `test:all` 60/60, harness 149/149
+- Leave the series unpushed for an explicit publication decision
+
 ## 2026-11-29 — Auto-accept policy: predicate, manual default, and pilot
 
 The runbook now states the exact auto-accept predicate, keeps the manual default, and defines a one-card pilot with a label rollback.
