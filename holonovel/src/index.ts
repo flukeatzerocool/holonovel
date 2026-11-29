@@ -34,6 +34,7 @@ import {
 } from "./core/badge-gate.js";
 import { AUDIT_APPEND_HEADROOM, AUDIT_CAP_EXEMPT_ACTIONS, appendsAuditEntry, capacityRefusal } from "./core/audit-gate.js";
 import { validateParams } from "./core/param-contract.js";
+import { configBool, configInt } from "./core/config.js";
 import { StateManager, AUDIT_CAP_CORRECTIVE, Badge, NovelState, NovelEntity, NpcState, LoreEntry, Countdown, Relationship, WorldChange, DIFFICULTY_TRACKS, migrateNovelData, normalizeAutonomy, applyNovelState, exportNovelJSON, worldToJSON, importNovelJSON, FATE_REFRESH, IRONSWORN_MOMENTUM_DEFAULT, IRONSWORN_MOMENTUM_MIN, IRONSWORN_MOMENTUM_MAX, IRONSWORN_TRACK_BOXES, FORGED_STRESS_MAX, autoRecordDefaultFromEnv, synthesisStaleCutoff, isStaleItem, resolveDataDir, locateStateDir, reconcileUserData, NOVEL_FORMAT_VERSION, appendStoryMoment, autoMigrateEnabled } from "./core/state.js";
 import { personalityFieldsFor, hasPersonalityData, voiceExamplesFor, renderPersonalityBlock, renderVoiceExample, normalizeVoiceExamples, npcRole, avoidLine } from "./core/personality.js";
 import { renderRecapLonelog, renderCompressLonelog } from "./core/lonelog.js";
@@ -419,13 +420,8 @@ const BEAT_VALUES = ["setup", "escalation", "turning_point", "climax", "resoluti
 const PLAYER_READONLY_VERBS = new Set(["look", "examine", "x", "search", "inventory", "i"]);
 const DEFAULT_BEAT = "mid_scene";
 
-// §7.6 / REQ-336/338/339/344/353 — behavioral TTRPG_* config with defaults.
-function configInt(name: string, dflt: number): number {
-  const raw = process.env[name];
-  if (raw === undefined || raw === "") return dflt;
-  const n = parseInt(raw, 10);
-  return isNaN(n) ? dflt : n;
-}
+// §7.6 / REQ-336/338/339/344/353 — behavioral TTRPG_* readers live in
+// `core/config.ts`; the locals below keep the call sites readable.
 
 // Schema-object subset helper. The parent schemas are plain validator maps, so
 // split tools select only the parameters their actions use.
@@ -446,10 +442,10 @@ function specRepoUrl(): string {
 function pacingWindow(): number { return configInt("TTRPG_PACING_WINDOW", 21); }
 function climaxAcceleration(): number { return configInt("TTRPG_CLIMAX_ACCELERATION", 2); }
 function factionAutonomyInterval(): number { return configInt("TTRPG_FACTION_AUTONOMY_INTERVAL", 0); }
-function npcAutonomyOn(): boolean { return (process.env.TTRPG_NPC_AUTONOMY ?? "off") === "on"; }
-function npcMindOn(): boolean { return (process.env.TTRPG_NPC_MIND ?? "off") === "on"; }
+function npcAutonomyOn(): boolean { return configBool("TTRPG_NPC_AUTONOMY", false); }
+function npcMindOn(): boolean { return configBool("TTRPG_NPC_MIND", false); }
 // REQ-339e — session-boundary proactive NPC beats (default off).
-function npcProactiveBoundaryOn(): boolean { return (process.env.TTRPG_NPC_PROACTIVE_BOUNDARY ?? "off") === "on"; }
+function npcProactiveBoundaryOn(): boolean { return configBool("TTRPG_NPC_PROACTIVE_BOUNDARY", false); }
 if (npcProactiveBoundaryOn() && !npcAutonomyOn()) {
   process.stderr.write("[holonovel] TTRPG_NPC_PROACTIVE_BOUNDARY=on has no effect unless TTRPG_NPC_AUTONOMY=on (REQ-339e)\n");
 }
@@ -466,8 +462,7 @@ function worldReactivityOn(): boolean {
   if (worldReactivityOverride !== null) return worldReactivityOverride;
   // REQ-233a2/a3 — the setting defaults to active; the documented "off" value
   // (and the conventional false forms) disable the cycle.
-  const raw = (process.env.TTRPG_WORLD_REACTIVITY ?? "true").trim().toLowerCase();
-  return !["false", "off", "0", "no"].includes(raw);
+  return configBool("TTRPG_WORLD_REACTIVITY", true);
 }
 function worldGenMaxRooms(): number { return configInt("TTRPG_WORLD_GEN_MAX_ROOMS", 20); }
 
@@ -3260,7 +3255,7 @@ let narrationRejectionCount = 0;
 // REQ-312 — pre-narration validation gate: TTRPG_NARRATION_VALIDATION (on|off)
 // controls mechanical-claim validation of AI narration; rejected proposals
 // increment narration_rejection_count and surface a [REJECTED] corrective.
-function narrationValidationOn(): boolean { return (process.env.TTRPG_NARRATION_VALIDATION ?? "off") === "on"; }
+function narrationValidationOn(): boolean { return configBool("TTRPG_NARRATION_VALIDATION", false); }
 // REQ-388 / REQ-412a — guidance profile: `full` (default) or `lean`. `lean`
 // tightens briefing scaffolding for constrained narrators.
 function guidanceProfile(): "full" | "lean" { return (process.env.TTRPG_GUIDANCE_PROFILE ?? "full") === "lean" ? "lean" : "full"; }
@@ -10070,7 +10065,7 @@ const GENRE_CATALOG = ["noir", "high_fantasy", "sword_and_sorcery", "sci_fi_horr
 // REQ-096m `share: true`. Generated adventures live only in the Novel; indexed
 // modules re-read their Markdown source.
 function embeddedAdventureContent(novel: NovelState, force = false): { slug: string; content: string; content_hash: string; provenance: AdventureProvenance | null } | null {
-  if (!force && (process.env.TTRPG_EXPORT_EMBED_ADVENTURES ?? "false") !== "true") return null;
+  if (!force && !configBool("TTRPG_EXPORT_EMBED_ADVENTURES", false)) return null;
   if (!novel.adventure_slug && !novel.generated_adventure) return null;
   if (novel.generated_adventure) {
     const content = JSON.stringify(novel.generated_adventure);
@@ -13151,7 +13146,7 @@ function nextRulingId(entries: Array<{ id: string }>): string {
 }
 
 function rulingCap(): number {
-  return Math.max(0, parseInt(process.env.TTRPG_MAX_RULING_ENTRIES ?? "500", 10));
+  return Math.max(0, configInt("TTRPG_MAX_RULING_ENTRIES", 500));
 }
 
 // REQ-265a — GM sees every item; Player/observer badges see non-GM-scoped items.
@@ -15442,6 +15437,13 @@ function declaredCreateWorkflow(
   if (malformed) {
     return err("UNIMPLEMENTED", `Ruleset '${slug}' declares a malformed 'creation.${schema.name}' workflow.`);
   }
+  // REQ-042g — the declared schema decides whether a name is required. The host
+  // refuses an absent one rather than inventing a name the specification has no
+  // contract for; the message matches every other missing-parameter refusal.
+  const requestedName = typeof args?.name === "string" ? args.name.trim() : "";
+  if (!requestedName) {
+    return err("MISSING_PARAM", `Ruleset '${slug}' creation tool '${schema.name}' requires 'name' (a non-empty name).`, "Supply 'name' and retry.");
+  }
   const step = declaration.steps[0]!;
   const values = (step.options ?? []).map((o) => String(o.value));
   const question = `Decision: ${step.id}\nQuestion: ${step.question}\nOptions: ${[...values, "cancel"].join(", ")}`;
@@ -15453,7 +15455,7 @@ function declaredCreateWorkflow(
       kind: "ruleset_creation",
       slug,
       tool: schema.name,
-      name: String(args?.name ?? declaration.entity),
+      name: requestedName,
       stepIndex: 0,
       answers: [],
     },

@@ -9,6 +9,7 @@
 // REQ-522–REQ-530, REQ-540–REQ-545, REQ-623–REQ-656).
 
 import { AUTONOMY_LEVELS, isMutable, nextTaskId, recordAction, transition as agentTransition, type AgentAutonomy, type AgentTask, type AgentTaskStatus } from "../core/agent.js";
+import { configBool } from "../core/config.js";
 import { normalizeToken, questionKey, reconcileEntity, type EvidenceRecord, type EvidenceStatus, type Polarity } from "../core/belief.js";
 import { CAUSAL_DOMAINS, applySlot, evaluate, nextProposalId, type CausalDomain, type OriginSource, type TransitionProposal } from "../core/causal.js";
 import { CONSUMPTION_MODES, canAccess, deixisOf, excerptOf, nextConsumptionId, nextDocumentId, type ConsumptionMode, type CorpusAccess, type CorpusConsumption, type CorpusDocument } from "../core/corpus.js";
@@ -49,7 +50,7 @@ function beliefOptions() {
 // REQ-465 — reconciliation enablement. When disabled, admitted evidence is
 // retained but no stance is materialized or refreshed.
 function beliefReconciliationEnabled(): boolean {
-  return (process.env.TTRPG_BELIEF_RECONCILIATION ?? "true") !== "false";
+  return configBool("TTRPG_BELIEF_RECONCILIATION", true);
 }
 
 // REQ-468 — recompute every belief question from the entity's evidence records.
@@ -477,7 +478,7 @@ register("manage_identity", {
       if (!identity) return err("NOT_FOUND", `Character '${args.character_id}' not found. Corrective action: pass a Novel entity, NPC, or roster character id.`);
       if (!args.card || typeof args.card !== "object") return err("INVALID_INPUT", "card is required for bootstrap.");
       const staged = candidatesFromCard(args.character_id, args.card, new Date().toISOString());
-      const autoAccept = (process.env.TTRPG_IDENTITY_AUTO_ACCEPT_AUTHORED ?? "true") !== "false";
+      const autoAccept = configBool("TTRPG_IDENTITY_AUTO_ACCEPT_AUTHORED", true);
       for (const c of staged) {
         c.id = nextCandidateId(identity);
         identity.candidates.push(c);
@@ -506,12 +507,12 @@ register("manage_identity", {
 function causalOptions(novel: NovelState) {
   return {
     scope: novel.slug,
-    latentTransitions: (process.env.TTRPG_CAUSAL_LATENT_TRANSITIONS ?? "false") === "true",
+    latentTransitions: configBool("TTRPG_CAUSAL_LATENT_TRANSITIONS", false),
   };
 }
 
 function causalEnabled(): boolean {
-  return (process.env.TTRPG_CAUSAL_VALIDATION ?? "true") !== "false";
+  return configBool("TTRPG_CAUSAL_VALIDATION", true);
 }
 
 function buildProposal(novel: NovelState, args: any, origin: OriginSource): TransitionProposal {

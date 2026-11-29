@@ -10,7 +10,52 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { installHarnessGuard, harnessComplete } from "./lib/harness-guard.js";
 import { resourceReader } from "./lib/jsonrpc.js";
+import { configBool, configInt, configNumber } from "../src/core/config.js";
+import { autoRecordDefaultFromEnv } from "../src/core/state.js";
 installHarnessGuard();
+
+
+// ── CFG — one boolean/number convention (REQ-336/REQ-338/REQ-339/REQ-353) ──
+async function runConfigTests(): Promise<void> {
+  const saved = { ...process.env };
+  const restore = () => {
+    for (const k of ["TTRPG_AUTO_RECORD", "TTRPG_NPC_AUTONOMY", "TTRPG_MAX_RULING_ENTRIES", "TTRPG_DESCRIPTION_BUDGET"]) {
+      if (saved[k] === undefined) delete process.env[k];
+      else process.env[k] = saved[k];
+    }
+  };
+  await test("CFG: every documented spelling decides a boolean switch", () => {
+    for (const [raw, expected] of [["true", true], ["on", true], ["yes", true], ["1", true], ["false", false], ["off", false], ["no", false], ["0", false]] as Array<[string, boolean]>) {
+      process.env.TTRPG_AUTO_RECORD = raw;
+      if (configBool("TTRPG_AUTO_RECORD", true) !== expected) throw new Error(`configBool(${raw}) !== ${expected}`);
+      // The routed reader must agree; before the shared reader, "off"/"no"/"0" were ignored.
+      if (autoRecordDefaultFromEnv() !== expected) throw new Error(`autoRecordDefaultFromEnv(${raw}) !== ${expected}`);
+    }
+    restore();
+  });
+  await test("CFG: absent, empty, and unknown values keep the caller's default", () => {
+    delete process.env.TTRPG_AUTO_RECORD;
+    if (configBool("TTRPG_AUTO_RECORD", true) !== true) throw new Error("absent did not keep true");
+    if (configBool("TTRPG_AUTO_RECORD", false) !== false) throw new Error("absent did not keep false");
+    process.env.TTRPG_AUTO_RECORD = "";
+    if (configBool("TTRPG_AUTO_RECORD", true) !== true) throw new Error("empty did not keep the default");
+    process.env.TTRPG_AUTO_RECORD = "maybe";
+    if (configBool("TTRPG_AUTO_RECORD", true) !== true) throw new Error("unknown did not keep the default");
+    restore();
+  });
+  await test("CFG: the §7.6 documented `true` enables an NPC switch", () => {
+    process.env.TTRPG_NPC_AUTONOMY = "true";
+    if (configBool("TTRPG_NPC_AUTONOMY", false) !== true) throw new Error("documented value `true` was ignored");
+    restore();
+  });
+  await test("CFG: a non-numeric cap keeps its documented default", () => {
+    process.env.TTRPG_MAX_RULING_ENTRIES = "abc";
+    if (configInt("TTRPG_MAX_RULING_ENTRIES", 500) !== 500) throw new Error("configInt did not fall back to 500");
+    process.env.TTRPG_DESCRIPTION_BUDGET = "abc";
+    if (configNumber("TTRPG_DESCRIPTION_BUDGET", 1000) !== 1000) throw new Error("configNumber did not fall back to 1000");
+    restore();
+  });
+}
 
 const SERVER_SCRIPT = join(import.meta.dirname!, "..", "src", "index.ts");
 const DATA_DIR = mkdtempSync(join(tmpdir(), "holonovel-limits-test-"));
@@ -94,6 +139,7 @@ async function freshNovel(proc: ChildProcess, slug: string): Promise<void> {
 
 async function main() {
   console.log("=== Property-group cardinality + health (REQ-129 / REQ-097) ===\n");
+  await runConfigTests();
 
   // ── Default maxima and health shape (T143 default / T101, T160) ────────
   {

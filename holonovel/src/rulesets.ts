@@ -10,6 +10,7 @@ import * as fs from "fs";
 import * as path from "path";
 import * as crypto from "crypto";
 import { createRng, sessionRoll } from "./core/rng.js";
+import { configNumber } from "./core/config.js";
 import { isSafeSlug, resolveWithin } from "./core/data-dir.js";
 import { applyHardGates } from "./core/tdqs.js";
 import { PACKAGE_FORMAT } from "./generated/contract-fingerprints.js";
@@ -311,12 +312,12 @@ export function rollDice(notation: string, seed?: string): RollResult {
 // description (REQ-024a), a description on every input parameter (REQ-427), no
 // hard-gate defect (REQ-553), and a description within the recorded budget
 // (REQ-024c). Returns the list of defects (empty = conformant).
-export const RULESET_DESCRIPTION_BUDGET = Number(process.env.TTRPG_DESCRIPTION_BUDGET ?? 1000);
+export const RULESET_DESCRIPTION_BUDGET = configNumber("TTRPG_DESCRIPTION_BUDGET", 1000);
 
 // REQ-430 — a package's aggregate declared-tool contribution (estimated
 // tokens) must stay within the configured budget. Distinct from the per-tool
 // description budget above; env-overridable for tests and large packages.
-export const RULESET_PACKAGE_TOOL_BUDGET = Number(process.env.TTRPG_PACKAGE_TOOL_BUDGET ?? 4000);
+export const RULESET_PACKAGE_TOOL_BUDGET = configNumber("TTRPG_PACKAGE_TOOL_BUDGET", 4000);
 
 export type RulesetToolAnnotations = {
   readOnlyHint: boolean;

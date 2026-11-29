@@ -127,6 +127,10 @@ switching. See §6.3 and REQ-399 for the creation data contract; REQ-104, REQ-15
 
 ### 7.6 Configuration surface
 
+Boolean switches accept `true`, `on`, `yes`, or `1` to enable and `false`, `off`,
+`no`, or `0` to disable. An absent or empty variable keeps the documented
+default; an unrecognized value keeps that default and is reported once on stderr.
+
 | Environment variable | Required | Meaning                                            |
 | -------------------- | -------- | -------------------------------------------------- |
 | `TTRPG_BADGE`      | No       | Default active badge on startup (`player`, `game_master`, `observer`, `none`). `none` is the Editor badge — full access, default on Novel creation and resume. |
@@ -187,9 +191,9 @@ switching. See §6.3 and REQ-399 for the creation data contract; REQ-104, REQ-15
 | `TTRPG_PACING_WINDOW` | No | Scene-transition count before a pacing signal fires (default 21; REQ-336). Behavioral — couples per P43/P44. |
 | `TTRPG_CLIMAX_ACCELERATION` | No | Extra countdown ticks applied on `climax` beats (default 2). Behavioral (mechanical) — couples per P1. |
 | `TTRPG_FACTION_AUTONOMY_INTERVAL` | No | Scene-transition interval between faction autonomous ticks (default 0 = disabled; REQ-338). Behavioral (mechanical) — couples per P4. |
-| `TTRPG_NPC_AUTONOMY` | No | `true` enables autonomous NPC goal pursuit (REQ-339). Behavioral — couples per P45. |
-| `TTRPG_NPC_MIND` | No | `true` enables the NPC-mind `auto-apply` option on goal-pursuit suggestions (REQ-339d, REQ-075f). Behavioral — couples per P45. |
-| `TTRPG_NPC_PROACTIVE_BOUNDARY` | No | `true` enables session-boundary NPC goal-pursuit suggestions only when `TTRPG_NPC_AUTONOMY=on` (REQ-339e). Behavioral (mechanical) — couples per P30. |
+| `TTRPG_NPC_AUTONOMY` | No | `on`/`true` enables autonomous NPC goal pursuit (REQ-339). Behavioral — couples per P45. |
+| `TTRPG_NPC_MIND` | No | `on`/`true` enables the NPC-mind `auto-apply` option on goal-pursuit suggestions (REQ-339d, REQ-075f). Behavioral — couples per P45. |
+| `TTRPG_NPC_PROACTIVE_BOUNDARY` | No | `on`/`true` enables session-boundary NPC goal-pursuit suggestions only when `TTRPG_NPC_AUTONOMY=on` (REQ-339e). Behavioral (mechanical) — couples per P30. |
 | `TTRPG_NPC_URGENCY_THRESHOLD` | No | Goal-text length in characters at or above which an NPC's goal counts as "urgent" and suggests countdown advancement (REQ-369). Behavioral (mechanical) — couples per P4. |
 | `TTRPG_VOW_SUGGESTION_GOAL_MIN_CHARS` | No | Minimum goal-text length in characters before a goal-carrying NPC produces a vow-creation suggestion (default 20; REQ-361). Behavioral (mechanical) — couples per P20. |
 | `TTRPG_MAX_AVAILABLE_ACTIONS` | No | Maximum actions rendered in the proactive `available_actions` briefing section (default 8; REQ-084a2). Behavioral — couples per P58. |

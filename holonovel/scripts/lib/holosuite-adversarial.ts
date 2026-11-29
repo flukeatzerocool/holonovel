@@ -29,13 +29,13 @@ import type { TierResult } from "./eval-schema.js";
 const P_ENVELOPE = anchor("holonovel/src/world/parser.ts", 55, "dispatchCommand");
 const P_VALIDATION = anchor("holonovel/src/tools/world-crud.ts", 133, "create_room");
 const P_PROTOCOL = anchor("holonovel/src/index.ts", 12, "CallToolRequestSchema");
-const P_DIAGNOSTICS = anchor("holonovel/src/index.ts", 9463, "verify");
+const P_DIAGNOSTICS = anchor("holonovel/src/index.ts", 9458, "verify");
 const P_READONLY = anchor("holonovel/src/core/server.ts", 30, "requireNotObserver");
-const P_ARTIFACT = anchor("holonovel/src/index.ts", 10988, "inboxSourcePath");
-const P_SHARE = anchor("holonovel/src/index.ts", 10962, "share");
-const P_RECAP = anchor("holonovel/src/index.ts", 9153, "recap");
+const P_ARTIFACT = anchor("holonovel/src/index.ts", 10983, "inboxSourcePath");
+const P_SHARE = anchor("holonovel/src/index.ts", 10957, "share");
+const P_RECAP = anchor("holonovel/src/index.ts", 9148, "recap");
 const P_PROVENANCE = anchor("holonovel/src/core/adventure-provenance.ts", 50, "verifyAdventureProvenance");
-const P_IMPORT_INTEGRITY = anchor("holonovel/src/index.ts", 10500, "strictMode");
+const P_IMPORT_INTEGRITY = anchor("holonovel/src/index.ts", 10495, "strictMode");
 const NOVEL_NAME = "Holosuite Adversarial";
 
 interface Probe {

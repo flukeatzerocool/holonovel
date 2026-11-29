@@ -10,6 +10,7 @@ import { mkdtempSync, rmSync, mkdirSync, readFileSync, writeFileSync } from "nod
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { computeContentHash } from "../src/rulesets.js";
+import { jsonSchemaToZod } from "../src/tools/ruleset-surface.js";
 import { PACKAGE_FORMAT } from "../src/generated/contract-fingerprints.js";
 import { installHarnessGuard, harnessComplete } from "./lib/harness-guard.js";
 installHarnessGuard();
@@ -168,6 +169,14 @@ function installDeclaredPackage(dataDir: string): void {
         ],
         stats: {},
       },
+      create_unnamed: {
+        entity: "Wanderer",
+        id_prefix: "wanderer",
+        steps: [
+          { id: "first", question: "Pick.", options: [{ value: "one", label: "One", grant: { Nerve: 1 } }] },
+        ],
+        stats: {},
+      },
       create_broken: {
         entity: "Broken",
         id_prefix: "broken",
@@ -196,6 +205,12 @@ function installDeclaredPackage(dataDir: string): void {
       description: "Create a Scout through two grant steps. Use when: testing a duplicate grant. Do NOT use when: creating a Hero — use create_hero.",
       kind: "create", group: "author", phases: ["none", "setup", "scene", "closed"],
       inputSchema: { type: "object", properties: { name: { type: "string", description: "Scout name." } }, required: ["name"] },
+    },
+    {
+      name: "create_unnamed", title: "Create Wanderer",
+      description: "Create a Wanderer with no required name. Use when: testing the refusal. Do NOT use when: creating a named character — use create_hero.",
+      kind: "create", group: "author", phases: ["none", "setup", "scene", "closed"],
+      inputSchema: { type: "object", properties: { name: { type: "string", description: "Wanderer name." } } },
     },
     {
       name: "create_broken", title: "Create Broken",
@@ -506,6 +521,31 @@ async function main() {
     const proc = await boot({ TTRPG_DATA_DIR: t801Dir, TTRPG_STARTER_NOVEL: "off" });
     await call(proc, "manage_novel", { action: "create", name: "t801-hero" });
 
+    await test("T801/REQ-427: a declared parameter description reaches the served schema", async () => {
+      const listed = await send(proc, { method: "tools/list", params: { _meta: { scope: "all" } } });
+      const tools = listed?.result?.tools ?? [];
+      const scout = tools.find((t: any) => t.name === "t801_create_scout");
+      if (!scout) throw new Error("t801_create_scout missing from scope=all");
+      const desc = scout.inputSchema?.properties?.name?.description;
+      if (desc !== "Scout name.") throw new Error(`served name description was ${JSON.stringify(desc)}`);
+    });
+
+    await test("T801/REQ-427: a declared default survives the optional wrap and leaves required-ness alone", () => {
+      const optional = jsonSchemaToZod({
+        type: "object",
+        properties: { seed: { type: "string", description: "Seed value.", default: "x" } },
+      });
+      const parsed = optional.safeParse({});
+      if (!parsed.success || parsed.data.seed !== "x") throw new Error(`declared default was not applied: ${JSON.stringify(parsed)}`);
+      if (optional.shape.seed.description !== "Seed value.") throw new Error(`description lost: ${JSON.stringify(optional.shape.seed.description)}`);
+      const required = jsonSchemaToZod({
+        type: "object",
+        properties: { name: { type: "string", default: "x" } },
+        required: ["name"],
+      });
+      if (required.safeParse({}).success) throw new Error("a required property was relaxed by its default");
+    });
+
     await test("T801/REQ-042g: declared create_hero raises its first step", async () => {
       const raised = await call(proc, "t801_create_hero", { name: "Buster" });
       assertContains(raised, "[NEED_INPUT]");
@@ -557,6 +597,12 @@ async function main() {
       assertContains(done, "roster://scout_01");
       const scout = persistedRosterEntry(t801Dir, "Kit");
       if (scout.stats.Nerve !== 2) throw new Error(`later grant did not win: ${JSON.stringify(scout.stats)}`);
+    });
+
+    await test("T801/REQ-042g: an absent name is refused, never invented", async () => {
+      const r = await call(proc, "t801_create_unnamed", {});
+      assertContains(r, "[MISSING_PARAM]");
+      assertContains(r, "requires 'name'");
     });
 
     await test("T801/REQ-042h: a malformed declaration is refused", async () => {

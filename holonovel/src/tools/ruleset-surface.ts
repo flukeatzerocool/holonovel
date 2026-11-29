@@ -59,16 +59,9 @@ export interface RulesetSurface {
   loadErrors: ReadonlyArray<{ slug: string; reason: string }>;
 }
 
-export function createRulesetSurface(server: McpServer, p: RulesetSurfacePorts): RulesetSurface {
-  const {
-    rulesets, registeredPackageSlugs, ok, err, raw, normId, closestMatch,
-    sourceAnchor, sourceBlock, discoverCrossRefs, countReport,
-    seedWarningSuffix, withSeedWarning, declaredCreateWorkflow,
-  } = p;
-
 // Convert a JSON-Schema-style inputSchema (as shipped by a package's tools.json)
 // into a Zod raw shape registerTool accepts (REQ-389 — schemas-as-data).
-function jsonSchemaToZod(schema: any): any {
+export function jsonSchemaToZod(schema: any): any {
   if (!schema || typeof schema !== "object") return z.any();
   const t = schema.type;
   if (t === "string") {
@@ -83,14 +76,29 @@ function jsonSchemaToZod(schema: any): any {
     const requiredSet = new Set<string>(
       Array.isArray(schema.required) ? schema.required : []
     );
-    for (const [k, v] of Object.entries(schema.properties ?? {})) {
+    for (const [k, v] of Object.entries(schema.properties ?? {}) as Array<[string, any]>) {
       let zs = jsonSchemaToZod(v);
-      if (requiredSet.has(k)) {
+      const required = requiredSet.has(k);
+      if (required) {
         if (zs && typeof zs === "object" && zs._def?.typeName === "ZodOptional") {
           zs = zs.unwrap();
         }
       } else if (!zs || typeof zs !== "object" || zs._def?.typeName !== "ZodOptional") {
         zs = zs.optional();
+      }
+      // REQ-427 — a declared default applies at parse time, and only to an
+      // optional property: a required property keeps its required-ness.
+      if (!required && v && v.default !== undefined && typeof zs?.default === "function") {
+        try {
+          zs = zs.default(v.default);
+        } catch {
+          // A default the property schema rejects leaves the property optional.
+        }
+      }
+      // REQ-427 — carry the parameter guidance the package declared. Applied
+      // after the optional wrap so the description survives the wrapper.
+      if (v && typeof v.description === "string" && v.description.trim() !== "" && typeof zs?.describe === "function") {
+        zs = zs.describe(v.description);
       }
       shape[k] = zs;
     }
@@ -103,6 +111,14 @@ function jsonSchemaToZod(schema: any): any {
   }
   return z.any();
 }
+
+export function createRulesetSurface(server: McpServer, p: RulesetSurfacePorts): RulesetSurface {
+  const {
+    rulesets, registeredPackageSlugs, ok, err, raw, normId, closestMatch,
+    sourceAnchor, sourceBlock, discoverCrossRefs, countReport,
+    seedWarningSuffix, withSeedWarning, declaredCreateWorkflow,
+  } = p;
+
 
 // REQ-210c/REQ-002c1/REQ-445 — extracted catalogue entries carry a declared
 // `badge_scope` (absent means `shared`). The Game Master and Editor badges see

@@ -4135,3 +4135,52 @@ Closed by `docs/plans/2026-11-29-unpushed-delta-review-i5/`.
   check, and `test:plan-blast-radius` is a fast/full gate. Predicate:
   `npm run check-plan-blast-radius -- --all --since 2026-11-28` reports the
   known omissions and no clean plan; the self-test is 7/7.
+
+- **CR-1 — ruleset-derived tools served input schemas with no parameter
+  description or declared default. Resolved 2026-11-29.** Predicate:
+  `jsonSchemaToZod` now applies `.describe()` after the optional wrap and
+  forwards a declared default to optional properties only
+  (`holonovel/src/tools/ruleset-surface.ts:64`); T801 asserts the served
+  description in `holonovel/scripts/test-workflow.ts`.
+- **CR-2 — three NPC switches were documented as `true` but required `on`.
+  Resolved 2026-11-29.** Predicate: the readers route through
+  `configBool` (`holonovel/src/index.ts:445-448`), and the §7.6 rows document
+  `on`/`true` (`spec/04-runtime.md`), matching REQ-339's `=on` form.
+- **CR-3 — `off`/`no`/`0` were ignored on default-on switches. Resolved
+  2026-11-29.** Predicate: `configBool` in `holonovel/src/core/config.ts`
+  accepts both spelling families for thirteen sites; the CFG cases in
+  `holonovel/scripts/test-limits.ts` assert `TTRPG_AUTO_RECORD=off` disables.
+- **CR-5 — non-numeric input silently disabled the ruling cap and budgets.
+  Resolved 2026-11-29.** Predicate: `configInt`/`configNumber` guard the cap
+  (`holonovel/src/index.ts:13149`) and both budgets
+  (`holonovel/src/rulesets.ts:315,320`), keeping the documented default.
+- **CR-6 — `holonovel/AGENTS.md` carried a duplicated sentence and stale
+  resource/template counts. Resolved 2026-11-29.** Predicate: the duplicate is
+  removed and the pinned counts are replaced by a pointer to
+  `spec_health.resource_count`; the live counts are 46 resources and 20
+  templates.
+- **CR-7 — the README claimed every switch is inert by default. Resolved
+  2026-11-29.** Predicate: `holonovel/README.md` now states the accepted
+  spellings, lists the six default-on switches, and points at the §7.6 table.
+- **CR-10 — an absent `name` produced a duplicate character name. Resolved
+  2026-11-29.** Predicate: `declaredCreateWorkflow` refuses with
+  `[MISSING_PARAM]` (`holonovel/src/index.ts:15443-15446`); T801 asserts the
+  refusal. A numbered default was rejected because REQ-042g's body measures 767
+  of its 800-byte cap, leaving no room to state the contract.
+- **CR-11 — T423 asserted a `spec_health` field no code emits. Resolved
+  2026-11-29.** Predicate: the row no longer names
+  `supplementary_confidence_warnings` and keeps the `[LOW]` assertion that is
+  real (`holonovel/src/index.ts:13285`, REQ-264a); the floor is builder-side per
+  `holonovel/DECISIONS.md:3553`.
+- **CR-9 — package tools return the raw SDK validation error, not the host
+  envelope. Closed-P3 2026-11-29.** Predicate: cosmetic only; wrapping the call
+  handler would disturb the transport seam stabilised by the index split. No
+  demonstrated user-facing failure.
+- **CR-4 — three configuration variables are never read by the server.
+  Closed-P3 2026-11-29.** Predicate: they are already disposed as builder-side
+  or optional in `holonovel/DECISIONS.md` ("Intended-gap configuration
+  dispositions"); no defect.
+- **CR-8 — `src/tools/context.ts` was said to read `TTRPG_*` directly.
+  Closed-P3 2026-11-29.** Predicate: the module carries the reader as a typed
+  port (`holonovel/src/tools/context.ts:54`), which the port signature
+  documents correctly.

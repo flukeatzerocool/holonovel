@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-11-29 — Configuration surface and served-schema remediation
+
+One boolean convention, guarded numeric readers, restored package-declared
+parameter metadata, and honest configuration documentation.
+
+- Add `core/config.ts` and route thirteen on/off switches through `configBool`
+- Accept `off`/`no`/`0` on default-on switches and `true` on the three NPC
+  switches the table documents
+- Guard the ruling cap and both budgets against non-numeric input
+- Apply `.describe()` and optional-only `.default()` in `jsonSchemaToZod`
+- Refuse an absent creation name with `[MISSING_PARAM]` rather than invent one
+- Correct §7.6, narrow T423 to its real `[LOW]` assertion, fix README and
+  AGENTS.md, and record eleven dispositions in the review register
+
 ## 2026-11-29 — Unpushed-delta review program: close and outcomes
 
 The 30-commit / 220-path review closed with two Criticals fixed, the five process fixes landed, and the final gate green; no push was made.

@@ -72,8 +72,16 @@ Categories:
 
 ## Configuration
 
-Behavioral switches read from the environment; every switch is inert by
-default. Common values:
+Behavioral switches read from the environment. Boolean switches accept `true`,
+`on`, `yes`, or `1` to enable and `false`, `off`, `no`, or `0` to disable; an
+absent or empty variable keeps the documented default, and an unrecognized value
+keeps that default with one warning on stderr.
+
+Six switches default on: `TTRPG_WORLD_REACTIVITY`, `TTRPG_AUTO_RECORD`,
+`TTRPG_AUTO_MIGRATE`, `TTRPG_BELIEF_RECONCILIATION`, `TTRPG_CAUSAL_VALIDATION`,
+and `TTRPG_IDENTITY_AUTO_ACCEPT_AUTHORED`. Every other switch is off when unset.
+The complete surface, with every default, is the configuration table in §7.6 of
+the specification. Common values:
 
 | Variable | Purpose |
 |---|---|

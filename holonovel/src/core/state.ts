@@ -15,6 +15,7 @@ import * as path from "path";
 import * as crypto from "crypto";
 import * as zlib from "zlib";
 import { createRng } from "./rng.js";
+import { configBool } from "./config.js";
 import { snapshotDepth } from "./limits.js";
 import { DATA_FORMAT } from "../generated/contract-fingerprints.js";
 import { stateHash, STATE_HASH_PROJECTION_VERSION } from "./state-hash.js";
@@ -47,7 +48,7 @@ export const NOVEL_FORMAT_VERSION = 2;
 // switch. `off` means no startup write: neither the data-format reconcile nor
 // the load-time Novel format migration may rewrite a persisted artifact.
 export function autoMigrateEnabled(): boolean {
-  return (process.env.TTRPG_AUTO_MIGRATE ?? "on") !== "off";
+  return configBool("TTRPG_AUTO_MIGRATE", true);
 }
 
 // REQ-065a — the server build fingerprint: the fields persisted alongside Novel
@@ -735,7 +736,7 @@ export function autonomyDefaultsFromEnv(): AutonomyState {
 // auto-moment flag for a new or unflagged Novel (true unless explicitly
 // "false").
 export function autoRecordDefaultFromEnv(): boolean {
-  return (process.env.TTRPG_AUTO_RECORD ?? "true") !== "false";
+  return configBool("TTRPG_AUTO_RECORD", true);
 }
 
 export function initialBadgeFromEnv(): Badge {
@@ -1469,7 +1470,7 @@ export class StateManager {
 
   // REQ-092g — gzip compression toggled by TTRPG_NOVEL_COMPRESS.
   private compressionEnabled(): boolean {
-    return (process.env.TTRPG_NOVEL_COMPRESS ?? "false") === "true";
+    return configBool("TTRPG_NOVEL_COMPRESS", false);
   }
 
   // REQ-092g/h1 — read a Novel (or backup) file transparently, detecting gzip
