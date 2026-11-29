@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-11-28 — index.ts split, stage 7: the package-management surface leaves the entry point
+
+The consolidated `manage_ruleset` surface — the search, install, remove, list, bind, roll, import_supplementary, and remove_supplementary actions plus `extractSupplementaryWisdom` — moves out of `index.ts` into `src/tools/ruleset-packages.ts`, behind `registerRulesetPackageTool(server, ctx, ports)`. `index.ts` drops from 15,763 to 15,515 lines with no behavioural change: the three served list surfaces are byte-identical.
+
+- `holonovel/src/tools/ruleset-packages.ts` (new): the 261-line package-management block with exactly one body line changed (`searchBudgetStats` written through the setter), behind `registerRulesetPackageTool(server, ctx, ports)`; the module owns `extractSupplementaryWisdom` and the eight-action `manage_ruleset` registration
+- `holonovel/src/index.ts`: a 12-line call block with a 12-member ports literal; the `rulesets` manager, the response envelope, the audit writer, the package prompt lifecycle, and the `searchBudgetStats` binding stay in the entry point
+- Seven of the block's dependencies arrive on the shared `toolCtx`; `rulesetSurface`, `contextFor`, `countReport`, `normId`, `sourceAnchor`, `sourceBlock`, `warn`, `searchMaxTokens`, `searchAdventureProse`, `renderAdventureHit`, `reloadPackagePrompts`, and the search-budget setter are new ports
+- The startup `rulesets.scan()` warning and the `TTRPG_RULESETS` eager-hydration loop stay in `index.ts` (`2218-2223`, `2236-2241`), separated by the REQ-652 staleness report; `ROADMAP.md` names them as the remaining target
+- A runtime capture of `tools/list` (37), `prompts/list` (6), and `resources/list` (46) is byte-identical before and after, and the surface trio is unchanged: 300 actions, 30,265 catalog tokens
+- `check-context-audit` stays 177 keys / 186 call sites / 192 rows, now with `src/tools/ruleset-packages.ts` in its source list for the two moved `requireNovel()` sites; the generated page is unchanged
+- 17 evidence anchors repaired by one measured `+1` declaration and three by one measured `−249` declaration; `index.ts:12` untouched; `check-anchors` reports current
+- `holonovel/AGENTS.md`, `holonovel/DECISIONS.md`, and `ROADMAP.md` record the new module, the seam decisions, and the measured 15,515; `test:all` 60/60; `check:fast` green
+
 ## 2026-11-28 — index.ts split, stage 6: the ruleset surface leaves the entry point
 
 The ruleset-derived tool/resource surface — `jsonSchemaToZod`, the badge-scope predicates, `gatedRulesetTool`, per-package tool/resource registration and lazy hydration, and the startup loop — moves out of `index.ts` into `src/tools/ruleset-surface.ts`, behind `createRulesetSurface(server, ports)`. `index.ts` drops from 16,107 to 15,763 lines with no behavioural change: the three served list surfaces are byte-identical.

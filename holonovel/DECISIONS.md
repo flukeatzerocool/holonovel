@@ -1814,6 +1814,46 @@ interval now satisfies the roadmap bar (width 0.1487 ≤ 0.15) at zero misses.
   `ci95=[0.8513, 1]` (width 0.1487), `STATUS: CLEAN`; `test:holosuite-evidence` 15/15;
   `test:playtest-lib` 39/39; `test:all` 60/60; `check:fast` green.
 
+## Ruleset package-management seam, 2026-11-28
+
+Stage 7 of the `index.ts` split moved the consolidated `manage_ruleset` surface (261 lines:
+`extractSupplementaryWisdom` plus the eight actions — search, install, remove, list, bind, roll,
+import_supplementary, remove_supplementary) into `src/tools/ruleset-packages.ts` behind
+`registerRulesetPackageTool(server, ctx, ports)`.
+
+- **Decision — a registration function, not a factory, because the block is one tool.** The function
+  registers exactly one tool and has nothing to return; seven of the block's dependencies already
+  arrive on the shared `toolCtx` literal. Rejected: a factory returning handles, which would carry
+  state no caller reads.
+- **Decision — seven names on `toolCtx`, twelve new ports.** `state`, `audit`, `ok`, `err`, `raw`,
+  `rulesets`, and `seedWarningSuffix` come from the shared context; `rulesetSurface`, `contextFor`,
+  `countReport`, `normId`, `sourceAnchor`, `sourceBlock`, `warn`, `searchMaxTokens`,
+  `searchAdventureProse`, `renderAdventureHit`, `reloadPackagePrompts`, and the search-budget setter
+  are new ports because they stay in `index.ts` and other tools still read them there.
+- **Decision — `searchBudgetStats` crosses as a setter.** The binding at `index.ts:1858` is spread by
+  `spec_health`, so the module writes it through `setSearchBudgetStats` and the moved body changes by
+  exactly one line. The existing `test-selection` assertions (`search_budget.max_tokens`,
+  `last_returned`, `last_suppressed` after a constrained search) are the behavioural proof.
+- **Decision — `extractSupplementaryWisdom` moves with its only caller (REQ-372a).** Its sole
+  reference outside the declaration is the `import_supplementary` call inside the slice, so leaving
+  it behind would add a port for 22 lines of helper that nothing else reads.
+- **Decision — the startup scan and eager hydration stay; the ROADMAP names them.** `index.ts:2218-2223`
+  (`rulesets.scan()` plus the incompatibility warning) and `2236-2241` (the `TTRPG_RULESETS` hydrate
+  loop) are 12 code lines in two fragments separated by the REQ-652 staleness report at
+  `2225-2235`, and both run above `cachedMetadata()`/`registrationFingerprint()`, whose priming order
+  a move would reschedule.
+- **Decision — registration position unchanged.** `index.ts` calls `registerRulesetPackageTool(server,
+  toolCtx, …)` where the block sat, between `manage_novel` and `manage_archive`, so the served
+  surface and startup order are unchanged.
+- **Verification.** `check:fast` 50/50; `test:all` 60/60; `check-tool-surface` 300 actions / 30,265
+  catalog tokens with `surface-budget`/`surface-replay` unchanged; runtime captures of `tools/list`
+  (37), `prompts/list` (6), and `resources/list` (46) are byte-identical before and after;
+  `check-context-audit` 177 keys / 186 call sites / 192 rows with the module added to `FILES` (the
+  slice carries two `requireNovel()` sites) and the generated page unchanged; `index.ts` 15,763 →
+  15,515 lines and the module 333 lines; 17 evidence anchors repaired by one measured `+1`
+  declaration and three by one measured `−249` declaration, with `index.ts:12` untouched;
+  `check-anchors` current.
+
 ## Ruleset surface seam, 2026-11-28
 
 Stage 6 of the `index.ts` split moved the ruleset-derived tool/resource surface (360 lines:

@@ -107,15 +107,26 @@ src/tools/ruleset-surface.ts
                         read; the module owns the package resource maps and the `loadErrors` list
                         `spec_health` reports, and exports `visibleIndexEntry` for the `ruleset://`
                         resource.
+src/tools/ruleset-packages.ts
+                        The `manage_ruleset` surface — search, install, remove, list, bind,
+                        roll, import_supplementary, and remove_supplementary — moved from
+                        index.ts (split stage 7) behind
+                        registerRulesetPackageTool(server, ctx, ports). The shared `toolCtx`
+                        supplies seven of its names; the 12-member `RulesetPackagePorts`
+                        object carries the rest, with `searchBudgetStats` crossing as a
+                        setter because index.ts holds the binding `spec_health` spreads. The
+                        module owns `extractSupplementaryWisdom` (REQ-372a); the startup
+                        scan and eager hydration stay in index.ts.
 src/index.ts            McpServer adapter: 37 action-discriminator tools, 47 resources and 23 resource templates, 6 host prompts (five model-composed) plus installed package prompts.
                         Registers tools through the registry, then binds MCP. Knowledge-family
                         tools register from src/tools/knowledge.ts, the world-model CRUD
                         surface from src/tools/world-crud.ts, the world-model command
                         surface from src/tools/world-model.ts, the synthesis router
                         from src/tools/synthesis.ts, the MCP request-handler wrappers
-                        from src/tools/transport.ts, and the ruleset-derived tool/resource
-                        surface from src/tools/ruleset-surface.ts; index.ts is 15,763 lines
-                        after the stage-6 split (target: no file above 3,000).
+                        from src/tools/transport.ts, the ruleset-derived tool/resource
+                        surface from src/tools/ruleset-surface.ts, and the package-management
+                        surface from src/tools/ruleset-packages.ts; index.ts is 15,515 lines
+                        after the stage-7 split (target: no file above 3,000).
                         Registers tools through the registry, then binds MCP.
                         Entry point for STDIO transport, guarded by
                         HOLONOVEL_NO_AUTOSTART. Badge gating via
