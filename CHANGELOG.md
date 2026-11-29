@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-11-29 — AIP run ledger and the reconstructed 2026-11-28 performance record
+
+The dispatcher now persists a cycle ledger and the report command summarizes it; the old run's metrics are reconstructed from the board record.
+
+- Add the harness `appendLedger`/`readLedger`/`summarize` module and CLI
+- Append one cycle record per live dispatcher cycle
+- Add the repo ledger schema test and the `test:aip-ledger` script
+- Commit the reconstructed 2026-11-28 performance record and runbook section
+
 ## 2026-11-29 — Plan blast-radius checker: derived surfaces and anchor rules
 
 A plan that names a trigger path now fails a deterministic check if it omits the generated surfaces or anchor libraries that trigger rewrites.

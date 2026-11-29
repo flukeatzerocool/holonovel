@@ -23,6 +23,7 @@
     "test:script-tooling": "npx tsx scripts/test-script-tooling.ts",
     "test:plan-blast-radius": "npx tsx scripts/test-plan-blast-radius.ts",
     "check-plan-blast-radius": "npx tsx scripts/check-plan-blast-radius.ts",
+    "test:aip-ledger": "npx tsx scripts/test-aip-ledger.ts",
     "test:workflows": "npx tsx scripts/test-workflows.ts",
     "test:commit-plan": "npx tsx scripts/test-commit-plan.ts",
     "test:loop-artifacts": "npx tsx scripts/test-loop-artifacts.ts",

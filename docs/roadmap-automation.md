@@ -72,6 +72,24 @@ shift with a structural edit requires the four holosuite anchor libraries. The
 planner runs it before posting PLAN; the reviewer refuses a plan when it
 reports a finding. `## Files excluded` suppresses a surface with a reason.
 
+## Run ledger
+
+Each live dispatcher cycle appends one JSONL record to
+`state/<profile>/runs.jsonl`. A record carries the phase, start/end timestamps,
+duration, counts, failures, and notes; it never carries prompts, comments,
+tokens, or card text. The schema is enforced by `scripts/lib/aip-ledger.ts` and
+`npm run test:aip-ledger`.
+
+```sh
+cd /home/fluke/Vikunja/harness
+AIP_PROFILE=holonovel npm run report
+# or: node src/report.ts /home/fluke/Vikunja/harness/state/holonovel
+```
+
+The 2026-11-28 run predates the ledger; its reconstructed record is
+`docs/plans/2026-11-29-unpushed-delta-review-i7/performance.md`. A dry-run cycle
+does not write a ledger record.
+
 ## Current state
 
 The 2026-11-28 supervised batch completed: six cards became nine increments,

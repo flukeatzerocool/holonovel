@@ -63,7 +63,7 @@ function isSpecSource(path: string): boolean {
 }
 
 function isVersionSurface(path: string): boolean {
-  return path === "package.json" || path === "holonovel/package.json" || path === "holonovel/server.json";
+  return path === "holonovel/package.json" || path === "holonovel/server.json";
 }
 
 function isIndexStructural(path: string): boolean {
