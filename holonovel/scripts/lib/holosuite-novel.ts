@@ -28,12 +28,12 @@ import type { TierResult } from "./eval-schema.js";
 const P_STRUCTURE = anchor("holonovel/scripts/lib/starter-novel.ts", 54, "buildStarterArtifact");
 const P_LOCK = anchor("holonovel/src/world/parser.ts", 420, "door");
 const P_HASH = anchor("holonovel/src/core/state-hash.ts", 64, "stateHash");
-const P_CONTEXT = anchor("holonovel/src/index.ts", 9757, "context_report");
-const P_VISIBILITY = anchor("holonovel/src/index.ts", 9778, "visibility_check");
+const P_CONTEXT = anchor("holonovel/src/index.ts", 9752, "context_report");
+const P_VISIBILITY = anchor("holonovel/src/index.ts", 9773, "visibility_check");
 const P_KNOWLEDGE = anchor("holonovel/src/tools/knowledge.ts", 98, "knowledge_query");
-const P_INTEGRITY = anchor("holonovel/src/index.ts", 10564, "computeBundleIntegrity");
+const P_INTEGRITY = anchor("holonovel/src/index.ts", 10559, "computeBundleIntegrity");
 const P_RESTART = anchor("holonovel/src/core/state.ts", 2993, "saveNovel");
-const P_NARRATOR = anchor("holonovel/src/index.ts", 9503, "recap");
+const P_NARRATOR = anchor("holonovel/src/index.ts", 9498, "recap");
 
 const NOVEL_NAME = "Torre Nosferatu";
 // Bounded anti-slop tokens (REQ-070b/REQ-077/REQ-279): the GM design key, the

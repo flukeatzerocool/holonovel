@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-11-28 — index.ts split, stage 5: the MCP request-handler surface leaves the entry point
+
+The MCP request-handler wrappers — the badge-filtered `tools/list`, the `prompts/list` and `prompts/get` patches, the conformant resource wrappers, and the Appendix D capability override — move out of `index.ts` into `src/tools/transport.ts`, behind `createTransportSurface(server, ports)`. `index.ts` drops from 16,454 to 16,107 lines with no behavioural change: the three served list surfaces are byte-identical.
+
+- `holonovel/src/tools/transport.ts` (new): the 358-line request-handler surface with exactly six body lines changed (the two measurement caches cross as a setter and an invalidator; the active Novel as an accessor), behind `createTransportSurface(server, ports)`
+- `holonovel/src/index.ts`: a 19-member `TransportPorts` literal and the factory call; `main()` keeps its install order and asks the returned surface for each step, and the autostart guard and error envelope stay
+- The import block drops the five request schemas, `insertSourceHeader`/`jsonToMarkdown`, `hiddenActionAliases`, and the five badge-gate symbols only the moved slice used; `CallToolRequestSchema` stays so its anchor still resolves
+- A runtime capture of `tools/list` (37), `prompts/list` (6), and `resources/list` (46) is byte-identical before and after, and the surface trio is unchanged: 300 actions, 30,265 catalog tokens
+- `check-context-audit` stays 177 keys / 186 call sites / 192 rows — the slice has zero registrations, so the gate's source list is unchanged
+- 18 evidence anchors repaired by one measured `−5` declaration, with the `index.ts:12` anchor untouched; `check-anchors` reports current
+- `holonovel/AGENTS.md`, `holonovel/DECISIONS.md`, and `ROADMAP.md` record the new module, the seam decisions, the measured 16,107, and the ruleset surface as the remaining target
+- `test:all` 60/60; `check:fast` green
+
 ## 2026-11-28 — Ruleset-declared creation workflows, the N/X fixture packages, and X.3/X.4
 
 A ruleset package can now declare an interactive creation workflow per creation tool, and the

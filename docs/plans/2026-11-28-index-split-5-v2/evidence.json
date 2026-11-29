@@ -1,0 +1,176 @@
+{
+  "plan_sha256": "e243cbce8f0fefe4061d8841680c810035231730796290d3efff75de149ec922",
+  "planPath": "docs/plans/2026-11-28-index-split-5-v2/plan.md",
+  "planSha256": "e243cbce8f0fefe4061d8841680c810035231730796290d3efff75de149ec922",
+  "targets": [
+    {
+      "path": "holonovel/src/tools/transport.ts",
+      "exists": false,
+      "tracked": false
+    },
+    {
+      "path": "holonovel/src/index.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/scripts/lib/holosuite-adversarial.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/scripts/lib/holosuite-conformance.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/scripts/lib/holosuite-invariants.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/scripts/lib/holosuite-novel.ts",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/AGENTS.md",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/DECISIONS.md",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "ROADMAP.md",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "CHANGELOG.md",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "holonovel/tool-definitions.json",
+      "exists": true,
+      "tracked": true
+    },
+    {
+      "path": "docs/plans/2026-11-28-index-split-5-v2/plan.md",
+      "exists": true,
+      "tracked": false
+    },
+    {
+      "path": "docs/plans/2026-11-28-index-split-5-v2/tasks.md",
+      "exists": true,
+      "tracked": false
+    },
+    {
+      "path": "docs/plans/2026-11-28-index-split-5-v2/evidence.json",
+      "exists": true,
+      "tracked": false
+    },
+    {
+      "path": "docs/plans/2026-11-28-index-split-5-v2/aar.md",
+      "exists": false,
+      "tracked": false
+    }
+  ],
+  "req_matches": [
+    {
+      "req": "REQ-022b",
+      "cite": "spec/02-requirements.md:703",
+      "matched": true
+    },
+    {
+      "req": "REQ-023a",
+      "cite": "spec/02-requirements.md:734",
+      "matched": true
+    },
+    {
+      "req": "REQ-031a",
+      "cite": "spec/02-requirements.md:1241",
+      "matched": true
+    },
+    {
+      "req": "REQ-032a",
+      "cite": "spec/02-requirements.md:1251",
+      "matched": true
+    },
+    {
+      "req": "REQ-137b",
+      "cite": "spec/02-requirements.md:1412",
+      "matched": true
+    },
+    {
+      "req": "REQ-214c",
+      "cite": "spec/02-requirements.md:446",
+      "matched": true
+    },
+    {
+      "req": "REQ-389c",
+      "cite": "spec/02-requirements.md:3993",
+      "matched": true
+    },
+    {
+      "req": "REQ-391a",
+      "cite": "spec/02-requirements.md:4012",
+      "matched": true
+    },
+    {
+      "req": "REQ-391b",
+      "cite": "spec/02-requirements.md:4015",
+      "matched": true
+    },
+    {
+      "req": "REQ-391c",
+      "cite": "spec/02-requirements.md:4018",
+      "matched": true
+    },
+    {
+      "req": "REQ-426a",
+      "cite": "spec/02-requirements.md:722",
+      "matched": true
+    },
+    {
+      "req": "REQ-426c",
+      "cite": "spec/02-requirements.md:728",
+      "matched": true
+    },
+    {
+      "req": "REQ-568",
+      "cite": "spec/02-requirements.md:1035",
+      "matched": true
+    },
+    {
+      "req": "REQ-570",
+      "cite": "spec/02-requirements.md:1044",
+      "matched": true
+    },
+    {
+      "req": "REQ-580",
+      "cite": "spec/02-requirements.md:1053",
+      "matched": true
+    },
+    {
+      "req": "REQ-581",
+      "cite": "spec/02-requirements.md:1068",
+      "matched": true
+    },
+    {
+      "req": "REQ-392",
+      "cite": "spec/02-requirements.md:4021",
+      "matched": true
+    }
+  ],
+  "head": "5b6570ea14913d34f4fab0dcf948e648c2ee51a3",
+  "git_status": [
+    "?? docs/plans/2026-11-28-index-split-5-v2/",
+    "?? docs/plans/2026-11-28-index-split-5/",
+    "?? docs/plans/2026-11-28-ruleset-creation-workflow-v2/",
+    "?? docs/plans/2026-11-28-ruleset-creation-workflow/"
+  ]
+}

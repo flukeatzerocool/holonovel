@@ -22,8 +22,10 @@
   world-model surface now live in `src/tools/world-crud.ts` and
   `src/tools/world-model.ts`, both behind one shared `toolCtx`. Stage 4 landed
   2026-11-28 (`docs/plans/2026-11-28-index-split-4`): the `manage_synthesis`
-  router now lives in `src/tools/synthesis.ts`; `index.ts` 17,857 → 16,349
-  lines. Extract next: dispatch and the ruleset surface.
+  router moved to `src/tools/synthesis.ts` (17,857 → 16,349 lines). Stage 5
+  landed 2026-11-28 (`docs/plans/2026-11-28-index-split-5-v2`): the MCP
+  request-handler wrappers moved to `src/tools/transport.ts` (16,454 → 16,107
+  lines). Remaining target: the ruleset surface.
 - Each stage is one commit passing `test:all` 60/60; no extracted file above 3,000 lines.
 
 **Trigger:** the next increment that moves more than 50 anchors, or a week with

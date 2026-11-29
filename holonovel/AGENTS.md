@@ -88,13 +88,23 @@ src/tools/knowledge.ts  Knowledge, identity, and agency tools — manage_belief 
                         manage_agent. Moved verbatim from index.ts (split stage 1) behind
                         registerKnowledgeTools(register, ctx), which returns the five
                         helpers index.ts still calls.
+src/tools/transport.ts  MCP transport surface — the tools/list, prompts/*, resources/*,
+                        and capability wrappers (REQ-022b, REQ-023a, REQ-031a/REQ-032a,
+                        REQ-137b, REQ-214c, REQ-389c, REQ-391a–REQ-391c, REQ-426a/REQ-426c,
+                        REQ-568, REQ-570, REQ-580, REQ-581), moved from index.ts (split
+                        stage 5) behind createTransportSurface(server, ports). Its
+                        19-member `TransportPorts` object carries the index-local helpers
+                        the wrappers read; the two measurement caches cross as a setter
+                        and an invalidator, and the active Novel as an accessor. main()
+                        keeps its install order and asks the surface for each step.
 src/index.ts            McpServer adapter: 37 action-discriminator tools, 47 resources and 23 resource templates, 6 host prompts (five model-composed) plus installed package prompts.
                         Registers tools through the registry, then binds MCP. Knowledge-family
                         tools register from src/tools/knowledge.ts, the world-model CRUD
                         surface from src/tools/world-crud.ts, the world-model command
-                        surface from src/tools/world-model.ts, and the synthesis router
-                        from src/tools/synthesis.ts; index.ts is 16,349 lines after the
-                        stage-4 split (target: no file above 3,000).
+                        surface from src/tools/world-model.ts, the synthesis router
+                        from src/tools/synthesis.ts, and the MCP request-handler wrappers
+                        from src/tools/transport.ts; index.ts is 16,107 lines after the
+                        stage-5 split (target: no file above 3,000).
                         Registers tools through the registry, then binds MCP.
                         Entry point for STDIO transport, guarded by
                         HOLONOVEL_NO_AUTOSTART. Badge gating via
