@@ -17,10 +17,13 @@ import type { Badge } from "../core/state.js";
 import {
   rollDice,
   rulesetAnnotations,
+  type RulesetCreationDeclaration,
+  type RulesetCreationWorkflowState,
   type RulesetIndexEntry,
   type RulesetManager,
   type RulesetToolSchema,
 } from "../rulesets.js";
+import { RULESET_DRAIN_CLAIM, claimClassForRulesetKind, type ClaimClass } from "../core/claim-classes.js";
 
 /**
  * Everything the surface needs from the entry point. Managers, maps, and the
@@ -57,6 +60,10 @@ export interface RulesetSurface {
   visibleIndexEntry(entry: any, badge: Badge): boolean;
   /** REQ-389b — packages rejected at registration; `spec_health` reads this. */
   loadErrors: ReadonlyArray<{ slug: string; reason: string }>;
+  /** REQ-196h — a package tool's claim class, derived from its schema kind. */
+  packageToolClaimClass(kind: string): ClaimClass | null;
+  /** REQ-196h/C-1 — the drain's separate Novel claim. */
+  packageDrainClaimClass(): ClaimClass;
 }
 
 // Convert a JSON-Schema-style inputSchema (as shipped by a package's tools.json)
@@ -110,6 +117,43 @@ export function jsonSchemaToZod(schema: any): any {
     return z.any();
   }
   return z.any();
+}
+
+// REQ-196h — a ruleset-derived tool's claim class follows its declared
+// `schema.kind`: the five read kinds claim nothing, and `create` writes the
+// roster (`server`). The drain's Novel write is a separate claim (C-1).
+export function packageToolClaimClass(kind: string): ClaimClass | null {
+  return claimClassForRulesetKind(kind);
+}
+
+/** REQ-196h/C-1 — the drain's Novel claim, never folded into `create`. */
+export function packageDrainClaimClass(): ClaimClass {
+  return RULESET_DRAIN_CLAIM;
+}
+
+/**
+ * REQ-196h — render a declared-create completion line from the committed roster
+ * entry, never from the step inputs. A static declaration default that overlays
+ * a grant is therefore reported once, at its stored value; a grant key keeps its
+ * `+` form and a label-only choice reads `<Step>: <label>`.
+ */
+export function renderDeclaredCreateReply(
+  declaration: RulesetCreationDeclaration,
+  wf: RulesetCreationWorkflowState,
+  entry: { id: string; stats?: Record<string, number | string> },
+): string {
+  const title = (s: string) => s.replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+  const staticKeys = new Set(Object.keys(declaration.stats ?? {}));
+  const choiceKeys = new Set(wf.answers.filter((a) => !a.grant).map((a) => title(a.stepId)));
+  const parts: string[] = [];
+  for (const [key, value] of Object.entries(entry.stats ?? {})) {
+    if (choiceKeys.has(key)) parts.push(`${key}: ${value}`);
+    else if (staticKeys.has(key)) parts.push(`${key} ${value}`);
+    else parts.push(`${key} +${value}`);
+  }
+  const line = [`${declaration.entity} created: ${wf.name} (roster://${entry.id}).`];
+  if (parts.length > 0) line.push(`${parts.join(", ")}.`);
+  return line.join(" ");
 }
 
 export function createRulesetSurface(server: McpServer, p: RulesetSurfacePorts): RulesetSurface {
@@ -454,5 +498,7 @@ function deregisterPackageResources(slug: string): void {
     searchIndexVisible,
     visibleIndexEntry,
     loadErrors: rulesetLoadErrors,
+    packageToolClaimClass,
+    packageDrainClaimClass,
   };
 }

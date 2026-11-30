@@ -1,7 +1,7 @@
 # AAR — state-claim fidelity programme
 
-**Status:** IN PROGRESS — increments I0, I1, I2, I3, and I4 are committed; increments I5–I8 are
-not started.
+**Status:** IN PROGRESS — increments I0, I1, I2, I3, I4, and I5 are committed; increments I6–I8
+are not started.
 
 Programme plan: `plan.md`. Tasks: `tasks.md`.
 
@@ -10,9 +10,9 @@ flips to `LOOP PAUSED` when the final increment closes.
 
 **Why the session stopped here.** The approved plan estimates six to seven focused sessions for
 nine increments, and the repo's standing rule is one increment per session. Increments zero
-through four are committed and green. The remaining four each carry a red-test and
+through five are committed and green. The remaining three each carry a red-test and
 agreement-table bar that cannot be met truthfully in the same session without unverified work,
-so the programme stops at a committed boundary. The next session resumes at increment five; no
+so the programme stops at a committed boundary. The next session resumes at increment six; no
 later increment depends on an unshipped surface.
 
 ## Session performance
@@ -68,6 +68,13 @@ later increment depends on an unshipped surface.
   596/596; `test:backfill` 129/129; `test:limits` 32/32; `test:narrative` 88/88;
   `check-tool-definitions-sync` regenerated (37 tools); `surface-budget` full 30,303 / standard
   26,316 / small 1,180 tokens.
+- **Increment I5 baseline.** `check:fast` 52/52 PASS; `test:all` 62/62 (190.4 s).
+- **Increment I5 gates.** `check:fast` 52/52 PASS after regenerating the G7 attestation and
+  repathing one holosuite anchor at +44 in `ruleset-surface.ts`; `test:all` 62/62 (193.0 s).
+- **Increment I5 verification.** Red row named failure → `test:ruleset-gates` 30/30;
+  `test:claim-classes` 5/5 (274 declarations; every read kind through the surface);
+  `test:appendix-w` 20/20 (W.6 12 rows, W.7 10 rows, W.8 3 rows); `test:workflow` 38/38;
+  `check-tool-definitions-sync` in sync (37 tools; no description changed).
 
 ## Increment log
 
@@ -78,7 +85,7 @@ later increment depends on an unshipped surface.
 | I2 — claim classes and base | committed | completeness test 5/5; W.7 10/10; Fate no-op refuses; mutation checks fail by name |
 | I3 — narrative intents | committed | red 2 rows → 4/4; W.6 6 → 11 rows; `test:narrative` 88/88 |
 | I4 — turn coupling | committed | red 2 rows → `test:workflow` 38/38; W.6 11 → 12 rows |
-| I5 — package claims | not started | — |
+| I5 — package claims | committed | red row → `test:ruleset-gates` 30/30; W.8 3/3; `test:claim-classes` 5/5 |
 | I6 — pacing commit | not started | — |
 | I7 — observability | not started | — |
 | I8 — extended-tier roadmap | not started | — |
@@ -212,6 +219,40 @@ grew to 12 rows and stays green.
   separately) and C-2 (the AAR's Session performance section present from the first commit)
   remain open and carry to I5 and later increments.
 
+## Increment I5 — package claim class and committed-entity reporting
+
+**Bar met.** The create reply is rendered from the stored roster entry, so a static default that
+overlays a grant is reported once at its stored value; W.8 is green; the class-derivation test
+covers all five read kinds plus create; the red row is green; no existing ruleset test regressed.
+
+- **Red first.** `test-ruleset-gates` gained a live declared-create row before the fix and failed
+  by name: `FAIL T802/REQ-196h: a declared create reports the stored grant, not the input: reply
+  echoes the input grant instead of the stored default: [OK] Hero created: Grit
+  (roster://hero_01). Grit +5, Nerve +2. Grit 3, Harm 0/6.` The fixture grants `Grit: 5` and
+  declares the static default `Grit: 3`; the host overlays static stats, so the stored entry is
+  Grit 3 while the pre-fix reply echoed both values. After the fix: `test:ruleset-gates` 30/30.
+- **Structure.** `StateManager.getRosterEntry(id)` reads back the committed entry without
+  changing `createRosterEntity`'s return contract at its two other call sites. The drain keeps
+  its order — compute → create → audit → clear → save — then renders via
+  `renderDeclaredCreateReply(declaration, wf, entry)`, which walks the entry's stored stats:
+  a label-only choice renders `<Step>: <label>`, a static key renders `<key> <value>`, and a
+  grant-only key keeps `<key> +<value>`.
+- **Claim class.** `ruleset-surface.ts` exports `packageToolClaimClass(kind)` (the five read
+  kinds → `none`, `create` → `server`) and `packageDrainClaimClass()` (`novel`), and exposes
+  both through the `RulesetSurface` object. `test:claim-classes` now asserts every read kind
+  through the surface and keeps the drain claim separate (C-1); the host action count is
+  unchanged at 274, so the suite stays 5/5.
+- **W.8.** Three rows against the committed tin-lanterns package: the full `create_delver` drain
+  asserts the stored Grit/Nerve/Wits, the static `Harm 0/6`, the label-only Knack, and the
+  `create_character` audit entry in the action's own save; cancel leaves no roster entry; a
+  post-drain `respond` refuses `[STATE_CONFLICT]` without disturbing the created entry. W.8 boots
+  its own data directory so the ruleset-free W.1–W.7 fixture is not widened.
+- **Observation.** The declared-create path has no numeric clamp; the observable coercion is the
+  static-stat overlay, which the red row exercises. Recorded as F6.
+- **Conditions.** C-1 (the create tool's `server` claim and the drain's `novel` claim counted
+  separately) is asserted by the surface derivation; C-2 (the AAR's Session performance section
+  present from the first commit) remains satisfied. Both carry to I6 and later increments.
+
 ## Findings
 
 | ID | Finding | Disposition |
@@ -221,6 +262,7 @@ grew to 12 rows and stays green.
 | F3 | The live action list is 274 entries, above the plan's 120-entry stop-and-ask. | Resolved by user ruling in I2: per action, 274 entries, recorded in the decisions file. |
 | F4 | Twenty-two base-capability mutations audited after `recordMutation`'s save, so the audit entry was not in the action's own save. | Resolved in I2: explicit `saveNovel` after each audit; W.7 R7 is green. |
 | F5 | `player_intents` is in-memory only (`NovelState` does not declare it and `novelToJSON` omits it), so an intent does not survive save/reload. | Recorded in I3; W.6 does not assert it from the save, and `test:narrative` asserts the in-process briefing. Persisting it is out of scope (new property group). |
+| F6 | The declared-create path has no numeric clamp; the only coercion is the static-stat overlay, which can override a grant. | Recorded in I5; the red row and W.8 exercise the overlay, so the reply is asserted against the stored entry rather than the inputs. |
 
 LOOP OPEN
 

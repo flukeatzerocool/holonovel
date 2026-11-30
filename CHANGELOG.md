@@ -1,5 +1,23 @@
 # Changelog
 
+## 2026-11-29 — State-claim fidelity I5: package creation reports the committed entity
+
+A declared package create now reports the roster entry it stored, so a static default or a
+coercion is not contradicted by an echo of the step inputs, and the package tool's claim class is
+derived from its declared kind.
+
+- Render the declared-create completion line from the committed roster entry via
+  `renderDeclaredCreateReply`; the commit order stays compute → create → audit → clear → save
+- Add `StateManager.getRosterEntry(id)` so the drain reads back the entry instead of rebuilding
+  the reply from `grants`, `stats`, and `answers`
+- Derive and expose the package claim class from `schema.kind` in `ruleset-surface.ts`
+  (`lookup`/`search`/`info`/`table`/`roll` → none, `create` → server) and keep the drain's
+  `novel` claim separate
+- Add the T802 red row to `test:ruleset-gates` for a grant overlaid by a static default, and
+  extend `test:claim-classes` to assert every read kind through the package surface
+- Add W.8 (create-report fidelity, cancel, post-drain refusal) against the committed
+  tin-lanterns package and bump the Appendix W fixture changelog to v8
+
 ## 2026-11-29 — State-claim fidelity I4: turn and story-record coupling
 
 A story record now requires the turn handle minted by `take_turn`, and a taken-but-unrecorded

@@ -17,6 +17,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { emitPackage } from "../../scripts/lib/ruleset-package.mjs";
 import { validateToolSchema, CORE_TOOL_GROUPS, CORE_TOOL_PHASES, APPENDIX_U_LICENSES } from "../src/rulesets.js";
+import { PACKAGE_FORMAT } from "../src/generated/contract-fingerprints.js";
 import { isColophonHeading } from "../../scripts/lib/front-matter.js";
 import { installHarnessGuard, harnessComplete } from "./lib/harness-guard.js";
 installHarnessGuard();
@@ -105,6 +106,43 @@ function goodParts() {
       { name: "create_hero", title: "Create Hero", description: "Create a hero. Use when: starting play. Do NOT use when: looking up — use lookup_thing.", kind: "create", group: "author", phases: ["none", "setup", "scene", "closed"], inputSchema: { type: "object", properties: { name: { type: "string", description: "name" } }, required: ["name"] } },
     ],
   };
+}
+
+// T802/REQ-196h — a declared create whose grant is overlaid by a static default
+// must report the stored value. The fixture gives `Grit: 5` in the step grant and
+// `Grit: 3` in the declaration's static stats; the host overlays static stats, so
+// the stored entry is Grit 3. A reply built from the inputs reports both, which is
+// the defect this row pins.
+function fidelityParts(): any {
+  const parts: any = goodParts();
+  parts.slug = "fidelity";
+  parts.name = "Create Fidelity Fixture";
+  parts.packageFormat = PACKAGE_FORMAT;
+  parts.model.creation.create_hero = {
+    entity: "Hero",
+    id_prefix: "hero",
+    steps: [
+      {
+        id: "stat-array",
+        question: "Assign the array.",
+        options: [{ value: "strong", label: "Strong", grant: { Grit: 5, Nerve: 2 } }],
+      },
+    ],
+    stats: { Grit: 3, Harm: "0/6" },
+  };
+  return parts;
+}
+
+async function testAsync(name: string, fn: () => Promise<void>): Promise<void> {
+  try { await fn(); passed++; console.log(`  PASS ${name}`); }
+  catch (e: any) { failed++; console.error(`  FAIL ${name}: ${e.message}`); }
+}
+
+function textOf(result: any): string {
+  return (result?.content ?? [])
+    .filter((c: any) => c?.type === "text")
+    .map((c: any) => c.text)
+    .join("\n");
 }
 
 test("T652/REQ-559: conformant package passes the model gate", () => {
@@ -513,6 +551,43 @@ test("T542/REQ-452: conversion evidence waives a record-free build and fails a s
   const lowRun = runConversion(low);
   assert(lowRun.code === 1, "a fidelity rate below 90% must fail the strict check");
   assert(lowRun.out.includes("content-fidelity rate"), "the failure names the fidelity bar");
+});
+
+// T802/REQ-196h — red row for I5. A declared create reports the stored roster
+// entry, so a static default that overlays a grant is reported once, at its
+// stored value, instead of echoing the input grant.
+await testAsync("T802/REQ-196h: a declared create reports the stored grant, not the input", async () => {
+  const parts = fidelityParts();
+  const pkgDir = join(TMP, "create-fidelity");
+  emitPackage(pkgDir, parts);
+
+  const dataDir = join(TMP, "create-fidelity-data");
+  const target = join(dataDir, "rulesets", parts.slug);
+  mkdirSync(target, { recursive: true });
+  for (const f of ["manifest.json", "index.json", "model.json", "tools.json", "resources.json", "prompts.json"]) {
+    cpSync(join(pkgDir, f), join(target, f));
+  }
+
+  // The data directory is read when the server module first evaluates, so set it
+  // before the dynamic import and never import the server entry earlier.
+  process.env.TTRPG_DATA_DIR = dataDir;
+  process.env.TTRPG_STARTER_NOVEL = "off";
+  const { createEngine } = await import("../src/engine.js");
+  const engine = await createEngine();
+  try {
+    await engine.tools.call("manage_novel", { action: "create", name: "Create Fidelity" });
+    await engine.tools.call("set_badge", { badge: "game_master" });
+    const raised = textOf(await engine.tools.call("fidelity_create_hero", { name: "Grit" }));
+    assert(raised.includes("stat-array"), `first step not raised: ${raised.slice(0, 160)}`);
+    const done = textOf(await engine.tools.call("respond_decision", { decision: "stat-array", option: "strong" }));
+    assert(done.startsWith("[OK]"), `create did not succeed: ${done.slice(0, 160)}`);
+    assert(!done.includes("Grit +5"), `reply echoes the input grant instead of the stored default: ${done}`);
+    assert(done.includes("Grit 3"), `reply omits the stored default: ${done}`);
+    assert(done.includes("Nerve +2"), `reply omits the stored grant: ${done}`);
+    assert(done.includes("Harm 0/6"), `reply omits the static stat: ${done}`);
+  } finally {
+    engine.close();
+  }
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

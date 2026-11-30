@@ -91,7 +91,7 @@ import { registerWorldCrudTools } from "./tools/world-crud.js";
 import { registerWorldModelTools, type WorldModelPorts } from "./tools/world-model.js";
 import { registerSynthesisTools, type SynthesisPorts } from "./tools/synthesis.js";
 import { createTransportSurface, type TransportPorts } from "./tools/transport.js";
-import { createRulesetSurface, type RulesetSurfacePorts } from "./tools/ruleset-surface.js";
+import { createRulesetSurface, renderDeclaredCreateReply, type RulesetSurfacePorts } from "./tools/ruleset-surface.js";
 import { registerRulesetPackageTool } from "./tools/ruleset-packages.js";
 import type { WorldGenRole, GeneratedSecret, GeneratedWitness, WorldGenTable, WorldGenRoll } from "./world/generation-types.js";
 import { dispatchCommand, resolveGoMovement, ParserResult, roomIsLit, isVisibleFrom, visibleHere, isAudibleFrom, thingRoom, bareName } from "./world/parser.js";
@@ -15511,13 +15511,8 @@ function drainDeclaredCreation(novel: NovelState, pw: any, opt: string, option: 
   audit("create_character", { entity_id: id, name: wf.name, store: "roster", ruleset: wf.slug });
   novel.pending_workflow = null;
   state.saveNovel(novel);
-  const title = (s: string) => s.replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
-  const grantText = Object.entries(grants).map(([key, value]) => `${key} +${value}`).join(", ");
-  const staticText = Object.entries(declaration.stats ?? {}).map(([key, value]) => `${key} ${value}`).join(", ");
-  const tails = wf.answers.filter((a) => !a.grant).map((a) => `${title(a.stepId)}: ${a.label}`);
-  const line = [`${declaration.entity} created: ${wf.name} (roster://${id}).`];
-  if (grantText) line.push(`${grantText}.`);
-  if (staticText) line.push(`${staticText}.`);
-  if (tails.length) line.push(tails.map((t) => `${t}.`).join(" "));
-  return ok(line.join(" "));
+  // REQ-196h — report the committed roster entry, not the step inputs, so a
+  // static default or a coercion that changed a grant is reflected.
+  const created = state.getRosterEntry(id) ?? { id };
+  return ok(renderDeclaredCreateReply(declaration, wf, created));
 }

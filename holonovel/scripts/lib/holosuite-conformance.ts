@@ -33,7 +33,7 @@ const ANNOTATION_KEYS = ["readOnlyHint", "destructiveHint", "idempotentHint", "o
 // Real source anchors per finding class, so a finding cites the predicate it
 // rests on rather than a gate message.
 const PREDICATE_TOOLS = anchor("holonovel/src/index.ts", 226, "TOOL_ANNOTATIONS");
-const PREDICATE_RESOURCES = anchor("holonovel/src/tools/ruleset-surface.ts", 406, "registerResource");
+const PREDICATE_RESOURCES = anchor("holonovel/src/tools/ruleset-surface.ts", 450, "registerResource");
 const PREDICATE_PROMPTS = anchor("holonovel/src/index.ts", 14140, "prompt");
 
 export async function runConformance(opts: { serverDir: string; artifactPath?: string; dataDir?: string }): Promise<TierResult> {

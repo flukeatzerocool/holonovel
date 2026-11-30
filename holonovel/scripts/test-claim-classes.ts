@@ -29,6 +29,7 @@ import {
   claimClassForRulesetKind,
   declaredClaimKeys,
 } from "../src/core/claim-classes.js";
+import { packageDrainClaimClass, packageToolClaimClass } from "../src/tools/ruleset-surface.js";
 import { installHarnessGuard, harnessComplete } from "./lib/harness-guard.js";
 
 installHarnessGuard();
@@ -97,19 +98,24 @@ async function main(): Promise<void> {
       console.log(`  claim classes: novel ${counts.novel}, server ${counts.server}, session ${counts.session}, none ${counts.none}`);
     });
 
-    await test("ruleset kinds derive their class", () => {
+    await test("all five read kinds and create derive their class through the package surface", () => {
       const expected: Record<string, string> = {
         lookup: "none", search: "none", info: "none", table: "none", roll: "none", create: "server",
       };
       assert(Object.keys(RULESET_CLAIM_BY_KIND).length === Object.keys(expected).length, "ruleset kind map size changed");
       for (const [kind, cls] of Object.entries(expected)) {
         assert(claimClassForRulesetKind(kind) === cls, `kind '${kind}' derived ${claimClassForRulesetKind(kind)}, expected ${cls}`);
+        assert(packageToolClaimClass(kind) === cls, `surface kind '${kind}' derived ${packageToolClaimClass(kind)}, expected ${cls}`);
       }
-      assert(claimClassForRulesetKind("not-a-kind") === null, "an unknown kind must derive null");
+      for (const kind of ["lookup", "search", "info", "table", "roll"]) {
+        assert(packageToolClaimClass(kind) === "none", `read kind '${kind}' must claim nothing`);
+      }
+      assert(packageToolClaimClass("not-a-kind") === null, "an unknown kind must derive null");
     });
 
     await test("the package drain claims Novel state separately from the server-tier create (C-1)", () => {
       assert(RULESET_DRAIN_CLAIM === "novel", `drain claim is ${RULESET_DRAIN_CLAIM}, expected novel`);
+      assert(packageDrainClaimClass() === "novel", `surface drain claim is ${packageDrainClaimClass()}, expected novel`);
       assert(RULESET_CLAIM_BY_KIND.create === "server", "create must stay server-tier");
     });
 

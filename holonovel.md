@@ -14096,7 +14096,7 @@ countdowns, and undo. Exercises the same behavioral contracts as Appendix B (REQ
 REQ-032, REQ-041, REQ-042, REQ-055, REQ-072, REQ-073, REQ-092) over infrastructure-only
 surfaces._
 <!-- fixture version 5 -->
-<!-- fixture changelog: v7 (2026-11-29) — added W.6 turn-record coupling row (record without a handle refuses) for REQ-574/T667, with the `journal.length` predicate; v6 (2026-11-29) — added five W.6 narrative-intent rows (give, throw, show, ask, tell) for REQ-196h/T802, with the `inventory`, `thing`, `intent`, and `reply` predicates; v5 (2026-11-29) — added W.7 base-capability agreement table for REQ-196h (Fate, Ironsworn, Forged); v4 (2026-11-29) — added W.6 narrative-transition agreement table for REQ-196h/T802; v3 (2026-11-27) — added W.5 command-outcome agreement fixture and table for REQ-196g/T799; v2 (2026-11-27) — W.1 unwrapped so no quoted description crosses a physical line and both doors are bound to their exits with the multi-direction form (REQ-196, REQ-199, REQ-201); W.2 counts corrected; W.3 regenerated from the running server with the active-character setup and the current `context`/`end_novel` surfaces (REQ-277). -->
+<!-- fixture changelog: v8 (2026-11-29) — added W.8 package-claim agreement table for REQ-196h (create-report fidelity, cancel, post-drain refusal) against the committed tin-lanterns package, with the `roster` predicate; v7 (2026-11-29) — added W.6 turn-record coupling row (record without a handle refuses) for REQ-574/T667, with the `journal.length` predicate; v6 (2026-11-29) — added five W.6 narrative-intent rows (give, throw, show, ask, tell) for REQ-196h/T802, with the `inventory`, `thing`, `intent`, and `reply` predicates; v5 (2026-11-29) — added W.7 base-capability agreement table for REQ-196h (Fate, Ironsworn, Forged); v4 (2026-11-29) — added W.6 narrative-transition agreement table for REQ-196h/T802; v3 (2026-11-27) — added W.5 command-outcome agreement fixture and table for REQ-196g/T799; v2 (2026-11-27) — W.1 unwrapped so no quoted description crosses a physical line and both doors are bound to their exits with the multi-direction form (REQ-196, REQ-199, REQ-201); W.2 counts corrected; W.3 regenerated from the running server with the active-character setup and the current `context`/`end_novel` surfaces (REQ-277). -->
 
 _Tool lines use the §4 fixture notation: `command { "command": "look" }` denotes
 `run_command { "action": "execute", "command": "look" }`, and the other short tokens
@@ -14436,6 +14436,33 @@ the stored value, so a handler that echoes `shifts` instead of the committed tot
 | W7.8 | | `resolve_mechanic({"action":"forged_stress","op":"mark","entity_id":"pc_1","amount":2})` | `OK` | `forged.characters["pc_1"].stress=2; reply=stress now 2/8` | `audit:mark_stress_forged` |
 | W7.9 | `resolve_mechanic({"action":"forged_stress","op":"mark","entity_id":"pc_1","amount":2})` | `resolve_mechanic({"action":"forged_stress","op":"resist","entity_id":"pc_1","name":"Cut"})` | `ERROR NOT_FOUND` | `forged.characters["pc_1"].stress=2` | |
 | W7.10 | `resolve_mechanic({"action":"forged_stress","op":"mark","entity_id":"pc_1","amount":2})` | `resolve_mechanic({"action":"forged_downtime","op":"recover","entity_id":"pc_1"})` | `OK` | `forged.characters["pc_1"].stress=0; reply=stress now 0/8` | `audit:recover_forged` |
+
+### W.8 Package-claim agreement
+
+This is the REQ-196h fixture for a ruleset-declared `create` (REQ-042g). The harness installs
+the committed Tin Lanterns package, creates a fresh Novel for each row, runs `Setup`, then
+`Action`, and reads the committed Novel JSON and the server-level roster JSON from disk. A
+refused row is followed by one saving call, so a mutation the handler made before it refused
+would land in that save and fail the state predicate.
+
+`Setup` and `Action` are tool calls written `tool({json})`; `;` separates setup calls. The
+package tool is `tin-lanterns_create_delver`, and `respond_decision` drains its two-step chain.
+`State predicate` reads the committed roster (or the Novel, for `reply=`) after the action
+(`;` separates predicates). `Audit predicate` reads the committed Novel's `audit_log` from the
+action's own save, so an audit entry recorded after the save is absent. The state vocabulary is
+`roster["<name>"]`, `roster["<name>"].<field>` (including `stats.<field>`), the `=absent` form,
+`reply=<substring>`, and `audit:<tool>[=<args substring>]`.
+
+Row W8.1 asserts the reply reports every stored value — the granted Grit/Nerve/Wits, the static
+`Harm 0/6` default, and the label-only Knack — so a reply rebuilt from the step inputs fails.
+
+#### W.8.1 Agreement table
+
+| ID | Setup | Action | Expected | State predicate | Audit predicate |
+|---|---|---|---|---|---|
+| W8.1 | `tin-lanterns_create_delver({"name":"W8 Moss"}); respond_decision({"decision":"stat-array","option":"grit-forward"})` | `respond_decision({"decision":"knack","option":"marshwise"})` | `OK` | `roster["W8 Moss"].stats.Grit=2; roster["W8 Moss"].stats.Nerve=1; roster["W8 Moss"].stats.Wits=0; roster["W8 Moss"].stats.Harm="0/6"; roster["W8 Moss"].stats.Knack="Marshwise"; reply=Harm 0/6; reply=Marshwise` | `audit:create_character=W8 Moss` |
+| W8.2 | `tin-lanterns_create_delver({"name":"W8 Canceled"})` | `respond_decision({"decision":"stat-array","option":"cancel"})` | `OK` | `roster["W8 Canceled"]=absent` | |
+| W8.3 | `tin-lanterns_create_delver({"name":"W8 Again"}); respond_decision({"decision":"stat-array","option":"grit-forward"}); respond_decision({"decision":"knack","option":"quiet-step"})` | `respond_decision({"decision":"knack","option":"quiet-step"})` | `ERROR STATE_CONFLICT` | `roster["W8 Again"].stats.Grit=2; roster["W8 Again"].stats.Knack="Quiet Step"` | |
 
 ---
 

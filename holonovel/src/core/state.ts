@@ -3212,6 +3212,12 @@ ${turnOrder}`;
     return this.addToRoster(entity, ruleset, { createdAt: new Date().toISOString(), createdBy });
   }
 
+  // REQ-196h — read back a committed roster entry so a create reply can report
+  // the stored stats (including defaults and coercion) instead of the inputs.
+  getRosterEntry(id: string): RosterEntity | undefined {
+    return this.roster.get(id);
+  }
+
   loadServerNotes(): void {
     const filePath = path.join(this.stateDir, "server-notes.json");
     if (!fs.existsSync(filePath)) return;

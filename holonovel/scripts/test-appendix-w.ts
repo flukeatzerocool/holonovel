@@ -13,20 +13,21 @@
  * agreement for an open-but-locked door (REQ-196b), the `unlocked` property
  * clause (REQ-199), percent-encoded keyed resource addresses (REQ-022b), the
  * command-outcome agreement contract (REQ-196g / T799), the
- * narrative-transition agreement contract (REQ-196h / T802), and the
- * base-capability agreement contract (REQ-196h / W.7).
+ * narrative-transition agreement contract (REQ-196h / T802), the
+ * base-capability agreement contract (REQ-196h / W.7), and the package-claim
+ * agreement contract (REQ-196h / W.8).
  *
  * Usage: npx tsx scripts/test-appendix-w.ts
  * Exit codes: 0 = pass, 1 = a check failed, 2 = fatal (fixture unreadable).
  *
  * REQ citations: REQ-277 (fixture evolution), REQ-196/REQ-199/REQ-201 (parser,
  * property state, conversion), REQ-196g/T799 (command-outcome agreement),
- * REQ-196h/T802 (state-claim fidelity, W.6 and W.7),
+ * REQ-196h/T802 (state-claim fidelity, W.6, W.7, and W.8),
  * REQ-001/REQ-032/REQ-041/REQ-042/REQ-055/REQ-072/REQ-073/REQ-092 (the remaining
  * W.4 contracts), REQ-022b (resources).
  */
 
-import { readFileSync, existsSync, mkdtempSync, rmSync } from "node:fs";
+import { readFileSync, existsSync, mkdtempSync, rmSync, cpSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { installHarnessGuard, harnessComplete } from "./lib/harness-guard.js";
@@ -96,11 +97,22 @@ function mapToken(rec: Record_): Call {
 type Client = ReplayClient;
 
 async function boot(): Promise<Client> {
-  return bootReplayClient({
-    serverScript: SERVER_SCRIPT,
-    dataDir: DATA_DIR,
-    clientName: "appendix-w",
-  });
+  return bootAt(DATA_DIR, "appendix-w");
+}
+
+async function bootAt(dataDir: string, clientName: string): Promise<Client> {
+  return bootReplayClient({ serverScript: SERVER_SCRIPT, dataDir, clientName });
+}
+
+// W.8 needs an installed package, so it boots its own data directory instead of
+// widening the ruleset-free W.1–W.7 surface.
+const W8_PACKAGE_DIR = join(import.meta.dirname!, "..", "testdata", "rulesets", "tin-lanterns");
+function installTinLanterns(dataDir: string): void {
+  const target = join(dataDir, "rulesets", "tin-lanterns");
+  mkdirSync(target, { recursive: true });
+  for (const file of ["manifest.json", "index.json", "model.json", "tools.json", "resources.json", "prompts.json"]) {
+    cpSync(join(W8_PACKAGE_DIR, file), join(target, file));
+  }
 }
 
 // ── Red tests (the regressions this increment fixes) ───────────────
@@ -259,7 +271,11 @@ function stateShape(novel: any): string {
 }
 
 function readNovel(slug: string): any {
-  return JSON.parse(readFileSync(join(DATA_DIR, "novels", `${slug}.json`), "utf8"));
+  return readNovelAt(DATA_DIR, slug);
+}
+
+function readNovelAt(dataDir: string, slug: string): any {
+  return JSON.parse(readFileSync(join(dataDir, "novels", `${slug}.json`), "utf8"));
 }
 
 function literal(v: string | undefined): any {
@@ -332,7 +348,7 @@ async function checkCommandAgreement(c: Client): Promise<void> {
 // ── Narrative-transition agreement (REQ-196h / T802) ───────────────
 
 function parseToolCall(cell: string): { tool: string; args: Record<string, unknown> } {
-  const m = cell.trim().match(/^([a-z_]+)\((.*)\)$/s);
+  const m = cell.trim().match(/^([a-z_-]+)\((.*)\)$/s);
   if (!m) throw new Error(`unparseable tool call: ${cell.slice(0, 120)}`);
   return { tool: m[1]!, args: JSON.parse(m[2]!) };
 }
@@ -490,6 +506,73 @@ async function checkClaimAgreement(c: Client): Promise<void> {
   console.log(`  W.7: ${rows.length} rows, ${rows.filter((r) => r.expected.startsWith("ERROR")).length} refusals`);
 }
 
+// ── Package-claim agreement (REQ-196h / W.8) ───────────────────────
+
+/**
+ * W.8 state predicates: the committed server-level roster plus the reply text,
+ * so a create reply rebuilt from the step inputs fails the row.
+ */
+function readRoster(dataDir: string): any {
+  const path = join(dataDir, "roster.json");
+  return existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : {};
+}
+
+function rosterEntry(roster: any, name: string): any {
+  return Object.values(roster ?? {}).find((entry: any) => entry && entry.name === name);
+}
+
+function packagePredicateHolds(p: string, novel: any, roster: any, reply: string): boolean {
+  let m: RegExpMatchArray | null;
+  if ((m = p.match(/^reply=(.*)$/))) return reply.toLowerCase().includes(m[1]!.toLowerCase());
+  if ((m = p.match(/^roster\["(.*)"\]=absent$/))) return !rosterEntry(roster, m[1]!);
+  if ((m = p.match(/^roster\["(.*)"\]\.([\w.]+)=(.*)$/))) {
+    const entry = rosterEntry(roster, m[1]!);
+    if (!entry) return false;
+    let value: any = entry;
+    for (const part of m[2]!.split(".")) value = value?.[part];
+    return value === predicateValue(m[3]!);
+  }
+  return false;
+}
+
+async function checkPackageClaimAgreement(c: Client, dataDir: string): Promise<void> {
+  const rows = readAgreementRows("#### W.8.1");
+  assert(rows.length === 3, `W.8 parsed ${rows.length} rows, expected 3`);
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i]!;
+    const name = `W8 ${row.id}`;
+    const slug = slugFor(name);
+    await c.call("manage_novel", { action: "create", name });
+    await c.call("set_badge", { badge: "game_master" });
+    for (const step of row.setup.split(";").map((s) => s.trim()).filter(Boolean)) {
+      const setup = parseToolCall(step);
+      const r = await c.call(setup.tool, setup.args);
+      assert(!r.isError, `${row.id}: setup ${setup.tool} failed: ${r.text.slice(0, 160)}`);
+    }
+    const callSpec = parseToolCall(row.action);
+    const res = await c.call(callSpec.tool, callSpec.args);
+    const wantPrefix = row.expected.split(";").map((s) => s.trim()).filter(Boolean)[0]!;
+    const gotPrefix = [...(res.text.match(/^((?:\[[A-Z_]+\]\s*)+)/)?.[1] ?? "").matchAll(/\[([A-Z_]+)\]/g)]
+      .map((x) => x[1]!).join(" ");
+    assert(gotPrefix === wantPrefix, `${row.id}: expected ${wantPrefix}, got ${gotPrefix || "(none)"} — ${res.text.slice(0, 160)}`);
+    // The action's own save: the audit predicate must already be in it.
+    const savedAfterAction = readNovelAt(dataDir, slug);
+    // One saving call after the action commits any mutation a refusal leaked.
+    const flush = await c.call("manage_note", { action: "set", key: `w8-flush-${i}`, content: "flush" });
+    assert(!flush.isError, `${row.id}: flush save failed: ${flush.text.slice(0, 160)}`);
+    const savedAfterFlush = readNovelAt(dataDir, slug);
+    const stateBase = wantPrefix === "OK" ? savedAfterAction : savedAfterFlush;
+    const roster = readRoster(dataDir);
+    for (const p of row.state.split(";").map((s) => s.trim()).filter(Boolean)) {
+      assert(packagePredicateHolds(p, stateBase, roster, res.text), `${row.id}: state predicate '${p}' failed — ${res.text.slice(0, 160)}`);
+    }
+    for (const p of row.audit.split(";").map((s) => s.trim()).filter(Boolean)) {
+      assert(auditPredicateHolds(p, savedAfterAction), `${row.id}: audit predicate '${p}' failed against the action's save`);
+    }
+  }
+  console.log(`  W.8: ${rows.length} rows, ${rows.filter((r) => r.expected.startsWith("ERROR")).length} refusals`);
+}
+
 // ── Replay ─────────────────────────────────────────────────────────
 
 interface Observation {
@@ -588,6 +671,18 @@ async function main(): Promise<void> {
     await test("R5 (T799/REQ-196g): command outcomes agree with committed state", () => checkCommandAgreement(client!));
     await test("R6 (T802/REQ-196h): narrative transitions agree with committed state", () => checkSceneTransitionAgreement(client!));
     await test("R7 (REQ-196h): base capabilities agree with committed state", () => checkClaimAgreement(client!));
+
+    // W.8 boots its own data directory so the package surface does not widen the
+    // ruleset-free W.1–W.7 fixture.
+    const w8Data = mkdtempSync(join(tmpdir(), "holonovel-appendix-w8-"));
+    installTinLanterns(w8Data);
+    const w8Client = await bootAt(w8Data, "appendix-w8");
+    try {
+      await test("R8 (REQ-196h): package creation agrees with the committed roster", () => checkPackageClaimAgreement(w8Client, w8Data));
+    } finally {
+      await w8Client.close();
+      try { rmSync(w8Data, { recursive: true, force: true }); } catch { /* best-effort temp cleanup */ }
+    }
 
     // Fresh Novel for the transcript.
     const played = await replay(client!);
