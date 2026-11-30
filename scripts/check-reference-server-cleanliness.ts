@@ -35,7 +35,12 @@ const SANCTIONED_BUILD_PREFIXES = [
   "scripts/ruleset-builds/captain-proton/",
   "scripts/ruleset-builds/court-intrigue/",
 ];
-const SANCTIONED_PACKAGE_PREFIXES = ["holonovel/testdata/rulesets/"];
+// `holonovel/testdata/refusals/ruleset-` holds the deliberately malformed
+// corpus packages for REQ-662, not emitted packages.
+const SANCTIONED_PACKAGE_PREFIXES = [
+  "holonovel/testdata/rulesets/",
+  "holonovel/testdata/refusals/ruleset-",
+];
 
 const root = execSync("git rev-parse --show-toplevel", { encoding: "utf-8" }).trim();
 const tracked = execSync("git ls-files", { cwd: root, encoding: "utf-8" }).trim().split("\n").filter(Boolean);

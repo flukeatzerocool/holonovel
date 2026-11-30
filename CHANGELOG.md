@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-11-30 — Artifact refusal corpus is spec-backed and gated in check:fast
+
+One malformed fixture and one conformant twin now exist for each admitted artifact kind, with their expected error class, echoed identity, and reason declared in Appendix W.9. A new REQ-662 and test T808 make the corpus normative, and `test:artifact-registry` runs in `check:fast` so a fixture that stops being refused or a twin that stops admitting fails the build.
+
+- Adds `holonovel/testdata/refusals/` with a malformed and a conformant fixture for the ruleset, adventure, Novel, and codex kinds.
+- Adds REQ-662 and T808; updates the §5.7 map, the 03-build S30 row, and Appendix E/F.
+- Publishes the corpus rows in Appendix W.9 so the fixture and its expected class cannot drift.
+- Promotes `test:artifact-registry` into `check:fast` with nine T808 cases, a third isolated server, and compile-time kind coverage.
+- Narrows the reference-server cleanliness allowlist to `holonovel/testdata/refusals/ruleset-` only.
+- Retires the ROADMAP P2 entry; no server-runtime behavior, tool surfacing, or save format changes.
+
 ## 2026-11-30 — Extended verb tier lists declared package verbs as not executable
 
 The parser now has an `extended` tier built from the verbs a package declares, scoped to the Novel's ruleset and marked unavailable because nothing executes them yet. A declared verb answers `NOT_EXECUTABLE` instead of "Unknown verb", and W.5 completeness covers package verbs through a disposition table the spec defines.

@@ -285,6 +285,12 @@ const RAW_GATES: Gate[] = [
     fast: ["npm", "--prefix", "holonovel", "run", "test:conformance"],
     full: ["npm", "--prefix", "holonovel", "run", "test:conformance"],
   },
+  {
+    name: "test:artifact-registry",
+    description: "Artifact admission, registry, and the refusal corpus",
+    fast: ["npm", "--prefix", "holonovel", "run", "test:artifact-registry"],
+    full: ["npm", "--prefix", "holonovel", "run", "test:artifact-registry"],
+  },
   // Full-gate only: runs the whole server harness suite (63 commands, ~3 min at
   // 4-way concurrency). Subsumes the former playability gate via
   // test:playability and the CI server steps. Protected: §8 G5 makes the

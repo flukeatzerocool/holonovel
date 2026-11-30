@@ -1277,6 +1277,31 @@ Row W8.1 asserts the reply reports every stored value — the granted Grit/Nerve
 | W8.2 | `tin-lanterns_create_delver({"name":"W8 Canceled"})` | `respond_decision({"decision":"stat-array","option":"cancel"})` | `OK` | `roster["W8 Canceled"]=absent` | |
 | W8.3 | `tin-lanterns_create_delver({"name":"W8 Again"}); respond_decision({"decision":"stat-array","option":"grit-forward"}); respond_decision({"decision":"knack","option":"quiet-step"})` | `respond_decision({"decision":"knack","option":"quiet-step"})` | `ERROR STATE_CONFLICT` | `roster["W8 Again"].stats.Grit=2; roster["W8 Again"].stats.Knack="Quiet Step"` | |
 
+### W.9 Artifact refusal corpus
+
+The committed corpus behind REQ-662. Each row pairs a malformed fixture with
+a conformant twin that differs only in the malformation (for a Novel pack,
+the slug and the payload hash it determines). `kind` is an admitted artifact
+kind (REQ-620); `error_class` is the Appendix O.2 category the refusal must
+carry; `names` is a string the refusal must echo; `reason` is a message
+substring that must appear. The gate
+(`holonovel/scripts/test-artifact-registry.ts`) copies each fixture into the
+exchange inbox, installs it, and asserts the class, the name, the reason,
+that the kind catalog did not grow, and that the conformant twin admits. A
+pair's shared payload hash is proven correct by the twin's admission, so a
+malformed refusal cannot come from a hash mismatch.
+
+```json
+{
+  "corpus": [
+    { "kind": "ruleset", "malformed": "holonovel/testdata/refusals/ruleset-malformed-slug", "conformant": "holonovel/testdata/refusals/ruleset-conformant", "error_class": "INVALID_INPUT", "names": "../refusal-rules", "reason": "must match ^[a-z0-9]" },
+    { "kind": "adventure", "malformed": "holonovel/testdata/refusals/adventure-malformed-signature.md", "conformant": "holonovel/testdata/refusals/adventure-conformant.md", "error_class": "STATE_CONFLICT", "names": "adventure-malformed-signature.md", "reason": "a signature requires a content_hash" },
+    { "kind": "novel", "malformed": "holonovel/testdata/refusals/novel-malformed-slug.json", "conformant": "holonovel/testdata/refusals/novel-conformant.json", "error_class": "INVALID_INPUT", "names": "BAD_SLUG", "reason": "must match ^[a-z0-9]" },
+    { "kind": "codex", "malformed": "holonovel/testdata/refusals/codex-malformed-schema.json", "conformant": "holonovel/testdata/refusals/codex-conformant.json", "error_class": "INVALID_INPUT", "names": "codex-malformed-schema.json", "reason": "does not carry schema 'holonovel.codex/1'" }
+  ]
+}
+```
+
 ---
 
 ## Appendix X: Social Interaction Fixture

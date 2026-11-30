@@ -616,4 +616,5 @@ Bucket legend: A = certain gap (no source citation) · B = needs review (cited, 
 | REQ-659 | Slug derivation | 5.1 Output and Error Contracts | C | T787 | — |
 | REQ-660 | Preparation parity | 5.6 State, Lifecycle, Entities, and Adventure Content | C | T792, S17 | — |
 | REQ-661 | Context resolution | 5.9 Novel Persistence and Transport | C | T794, T795, T798 | — |
+| REQ-662 | Artifact refusal corpus | 5.7 Determinism, Safety, and Performance | C | T808 | — |
 

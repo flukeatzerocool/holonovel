@@ -12,16 +12,6 @@
   this rule; `## Non-goals` is exempt.
 -->
 
-## Artifact refusal corpus (P2)
-
-- Add a negative fixture per artifact kind (ruleset, adventure, Novel, codex), each refused
-  with a named error class, and gate it in `check:fast`; extend the existing
-  fixture-emitter/conformance harness rather than adding a second refusal harness.
-- Follow increment A of `docs/plans/2026-11-30-narrative-simulation-roadmap.md`, including its
-  red test, blast radius and §4.2 obligations.
-
-**Trigger:** the refused-fixture gate is green and every positive fixture still admits.
-
 ## COF rights, consent and age import (P2)
 
 - Map COF rights, consent and age into inert NPC metadata, surface them on the NPC card, and

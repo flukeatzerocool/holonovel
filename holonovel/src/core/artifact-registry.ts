@@ -16,6 +16,8 @@ import { novelChecksumValid } from "./state.js";
 import { canonicalJson } from "./state-hash.js";
 import { parseAdventureProvenance, verifyAdventureProvenance } from "./adventure-provenance.js";
 
+// REQ-662 — the refusal corpus at holonovel/scripts/test-artifact-registry.ts
+// asserts admission refusal for each kind this module scans.
 export type ArtifactKind = "novel" | "adventure" | "ruleset" | "codex";
 export type ArtifactIntegrity = "verified" | "unverified" | "absent";
 

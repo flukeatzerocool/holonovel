@@ -593,7 +593,7 @@ Sub-REQs (XXXa, XXXb) handle composable concerns. Enforced by `npm run check`._
 | 5.4    | Decision Workflows                                      | 042, 056, 104, 140, 151, 152, 181, 190–193, 224, 235, 399, 548 |
 | 5.5    | Badges and Access                                       | 030–032, 066, 109, 133–137, 148–150, 159, 180, 211, 216, 220, 223, 275, 276, 281, 286, 304–306, 598–600 |
 | 5.6    | State, Lifecycle, Entities, and Adventure Content       | 040, 041, 043, 044, 065, 069, 072–077, 079, 116, 119–124, 126–129, 132, 156, 165–168, 170–178, 203–206, 217, 221, 229, 232, 233, 236, 237, 239, 241, 242, 247–250, 252, 255, 279, 282, 285, 289, 292, 302, 307, 308, 311, 313, 314, 321, 322, 329, 330, 332, 660 |
-| 5.7    | Determinism, Safety, and Performance                    | 050–052, 054, 055, 100, 157, 213, 251, 253, 273, 274, 291, 312, 409, 410, 416, 417, 433, 444–449, 586, 615–621 |
+| 5.7    | Determinism, Safety, and Performance                    | 050–052, 054, 055, 100, 157, 213, 251, 253, 273, 274, 291, 312, 409, 410, 416, 417, 433, 444–449, 586, 615–621, 662 |
 | 5.8    | Synthesis, Lore, and Macros                             | 080–087, 103, 114, 115, 125, 130, 155, 158, 185, 186, 226–228, 230, 231, 234, 243–246, 260–266, 310, 328, 331, 333, 589 |
 | 5.9    | Novel Persistence and Transport                         | 088–097, 117, 131, 238, 240, 256–259, 294, 295, 334, 565, 566, 613, 614, 661 |
 | 5.10   | World-Model Layer                                       | 195–202, 222, 283, 284, 309, 316–320, 325–327, 367, 368, 431, 596–597, 622 |
@@ -3167,6 +3167,8 @@ WHEN `TTRPG_NARRATION_VALIDATION` is enabled, a state-mutating tool response SHA
 **REQ-621d — Artifact path containment.** Artifact reads and writes SHALL resolve only within the exchange inbox and the kind directory, rejecting traversal. *Acceptance criterion:* a traversal source is refused without a read. _Check:_ T739.
 **REQ-621a — Novel pack admission (Part a).**
 Installing a Novel pack SHALL refuse with `[ERROR] [STATE_CONFLICT]`, before any write, when the Novel's bound ruleset is not installed, naming the ruleset. When the pack's slug is already installed, admission SHALL install it under the first free `<slug>-N` suffix (N from 2) and leave the existing Novel untouched. When the pack carries an embedded adventure block, admission SHALL verify its content hash, materialize it in the adventure directory, and refuse a mismatch. When the pack declares adventure modules but embeds none, admission SHALL install with `[adventure-not-embedded]` naming the sender-side `share` option. *Acceptance criterion:* a ruleset-bound pack without its ruleset is refused; a duplicate slug lands as `-2`; an embedded adventure becomes loadable. _Check:_ T739.
+
+**REQ-662 — Artifact refusal corpus.** A committed corpus SHALL hold one malformed fixture and one conformant twin for each admitted artifact kind. Each corpus row SHALL declare an Appendix O.2 error category, the identity the response must echo, and a reason token it must contain. `manage_artifact (action: install)` SHALL refuse every malformed fixture with its declared category and reason without writing, and SHALL admit every conformant twin. A blocking gate SHALL exercise the corpus, so a fixture that stops being refused fails the build. A new artifact kind SHALL add a corpus row. *Acceptance criterion:* every malformed fixture is refused with its declared category and reason by its identity, every conformant twin is admitted, and the corpus covers every admitted kind exactly once. _Check:_ T808.
 
 ### 5.8 Synthesis, Lore, and Macros
 
@@ -6892,6 +6894,7 @@ sub-workflow. Gaps detected by validation are errors — they block assembly.
 | REQ-619 | S30 | Reference package provenance emission |
 | REQ-620 | S1, S6, S29 | Local artifact registry |
 | REQ-621 | S1, S24, S29, S30 | Artifact admission |
+| REQ-662 | S30 | Artifact refusal corpus |
 | REQ-660 | S15, S16, S17 | Preparation parity — codex export and prepared-Novel resume |
 | REQ-321 | S15, S16, S17 | Codex |
 | REQ-322 | S23 | Vow-countdown coupling |
@@ -11014,6 +11017,7 @@ date-stamps matching CHANGELOG entries.
 | REQ-621b | Artifact removal | 2026-10-31 |
 | REQ-621c | Artifact operation authorization and audit | 2026-10-31 |
 | REQ-621d | Artifact path containment | 2026-10-31 |
+| REQ-662 | Artifact refusal corpus | 2026-11-30 |
 | REQ-622 | Room hazard annotations | 2026-10-30 |
 | REQ-622a | Encounter hazard resolution | 2026-10-30 |
 | REQ-622b | Trap hazard resolution | 2026-10-31 |
@@ -11613,6 +11617,7 @@ diet.
 | T803 | Automated | Package verb declaration: a package declaring `sneak` as `navigation` with `effect.kind: "navigate"` and `stateClaiming: true` is admitted; the same declaration missing `stateClaiming`, naming an unknown category or effect kind, repeating a verb, or shadowing a base catalog verb is refused with the verb and field named; a multi-token verb, a direction alias (`n`), and `switch` are refused, and the reserved-token set cannot diverge from the parser's routed tokens. | REQ-222d |
 | T806 | Automated | Extended verb tier: `help`, `run_command (action: execute, "verbs")`, `world://kinds`, and `parser_verb_coverage` agree on the extended count for a Novel bound to the fixture, each verb marked `(unavailable)`; a Novel bound elsewhere reports none; `sneak` answers `NOT_EXECUTABLE` under the Game Master badge while a nonsense verb answers `Unknown verb`; a Player on a ruleset-free Novel sees no package section; the conformance package's state-claiming declarations equal the W.5.3 declaration block. | REQ-196i |
 | T807 | Automated | W.5.3 disposition gate: the disposition table and the W.5.3 fixture declaration are the same set, a cardinality floor of one applies, and a missing row, an extra row, or an empty table fails. | REQ-283d |
+| T808 | Automated | Artifact refusal corpus: a malformed ruleset package, adventure module, Novel pack, and codex pack are each refused with the declared Appendix O.2 category and reason while leaving the kind catalog unchanged, and a conformant twin of each admits; the corpus covers every admitted kind exactly once. | REQ-662 |
 | T804 | Automated | Package verb claim agreement: a `mutate` verb declaring `stateClaiming: false` is refused at install with no package files written, and a package already in the data directory loads with that declaration skipped and recorded; dispatching the skipped verb answers the unknown-verb response. | REQ-222e |
 | T805 | Automated | Package verb exposure: `world://kinds` lists the admitted declarations of hydrated packages under `Package Parser Verbs` and not the refused one; `spec_health.package_parser_verbs` reports two admitted and one refused with the refusal entry; a Player badge sees no package verb section. | REQ-222f |
 | T554 | Automated | Admission states: suppressed evidence creates no stance and remains listable; unresolved evidence is excluded from the stance. | REQ-464 |
@@ -14514,6 +14519,31 @@ Row W8.1 asserts the reply reports every stored value — the granted Grit/Nerve
 | W8.1 | `tin-lanterns_create_delver({"name":"W8 Moss"}); respond_decision({"decision":"stat-array","option":"grit-forward"})` | `respond_decision({"decision":"knack","option":"marshwise"})` | `OK` | `roster["W8 Moss"].stats.Grit=2; roster["W8 Moss"].stats.Nerve=1; roster["W8 Moss"].stats.Wits=0; roster["W8 Moss"].stats.Harm="0/6"; roster["W8 Moss"].stats.Knack="Marshwise"; reply=Harm 0/6; reply=Marshwise` | `audit:create_character=W8 Moss` |
 | W8.2 | `tin-lanterns_create_delver({"name":"W8 Canceled"})` | `respond_decision({"decision":"stat-array","option":"cancel"})` | `OK` | `roster["W8 Canceled"]=absent` | |
 | W8.3 | `tin-lanterns_create_delver({"name":"W8 Again"}); respond_decision({"decision":"stat-array","option":"grit-forward"}); respond_decision({"decision":"knack","option":"quiet-step"})` | `respond_decision({"decision":"knack","option":"quiet-step"})` | `ERROR STATE_CONFLICT` | `roster["W8 Again"].stats.Grit=2; roster["W8 Again"].stats.Knack="Quiet Step"` | |
+
+### W.9 Artifact refusal corpus
+
+The committed corpus behind REQ-662. Each row pairs a malformed fixture with
+a conformant twin that differs only in the malformation (for a Novel pack,
+the slug and the payload hash it determines). `kind` is an admitted artifact
+kind (REQ-620); `error_class` is the Appendix O.2 category the refusal must
+carry; `names` is a string the refusal must echo; `reason` is a message
+substring that must appear. The gate
+(`holonovel/scripts/test-artifact-registry.ts`) copies each fixture into the
+exchange inbox, installs it, and asserts the class, the name, the reason,
+that the kind catalog did not grow, and that the conformant twin admits. A
+pair's shared payload hash is proven correct by the twin's admission, so a
+malformed refusal cannot come from a hash mismatch.
+
+```json
+{
+  "corpus": [
+    { "kind": "ruleset", "malformed": "holonovel/testdata/refusals/ruleset-malformed-slug", "conformant": "holonovel/testdata/refusals/ruleset-conformant", "error_class": "INVALID_INPUT", "names": "../refusal-rules", "reason": "must match ^[a-z0-9]" },
+    { "kind": "adventure", "malformed": "holonovel/testdata/refusals/adventure-malformed-signature.md", "conformant": "holonovel/testdata/refusals/adventure-conformant.md", "error_class": "STATE_CONFLICT", "names": "adventure-malformed-signature.md", "reason": "a signature requires a content_hash" },
+    { "kind": "novel", "malformed": "holonovel/testdata/refusals/novel-malformed-slug.json", "conformant": "holonovel/testdata/refusals/novel-conformant.json", "error_class": "INVALID_INPUT", "names": "BAD_SLUG", "reason": "must match ^[a-z0-9]" },
+    { "kind": "codex", "malformed": "holonovel/testdata/refusals/codex-malformed-schema.json", "conformant": "holonovel/testdata/refusals/codex-conformant.json", "error_class": "INVALID_INPUT", "names": "codex-malformed-schema.json", "reason": "does not carry schema 'holonovel.codex/1'" }
+  ]
+}
+```
 
 ---
 

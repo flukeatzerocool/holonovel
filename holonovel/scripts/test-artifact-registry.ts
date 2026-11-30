@@ -7,27 +7,58 @@
  * exchange inbox, installed on installation B, and resolved offline through
  * `manage_artifact`. Covers registry equality and determinism, per-kind
  * catalogs, tamper/duplicate/traversal refusal, dependency-safe removal, and
- * security-event audit entries.
+ * security-event audit entries. A third isolated server C installs the
+ * committed artifact refusal corpus (REQ-662/T808) read from Appendix W.9, so
+ * a malformed fixture that stops being refused and a conformant twin that
+ * stops admitting both fail this gate.
  *
  * Usage: tsx scripts/test-artifact-registry.ts
  * Exit codes: 0 = all checks passed, 1 = a check failed, 2 = fatal.
  */
 import { strict as assert } from "node:assert";
 import { spawn, type ChildProcess } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync, cpSync, rmSync, existsSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, mkdtempSync, writeFileSync, readFileSync, readdirSync, statSync, cpSync, rmSync, existsSync } from "node:fs";
+import { basename, join } from "node:path";
 import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import { installHarnessGuard, harnessComplete } from "./lib/harness-guard.js";
 import { resourceReader } from "./lib/jsonrpc.js";
+import { fencedBlockAfter } from "./lib/transcript-replay.js";
 import { computeContentHash } from "../src/rulesets.js";
 import { canonicalJson } from "../src/core/state-hash.js";
 import { PACKAGE_FORMAT } from "../src/generated/contract-fingerprints.js";
+import type { ArtifactKind } from "../src/core/artifact-registry.js";
 installHarnessGuard();
 
 const SERVER_SCRIPT = join(import.meta.dirname!, "..", "src", "index.ts");
+const REPO_ROOT = join(import.meta.dirname!, "..", "..");
+const SPEC_PATH = join(REPO_ROOT, "spec", "appendices-fixtures.md");
+const CORPUS_ROOT = join(REPO_ROOT, "holonovel", "testdata", "refusals");
 const ROOT_A = mkdtempSync(join(tmpdir(), "holonovel-artifact-a-"));
 const ROOT_B = mkdtempSync(join(tmpdir(), "holonovel-artifact-b-"));
+const ROOT_C = mkdtempSync(join(tmpdir(), "holonovel-artifact-c-"));
+
+// REQ-662/T808 — the refusal corpus lives in the specification (Appendix W.9),
+// so a fixture and its expected class cannot drift from the gate that checks it.
+interface CorpusRow {
+  kind: ArtifactKind;
+  malformed: string;
+  conformant: string;
+  error_class: string;
+  names: string;
+  reason: string;
+}
+const CORPUS: CorpusRow[] = JSON.parse(fencedBlockAfter(
+  readFileSync(SPEC_PATH, "utf-8"),
+  "### W.9 Artifact refusal corpus",
+  "Appendix W.9",
+)).corpus;
+
+// A fifth ArtifactKind cannot compile without a corpus row.
+const CORPUS_KINDS = ["novel", "adventure", "ruleset", "codex"] as const satisfies readonly ArtifactKind[];
+type UncoveredKind = Exclude<ArtifactKind, (typeof CORPUS_KINDS)[number]>;
+const kindCoverage: UncoveredKind extends never ? true : never = true;
+void kindCoverage;
 
 let passed = 0;
 let failed = 0;
@@ -87,6 +118,16 @@ function kill(proc: ChildProcess): Promise<void> {
   return new Promise((resolve) => { proc.on("exit", () => resolve()); proc.kill(); });
 }
 
+// Copy a repo-relative corpus fixture into server C's exchange inbox and return
+// the inbox-relative `source` argument. A ruleset package is a directory.
+function copyIntoInbox(repoRelative: string): string {
+  const src = join(REPO_ROOT, repoRelative);
+  const dest = join(ROOT_C, "inbox", basename(src));
+  if (statSync(src).isDirectory()) cpSync(src, dest, { recursive: true });
+  else cpSync(src, dest);
+  return basename(src);
+}
+
 const ADVENTURE_BODY = "# Harbor Signal\n\n## Overview\nA signal in the fog.\n\n## Adventure Hook\nSomeone answers.\n";
 
 function adventureFixture(): string {
@@ -129,12 +170,16 @@ async function main() {
   mkdirSync(join(ROOT_A, "adventures"), { recursive: true });
   mkdirSync(join(ROOT_A, "inbox"), { recursive: true });
   mkdirSync(join(ROOT_B, "inbox"), { recursive: true });
+  mkdirSync(join(ROOT_C, "inbox"), { recursive: true });
 
   writeFileSync(join(ROOT_A, "adventures", "harbor-signal.md"), adventureFixture());
   const ruleset = rulesetFixture(join(ROOT_A, "rulesets", "fixture-rules"));
 
   const a = await boot(ROOT_A);
   const b = await boot(ROOT_B);
+  // Server C stays at the default badge (none = Editor), which `requireGM`
+  // admits; setting a badge before a Novel exists would only fail.
+  const c = await boot(ROOT_C);
 
   await call(a, "set_badge", { badge: "game_master" });
   await call(b, "set_badge", { badge: "game_master" });
@@ -468,13 +513,60 @@ async function main() {
     assert.equal(entries.length, 1);
   });
 
+  // ── REQ-662/T808 — the artifact refusal corpus (Appendix W.9) ──
+  const corpusRow = (kind: ArtifactKind): CorpusRow => {
+    const row = CORPUS.find((r) => r.kind === kind);
+    assert.ok(row, `corpus row for kind '${kind}' must exist`);
+    return row!;
+  };
+  const refuse = async (row: CorpusRow): Promise<void> => {
+    const before = (await registry(c, { kind: row.kind })).artifacts.length;
+    const source = copyIntoInbox(row.malformed);
+    const out = await call(c, "manage_artifact", { action: "install", kind: row.kind, source });
+    assert.ok(out.includes(`[ERROR] [${row.error_class}]`), `expected [ERROR] [${row.error_class}], got: ${out}`);
+    assert.ok(out.includes(row.names), `expected the refusal to name '${row.names}', got: ${out}`);
+    assert.ok(out.includes(row.reason), `expected the reason '${row.reason}', got: ${out}`);
+    const after = (await registry(c, { kind: row.kind })).artifacts.length;
+    assert.equal(after, before, `a refused ${row.kind} must not grow the kind catalog`);
+  };
+  const admit = async (row: CorpusRow): Promise<void> => {
+    const source = copyIntoInbox(row.conformant);
+    const out = await call(c, "manage_artifact", { action: "install", kind: row.kind, source });
+    assert.match(out, /\[OK\]/);
+  };
+
+  await test("T808/REQ-662: the corpus covers every artifact kind", () => {
+    assert.equal(CORPUS.length, 4);
+    assert.deepEqual([...CORPUS].map((r) => r.kind).sort(), [...CORPUS_KINDS].sort());
+    for (const row of CORPUS) {
+      assert.ok(existsSync(join(REPO_ROOT, row.malformed)), `missing malformed fixture ${row.malformed}`);
+      assert.ok(existsSync(join(REPO_ROOT, row.conformant)), `missing conformant fixture ${row.conformant}`);
+    }
+    const referenced = CORPUS.flatMap((r) => [basename(r.malformed), basename(r.conformant)]).sort();
+    assert.deepEqual(readdirSync(CORPUS_ROOT).sort(), referenced);
+  });
+  await test("T808/REQ-662: a malformed ruleset package is refused", () => refuse(corpusRow("ruleset")));
+  await test("T808/REQ-662: the conformant ruleset package admits", async () => {
+    await admit(corpusRow("ruleset"));
+    const listed = (await registry(c, { kind: "ruleset" })).artifacts.some((e: any) => e.slug === "refusal-rules");
+    assert.ok(listed, "the conformant ruleset must be listed as refusal-rules");
+  });
+  await test("T808/REQ-662: a malformed adventure module is refused", () => refuse(corpusRow("adventure")));
+  await test("T808/REQ-662: the conformant adventure module admits", () => admit(corpusRow("adventure")));
+  await test("T808/REQ-662: a malformed Novel pack is refused", () => refuse(corpusRow("novel")));
+  await test("T808/REQ-662: the conformant Novel pack admits", () => admit(corpusRow("novel")));
+  await test("T808/REQ-662: a malformed codex pack is refused", () => refuse(corpusRow("codex")));
+  await test("T808/REQ-662: the conformant codex pack admits", () => admit(corpusRow("codex")));
+
   await kill(a);
   await kill(b);
+  await kill(c);
 
   harnessComplete();
   console.log(`\n${passed} passed, ${failed} failed`);
   rmSync(ROOT_A, { recursive: true, force: true });
   rmSync(ROOT_B, { recursive: true, force: true });
+  rmSync(ROOT_C, { recursive: true, force: true });
   process.exit(failed === 0 ? 0 : 1);
 }
 

@@ -1,0 +1,5 @@
+{
+  "schema": "holonovel.codex/1",
+  "entries": [{ "id": "entry-a", "kind": "npc", "name": "Entry A" }],
+  "content_hash": "e88cb63fbd0dcf5d501749a5e285313cd3b86ddb62b0b9f5fbab7563af43bf9f"
+}
