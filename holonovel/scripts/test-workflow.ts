@@ -501,6 +501,63 @@ async function main() {
     await kill(proc);
   }
 
+  // ── I4/REQ-574 — turn and story-record coupling ────────────────────
+  // A turn handle is required to record a story entry; taking a turn leaves an
+  // open-turn marker that surfaces in the recap and at close while the process
+  // is alive. The marker is session-scoped and does not survive a restart.
+  {
+    let proc = await boot();
+    await call(proc, "manage_novel", { action: "create", name: "workflow-i4" });
+    await call(proc, "set_badge", { badge: "game_master" });
+
+    let consumed = "";
+    await test("T667/REQ-574: recording a story entry without a turn handle refuses", async () => {
+      const r = await call(proc, "manage_story", { action: "record", type: "moment", entry: "No turn behind this." });
+      assertContains(r, "[STATE_CONFLICT]");
+      assertContains(r, "take_turn");
+    });
+
+    await test("T667/REQ-574: take_turn mints a handle and record consumes it", async () => {
+      const turn = await call(proc, "take_turn", { intent: "look around the hall" });
+      assertContains(turn, "[TURN]");
+      const handle = turn.match(/\[TURN\]\s+(\S+)/)?.[1];
+      if (!handle) throw new Error(`no handle parsed: ${turn.slice(0, 160)}`);
+      consumed = handle;
+      const rec = await call(proc, "manage_story", { action: "record", type: "moment", entry: "The hall was quiet.", turn_handle: handle });
+      assertContains(rec, "[OK]");
+      const recap = await call(proc, "manage_context", { action: "recap" });
+      if (recap.includes("[unrecorded-turn]")) throw new Error(`consumed turn still open: ${recap.slice(0, 200)}`);
+    });
+
+    await test("T667/REQ-574: a reused turn handle refuses", async () => {
+      const replay = await call(proc, "manage_story", { action: "record", type: "moment", entry: "Replay.", turn_handle: consumed });
+      assertContains(replay, "[STATE_CONFLICT]");
+    });
+
+    await test("T667/REQ-574: an unrecorded turn surfaces at close and the close still succeeds", async () => {
+      const turn = await call(proc, "take_turn", { intent: "pick up the lantern" });
+      const handle = turn.match(/\[TURN\]\s+(\S+)/)?.[1];
+      if (!handle) throw new Error(`no handle parsed: ${turn.slice(0, 160)}`);
+      const close = await call(proc, "close_session", {});
+      assertContains(close, "[unrecorded-turn]");
+      if (close.includes("[ERROR]")) throw new Error(`close refused instead of warning: ${close.slice(0, 200)}`);
+      // Consume the open turn so the restart case starts from a clean floor.
+      await call(proc, "manage_story", { action: "record", type: "moment", entry: "Lantern taken.", turn_handle: handle });
+    });
+
+    await test("T667/REQ-574: an unrecorded turn does not survive a restart", async () => {
+      const turn = await call(proc, "take_turn", { intent: "listen at the door" });
+      assertContains(turn, "[TURN]");
+      await kill(proc);
+      proc = await boot();
+      await call(proc, "manage_novel", { action: "resume", slug: "workflow-i4" });
+      const close = await call(proc, "close_session", {});
+      if (close.includes("[unrecorded-turn]")) throw new Error(`a restart kept the open turn: ${close.slice(0, 200)}`);
+    });
+
+    await kill(proc);
+  }
+
   // ── T323 (configured) — TTRPG_SYNTHESIS_AUTO_TRIGGER surfaced ───────
   {
     const proc = await boot({ TTRPG_SYNTHESIS_AUTO_TRIGGER: "on" });

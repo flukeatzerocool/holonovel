@@ -367,6 +367,7 @@ function scenePredicateHolds(p: string, novel: any, reply = ""): boolean {
     return JSON.stringify(novel.scene_type ?? []) === JSON.stringify(want);
   }
   if ((m = p.match(/^scene\.history\.length=(\d+)$/))) return (novel.scene_history?.length ?? 0) === Number(m[1]);
+  if ((m = p.match(/^journal\.length=(\d+)$/))) return (novel.story_journal?.length ?? 0) === Number(m[1]);
   if ((m = p.match(/^npc\["(.*)"\]\.(\w+)=(.*)$/))) {
     const name = m[1];
     const field = m[2]!;
@@ -392,7 +393,7 @@ function auditPredicateHolds(p: string, novel: any): boolean {
 
 async function checkSceneTransitionAgreement(c: Client): Promise<void> {
   const rows = readAgreementRows("#### W.6.1");
-  assert(rows.length === 11, `W.6 parsed ${rows.length} rows, expected 11`);
+  assert(rows.length === 12, `W.6 parsed ${rows.length} rows, expected 12`);
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i]!;
     const name = `W6 ${row.id}`;

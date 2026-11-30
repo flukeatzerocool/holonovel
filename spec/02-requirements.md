@@ -1078,7 +1078,7 @@ A package whose rebuild source or emitter is unavailable SHALL be re-emitted fro
 The server SHALL expose deterministic composite actions for session open, turn resolution, and session close that bundle the constituent tool calls and return one result. A composite that mutates state SHALL be audited as one workflow and SHALL NOT exceed the parameter ceiling. *Acceptance criterion:* `open_session` resumes, sets the badge, and returns a recap in one result; `take_turn` returns a resolution, suggestions, and a handle; `close_session` returns a recap and saved context. _Check:_ T670.
 
 **REQ-574 — Turn handles.**
-The server SHALL mint a turn handle when a composite turn is resolved and SHALL accept that handle as an optional argument on the story-record action, consuming it on success. An unknown or already-consumed handle SHALL refuse with `[STATE_CONFLICT]` and a next step naming the turn action. *Acceptance criterion:* `take_turn` returns a handle; recording with it succeeds once; replaying the same handle refuses; recording without a handle still works. _Check:_ T667.
+The server SHALL mint a turn handle when a composite turn is resolved and SHALL require that handle on the story-record action, consuming it on success. An absent, unknown, or already-consumed handle SHALL refuse with `[STATE_CONFLICT]` and a next step naming the turn action. An unconsumed handle SHALL be reported as `[unrecorded-turn]` in the recap and at close while the process is alive, and SHALL NOT survive a restart. *Acceptance criterion:* `take_turn` returns a handle; recording with it succeeds once; replaying the same handle refuses; recording without a handle refuses; a taken-but-unrecorded turn is reported at close. _Check:_ T667.
 
 ### 5.4 Decision workflows
 

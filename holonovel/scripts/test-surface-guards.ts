@@ -148,7 +148,8 @@ async function run(): Promise<void> {
       const replay = await call(proc, "manage_story", { action: "record", type: "moment", entry: "Replay.", turn_handle: handle });
       assert(replay.includes("[STATE_CONFLICT]"), `consumed handle was accepted: ${replay.slice(0, 160)}`);
       const noHandle = await call(proc, "manage_story", { action: "record", type: "moment", entry: "No handle." });
-      assert(!noHandle.includes("[STATE_CONFLICT]"), `recording without a handle refused: ${noHandle.slice(0, 160)}`);
+      assert(noHandle.includes("[STATE_CONFLICT]"), `recording without a handle was accepted: ${noHandle.slice(0, 160)}`);
+      assert(noHandle.includes("take_turn"), `refusal did not name take_turn: ${noHandle.slice(0, 160)}`);
     });
 
     await test("T670: open_session resumes, sets the badge, and returns a recap", async () => {

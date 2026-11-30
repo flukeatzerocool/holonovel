@@ -29,6 +29,14 @@ async function bootApps(env: any = {}) { const p = spawn("npx", ["tsx", SERVER_S
 async function callRaw(proc: any, name: string, args: any = {}) { const r = await send(proc, { method: "tools/call", params: { name, arguments: args } }); return r.result ?? {}; }
 async function readRaw(proc: any, uri: string) { const r = await send(proc, { method: "resources/read", params: { uri } }); return r.result ?? {}; }
 async function call(proc: any, name: string, args: any = {}) { const r = await send(proc, { method: "tools/call", params: { name, arguments: args } }); if (r.error) throw new Error(`${name}: ${r.error.message ?? JSON.stringify(r.error)}`); const c = r.result?.content ?? []; return c.map((x: any) => x?.text ?? "").join("\n"); }
+// REQ-574 — a story record requires the handle minted by take_turn. Harness
+// callers mint one first so tests that are not about turns stay focused.
+async function storyRecord(proc: any, args: any = {}) {
+  const turn = await call(proc, "take_turn", { intent: String(args.entry ?? "story record") });
+  const handle = turn.match(/\[TURN\]\s+(\S+)/)?.[1];
+  if (!handle) throw new Error(`take_turn minted no handle: ${turn.slice(0, 160)}`);
+  return call(proc, "manage_story", { ...args, turn_handle: handle });
+}
 async function proto(proc: any, method: string, params: any) {
   const r = await send(proc, { method, params });
   if (r.result?.contents) return r.result.contents.map((x: any) => x.text ?? "").join("\n");
@@ -934,10 +942,10 @@ async function main() {
     const ents = JSON.parse(await proto(p, "resources/read", { uri: "entities://?format=json" }));
     const ids = Object.keys(ents);
     await call(p, "manage_character", { action: "set_active", entity_id: ids[0] });
-    await call(p, "manage_story", { action: "record", type: "bond", entry: "Mira owes the ferryman" });
+    await storyRecord(p, { action: "record", type: "bond", entry: "Mira owes the ferryman" });
     await call(p, "manage_character", { action: "set_active", entity_id: ids[1] });
-    await call(p, "manage_story", { action: "record", type: "bond", entry: "Tov owes the guild" });
-    await call(p, "manage_story", { action: "record", type: "decision", entry: "The bridge collapses" });
+    await storyRecord(p, { action: "record", type: "bond", entry: "Tov owes the guild" });
+    await storyRecord(p, { action: "record", type: "decision", entry: "The bridge collapses" });
     await call(p, "manage_vow", { action: "set", name: "Shared Oath", description: "Oath to the ferryman", difficulty: "troublesome", scope: "shared", parties: [ids[0]] });
     await call(p, "manage_vow", { action: "set", name: "Secret Oath", description: "Oath kept from the party", difficulty: "troublesome", scope: "game_master" });
     // REQ-356 — a vow-lore coupling advisory, GM/observer guidance.
@@ -1236,7 +1244,7 @@ async function main() {
     const p = await boot({ TTRPG_SESSION_ID: "sess-1" });
     await call(p, "manage_novel", { action: "create",  name: "w4c" });
     await call(p, "set_badge", { badge: "game_master" });
-    await call(p, "manage_story", { action: "record",  type: "decision", entry: "The party weighs the two doors." });
+    await storyRecord(p, { action: "record",  type: "decision", entry: "The party weighs the two doors." });
     await call(p, "manage_scene", { action: "set",  description: "Session one hall" });
     // Persist the scene audit entry before the process restarts.
     await call(p, "manage_novel", { action: "save_context",  current_scene: "Session one hall" });
@@ -1333,7 +1341,7 @@ async function main() {
     await call(p, "manage_novel", { action: "create",  name: "t335" });
     await call(p, "set_badge", { badge: "game_master" });
     await call(p, "manage_scene", { action: "set", description: "The hall" });
-    await call(p, "manage_story", { action: "record", type: "decision", entry: "The party chose the west door." });
+    await storyRecord(p, { action: "record", type: "decision", entry: "The party chose the west door." });
     const set = await call(p, "manage_vow", {
       action: "set", name: "Find the Crown", description: "Recover the lost Crown of Alara",
       parties: ["pc_1", "pc_2"], difficulty: "dangerous", scope: "shared",
@@ -2242,7 +2250,7 @@ async function main() {
     await call(p, "manage_novel", { action: "create",  name: "w9h" });
     await call(p, "set_badge", { badge: "game_master" });
     await call(p, "manage_lore", { action: "set",  key: "altar", content: "The altar hums", triggers: ["altar"], world_target: "altar_01" });
-    const s = await call(p, "manage_story", { action: "record",  type: "moment", entry: "Found the door" });
+    const s = await storyRecord(p, { action: "record",  type: "moment", entry: "Found the door" });
     assertContains(s, "[OK]", "REQ-331 record_story");
     passed++;
     await kill(p);
@@ -2986,7 +2994,7 @@ async function main() {
     await call(p, "manage_scene", { action: "set", description: "Crypt", scene_type: "exploration" });
     await call(p, "manage_lore", { action: "set", key: "ward", content: "A ward hums.", triggers: ["crypt"] });
     await call(p, "manage_scene", { action: "directive", directive: "Find the reliquary." });
-    await call(p, "manage_story", { action: "record", type: "decision", entry: "They chose the crypt." });
+    await storyRecord(p, { action: "record", type: "decision", entry: "They chose the crypt." });
     const raw: any = await callRaw(p, "manage_context", { action: "recap", max_transitions: 2, max_rolls: 3 });
     const sc = raw.structuredContent ?? {};
     const fields = [
@@ -3329,12 +3337,12 @@ async function main() {
     const p = await boot();
     await call(p, "manage_novel", { action: "create",  name: "w1s" });
     await call(p, "set_badge", { badge: "game_master" });
-    await call(p, "manage_story", { action: "record",  type: "revelation", entry: "The old well leads to the undercity" });
+    await storyRecord(p, { action: "record",  type: "revelation", entry: "The old well leads to the undercity" });
     const promote = await call(p, "manage_story", { action: "promote",  index: 0, key: "well-undercity-link" });
     assertContains(promote, "[OK]", "REQ-333 promotion succeeds");
     const lore = await call(p, "manage_lore", { action: "get",  key: "well-undercity-link" });
     assertContains(lore, "story_journal:0", "REQ-333 promotion records source");
-    await call(p, "manage_story", { action: "record",  type: "decision", entry: "We chose to trust the vampire" });
+    await storyRecord(p, { action: "record",  type: "decision", entry: "We chose to trust the vampire" });
     const bad = await call(p, "manage_story", { action: "promote",  index: 1 });
     assertContains(bad, "[RULE_VIOLATION]", "REQ-333 immutable entry not promotable");
     await kill(p);
@@ -3376,7 +3384,7 @@ async function main() {
     await call(p, "manage_character", { action: "create",  name: "Rook" });
     await call(p, "manage_scene", { action: "set",  description: "A cold courtyard", location: "Courtyard" });
     await call(p, "manage_scene", { action: "set",  description: "The guard room is wrecked", location: "Guard Room" });
-    await call(p, "manage_story", { action: "record",  type: "decision", entry: "We chose to enter the guard room" });
+    await storyRecord(p, { action: "record",  type: "decision", entry: "We chose to enter the guard room" });
     const md = await call(p, "manage_context", { action: "recap" });
     assertContains(md, "narrative_orientation:", "T272 markdown recap field");
     assertContains(md, "scene_transitions:", "T272 scene transitions block");
@@ -3413,7 +3421,7 @@ async function main() {
     await call(p, "manage_character", { action: "set_active", entity_id: "character_01" });
     await call(p, "manage_staging", { action: "presence", entity_ids: ["character_01"] });
     await call(p, "manage_scene", { action: "set", description: "river-crossing", location: "river-crossing" });
-    await call(p, "manage_story", { action: "record", type: "moment", entry: "The ferryman told a story" });
+    await storyRecord(p, { action: "record", type: "moment", entry: "The ferryman told a story" });
 
     const bundle = JSON.parse(await call(p, "manage_archive", { action: "export", format: "json", scope: "full" }));
     const journal = bundle.novel.story_journal;

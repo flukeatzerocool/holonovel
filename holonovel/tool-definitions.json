@@ -1,19 +1,19 @@
 {
   "schema_version": 4,
   "tool_count": 37,
-  "tools_list_bytes": 121059,
+  "tools_list_bytes": 121210,
   "surface_footprint": {
     "estimator": "utf8-bytes-div-4-ceil",
     "profiles": {
       "full": {
         "tools": 37,
-        "bytes": 121059,
-        "tokens": 30265
+        "bytes": 121210,
+        "tokens": 30303
       },
       "standard": {
         "tools": 37,
-        "bytes": 105112,
-        "tokens": 26278
+        "bytes": 105263,
+        "tokens": 26316
       },
       "small": {
         "tools": 6,
@@ -1830,8 +1830,8 @@
     {
       "name": "manage_story",
       "title": "Story Journal Management",
-      "description": "Manage the story journal — typed narrative memories (decision, moment, revelation, bond, consequence). record appends an entry and consumes the turn_handle minted by take_turn; update edits a mutable entry; decision and consequence entries are immutable and refuse update or promotion; remove deletes an entry by index; promote copies an entry into lore under a derived or supplied key. list filters by type and paginates with offset and limit, returning previews unless detail is set. Mutations require the GM or Editor badge, persist to the Novel, and are undoable via manage_history (action: undo); list is read-only. Use when: recording, editing, removing, listing, or promoting story beats. Do NOT use when: recording a durable world fact — use manage_lore (action: set).",
-      "description_bytes": 780,
+      "description": "Manage the story journal — typed narrative memories (decision, moment, revelation, bond, consequence). record requires the turn_handle minted by take_turn, appends an entry, and consumes the handle on success; update edits a mutable entry; decision and consequence entries are immutable and refuse update or promotion; remove deletes an entry by index; promote copies an entry into lore under a derived or supplied key. list filters by type and paginates with offset and limit, returning previews unless detail is set. Mutations require the GM or Editor badge, persist to the Novel, and are undoable via manage_history (action: undo); list is read-only. Use when: recording, editing, removing, listing, or promoting story beats. Do NOT use when: recording a durable world fact — use manage_lore (action: set).",
+      "description_bytes": 813,
       "action_enum": [
         "record",
         "update",
@@ -1851,7 +1851,7 @@
         "key": "Optional lore key (promote).",
         "limit": "Optional page size (list).",
         "offset": "Optional pagination offset (list).",
-        "turn_handle": "Turn handle minted by take_turn (record); consumed on success.",
+        "turn_handle": "Turn handle minted by take_turn (required for record); consumed on success.",
         "type": "Story entry type (record/update)."
       },
       "output_fields": {
@@ -1881,8 +1881,8 @@
         "hasOutputSchema": true,
         "hasAnnotations": true,
         "titleIsMeaningful": true,
-        "definitionBytes": 2572,
-        "descriptionBytes": 780
+        "definitionBytes": 2618,
+        "descriptionBytes": 813
       },
       "category": "",
       "gate": ""
@@ -2388,8 +2388,8 @@
     {
       "name": "take_turn",
       "title": "Take Play Turn",
-      "description": "Resolve a player intent through the parser and mint a turn handle for the story record. intent is free text parsed by the command resolver; entity_id optionally scopes the parse to the acting entity. The turn is read-only and non-persistent: no Novel state is mutated; the handle is session-scoped, single-use, and consumed by manage_story (action: record), though recording without it still works. Repeated calls mint fresh handles rather than resuming the prior one. Use when: taking a turn before recording its outcome. Do NOT use when: resolving a specific combat round — use manage_combat (action: advance); rolling a ruleset check — use resolve_mechanic (action: roll).",
-      "description_bytes": 679,
+      "description": "Resolve a player intent through the parser and mint a turn handle for the story record. intent is free text parsed by the command resolver; entity_id optionally scopes the parse to the acting entity. The turn itself mutates no Novel state; the handle is session-scoped, single-use, required by manage_story (action: record), and consumed only when the record succeeds. An unconsumed handle surfaces as [unrecorded-turn] in the recap and at close while the process is alive; a restart keeps no open turn. Repeated calls mint fresh handles rather than resuming the prior one. Use when: taking a turn before recording its outcome. Do NOT use when: resolving a specific combat round — use manage_combat (action: advance); rolling a ruleset check — use resolve_mechanic (action: roll).",
+      "description_bytes": 784,
       "action_enum": [],
       "param_count": 2,
       "required": [
@@ -2426,8 +2426,8 @@
         "hasOutputSchema": true,
         "hasAnnotations": true,
         "titleIsMeaningful": true,
-        "definitionBytes": 1587,
-        "descriptionBytes": 679
+        "definitionBytes": 1692,
+        "descriptionBytes": 784
       },
       "category": "",
       "gate": ""

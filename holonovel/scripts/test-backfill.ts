@@ -136,6 +136,14 @@ async function call(proc: ChildProcess, name: string, args: Record<string, unkno
   return content.map((c: any) => (c?.text ?? "")).join("\n");
 }
 
+// REQ-574 — a story record requires the handle minted by take_turn.
+async function storyRecord(proc: ChildProcess, args: Record<string, unknown> = {}): Promise<string> {
+  const turn = await call(proc, "take_turn", { intent: String(args.entry ?? "story record") });
+  const handle = turn.match(/\[TURN\]\s+(\S+)/)?.[1];
+  if (!handle) throw new Error(`take_turn minted no handle: ${turn.slice(0, 160)}`);
+  return call(proc, "manage_story", { ...args, turn_handle: handle });
+}
+
 async function callRaw(proc: ChildProcess, name: string, args: Record<string, unknown> = {}): Promise<any> {
   return send(proc, { method: "tools/call", params: { name, arguments: args } });
 }
@@ -321,9 +329,9 @@ async function main() {
 
     await test("T268: pause context round-trips with the briefing payload", async () => {
       // REQ-232c — only decision/bond story entries are captured.
-      await call(proc, "manage_story", { action: "record", type: "decision", entry: "The party chose the west door." });
-      await call(proc, "manage_story", { action: "record", type: "moment", entry: "A Quiet moment in the hall." });
-      await call(proc, "manage_story", { action: "record", type: "bond", entry: "The ranger owes the cleric a favor." });
+      await storyRecord(proc, { action: "record", type: "decision", entry: "The party chose the west door." });
+      await storyRecord(proc, { action: "record", type: "moment", entry: "A Quiet moment in the hall." });
+      await storyRecord(proc, { action: "record", type: "bond", entry: "The ranger owes the cleric a favor." });
       await call(proc, "manage_novel", { action: "save_context",  current_scene: "In the hall", immediate_situation: "Guards approach" });
       const ctx = await call(proc, "manage_novel", { action: "get_context" });
       assertContains(ctx, "Guards approach");
@@ -1932,7 +1940,7 @@ async function main() {
     const c = await call(proc, "manage_character", { action: "create", name: "Mira" });
     const id = (c.match(/Entity id ([A-Za-z0-9_]+)/) ?? [])[1] ?? "character_01";
     await call(proc, "manage_character", { action: "update", entity_id: id, voice: "clipped military cadence" });
-    await call(proc, "manage_story", { action: "record", type: "moment", entry: "The bridge collapsed at dusk" });
+    await storyRecord(proc, { action: "record", type: "moment", entry: "The bridge collapsed at dusk" });
 
     await test("T63/REQ-080g2: synthesis is additive, tagged by tier, and badge-filtered", async () => {
       const toolsBefore = JSON.stringify(await listTools(proc));
@@ -2030,8 +2038,8 @@ async function main() {
     await call(proc, "manage_character", { action: "update", entity_id: mira, voice: "clipped military cadence" });
     // Rule 3 — lore naming an NPC; rule 4/5 — themed journal with a decision.
     await call(proc, "manage_lore", { action: "set", key: "gate_legend", content: "The Warden1 oath binds the eastern gate.", triggers: ["oathgate"] });
-    await call(proc, "manage_story", { action: "record", type: "decision", entry: "Mira swore to hold the gate against betrayal." });
-    await call(proc, "manage_story", { action: "record", type: "moment", entry: "A discovery in the archive changed everything." });
+    await storyRecord(proc, { action: "record", type: "decision", entry: "Mira swore to hold the gate against betrayal." });
+    await storyRecord(proc, { action: "record", type: "moment", entry: "A discovery in the archive changed everything." });
     // Rule 5 — three distinct scene anchors.
     await call(proc, "manage_scene", { action: "set", description: "The eastern gate at dusk", location: "East Gate" });
     await call(proc, "manage_scene", { action: "set", description: "The archive below the keep", location: "Archive" });
@@ -2075,7 +2083,7 @@ async function main() {
       assertContains(again, "Synthesis up to date");
       const activatedKey = "novel-theme";
       await call(proc, "manage_synthesis", { action: "activate", module: "supplementary_guidance", key: activatedKey });
-      await call(proc, "manage_story", { action: "record", type: "revelation", entry: "The ledger named a second patron." });
+      await storyRecord(proc, { action: "record", type: "revelation", entry: "The ledger named a second patron." });
       const changed = await call(proc, "manage_synthesis", { action: "run" });
       assertNotContains(changed, "Synthesis up to date");
       assertContains(changed, "Refreshed:");

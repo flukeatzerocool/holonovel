@@ -1,6 +1,6 @@
 # AAR — state-claim fidelity programme
 
-**Status:** IN PROGRESS — increments I0, I1, I2, and I3 are committed; increments I4–I8 are
+**Status:** IN PROGRESS — increments I0, I1, I2, I3, and I4 are committed; increments I5–I8 are
 not started.
 
 Programme plan: `plan.md`. Tasks: `tasks.md`.
@@ -10,9 +10,9 @@ flips to `LOOP PAUSED` when the final increment closes.
 
 **Why the session stopped here.** The approved plan estimates six to seven focused sessions for
 nine increments, and the repo's standing rule is one increment per session. Increments zero
-through three are committed and green. The remaining five each carry a red-test and
+through four are committed and green. The remaining four each carry a red-test and
 agreement-table bar that cannot be met truthfully in the same session without unverified work,
-so the programme stops at a committed boundary. The next session resumes at increment four; no
+so the programme stops at a committed boundary. The next session resumes at increment five; no
 later increment depends on an unshipped surface.
 
 ## Session performance
@@ -55,6 +55,19 @@ later increment depends on an unshipped surface.
   `give to an absent NPC keeps the item and claims no transfer`
   (`got: [WARNING] You offer the sword to cellarkeeper.`). After the rewrite both rows pass and
   W.6 grew from 6 to 11 rows.
+- **Increment I4 baseline.** `check:fast` 52/52 PASS; `test:all` 62/62 (188.6 s).
+- **Increment I4 gates.** `check:fast` 52/52 PASS after regenerating the G7 attestation;
+  `test:all` 62/62 (190.5 s). The `index.ts` edits moved holosuite predicate anchors: nine at
+  +10 and three at +5; repaired with `refresh-predicates --offset`, and the G7 attestation
+  regenerated.
+- **Increment I4 verification.** Red first: `test:workflow` failed by name on 2 rows —
+  `recording a story entry without a turn handle refuses` (`got: [OK] Story entry #0 recorded`)
+  and `an unrecorded turn surfaces at close and the close still succeeds`
+  (`got: [OK] narrative_orientation: ...`). After the fix `test:workflow` 38/38;
+  `test:surface-guards` 15/15; `test:appendix-w` 19/19 (W.6 12 rows); `test:output-contracts`
+  596/596; `test:backfill` 129/129; `test:limits` 32/32; `test:narrative` 88/88;
+  `check-tool-definitions-sync` regenerated (37 tools); `surface-budget` full 30,303 / standard
+  26,316 / small 1,180 tokens.
 
 ## Increment log
 
@@ -64,7 +77,7 @@ later increment depends on an unshipped surface.
 | I1 — scene transition | committed | red test 3 failures → 6/6; W.6 6/6; mutation checks fail by name |
 | I2 — claim classes and base | committed | completeness test 5/5; W.7 10/10; Fate no-op refuses; mutation checks fail by name |
 | I3 — narrative intents | committed | red 2 rows → 4/4; W.6 6 → 11 rows; `test:narrative` 88/88 |
-| I4 — turn coupling | not started | — |
+| I4 — turn coupling | committed | red 2 rows → `test:workflow` 38/38; W.6 11 → 12 rows |
 | I5 — package claims | not started | — |
 | I6 — pacing commit | not started | — |
 | I7 — observability | not started | — |
@@ -167,6 +180,37 @@ asserted; W.6 grew from 6 to 11 rows and is green; `test:narrative` passes.
 - **Conditions.** C-1 (the create tool's `server` claim and the drain's `novel` claim are counted
   separately) and C-2 (the AAR's Session performance section is present from the first commit)
   remain open and carry to I4 and later increments.
+
+## Increment I4 — turn and story-record coupling
+
+**Bar met.** Recording without a handle refuses; a taken turn leaves an open marker that the
+close reports as a warning; the handle is consumed on success and a reused handle refuses;
+REQ-574 and T667 state the required-handle contract; no existing workflow test regressed; W.6
+grew to 12 rows and stays green.
+
+- **Red first.** `test:workflow` was extended before the implementation and failed by name:
+  `FAIL T667/REQ-574: recording a story entry without a turn handle refuses: expected to contain
+  "[STATE_CONFLICT]", got: [OK] Story entry #0 recorded (moment).` and `FAIL T667/REQ-574: an
+  unrecorded turn surfaces at close and the close still succeeds: expected to contain
+  "[unrecorded-turn]", got: [OK] narrative_orientation: ...`. After the fix: 38/38.
+- **Structure.** `take_turn` already minted into the process-scoped `turnHandles` map, so an
+  unconsumed handle is the open-turn marker; no new persisted surface was added. `manage_story
+  (action: record)` now refuses an absent handle before touching the journal, refuses an unknown
+  or reused handle, and deletes the handle only after the record commits. The recap renders
+  `[unrecorded-turn]` with the open count; `close_session` shares that recap, so the close warns
+  and still succeeds. A restart starts with an empty map, so there is no open turn to report.
+- **W.6.** Row W6.12 asserts that a record without a handle refuses with `journal.length=0`; the
+  predicate vocabulary gained `journal.length`, and the harness row count moved 11 → 12.
+- **Delta outside the plan's file list.** Requiring the handle invalidated the old
+  "recording without it still works" expectation at 22 live story-record call sites. The plan
+  named `test-surface-guards`, `test-narrative`, and `test-output-contracts`; the mechanical
+  consequence also reached `test-backfill` and `test-limits`. Each harness gained a small
+  `storyRecord` helper that mints a handle through `take_turn` before recording, so tests that
+  are not about turns stay focused; the plan's file list is not exhaustive for trigger-path
+  callers.
+- **Conditions.** C-1 (the create tool's `server` claim and the drain's `novel` claim counted
+  separately) and C-2 (the AAR's Session performance section present from the first commit)
+  remain open and carry to I5 and later increments.
 
 ## Findings
 

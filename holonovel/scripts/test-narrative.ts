@@ -83,6 +83,14 @@ async function call(proc: ChildProcess, name: string, args: Record<string, unkno
   return content.map((c: any) => (c?.text ?? "")).join("\n");
 }
 
+// REQ-574 — a story record requires the handle minted by take_turn.
+async function storyRecord(proc: ChildProcess, args: Record<string, unknown> = {}): Promise<string> {
+  const turn = await call(proc, "take_turn", { intent: String(args.entry ?? "story record") });
+  const handle = turn.match(/\[TURN\]\s+(\S+)/)?.[1];
+  if (!handle) throw new Error(`take_turn minted no handle: ${turn.slice(0, 160)}`);
+  return call(proc, "manage_story", { ...args, turn_handle: handle });
+}
+
 async function briefing(proc: ChildProcess): Promise<string> {
   const resp = await send(proc, { method: "prompts/get", params: { name: "badge_briefing", arguments: {} } });
   if (resp.error) throw new Error(`RPC error: ${JSON.stringify(resp.error)}`);
@@ -864,7 +872,7 @@ async function main() {
 
     await test("T408: story journal-faction coupling advisory", async () => {
       await call(proc, "manage_faction", { action: "create",  name: "Merchant Guild", goals: ["Control the docks"] });
-      await call(proc, "manage_story", { action: "record",  type: "consequence", entry: "The docks were destroyed" });
+      await storyRecord(proc, { action: "record",  type: "consequence", entry: "The docks were destroyed" });
       const b = await briefing(proc);
       assertContains(b, "Faction-clock-advancement advisory");
     });

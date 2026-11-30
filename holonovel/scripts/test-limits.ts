@@ -111,6 +111,13 @@ async function call(proc: ChildProcess, name: string, args: Record<string, unkno
   if (resp.error) throw new Error(`RPC error: ${JSON.stringify(resp.error)}`);
   return (resp.result?.content ?? []).map((c: any) => (c?.text ?? "")).join("\n");
 }
+// REQ-574 — a story record requires the handle minted by take_turn.
+async function storyRecord(proc: ChildProcess, args: Record<string, unknown> = {}): Promise<string> {
+  const turn = await call(proc, "take_turn", { intent: String(args.entry ?? "story record") });
+  const handle = turn.match(/\[TURN\]\s+(\S+)/)?.[1];
+  if (!handle) throw new Error(`take_turn minted no handle: ${turn.slice(0, 160)}`);
+  return call(proc, "manage_story", { ...args, turn_handle: handle });
+}
 function kill(proc: ChildProcess): Promise<void> {
   return new Promise((resolve) => {
     if (proc.exitCode !== null || proc.signalCode !== null) { resolve(); return; }
@@ -231,8 +238,8 @@ async function main() {
     });
 
     await test("T143/REQ-129: story-journal cap refuses the over-max record", async () => {
-      await call(proc, "manage_story", { action: "record", type: "moment", entry: "first" });
-      const second = await call(proc, "manage_story", { action: "record", type: "moment", entry: "second" });
+      await storyRecord(proc, { action: "record", type: "moment", entry: "first" });
+      const second = await storyRecord(proc, { action: "record", type: "moment", entry: "second" });
       assertContains(second, "[STATE_CONFLICT]");
       assertContains(second, "story journal entries at maximum (1/1)");
     });
@@ -458,7 +465,7 @@ async function main() {
     });
 
     await test("T282/REQ-246a: TTRPG_STORY_JOURNAL_DISPLAY=full returns full entries", async () => {
-      await call(proc, "manage_story", { action: "record", type: "moment", entry: "A complete journal entry far longer than any preview would show." });
+      await storyRecord(proc, { action: "record", type: "moment", entry: "A complete journal entry far longer than any preview would show." });
       const list = JSON.parse(await call(proc, "manage_story", { action: "list" }));
       if (!list[0] || typeof list[0].entry !== "string") throw new Error(`full entry not returned: ${JSON.stringify(list[0])}`);
     });

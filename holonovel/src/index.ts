@@ -8384,7 +8384,7 @@ server.registerTool("resolve_mechanic", {
 // Story journal (REQ-246, REQ-331, REQ-333) — consolidated record/update/remove/list/promote surface.
 server.registerTool("manage_story", {
   title: "Story Journal Management",
-  description: "Manage the story journal — typed narrative memories (decision, moment, revelation, bond, consequence). record appends an entry and consumes the turn_handle minted by take_turn; update edits a mutable entry; decision and consequence entries are immutable and refuse update or promotion; remove deletes an entry by index; promote copies an entry into lore under a derived or supplied key. list filters by type and paginates with offset and limit, returning previews unless detail is set. Mutations require the GM or Editor badge, persist to the Novel, and are undoable via manage_history (action: undo); list is read-only. Use when: recording, editing, removing, listing, or promoting story beats. Do NOT use when: recording a durable world fact — use manage_lore (action: set).",
+  description: "Manage the story journal — typed narrative memories (decision, moment, revelation, bond, consequence). record requires the turn_handle minted by take_turn, appends an entry, and consumes the handle on success; update edits a mutable entry; decision and consequence entries are immutable and refuse update or promotion; remove deletes an entry by index; promote copies an entry into lore under a derived or supplied key. list filters by type and paginates with offset and limit, returning previews unless detail is set. Mutations require the GM or Editor badge, persist to the Novel, and are undoable via manage_history (action: undo); list is read-only. Use when: recording, editing, removing, listing, or promoting story beats. Do NOT use when: recording a durable world fact — use manage_lore (action: set).",
   inputSchema: {
     action: z.enum(["record", "update", "remove", "list", "promote"]).describe("record, update, remove, list, or promote."),
     type: z.enum(["decision", "moment", "revelation", "bond", "consequence"]).optional().describe("Story entry type (record/update)."),
@@ -8395,14 +8395,19 @@ server.registerTool("manage_story", {
     limit: z.number().min(0).optional().describe("Optional page size (list)."),
     key: z.string().optional().describe("Optional lore key (promote)."),
     detail: z.boolean().optional().describe("Return full entries instead of previews (list)."),
-    turn_handle: z.string().optional().describe("Turn handle minted by take_turn (record); consumed on success."),
+    turn_handle: z.string().optional().describe("Turn handle minted by take_turn (required for record); consumed on success."),
   },
 }, async (args: any) => {
   switch (args.action) {
     case "record": {
       requireGM();
       const novel = requireNovel();
-      if (args.turn_handle !== undefined && !turnHandles.has(args.turn_handle)) {
+      // REQ-574 — a story record is coupled to a taken turn: the handle is
+      // required, single-use, and consumed only after the record commits.
+      if (typeof args.turn_handle !== "string" || args.turn_handle.length === 0) {
+        return err("STATE_CONFLICT", "manage_story (action: record) requires the turn_handle minted by take_turn. Next: take_turn.");
+      }
+      if (!turnHandles.has(args.turn_handle)) {
         return err("STATE_CONFLICT", "Unknown or expired turn_handle. Next: take_turn.");
       }
       const { type, entry } = args;
@@ -8432,7 +8437,7 @@ server.registerTool("manage_story", {
       // REQ-455 — a journal moment is an observation that enters play.
       recordEvent("story", `${type}: ${entry}`, "game_master");
       state.saveNovel(novel);
-      if (args.turn_handle !== undefined) turnHandles.delete(args.turn_handle);
+      turnHandles.delete(args.turn_handle);
       return ok(`Story entry #${index} recorded (${type}).`);
     }
     case "update": {
@@ -9284,6 +9289,11 @@ Options: yes, cancel`;
         for (const r of novel.uncommitted_rolls) {
           recap += `\n[uncommitted-roll] roll "${r.roll}" has no following state write — commit with ${r.suggested_tool}.`;
         }
+      }
+      // REQ-574 — an unconsumed turn handle is a turn taken with no story
+      // record. The map is process-scoped, so a restart has no open turn.
+      if (turnHandles.size > 0) {
+        recap += `\n[unrecorded-turn] ${turnHandles.size} turn${turnHandles.size === 1 ? "" : "s"} taken without a story record — record the outcome with manage_story (action: record) and its turn_handle.`;
       }
       // REQ-072h — GM-only notes are structurally excluded from Player output.
       if (args.gm_notes && (getBadge() === "game_master" || getBadge() === "none")) {
@@ -15188,7 +15198,7 @@ server.registerTool("close_session", {
 
 server.registerTool("take_turn", {
   title: "Take Play Turn",
-  description: "Resolve a player intent through the parser and mint a turn handle for the story record. intent is free text parsed by the command resolver; entity_id optionally scopes the parse to the acting entity. The turn is read-only and non-persistent: no Novel state is mutated; the handle is session-scoped, single-use, and consumed by manage_story (action: record), though recording without it still works. Repeated calls mint fresh handles rather than resuming the prior one. Use when: taking a turn before recording its outcome. Do NOT use when: resolving a specific combat round — use manage_combat (action: advance); rolling a ruleset check — use resolve_mechanic (action: roll).",
+  description: "Resolve a player intent through the parser and mint a turn handle for the story record. intent is free text parsed by the command resolver; entity_id optionally scopes the parse to the acting entity. The turn itself mutates no Novel state; the handle is session-scoped, single-use, required by manage_story (action: record), and consumed only when the record succeeds. An unconsumed handle surfaces as [unrecorded-turn] in the recap and at close while the process is alive; a restart keeps no open turn. Repeated calls mint fresh handles rather than resuming the prior one. Use when: taking a turn before recording its outcome. Do NOT use when: resolving a specific combat round — use manage_combat (action: advance); rolling a ruleset check — use resolve_mechanic (action: roll).",
   inputSchema: {
     intent: z.string().describe("Player intent to resolve (take_turn)."),
     entity_id: z.string().optional().describe("Acting entity id (take_turn)."),

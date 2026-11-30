@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-11-29 — State-claim fidelity I4: turn and story-record coupling
+
+A story record now requires the turn handle minted by `take_turn`, and a taken-but-unrecorded
+turn surfaces at close instead of disappearing.
+
+- Require the `turn_handle` on `manage_story (action: record)` and consume it only after the
+  record commits; an absent, unknown, or reused handle refuses with `[STATE_CONFLICT]`
+- Report `[unrecorded-turn]` in the recap and at close while the process is alive; the marker is
+  session-scoped and does not survive a restart
+- Amend REQ-574 and T667 to the required-handle contract and add the W.6 turn-record refusal row
+- Add `test:workflow` rows for the refusal, the consumed handle, the reused handle, the close
+  warning, and the restart gap
+- Update the story-record callers in the workflow, output-contract, backfill, limits, and
+  narrative harnesses; regenerate the tool definitions and the surface budget
+
 ## 2026-11-29 — State-claim fidelity I3: narrative-intent verbs
 
 The narrative-intent verbs resolve their actor, target, thing, and topic before they apply or
