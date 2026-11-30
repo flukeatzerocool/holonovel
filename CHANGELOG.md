@@ -1,5 +1,22 @@
 # Changelog
 
+## 2026-11-29 — State-claim fidelity I6: temporal commit for pacing autonomy
+
+A firing pacing window now commits and saves its faction-clock advance and goal suggestions
+before the briefing renders, so a restart keeps the movement and does not run the same window
+twice.
+
+- Split `triggerPacingAutonomy` into a plan builder and a committing writer; the mutating
+  briefing path commits the plan, audits it, and calls `state.saveNovel` before any section
+  renders, keeping the once-per-window fired guard
+- Carry the world in motion surface's own save path unchanged; the explicit pacing commit no
+  longer depends on a later section happening to save
+- Add `test:workflow` rows for the persisted clock, the persisted suggestion, and the
+  restart that must not re-fire (40/40)
+- Add W.6 rows W6.13–W6.14 with `badge_briefing()` and `restart()` harness directives, and add
+  the `faction`, `pacing`, and `suggestion` predicates; W.6 is 14 rows, 20/20 contracts
+- Bump the Appendix W fixture changelog to v9
+
 ## 2026-11-29 — State-claim fidelity I5: package creation reports the committed entity
 
 A declared package create now reports the roster entry it stored, so a static default or a

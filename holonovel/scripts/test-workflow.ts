@@ -86,6 +86,12 @@ async function raw(proc: ChildProcess, name: string, args: Record<string, unknow
   return resp.result ?? {};
 }
 
+async function renderBriefing(proc: ChildProcess): Promise<string> {
+  const resp = await send(proc, { method: "prompts/get", params: { name: "badge_briefing", arguments: {} } });
+  const messages = resp.result?.messages ?? [];
+  return messages.map((m: any) => m?.content?.text ?? "").join("\n");
+}
+
 function kill(proc: ChildProcess): Promise<void> {
   return new Promise((resolve) => {
     proc.on("exit", () => resolve());
@@ -555,6 +561,60 @@ async function main() {
       if (close.includes("[unrecorded-turn]")) throw new Error(`a restart kept the open turn: ${close.slice(0, 200)}`);
     });
 
+    await kill(proc);
+  }
+
+  // ── I6/REQ-196h — temporal commit for pacing autonomy ──────────────
+  // A firing pacing window advances faction clocks and adds goal suggestions
+  // while the briefing renders. The committed state must survive a restart, and
+  // the restart must not re-fire the same window. TTRPG_PACING_WINDOW=1 makes a
+  // handful of calls cross the threshold, so the row stays small.
+  {
+    let proc = await boot({ TTRPG_PACING_WINDOW: "1" });
+    await call(proc, "manage_novel", { action: "create", name: "workflow-i6-clock" });
+    await call(proc, "set_badge", { badge: "game_master" });
+    await call(proc, "manage_faction", { action: "create", name: "I6 Tide", goals: ["flood the harbor"] });
+    // The NPC goal overlaps the faction's, so the suggestion is suppressed and
+    // the firing window's only committed change is the advanced clock.
+    await call(proc, "manage_npc", { action: "create", name: "I6 Watcher", location: "Vault", goals: "flood the harbor" });
+
+    await test("T802/REQ-196h: a firing pacing window persists the advanced faction clock", async () => {
+      const brief = await renderBriefing(proc);
+      assertContains(brief, "[pacing]");
+      await kill(proc);
+      proc = await boot({ TTRPG_PACING_WINDOW: "1" });
+      await call(proc, "manage_novel", { action: "resume", slug: "workflow-i6-clock" });
+      const faction = await call(proc, "manage_faction", { action: "list", detail: true });
+      assertContains(faction, '"clock": 1');
+    });
+    await kill(proc);
+  }
+
+  {
+    let proc = await boot({ TTRPG_PACING_WINDOW: "1" });
+    await call(proc, "manage_novel", { action: "create", name: "workflow-i6-suggest" });
+    await call(proc, "set_badge", { badge: "game_master" });
+    await call(proc, "manage_faction", { action: "create", name: "I6 Harbor", goals: ["flood the harbor"] });
+    await call(proc, "manage_npc", { action: "create", name: "I6 Keeper", location: "Vault", goals: "watch the tide" });
+
+    await test("T802/REQ-196h: a firing window persists its suggestion and does not re-fire after a restart", async () => {
+      const brief = await renderBriefing(proc);
+      assertContains(brief, "[pacing]");
+      assertContains(brief, "pursues");
+      await kill(proc);
+      proc = await boot({ TTRPG_PACING_WINDOW: "1" });
+      await call(proc, "manage_novel", { action: "resume", slug: "workflow-i6-suggest" });
+      // Resume and a read push the counter past the window again; the persisted
+      // fired marker must still suppress a second autonomy cycle.
+      await call(proc, "manage_faction", { action: "list" });
+      assertContains(await renderBriefing(proc), "pursues");
+      assertContains(await renderBriefing(proc), "pursues");
+      const novel = JSON.parse(readFileSync(join(DATA_DIR, "novels", "workflow-i6-suggest.json"), "utf-8"));
+      if (novel.pacing_autonomy_fired !== true) throw new Error(`pacing_autonomy_fired is ${JSON.stringify(novel.pacing_autonomy_fired)} after a restart`);
+      const fired = (novel.audit_log ?? []).filter((e: any) => e.tool === "pacing-autonomy").length;
+      if (fired !== 1) throw new Error(`pacing-autonomy fired ${fired} times, expected 1`);
+      if ((novel.factions?.[0]?.clock ?? 0) !== 1) throw new Error(`faction clock advanced to ${novel.factions?.[0]?.clock}, expected 1`);
+    });
     await kill(proc);
   }
 

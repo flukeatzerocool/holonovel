@@ -1,7 +1,7 @@
 # AAR — state-claim fidelity programme
 
-**Status:** IN PROGRESS — increments I0, I1, I2, I3, I4, and I5 are committed; increments I6–I8
-are not started.
+**Status:** IN PROGRESS — increments I0, I1, I2, I3, I4, I5, and I6 are committed; increments
+I7–I8 are not started.
 
 Programme plan: `plan.md`. Tasks: `tasks.md`.
 
@@ -10,10 +10,9 @@ flips to `LOOP PAUSED` when the final increment closes.
 
 **Why the session stopped here.** The approved plan estimates six to seven focused sessions for
 nine increments, and the repo's standing rule is one increment per session. Increments zero
-through five are committed and green. The remaining three each carry a red-test and
-agreement-table bar that cannot be met truthfully in the same session without unverified work,
-so the programme stops at a committed boundary. The next session resumes at increment six; no
-later increment depends on an unshipped surface.
+through six are committed and green. The remaining two each carry their own red-test or
+roadmap-gate bar; the next session resumes at increment seven, and no later increment depends on
+an unshipped surface.
 
 ## Session performance
 
@@ -75,6 +74,16 @@ later increment depends on an unshipped surface.
   `test:claim-classes` 5/5 (274 declarations; every read kind through the surface);
   `test:appendix-w` 20/20 (W.6 12 rows, W.7 10 rows, W.8 3 rows); `test:workflow` 38/38;
   `check-tool-definitions-sync` in sync (37 tools; no description changed).
+- **Increment I6 baseline.** `check:fast` 52/52 PASS; `test:all` 62/62 (190.5 s).
+- **Increment I6 gates.** `check:fast` 52/52 PASS after a +31 repath of 14 holosuite anchors in
+  `holonovel/src/index.ts` and a G7 attestation regeneration; `test:all` 62/62 (192.4 s);
+  `test:workflow` 40/40; `test:appendix-w` 20/20 (W.6 14 rows, W.7 10 rows, W.8 3 rows);
+  `check-tool-definitions-sync` not run because no tool description changed.
+- **Increment I6 verification.** Red first: `test:workflow` 39/40 with
+  `FAIL T802/REQ-196h: a firing pacing window persists the advanced faction clock: expected to
+  contain "\"clock\": 1", got: … "clock": 0`. After the fix the clock row passes and the
+  suggestion/no-refire row asserts one `pacing-autonomy` audit entry and a clock of 1 after two
+  post-restart briefings.
 
 ## Increment log
 
@@ -86,7 +95,7 @@ later increment depends on an unshipped surface.
 | I3 — narrative intents | committed | red 2 rows → 4/4; W.6 6 → 11 rows; `test:narrative` 88/88 |
 | I4 — turn coupling | committed | red 2 rows → `test:workflow` 38/38; W.6 11 → 12 rows |
 | I5 — package claims | committed | red row → `test:ruleset-gates` 30/30; W.8 3/3; `test:claim-classes` 5/5 |
-| I6 — pacing commit | not started | — |
+| I6 — pacing commit | committed | red row → `test:workflow` 40/40; W.6 12 → 14 rows; `test:all` 62/62 |
 | I7 — observability | not started | — |
 | I8 — extended-tier roadmap | not started | — |
 
@@ -253,6 +262,40 @@ covers all five read kinds plus create; the red row is green; no existing rulese
   separately) is asserted by the surface derivation; C-2 (the AAR's Session performance section
   present from the first commit) remains satisfied. Both carry to I6 and later increments.
 
+## Increment I6 — temporal commit for pacing autonomy
+
+**Bar met.** A firing window leaves persisted clocks and suggestions; a restart does not re-fire
+the same window; the briefing still reports the movement it committed; W.6 is green; no existing
+workflow test regressed.
+
+- **Red first.** `test:workflow` gained two rows before the fix. The clock row failed by name:
+  `FAIL T802/REQ-196h: a firing pacing window persists the advanced faction clock: expected to
+  contain "\"clock\": 1", got: … "clock": 0`. The suggestion row passed pre-fix (see F7).
+  After the fix: 40/40.
+- **Structure.** `triggerPacingAutonomy` now builds a `PacingAutonomyPlan` (faction ids, goal
+  suggestions, suppressed overlaps) without mutating; `commitPacingAutonomy` applies it, writes
+  the `pacing-autonomy` and `faction-npc-coordination` audit entries, and sets the persisted
+  fired marker and counter. The mutating briefing path commits the plan and calls
+  `state.saveNovel` before any section renders, so the response reports stored state and a
+  restart seeds `pacingSession` from `pacing_autonomy_fired=true`. The once-per-window guard is
+  unchanged: the builder returns null when the session fired.
+- **Why the red row suppresses the suggestion.** The NPC goal overlaps the faction goal
+  (`flood the harbor`), so the World in Motion section is empty. The section's own mutating save
+  (`holonovel/src/index.ts:14537`) had been persisting the whole in-memory Novel whenever a
+  suggestion existed, masking the defect; with no suggestion, nothing saved the advanced clock
+  (F7). The fix saves at the autonomy commit instead of relying on a later section.
+- **W.6.** Two rows. W6.13 fires a one-call window with a suppressed suggestion, restarts, and
+  asserts `faction["W6 Tide"].clock=1`, `pacing.fired=true`, and the committed
+  `audit:pacing-autonomy`. W6.14 keeps a suggestion, restarts, renders a second briefing, and
+  asserts the clock stays 1 and the suggestion count is 1. The harness gained the
+  `badge_briefing()` and `restart()` directives, the `faction`, `pacing`, and `suggestion`
+  predicates, and a W.6-owned data directory booted with `TTRPG_PACING_WINDOW=1`; W.6 is 14
+  rows.
+- **Conditions.** C-1 (the create tool's `server` claim and the drain's `novel` claim counted
+  separately) remains asserted by the package-surface derivation; C-2 (the AAR's Session
+  performance section present from the first commit) remains satisfied. Both carry to I7 and
+  later increments.
+
 ## Findings
 
 | ID | Finding | Disposition |
@@ -263,6 +306,7 @@ covers all five read kinds plus create; the red row is green; no existing rulese
 | F4 | Twenty-two base-capability mutations audited after `recordMutation`'s save, so the audit entry was not in the action's own save. | Resolved in I2: explicit `saveNovel` after each audit; W.7 R7 is green. |
 | F5 | `player_intents` is in-memory only (`NovelState` does not declare it and `novelToJSON` omits it), so an intent does not survive save/reload. | Recorded in I3; W.6 does not assert it from the save, and `test:narrative` asserts the in-process briefing. Persisting it is out of scope (new property group). |
 | F6 | The declared-create path has no numeric clamp; the only coercion is the static-stat overlay, which can override a grant. | Recorded in I5; the red row and W.8 exercise the overlay, so the reply is asserted against the stored entry rather than the inputs. |
+| F7 | The World in Motion section's mutating render saved the whole Novel, so a firing pacing window was persisted only when it added a suggestion; the clock-only case lost its advance. | Resolved in I6: the autonomy commit saves before rendering, and the red row uses a suppressed suggestion so the ordering is observable. |
 
 LOOP OPEN
 

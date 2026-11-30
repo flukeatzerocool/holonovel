@@ -100,9 +100,14 @@ async function boot(): Promise<Client> {
   return bootAt(DATA_DIR, "appendix-w");
 }
 
-async function bootAt(dataDir: string, clientName: string): Promise<Client> {
-  return bootReplayClient({ serverScript: SERVER_SCRIPT, dataDir, clientName });
+async function bootAt(dataDir: string, clientName: string, env?: Record<string, string>): Promise<Client> {
+  return bootReplayClient({ serverScript: SERVER_SCRIPT, dataDir, clientName, env });
 }
+
+// W.6 drives the pacing autonomy cycle, so it boots its own data directory with
+// a one-call window. The ruleset-free W.1–W.5 surface stays untouched.
+const W6_DATA_DIR = mkdtempSync(join(tmpdir(), "holonovel-appendix-w6-"));
+const W6_ENV = { TTRPG_PACING_WINDOW: "1" };
 
 // W.8 needs an installed package, so it boots its own data directory instead of
 // widening the ruleset-free W.1–W.7 surface.
@@ -395,6 +400,18 @@ function scenePredicateHolds(p: string, novel: any, reply = ""): boolean {
     const rec = bag?.[m[2]!];
     return !!rec && rec[m[3]!] === predicateValue(m[4]!);
   }
+  if ((m = p.match(/^faction\["(.*)"\]\.(\w+)=(.*)$/))) {
+    const faction = (novel.factions ?? []).find((f: any) => f?.name === m![1]);
+    return !!faction && (faction[m![2]!] ?? null) === predicateValue(m![3]!);
+  }
+  if ((m = p.match(/^pacing\.(fired|counter)=(.*)$/))) {
+    const key = m[1] === "fired" ? "pacing_autonomy_fired" : "pacing_counter";
+    return novel[key] === predicateValue(m[2]!);
+  }
+  if ((m = p.match(/^suggestion\["(.*)"\]=(\d+)$/))) {
+    const npc: any = Object.values(novel.npcs ?? {}).find((n: any) => n?.name === m![1]);
+    return !!npc && (novel.npc_goal_suggestions ?? []).filter((s: any) => s.npc_id === npc.id).length === Number(m[2]);
+  }
   return false;
 }
 
@@ -407,41 +424,69 @@ function auditPredicateHolds(p: string, novel: any): boolean {
     e.tool === tool && (needle === undefined || String(e.args ?? "").includes(needle)));
 }
 
-async function checkSceneTransitionAgreement(c: Client): Promise<void> {
-  const rows = readAgreementRows("#### W.6.1");
-  assert(rows.length === 12, `W.6 parsed ${rows.length} rows, expected 12`);
-  for (let i = 0; i < rows.length; i++) {
-    const row = rows[i]!;
-    const name = `W6 ${row.id}`;
-    const slug = slugFor(name);
-    await c.call("manage_novel", { action: "create", name });
-    await c.call("set_badge", { badge: "game_master" });
-    for (const step of row.setup.split(";").map((s) => s.trim()).filter(Boolean)) {
-      const setup = parseToolCall(step);
-      const r = await c.call(setup.tool, setup.args);
-      assert(!r.isError, `${row.id}: setup ${setup.tool} failed: ${r.text.slice(0, 160)}`);
-    }
-    const callSpec = parseToolCall(row.action);
-    const res = await c.call(callSpec.tool, callSpec.args);
-    const wantPrefix = row.expected.split(";").map((s) => s.trim()).filter(Boolean)[0]!;
-    const gotPrefix = [...(res.text.match(/^((?:\[[A-Z_]+\]\s*)+)/)?.[1] ?? "").matchAll(/\[([A-Z_]+)\]/g)]
-      .map((x) => x[1]!).join(" ");
-    assert(gotPrefix === wantPrefix, `${row.id}: expected ${wantPrefix}, got ${gotPrefix || "(none)"} — ${res.text.slice(0, 160)}`);
-    // The action's own save: the audit predicate must already be in it.
-    const savedAfterAction = readNovel(slug);
-    // One saving call after the action commits any mutation a refusal leaked.
-    const flush = await c.call("manage_note", { action: "set", key: `w6-flush-${i}`, content: "flush" });
-    assert(!flush.isError, `${row.id}: flush save failed: ${flush.text.slice(0, 160)}`);
-    const savedAfterFlush = readNovel(slug);
-    const stateBase = wantPrefix === "OK" ? savedAfterAction : savedAfterFlush;
-    for (const p of row.state.split(";").map((s) => s.trim()).filter(Boolean)) {
-      assert(scenePredicateHolds(p, stateBase, res.text), `${row.id}: state predicate '${p}' failed — ${JSON.stringify({ description: stateBase.scene_description, location: stateBase.scene_location, type: stateBase.scene_type })}`);
-    }
-    for (const p of row.audit.split(";").map((s) => s.trim()).filter(Boolean)) {
-      assert(auditPredicateHolds(p, savedAfterAction), `${row.id}: audit predicate '${p}' failed against the action's save`);
-    }
+/**
+ * A W.6 step is a tool call, or one of two harness directives: `badge_briefing()`
+ * renders the mutating briefing (so the pacing autonomy cycle runs) and
+ * `restart()` kills the process, boots a fresh one against the same data
+ * directory, and resumes the row's Novel. The restart returns the new client so
+ * the row continues against the rebooted process.
+ */
+async function runW6Step(c: Client, slug: string, step: string): Promise<{ client: Client; text: string; isError: boolean }> {
+  if (step.startsWith("badge_briefing(")) {
+    return { client: c, text: await c.getPrompt("badge_briefing"), isError: false };
   }
-  console.log(`  W.6: ${rows.length} rows, ${rows.filter((r) => r.expected.startsWith("ERROR")).length} refusals`);
+  if (step.startsWith("restart(")) {
+    await c.close();
+    const next = await bootAt(W6_DATA_DIR, "appendix-w6", W6_ENV);
+    const resumed = await next.call("manage_novel", { action: "resume", slug });
+    return { client: next, text: resumed.text, isError: resumed.isError };
+  }
+  const spec = parseToolCall(step);
+  const r = await c.call(spec.tool, spec.args);
+  return { client: c, text: r.text, isError: r.isError };
+}
+
+async function checkSceneTransitionAgreement(): Promise<void> {
+  const rows = readAgreementRows("#### W.6.1");
+  assert(rows.length === 14, `W.6 parsed ${rows.length} rows, expected 14`);
+  let c = await bootAt(W6_DATA_DIR, "appendix-w6", W6_ENV);
+  try {
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i]!;
+      const name = `W6 ${row.id}`;
+      const slug = slugFor(name);
+      await c.call("manage_novel", { action: "create", name });
+      await c.call("set_badge", { badge: "game_master" });
+      for (const step of row.setup.split(";").map((s) => s.trim()).filter(Boolean)) {
+        const out = await runW6Step(c, slug, step);
+        c = out.client;
+        assert(!out.isError, `${row.id}: setup ${step.slice(0, 40)} failed: ${out.text.slice(0, 160)}`);
+      }
+      const callSpec = parseToolCall(row.action);
+      const res = await c.call(callSpec.tool, callSpec.args);
+      const wantPrefix = row.expected.split(";").map((s) => s.trim()).filter(Boolean)[0]!;
+      const gotPrefix = [...(res.text.match(/^((?:\[[A-Z_]+\]\s*)+)/)?.[1] ?? "").matchAll(/\[([A-Z_]+)\]/g)]
+        .map((x) => x[1]!).join(" ");
+      assert(gotPrefix === wantPrefix, `${row.id}: expected ${wantPrefix}, got ${gotPrefix || "(none)"} — ${res.text.slice(0, 160)}`);
+      // The action's own save: the audit predicate must already be in it.
+      const savedAfterAction = readNovelAt(W6_DATA_DIR, slug);
+      // One saving call after the action commits any mutation a refusal leaked.
+      const flush = await c.call("manage_note", { action: "set", key: `w6-flush-${i}`, content: "flush" });
+      assert(!flush.isError, `${row.id}: flush save failed: ${flush.text.slice(0, 160)}`);
+      const savedAfterFlush = readNovelAt(W6_DATA_DIR, slug);
+      const stateBase = wantPrefix === "OK" ? savedAfterAction : savedAfterFlush;
+      for (const p of row.state.split(";").map((s) => s.trim()).filter(Boolean)) {
+        assert(scenePredicateHolds(p, stateBase, res.text), `${row.id}: state predicate '${p}' failed — ${JSON.stringify({ description: stateBase.scene_description, location: stateBase.scene_location, type: stateBase.scene_type, clock: stateBase.factions?.[0]?.clock, fired: stateBase.pacing_autonomy_fired })}`);
+      }
+      for (const p of row.audit.split(";").map((s) => s.trim()).filter(Boolean)) {
+        assert(auditPredicateHolds(p, savedAfterAction), `${row.id}: audit predicate '${p}' failed against the action's save`);
+      }
+    }
+    console.log(`  W.6: ${rows.length} rows, ${rows.filter((r) => r.expected.startsWith("ERROR")).length} refusals`);
+  } finally {
+    await c.close();
+    try { rmSync(W6_DATA_DIR, { recursive: true, force: true }); } catch { /* best-effort temp cleanup */ }
+  }
 }
 
 // ── Base-capability agreement (REQ-196h / W.7) ─────────────────────
@@ -669,7 +714,7 @@ async function main(): Promise<void> {
     await test("R2 (REQ-196b): an [OK] move changes the entity's room", () => checkMoveAgreement(client!));
     await test("R4 (REQ-022b): every advertised keyed address parses and reads", () => checkAdvertisedUris(client!));
     await test("R5 (T799/REQ-196g): command outcomes agree with committed state", () => checkCommandAgreement(client!));
-    await test("R6 (T802/REQ-196h): narrative transitions agree with committed state", () => checkSceneTransitionAgreement(client!));
+    await test("R6 (T802/REQ-196h): narrative transitions agree with committed state", () => checkSceneTransitionAgreement());
     await test("R7 (REQ-196h): base capabilities agree with committed state", () => checkClaimAgreement(client!));
 
     // W.8 boots its own data directory so the package surface does not widen the

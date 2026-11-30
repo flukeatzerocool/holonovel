@@ -878,7 +878,7 @@ countdowns, and undo. Exercises the same behavioral contracts as Appendix B (REQ
 REQ-032, REQ-041, REQ-042, REQ-055, REQ-072, REQ-073, REQ-092) over infrastructure-only
 surfaces._
 <!-- fixture version 5 -->
-<!-- fixture changelog: v8 (2026-11-29) — added W.8 package-claim agreement table for REQ-196h (create-report fidelity, cancel, post-drain refusal) against the committed tin-lanterns package, with the `roster` predicate; v7 (2026-11-29) — added W.6 turn-record coupling row (record without a handle refuses) for REQ-574/T667, with the `journal.length` predicate; v6 (2026-11-29) — added five W.6 narrative-intent rows (give, throw, show, ask, tell) for REQ-196h/T802, with the `inventory`, `thing`, `intent`, and `reply` predicates; v5 (2026-11-29) — added W.7 base-capability agreement table for REQ-196h (Fate, Ironsworn, Forged); v4 (2026-11-29) — added W.6 narrative-transition agreement table for REQ-196h/T802; v3 (2026-11-27) — added W.5 command-outcome agreement fixture and table for REQ-196g/T799; v2 (2026-11-27) — W.1 unwrapped so no quoted description crosses a physical line and both doors are bound to their exits with the multi-direction form (REQ-196, REQ-199, REQ-201); W.2 counts corrected; W.3 regenerated from the running server with the active-character setup and the current `context`/`end_novel` surfaces (REQ-277). -->
+<!-- fixture changelog: v9 (2026-11-29) — added W.6 pacing-autonomy rows (persisted faction clock, persisted suggestion, restart does not re-fire) for REQ-196h, with the `badge_briefing()` and `restart()` directives and the `faction`, `pacing`, and `suggestion` predicates; v8 (2026-11-29) — added W.8 package-claim agreement table for REQ-196h (create-report fidelity, cancel, post-drain refusal) against the committed tin-lanterns package, with the `roster` predicate; v7 (2026-11-29) — added W.6 turn-record coupling row (record without a handle refuses) for REQ-574/T667, with the `journal.length` predicate; v6 (2026-11-29) — added five W.6 narrative-intent rows (give, throw, show, ask, tell) for REQ-196h/T802, with the `inventory`, `thing`, `intent`, and `reply` predicates; v5 (2026-11-29) — added W.7 base-capability agreement table for REQ-196h (Fate, Ironsworn, Forged); v4 (2026-11-29) — added W.6 narrative-transition agreement table for REQ-196h/T802; v3 (2026-11-27) — added W.5 command-outcome agreement fixture and table for REQ-196g/T799; v2 (2026-11-27) — W.1 unwrapped so no quoted description crosses a physical line and both doors are bound to their exits with the multi-direction form (REQ-196, REQ-199, REQ-201); W.2 counts corrected; W.3 regenerated from the running server with the active-character setup and the current `context`/`end_novel` surfaces (REQ-277). -->
 
 _Tool lines use the §4 fixture notation: `command { "command": "look" }` denotes
 `run_command { "action": "execute", "command": "look" }`, and the other short tokens
@@ -1161,13 +1161,20 @@ disk. A refused row is followed by one saving call, so a mutation the handler ma
 it refused would land in that save and fail the state predicate.
 
 `Setup` and `Action` are tool calls written `tool({json})`; `;` separates setup calls.
+`badge_briefing()` renders the mutating briefing, so the pacing autonomy cycle runs, and
+`restart()` kills the process, boots a fresh one against the same data directory, and resumes
+the row's Novel.
 `State predicate` reads the committed Novel after the action (`;` separates predicates).
 `Audit predicate` reads the committed Novel's `audit_log` from the action's own save, so
 an audit entry recorded after the save is absent. The vocabulary is `scene.<field>`,
 `scene.type`, `scene.history.length`, `npc["<name>"]`, `countdown["<name>"]`,
-`lore["<key>"]`, `inventory["<name>"]`, `thing["<name>"]`, `journal.length`, `reply=<substring>`,
-and `audit:<tool>[=<args substring>]`. The five narrative-intent rows read `reply` against
-the resolved target, so a reply rebuilt from the command text fails the row.
+`lore["<key>"]`, `faction["<name>"].<field>`, `pacing.fired`, `pacing.counter`,
+`suggestion["<npc name>"]=<count>`, `inventory["<name>"]`, `thing["<name>"]`,
+`journal.length`, `reply=<substring>`, and `audit:<tool>[=<args substring>]`. The five
+narrative-intent rows read `reply` against the resolved target, so a reply rebuilt from the
+command text fails the row. The two pacing rows fire a one-call window; the overlapping-goal
+row keeps the World in Motion section empty, so only an explicit save at the autonomy commit
+can persist the advanced clock.
 
 #### W.6.1 Agreement table
 
@@ -1185,6 +1192,8 @@ the resolved target, so a reply rebuilt from the command text fails the row.
 | W6.10 | `manage_world({"action":"create_room","name":"Hall"}); manage_character({"action":"create","name":"Hero"}); manage_npc({"action":"create","name":"Ferryman Kael","location":"Hall"}); manage_scene({"action":"set","description":"Hall","location":"Hall"})` | `run_command({"action":"execute","command":"ask ferryman about the tide"})` | `OK` | `reply=Ferryman Kael; reply=tide` | `audit:command=ask ferryman` |
 | W6.11 | `manage_world({"action":"create_room","name":"Hall"}); manage_character({"action":"create","name":"Hero"}); manage_npc({"action":"create","name":"Ferryman Kael","location":"Hall"}); manage_scene({"action":"set","description":"Hall","location":"Hall"})` | `run_command({"action":"execute","command":"tell ferryman about the storm"})` | `OK` | `reply=Ferryman Kael; reply=storm` | `audit:command=tell ferryman` |
 | W6.12 | | `manage_story({"action":"record","type":"moment","entry":"Unrecorded beat."})` | `ERROR STATE_CONFLICT` | `journal.length=0` | |
+| W6.13 | `manage_faction({"action":"create","name":"W6 Tide","goals":["flood the harbor"]}); manage_npc({"action":"create","name":"W6 Watcher","location":"Vault","goals":"flood the harbor"}); badge_briefing({}); restart({}); manage_context({"action":"recap"})` | `manage_context({"action":"recap"})` | `OK` | `faction["W6 Tide"].clock=1; pacing.fired=true` | `audit:pacing-autonomy` |
+| W6.14 | `manage_faction({"action":"create","name":"W6 Harbor","goals":["flood the harbor"]}); manage_npc({"action":"create","name":"W6 Keeper","location":"Vault","goals":"watch the tide"}); badge_briefing({}); restart({}); manage_context({"action":"recap"}); manage_context({"action":"recap"}); badge_briefing({})` | `manage_context({"action":"recap"})` | `OK` | `faction["W6 Harbor"].clock=1; suggestion["W6 Keeper"]=1; pacing.fired=true` | `audit:pacing-autonomy` |
 
 ### W.7 Base-capability agreement
 

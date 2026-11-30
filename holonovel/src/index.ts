@@ -733,36 +733,67 @@ function pacingSignalText(novel: NovelState): string | null {
   return count > window ? `[pacing] Scene stabilized — ${count} actions since last transition.` : null;
 }
 
-// REQ-351 — pacing-triggered autonomy. When the pacing signal fires, perform one
-// autonomous advancement cycle (faction tick + NPC goal pursuit), at most once
-// per pacing window. REQ-348 — faction-NPC coordination suppresses a suggestion
-// whose goal overlaps the faction's advanced goal.
-function triggerPacingAutonomy(novel: NovelState): void {
-  if (pacingSignalText(novel) === null) return;
-  const session = pacingSession(novel);
-  if (session.fired) return;
-  session.fired = true;
-  novel.pacing_autonomy_fired = true;
-  novel.pacing_counter = session.count;
+// REQ-351 — the whole transition a firing pacing window performs: the faction
+// clocks to advance and the goal suggestions to add. Built before anything is
+// mutated so the caller can commit, audit, and save it before rendering.
+interface PacingAutonomyPlan {
+  count: number;
+  factionIds: string[];
+  suggestions: Array<{ npcId: string; name: string; goal: string }>;
+  suppressed: Array<{ npcId: string; goal: string }>;
+}
 
-  const affectedFactions: string[] = [];
+// REQ-351 — build the once-per-window autonomy plan. Returns null when the
+// pacing signal is quiet or the window already fired; mutates nothing.
+// REQ-348 — faction-NPC coordination suppresses a suggestion whose goal
+// overlaps the faction's advanced goal; the suppression is recorded in the plan
+// so the commit can audit it before the save.
+function triggerPacingAutonomy(novel: NovelState): PacingAutonomyPlan | null {
+  if (pacingSignalText(novel) === null) return null;
+  const session = pacingSession(novel);
+  if (session.fired) return null;
+
+  const factionIds: string[] = [];
   for (const f of novel.factions) {
-    if (!hasFactionClock(f)) continue;
-    advanceFactionClock(novel, f, 1);
-    affectedFactions.push(f.id);
+    if (hasFactionClock(f)) factionIds.push(f.id);
   }
-  const affectedNpcs: string[] = [];
+  const suggestions: PacingAutonomyPlan["suggestions"] = [];
+  const suppressed: PacingAutonomyPlan["suppressed"] = [];
   for (const [, npc] of novel.npcs) {
     const goal = npc.personality?.goals;
     if (!goal) continue;
-    // REQ-348 — suppress when a faction goal overlaps this NPC's goal.
-    const overlap = novel.factions.some((f) => goalsOverlap(f.goals, goal));
-    if (overlap) {
-      audit("faction-npc-coordination", { npc: npc.id, goal, factions: novel.factions.map((f) => f.id) });
+    if (novel.factions.some((f) => goalsOverlap(f.goals, goal))) {
+      suppressed.push({ npcId: npc.id, goal });
       continue;
     }
-    ensureGoalSuggestion(novel, npc.id, npc.name, goal);
-    affectedNpcs.push(npc.id);
+    suggestions.push({ npcId: npc.id, name: npc.name, goal });
+  }
+  return { count: session.count, factionIds, suggestions, suppressed };
+}
+
+// REQ-351 — commit a built plan, audit it, then persist. The caller saves before
+// the briefing renders so the response reports clocks and suggestions that are
+// already stored, and a restart sees the fired marker and stays quiet.
+function commitPacingAutonomy(novel: NovelState, plan: PacingAutonomyPlan): void {
+  const session = pacingSession(novel);
+  session.fired = true;
+  novel.pacing_autonomy_fired = true;
+  novel.pacing_counter = plan.count;
+
+  const affectedFactions: string[] = [];
+  for (const id of plan.factionIds) {
+    const f = novel.factions.find((x) => x.id === id);
+    if (!f) continue;
+    advanceFactionClock(novel, f, 1);
+    affectedFactions.push(f.id);
+  }
+  for (const s of plan.suppressed) {
+    audit("faction-npc-coordination", { npc: s.npcId, goal: s.goal, factions: novel.factions.map((f) => f.id) });
+  }
+  const affectedNpcs: string[] = [];
+  for (const s of plan.suggestions) {
+    ensureGoalSuggestion(novel, s.npcId, s.name, s.goal);
+    affectedNpcs.push(s.npcId);
   }
   audit("pacing-autonomy", { factions: affectedFactions, npcs: affectedNpcs });
 }
@@ -15077,9 +15108,16 @@ function composeBadgeBriefing(novel: NovelState | null | undefined, opts: { muta
   const orientation = composeBadgeOrientation(profile, loopRole);
 
   // REQ-336/351 — the pacing counter advances in the tool-registry wrapper.
-  // Rendering the briefing reads the signal and commits one autonomy cycle when
-  // the window has been exceeded.
-  if (opts.mutate) triggerPacingAutonomy(novel);
+  // Rendering the briefing reads the signal, commits one autonomy cycle when the
+  // window has been exceeded, and saves it before any section renders, so the
+  // briefing reports a movement that is already stored.
+  if (opts.mutate) {
+    const plan = triggerPacingAutonomy(novel);
+    if (plan) {
+      commitPacingAutonomy(novel, plan);
+      state.saveNovel(novel);
+    }
+  }
 
   // REQ-304 — the AI's narrative role is the counterpart of the active badge by
   // default; TTRPG_AI_ROLE locks the orientation. Orientation content (boundary,
