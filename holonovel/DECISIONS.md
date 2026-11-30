@@ -2222,7 +2222,7 @@ row). All other `TTRPG_*` variables are system or presentation.
 | Field | Value |
 |-------|-------|
 | Delta class | major |
-| Spec version | 2026.11.29 |
+| Spec version | 2026.11.30 |
 | Prior baseline | 2026-09-11 at spec hash `7effb44f…` |
 | Changed | spec + implementation + tooling — the §6.7 Update workflow run in full to reconcile the deployed server with the M1–M3/N1–N3 feature-parity program delivered after the prior baseline. State model changed (§7.7 gained the Event Log, Evidence, Belief State, Causal State, Transition Ledger, Knowledge Corpus, Agent Tasks, and Perception Ledger property groups) and the tool surface advanced 26 → 34 (`manage_belief`, `manage_identity`, `manage_causal`, `manage_corpus`, `manage_index`, `manage_graph`, `manage_agent`, `manage_perception`), so the delta classifies **major** and no fingerprint component was reusable. Also folded in the conformance-remediation work (REQ-129 cardinality, REQ-239 audit compaction, REQ-097 health fields, REQ-546 corpus bounds, REQ-388 `holodeck_config`, REQ-450 tool annotations). |
 | Reused | none — all five implementation-fingerprint components changed |
@@ -3972,7 +3972,7 @@ specification cites nothing. This index reports the specification's citations, n
 record's evidence inventory. Checked by `npm run check-req-index` against T29's row and
 test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is H6's scope.
 
-1333 requirements; 722 name a test id, 4 name a non-test surface, 607 name nothing.
+1336 requirements; 725 name a test id, 4 name a non-test surface, 607 name nothing.
 
 | REQ | Title | Appendix E date | Evidence |
 | --- | --- | --- | --- |
@@ -4810,6 +4810,9 @@ test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is 
 | REQ-222a | Parser command vocabulary extension (Part a) | 2026-08-11 | — |
 | REQ-222b | Parser command vocabulary extension (Part b) | 2026-08-11 | — |
 | REQ-222c | Parser command vocabulary extension (Part c) | 2026-08-11 | T264 |
+| REQ-222d | Parser command vocabulary extension (Part d) | 2026-11-30 | T803 |
+| REQ-222e | Parser command vocabulary extension (Part e) | 2026-11-30 | T804 |
+| REQ-222f | Parser command vocabulary extension (Part f) | 2026-11-30 | T805 |
 | REQ-309a | World and narrative surface prominence (Part a) | 2026-08-11 | — |
 | REQ-309b | World and narrative surface prominence (Part b) | 2026-08-11 | — |
 | REQ-309c | World and narrative surface prominence (Part c) | 2026-08-11 | — |

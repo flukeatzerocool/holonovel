@@ -14,6 +14,11 @@ import { configNumber } from "./core/config.js";
 import { isSafeSlug, resolveWithin } from "./core/data-dir.js";
 import { applyHardGates } from "./core/tdqs.js";
 import { PACKAGE_FORMAT } from "./generated/contract-fingerprints.js";
+import {
+  validatePackageParserVerbs,
+  type PackageParserVerb,
+  type PackageVerbRefusal,
+} from "./world/model.js";
 
 export interface RulesetManifest {
   slug: string;
@@ -407,6 +412,11 @@ export class RulesetManager {
   // file) are recorded here so spec_health can surface the rejection without a
   // second hydration attempt.
   private loadFailures = new Map<string, string>();
+  // REQ-222d–f — package-declared parser verbs, admitted and refused per slug.
+  // Kept out of `loadFailures`: a package with one skipped declaration has
+  // loaded, and that map means "package rejected" (REQ-389b).
+  private admittedVerbsBySlug = new Map<string, PackageParserVerb[]>();
+  private verbRefusalsBySlug = new Map<string, PackageVerbRefusal[]>();
   // REQ-390b — report-only index cache keyed by file mtime/size. Distinct from
   // hydration: this does not populate `hydrated` or change the hydrated count.
   private indexReportCache = new Map<string, { mtimeMs: number; size: number; entries: RulesetIndexEntry[] }>();
@@ -425,6 +435,8 @@ export class RulesetManager {
     this.incompatible.clear();
     this.toolQuality.clear();
     this.loadFailures.clear();
+    this.admittedVerbsBySlug.clear();
+    this.verbRefusalsBySlug.clear();
     this.indexReportCache.clear();
     const errors: string[] = [];
     if (!fs.existsSync(this.installDir)) return errors;
@@ -578,6 +590,11 @@ export class RulesetManager {
         `Ruleset '${slug}' content hash mismatch. Expected ${manifest.content_hash}, received ${hash}.`,
       );
     }
+    // REQ-222e/f — a declaration that fails the contract is skipped and
+    // recorded; the package itself still loads.
+    const declaredVerbs = validatePackageParserVerbs((model as any)?.parser_verbs);
+    this.admittedVerbsBySlug.set(slug, declaredVerbs.admitted);
+    this.verbRefusalsBySlug.set(slug, declaredVerbs.refusals);
     const pkg: RulesetPackage = { slug, manifest, index, model, tools, resources, prompts };
     this.hydrated.set(slug, pkg);
     // REQ-430 — validate tool schemas at load; non-conformant tools stay
@@ -767,6 +784,14 @@ export class RulesetManager {
         throw new Error(`[INVALID_INPUT] manifest signature does not verify. Expected ${want}, received ${manifest.signature}.`);
       }
     }
+    // REQ-222d/e — a declared parser verb must carry a claim and a typed
+    // effect; refuse the package before the first filesystem write.
+    const verbCheck = validatePackageParserVerbs((files.model as any)?.parser_verbs);
+    if (verbCheck.refusals.length > 0) {
+      const first = verbCheck.refusals[0];
+      const extra = verbCheck.refusals.length > 1 ? ` (+${verbCheck.refusals.length - 1} more)` : "";
+      throw new Error(`[INVALID_INPUT] ${first.verb}: ${first.field} — ${first.reason}${extra}`);
+    }
     const dir = path.join(this.installDir, slug);
     fs.mkdirSync(dir, { recursive: true });
     for (const [name, obj] of Object.entries({
@@ -792,5 +817,24 @@ export class RulesetManager {
     this.installed.delete(slug);
     this.hydrated.delete(slug);
     this.toolQuality.delete(slug);
+    this.admittedVerbsBySlug.delete(slug);
+    this.verbRefusalsBySlug.delete(slug);
+  }
+
+  // REQ-222f — admitted declarations and refusals across hydrated packages.
+  packageVerbAdmitted(): { slug: string; verb: PackageParserVerb }[] {
+    const out: { slug: string; verb: PackageParserVerb }[] = [];
+    for (const [slug, verbs] of this.admittedVerbsBySlug) {
+      for (const verb of verbs) out.push({ slug, verb });
+    }
+    return out;
+  }
+
+  packageVerbRefusals(): { slug: string; verb: string; field: string; reason: string }[] {
+    const out: { slug: string; verb: string; field: string; reason: string }[] = [];
+    for (const [slug, refusals] of this.verbRefusalsBySlug) {
+      for (const refusal of refusals) out.push({ slug, ...refusal });
+    }
+    return out;
   }
 }

@@ -191,7 +191,7 @@ state.buildFingerprint.lastSpecReview = new Date().toISOString();
 
 const server = new McpServer({
   name: "holonovel",
-  version: "2026.11.29",
+  version: "2026.11.30",
 }, {
   // REQ-577 — the handshake carries the session-start path: a client that never
   // opens a prompt still learns the first call. Tool names only; no paths,
@@ -12120,6 +12120,21 @@ function buildSpecHealth(): Record<string, unknown> {
     // REQ-196h — declared state-claim class counts. `unclassified` stays 0
     // here; the completeness gate fails before an undeclared action can ship.
     claim_classes: claimClassHealth(),
+    // REQ-222f — package parser-verb declarations: admitted and refused, with
+    // the refusal detail and any cross-package duplicate. Game Master only,
+    // because the entries name package verbs (REQ-309b).
+    package_parser_verbs: isGM ? (() => {
+      const admitted = rulesets.packageVerbAdmitted();
+      const refusals = rulesets.packageVerbRefusals();
+      const byVerb = new Map<string, string[]>();
+      for (const { slug, verb } of admitted) {
+        byVerb.set(verb.verb, [...(byVerb.get(verb.verb) ?? []), slug]);
+      }
+      const duplicates = [...byVerb.entries()]
+        .filter(([, slugs]) => new Set(slugs).size > 1)
+        .map(([verb, slugs]) => ({ verb, slugs: [...new Set(slugs)] }));
+      return { admitted: admitted.length, refused: refusals.length, refusals, duplicates };
+    })() : undefined,
     synthesis_gap_count,
     // REQ-083a — rendered lore budget accounting for the briefing lore section.
     lore_budget: recordedLoreBudget ?? { max_tokens: state.maxLoreTokens, used_tokens: 0, omitted_entries: 0 },
@@ -12767,7 +12782,7 @@ server.registerResource("world-kinds", "world://kinds", { title: "World Kinds" }
   const novel = state.activeNovel;
   const badge = getBadge() === "player" ? "player" : "game_master";
   return {
-    contents: [{ uri: "world://kinds", text: worldKinds(badge, !!novel?.ruleset), mimeType: "text/markdown" }],
+    contents: [{ uri: "world://kinds", text: worldKinds(badge, !!novel?.ruleset, rulesets.packageVerbAdmitted()), mimeType: "text/markdown" }],
   };
 });
 

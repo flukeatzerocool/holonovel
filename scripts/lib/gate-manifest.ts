@@ -285,13 +285,13 @@ const RAW_GATES: Gate[] = [
     fast: ["npm", "--prefix", "holonovel", "run", "test:conformance"],
     full: ["npm", "--prefix", "holonovel", "run", "test:conformance"],
   },
-  // Full-gate only: runs the whole server harness suite (60 commands, ~3 min at
+  // Full-gate only: runs the whole server harness suite (63 commands, ~3 min at
   // 4-way concurrency). Subsumes the former playability gate via
   // test:playability and the CI server steps. Protected: §8 G5 makes the
   // Pattern Buffer blocking, so the retirement policy must not downgrade it.
   {
     name: "test:all",
-    description: "Server harness suite: 60 commands incl. the Pattern Buffer, harness guard, and G0b conformance",
+    description: "Server harness suite: 63 commands incl. the Pattern Buffer, harness guard, and G0b conformance",
     fast: null,
     full: npm("test:all"),
     protected: true,

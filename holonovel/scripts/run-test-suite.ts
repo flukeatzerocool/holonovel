@@ -52,6 +52,7 @@ const TESTS = [
   "test:golden-replay",
   "test:tool-definitions",
   "test:world-provider",
+  "test:package-parser-verbs",
   "test:competitive-gaps",
   "test:fate",
   "test:ironsworn",

@@ -934,6 +934,9 @@ date-stamps matching CHANGELOG entries.
 | REQ-222a | Parser command vocabulary extension (Part a) | 2026-08-11 |
 | REQ-222b | Parser command vocabulary extension (Part b) | 2026-08-11 |
 | REQ-222c | Parser command vocabulary extension (Part c) | 2026-08-11 |
+| REQ-222d | Parser command vocabulary extension (Part d) | 2026-11-30 |
+| REQ-222e | Parser command vocabulary extension (Part e) | 2026-11-30 |
+| REQ-222f | Parser command vocabulary extension (Part f) | 2026-11-30 |
 | REQ-309a | World and narrative surface prominence (Part a) | 2026-08-11 |
 | REQ-309b | World and narrative surface prominence (Part b) | 2026-08-11 |
 | REQ-309c | World and narrative surface prominence (Part c) | 2026-08-11 |
@@ -1998,6 +2001,9 @@ diet.
 | T800 | Automated | Campaign-less provenance: with no active Novel, `manage_character (action: create)` persists `created_at` and `created_by` to the roster, `manage_npc (action: create)` persists `imported_at` and `codex_modified_at` to the Codex entry, and no Novel file is written, so no Novel audit chain exists. | REQ-040a |
 | T801 | Automated | Ruleset-declared creation: call a package's declared `create` tool, answer each declared step with `respond_decision`, assert the roster entry carries the declared `id_prefix`, the merged grants, the static stats, and each label-only choice under its title-cased step id; assert a later step's grant wins a duplicate key; assert the post-drain `respond_decision` returns `[STATE_CONFLICT]`, `cancel` leaves no new roster entry, a call with no active Novel returns `[ERROR] [STATE_CONFLICT]`, and a malformed declaration returns `[ERROR] [UNIMPLEMENTED]`. | REQ-042g, REQ-042h |
 | T802 | Automated | State-claim fidelity: every tool action has a declared claim class and `spec_health.claim_classes` reports the four counts plus `unclassified`; a scene set refused for an invalid scene type leaves the description, history, location, and appearances unchanged after the next save; a successful scene set persists every named panel and its audit entry before the reply; the narrative-transition, base-capability, and package agreement tables are green. | REQ-196h |
+| T803 | Automated | Package verb declaration: a package declaring `push` with `effect.kind: "mutate"` and `stateClaiming: true` is admitted; the same declaration missing `stateClaiming`, naming an unknown category or effect kind, repeating a verb, or shadowing a base catalog verb is refused with the verb and field named. | REQ-222d |
+| T804 | Automated | Package verb claim agreement: a `mutate` verb declaring `stateClaiming: false` is refused at install with no package files written, and a package already in the data directory loads with that declaration skipped and recorded; dispatching the skipped verb answers the unknown-verb response. | REQ-222e |
+| T805 | Automated | Package verb exposure: `world://kinds` lists the admitted declarations of hydrated packages under `Package Parser Verbs` and not the refused one; `spec_health.package_parser_verbs` reports two admitted and one refused with the refusal entry; a Player badge sees no package verb section. | REQ-222f |
 | T554 | Automated | Admission states: suppressed evidence creates no stance and remains listable; unresolved evidence is excluded from the stance. | REQ-464 |
 | T555 | Automated | Stance materialization: support at the acceptance threshold with the required margin is accepted; strong opposition yields an unresolved stance. | REQ-465 |
 | T556 | Automated | Independent corroboration: correlated evidence from one source does not compound while independent sources accumulate; a repeated reconciliation returns identical stances. | REQ-466 |

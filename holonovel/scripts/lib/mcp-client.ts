@@ -26,6 +26,8 @@ export interface McpClient {
   listResources(): Promise<unknown[]>;
   listPrompts(): Promise<unknown[]>;
   getPrompt(name: string, args?: Record<string, string>): Promise<string>;
+  /** Read one resource by URI; returns its first text content. */
+  readResource(uri: string): Promise<string>;
   /** stderr accumulated so far (startup warnings land here). */
   stderrTail(): string;
   close(): Promise<void>;
@@ -123,6 +125,15 @@ export async function bootServer(opts: { serverDir: string; dataDir?: string; se
     return (raw.result?.tools ?? []) as Array<{ name: string }>;
   }
 
+  async function readResource(uri: string): Promise<string> {
+    const raw = (await send("resources/read", { uri })) as {
+      result?: { contents?: Array<{ text?: string }> };
+      error?: { message?: string };
+    };
+    if (raw.error) throw new Error(raw.error.message ?? "resources/read failed");
+    return raw.result?.contents?.[0]?.text ?? "";
+  }
+
   async function listResources(): Promise<unknown[]> {
     const raw = (await send("resources/list", {})) as { result?: { resources?: unknown[] } };
     return raw.result?.resources ?? [];
@@ -163,5 +174,5 @@ export async function bootServer(opts: { serverDir: string; dataDir?: string; se
     return stderrTail;
   }
 
-  return { dataDir, call, listTools, listResources, listPrompts, getPrompt, stderrTail: stderrTailText, close };
+  return { dataDir, call, listTools, listResources, listPrompts, getPrompt, readResource, stderrTail: stderrTailText, close };
 }

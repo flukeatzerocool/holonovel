@@ -34,7 +34,7 @@ const ANNOTATION_KEYS = ["readOnlyHint", "destructiveHint", "idempotentHint", "o
 // rests on rather than a gate message.
 const PREDICATE_TOOLS = anchor("holonovel/src/index.ts", 226, "TOOL_ANNOTATIONS");
 const PREDICATE_RESOURCES = anchor("holonovel/src/tools/ruleset-surface.ts", 450, "registerResource");
-const PREDICATE_PROMPTS = anchor("holonovel/src/index.ts", 14171, "prompt");
+const PREDICATE_PROMPTS = anchor("holonovel/src/index.ts", 14186, "prompt");
 
 export async function runConformance(opts: { serverDir: string; artifactPath?: string; dataDir?: string }): Promise<TierResult> {
   const artifactPath = opts.artifactPath ?? join(opts.serverDir, "tool-definitions.json");

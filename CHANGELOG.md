@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-11-30 — Package-declared parser verbs carry a claim and a typed effect
+
+Ruleset packages can now declare parser verbs, and the engine refuses a declaration whose typed effect and state claim disagree. This is the surface the extended verb tier was blocked on; the tier itself is still empty and no package verb can be dispatched.
+
+- Packages may now declare parser verbs in `model.parser_verbs`, with an explicit `stateClaiming` flag, a typed effect kind, and a source anchor (REQ-222d).
+- Install refuses a declaration whose effect and claim disagree before writing any file; an installed package loads with that declaration skipped and recorded (REQ-222e).
+- `world://kinds` lists admitted declarations in a Game Master-only section; health reports admitted, refused, refusal detail, and cross-package duplicates (REQ-222f).
+- A new harness covers the validator, both refusal paths, the exposure, and a dispatch attempt on an admitted verb (T803–T805); the server suite is now 63 commands.
+- The ROADMAP P2 trigger now names only the remaining tier work.
+
 ## 2026-11-29 — State-claim fidelity I8: extended-verb contract deferred
 
 The extended parser verb tier stays unbuilt, and `ROADMAP.md` now carries the contract the tier

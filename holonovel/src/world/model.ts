@@ -325,6 +325,110 @@ export const PARSER_CATALOG: readonly ParserCommand[] = [
 /** REQ-222b — the registered vocabulary, verb and category with its source. */
 export const BASE_PARSER_COMMANDS = PARSER_CATALOG;
 
+// ── Package-declared parser verbs (REQ-222d–f) ─────────────────────
+// A ruleset package may declare parser verbs in its `model` payload under
+// `parser_verbs`. One pure validator serves both primitives — install refuses
+// before writing, hydration skips and records — so the two paths cannot drift.
+// A package verb does not enter PARSER_CATALOG until REQ-283a classifies it.
+
+export type PackageEffectKind = "read" | "navigate" | "transfer" | "mutate" | "narrate";
+
+export const PACKAGE_EFFECT_KINDS: readonly PackageEffectKind[] = [
+  "read", "navigate", "transfer", "mutate", "narrate",
+];
+
+export type PackageVerbCategory = ParserCategory | "ruleset_custom";
+
+export interface PackageParserVerb {
+  verb: string;
+  category: PackageVerbCategory;
+  args: string[];
+  effect: { kind: PackageEffectKind };
+  stateClaiming: boolean;
+  source: string;
+}
+
+export interface PackageVerbRefusal {
+  verb: string;
+  field: string;
+  reason: string;
+}
+
+const CLAIMING_EFFECTS: ReadonlySet<PackageEffectKind> = new Set<PackageEffectKind>([
+  "navigate", "transfer", "mutate",
+]);
+
+const PACKAGE_VERB_CATEGORIES: ReadonlySet<PackageVerbCategory> = new Set<PackageVerbCategory>([
+  "navigation", "inspection", "object_interaction", "inventory", "narrative", "wait",
+  "ruleset_custom",
+]);
+
+const BASE_VERB_NAMES: ReadonlySet<string> = new Set(PARSER_CATALOG.map((c) => c.verb));
+
+/** REQ-222d/e — validate one package's `parser_verbs`; returns every refusal. */
+export function validatePackageParserVerbs(
+  input: unknown,
+): { admitted: PackageParserVerb[]; refusals: PackageVerbRefusal[] } {
+  const admitted: PackageParserVerb[] = [];
+  const refusals: PackageVerbRefusal[] = [];
+  if (input === undefined || input === null) return { admitted, refusals };
+  if (!Array.isArray(input)) {
+    return { admitted, refusals: [{ verb: "(package)", field: "parser_verbs", reason: "must be an array" }] };
+  }
+  const seen = new Set<string>();
+  for (const raw of input) {
+    const d = (raw && typeof raw === "object" && !Array.isArray(raw))
+      ? raw as Record<string, unknown>
+      : null;
+    const verb = d && typeof d.verb === "string" ? d.verb : "";
+    const fail = (field: string, reason: string) => {
+      refusals.push({ verb: verb || "(unnamed)", field, reason });
+    };
+    if (!d) { fail("verb", "declaration must be an object"); continue; }
+    const missing = ["verb", "category", "args", "effect", "stateClaiming", "source"]
+      .find((f) => !(f in d));
+    if (missing) { fail(missing, "required field is missing"); continue; }
+    if (typeof d.verb !== "string" || d.verb.length === 0) { fail("verb", "must be a non-empty string"); continue; }
+    if (d.verb !== d.verb.toLowerCase()) { fail("verb", "must be lowercase"); continue; }
+    if (!PACKAGE_VERB_CATEGORIES.has(d.category as PackageVerbCategory)) {
+      fail("category", `unknown category '${String(d.category)}'`); continue;
+    }
+    if (!Array.isArray(d.args) || d.args.some((a) => typeof a !== "string")) {
+      fail("args", "must be an array of strings"); continue;
+    }
+    const effect = d.effect as { kind?: unknown } | null;
+    const kind = effect && typeof effect === "object" ? effect.kind : undefined;
+    if (typeof kind !== "string" || !PACKAGE_EFFECT_KINDS.includes(kind as PackageEffectKind)) {
+      fail("effect", `unknown effect kind '${String(kind)}'`); continue;
+    }
+    if (typeof d.stateClaiming !== "boolean") {
+      fail("stateClaiming", "must be an explicit boolean"); continue;
+    }
+    if (typeof d.source !== "string" || d.source.trim().length === 0) {
+      fail("source", "must be a non-empty anchor"); continue;
+    }
+    const claims = CLAIMING_EFFECTS.has(kind as PackageEffectKind);
+    if (claims !== d.stateClaiming) {
+      fail("stateClaiming", claims
+        ? `effect '${kind}' requires stateClaiming: true`
+        : `effect '${kind}' requires stateClaiming: false`);
+      continue;
+    }
+    if (seen.has(d.verb)) { fail("verb", "duplicate verb in this package"); continue; }
+    if (BASE_VERB_NAMES.has(d.verb)) { fail("verb", "shadows a base catalog verb"); continue; }
+    seen.add(d.verb);
+    admitted.push({
+      verb: d.verb,
+      category: d.category as PackageVerbCategory,
+      args: [...(d.args as string[])],
+      effect: { kind: kind as PackageEffectKind },
+      stateClaiming: d.stateClaiming,
+      source: d.source,
+    });
+  }
+  return { admitted, refusals };
+}
+
 export function resolveThingName(input: string, thingsInRoom: WorldThing[], inventory: string[]): WorldThing[] {
   // Normalize both sides (lowercase, strip a leading article) so `take the
   // pulse rifle` matches a thing named `A Pulse Rifle`. Prefer exact matches.
@@ -1097,7 +1201,7 @@ export function containmentChain(world: WorldModel, thing: WorldThing): string[]
   return chain;
 }
 
-export function worldKinds(badge: "player" | "game_master" = "game_master", rulesetBound = true): string {
+export function worldKinds(badge: "player" | "game_master" = "game_master", rulesetBound = true, packageVerbs: readonly { slug: string; verb: PackageParserVerb }[] = []): string {
   const lines = ["## Kind Hierarchy"];
   for (const [kind, def] of Object.entries(WORLD_MODEL_KINDS)) {
     const parent = def.parent ? ` (extends ${def.parent})` : "";
@@ -1136,6 +1240,20 @@ export function worldKinds(badge: "player" | "game_master" = "game_master", rule
   lines.push(`- core (${tiers.core.length}): ${tiers.core.map(v => v.verb).join(", ") || "none"}`);
   lines.push(`- standard (${tiers.standard.length}): ${tiers.standard.map(v => v.available ? v.verb : v.verb + " (unavailable)").join(", ") || "none"}`);
   lines.push(`- extended (${tiers.extended.length}): ${tiers.extended.map(v => v.verb).join(", ") || "none registered"}`);
+
+  // REQ-222f — admitted package declarations, below the REQ-309b early return,
+  // so a Player badge on a ruleset-bound Novel never sees a verb name.
+  if (packageVerbs.length > 0) {
+    lines.push("\n## Package Parser Verbs");
+    const ordered = [...packageVerbs].sort((a, b) =>
+      a.slug.localeCompare(b.slug) || a.verb.verb.localeCompare(b.verb.verb));
+    for (const entry of ordered) {
+      const decl = entry.verb;
+      const args = decl.args.length ? ` ${decl.args.map((a) => `<${a}>`).join(" ")}` : "";
+      const claim = decl.stateClaiming ? "claims state" : "no claim";
+      lines.push(`- \`${decl.verb}${args}\` (${decl.effect.kind}, ${claim}) [package: ${entry.slug}] — ${decl.source}`);
+    }
+  }
 
   return lines.join("\n");
 }

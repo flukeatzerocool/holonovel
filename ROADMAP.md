@@ -14,15 +14,14 @@
 
 ## Extended parser verb tier (P2)
 
-- Build the ruleset-derived `extended` tier REQ-283b describes (`verbCatalog().extended` is empty
-  today) only once every package-declared verb declares `stateClaiming` and carries a typed
-  effect, so a claimed package verb cannot reach `dispatchCommand` without a state-claim record
-  (REQ-196h).
+- Populate `verbCatalog().extended` from the declarations REQ-222d–f admit (`verbCatalog().extended`
+  is empty today): add `"extended"` to `ParserTier`, translate each admitted declaration into a
+  catalog entry, and classify it per REQ-283a.
 - Ship the tier with the W.5 completeness check extended to package verbs: one agreement row per
-  state-claiming package verb, or a recorded exception with a reason.
+  state-claiming package verb, or a recorded exception with a reason (REQ-196h).
 
-**Trigger:** a ruleset package declares parser verbs that must reach the parser, and its surface
-exposes a declared `stateClaiming` flag plus an effect per verb.
+**Trigger:** the package verb surface (REQ-222d–f) is shipped, so every package-declared verb
+already carries `stateClaiming` and a typed effect.
 
 ## Non-goals
 
