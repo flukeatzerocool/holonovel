@@ -896,6 +896,7 @@ date-stamps matching CHANGELOG entries.
 | REQ-196e | Parser command dispatch (Part e) | 2026-08-11 |
 | REQ-196f | Parser command dispatch (Part f) | 2026-08-11 |
 | REQ-196g | Parser command dispatch (Part g) | 2026-11-27 |
+| REQ-196h | State-claim fidelity across tool surfaces | 2026-11-29 |
 | REQ-283a | Verb coverage tiers (Part a) | 2026-08-11 |
 | REQ-283b | Verb coverage tiers (Part b) | 2026-08-11 |
 | REQ-283c | Verb coverage tiers (Part c) | 2026-08-11 |
@@ -1996,6 +1997,7 @@ diet.
 | T799 | Automated | Command-outcome agreement: a move through an open door, a put into an open container, a drop by partial name, and a close of a carried container change the named state and leave an audit entry; an obstacle returns `[WARNING]`/`[ERROR]` with the state unchanged; every state-claiming catalog verb has an Appendix W.5 row. | REQ-196g |
 | T800 | Automated | Campaign-less provenance: with no active Novel, `manage_character (action: create)` persists `created_at` and `created_by` to the roster, `manage_npc (action: create)` persists `imported_at` and `codex_modified_at` to the Codex entry, and no Novel file is written, so no Novel audit chain exists. | REQ-040a |
 | T801 | Automated | Ruleset-declared creation: call a package's declared `create` tool, answer each declared step with `respond_decision`, assert the roster entry carries the declared `id_prefix`, the merged grants, the static stats, and each label-only choice under its title-cased step id; assert a later step's grant wins a duplicate key; assert the post-drain `respond_decision` returns `[STATE_CONFLICT]`, `cancel` leaves no new roster entry, a call with no active Novel returns `[ERROR] [STATE_CONFLICT]`, and a malformed declaration returns `[ERROR] [UNIMPLEMENTED]`. | REQ-042g, REQ-042h |
+| T802 | Automated | State-claim fidelity: every tool action has a declared claim class and `spec_health.claim_classes` reports the four counts plus `unclassified`; a scene set refused for an invalid scene type leaves the description, history, location, and appearances unchanged after the next save; a successful scene set persists every named panel and its audit entry before the reply; the narrative-transition, base-capability, and package agreement tables are green. | REQ-196h |
 | T554 | Automated | Admission states: suppressed evidence creates no stance and remains listable; unresolved evidence is excluded from the stance. | REQ-464 |
 | T555 | Automated | Stance materialization: support at the acceptance threshold with the required margin is accepted; strong opposition yields an unresolved stance. | REQ-465 |
 | T556 | Automated | Independent corroboration: correlated evidence from one source does not compound while independent sources accumulate; a repeated reconciliation returns identical stances. | REQ-466 |

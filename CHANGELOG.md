@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-11-29 — State-claim fidelity I0: the contract
+
+One contract for persistent-state claims beyond the parser, with the claim-class
+declaration and a widened failure mode.
+
+- Add REQ-196h: commit and audit before the reply, and a refusal leaves every store unchanged
+- Widen F9 to cover mutate-then-refuse and a read surface reporting an unpersisted change
+- Declare four claim classes (`novel`, `server`, `session`, `none`) and add T802
+- Add the *claim class* terminology row
+- Record a temporary REQ-196h/T802 linkage row for increment one to remove
+- Regenerate the requirement index, coverage register, assembled spec, and G7 attestation
+
 ## 2026-11-29 — Configuration surface and served-schema remediation
 
 One boolean convention, guarded numeric readers, restored package-declared

@@ -303,7 +303,7 @@ The spec is designed around nine failure modes. Recognize them early.
 | F6   | Client configuration for the built server has wrong field names, paths, or values.                | H11 client-config launch; G0b live initialize                    |
 | F7   | World-model assertions fail to parse — rooms, exits, or things produce incorrect containment or missing connections. | `manage_world (action: convert)` validation phase (REQ-201); adventure content validation (REQ-171); kind hierarchy enforcement (REQ-200) |
 | F8   | Mechanics from one ruleset leak into a Novel bound to a different ruleset — Starfinder condition names appear in a D&D combat, or a D&D spell lookup succeeds under a Mothership Novel. | Tool prefix gating (REQ-379, REQ-381); per-ruleset extraction isolation (REQ-382); cross-ruleset isolation verification (G8) |
-| F9   | The response asserts a persistent change that the state did not commit — a parser and a writer resolve the same command differently, or a verb has no writer at all. | One resolution path (the command reader carries the resolved object); command-outcome agreement replay (REQ-196g, Appendix W.5, T799) |
+| F9   | The response asserts a persistent change that the committed state did not hold — two resolvers disagree, a writer is missing, a handler mutates then refuses, or a read surface reports a change it did not persist. | One resolution path (the command reader carries the resolved object); transition plans for scene and temporal state; declared claim classes and agreement replay (REQ-196g, REQ-196h, Appendix W.5–W.8, T799, T802) |
 
 **Fault trees.** Every root maps to a REQ or verification workflow. If a leaf has no
 guard, the gap is explicit.

@@ -278,6 +278,12 @@
       "tid": "T489",
       "class": "server-drill",
       "evidence": "config default inheritance rendered by `spec_health` on a live server; probe `defaults section` → 0 hits"
+    },
+    {
+      "req": "REQ-196h",
+      "tid": "T802",
+      "class": "server-drill",
+      "evidence": "temporary: the scene claim lands in `test-scene-transition.ts` and the action enumeration in `test-claim-classes.ts`; no title carries T802 yet. Remove this row when increment one's scene test carries T802."
     }
   ]
 }
