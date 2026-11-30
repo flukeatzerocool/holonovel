@@ -618,6 +618,24 @@ async function main() {
     await kill(proc);
   }
 
+  // ── I7/REQ-196h — observability polish ─────────────────────────────
+  // An uncommitted roll is already surfaced by the recap; the close must carry
+  // the same marker rather than closing over it.
+  {
+    const proc = await boot();
+    await call(proc, "manage_novel", { action: "create", name: "workflow-i7-close" });
+    await call(proc, "set_badge", { badge: "game_master" });
+
+    await test("T802/REQ-196h: the close lists uncommitted rolls", async () => {
+      const oracle = await call(proc, "manage_scene", { action: "oracle", question: "Is the door open?", likelihood: "50_50", seed: "7" });
+      assertContains(oracle, "[OK]");
+      const close = await call(proc, "close_session", {});
+      assertContains(close, "[uncommitted-roll]");
+      assertContains(close, "has no following state write");
+    });
+    await kill(proc);
+  }
+
   // ── T323 (configured) — TTRPG_SYNTHESIS_AUTO_TRIGGER surfaced ───────
   {
     const proc = await boot({ TTRPG_SYNTHESIS_AUTO_TRIGGER: "on" });

@@ -1,7 +1,7 @@
 # AAR — state-claim fidelity programme
 
-**Status:** IN PROGRESS — increments I0, I1, I2, I3, I4, I5, and I6 are committed; increments
-I7–I8 are not started.
+**Status:** IN PROGRESS — increments I0, I1, I2, I3, I4, I5, I6, and I7 are committed; increment
+I8 is not started.
 
 Programme plan: `plan.md`. Tasks: `tasks.md`.
 
@@ -10,9 +10,8 @@ flips to `LOOP PAUSED` when the final increment closes.
 
 **Why the session stopped here.** The approved plan estimates six to seven focused sessions for
 nine increments, and the repo's standing rule is one increment per session. Increments zero
-through six are committed and green. The remaining two each carry their own red-test or
-roadmap-gate bar; the next session resumes at increment seven, and no later increment depends on
-an unshipped surface.
+through seven are committed and green. Increment eight is roadmap-only and the programme close
+(T45–T47) follows it; no later increment depends on an unshipped runtime surface.
 
 ## Session performance
 
@@ -84,6 +83,18 @@ an unshipped surface.
   contain "\"clock\": 1", got: … "clock": 0`. After the fix the clock row passes and the
   suggestion/no-refire row asserts one `pacing-autonomy` audit entry and a clock of 1 after two
   post-restart briefings.
+- **Increment I7 baseline.** `check:fast` 52/52 PASS; `test:all` 62/62 (197.6 s).
+- **Increment I7 gates.** `check:fast` 52/52 PASS after regenerating the tool definitions,
+  re-recording the surface budget, and repathing three `holonovel/src/core/state.ts` predicate
+  anchors at +27 with a current G7 attestation; `test:all` 62/62 (197.3 s);
+  `test:output-contracts` 598/598; `test:workflow` 41/41; `check-tool-definitions-sync` in sync
+  (37 tools, 128,241 bytes); `surface-budget` full 30,306 / standard 26,320 / small 1,180 tokens.
+- **Increment I7 verification.** Red first: `test:output-contracts` 596 passed, 1 failed with
+  `FAIL T8 undo names the reversed mutation: expected to contain "set_scene_state" but got:`.
+  The first expectation named the pre-I1 mutation key; the settled row asserts the live
+  `scene-transition` key and that a `set_badge` entry is not named, so it failed on the pre-fix
+  `[OK] Undo successful.` reply. The close row passed before the edit because the recap already
+  carried `[uncommitted-roll]` (F8); it remains as the regression guard.
 
 ## Increment log
 
@@ -96,7 +107,7 @@ an unshipped surface.
 | I4 — turn coupling | committed | red 2 rows → `test:workflow` 38/38; W.6 11 → 12 rows |
 | I5 — package claims | committed | red row → `test:ruleset-gates` 30/30; W.8 3/3; `test:claim-classes` 5/5 |
 | I6 — pacing commit | committed | red row → `test:workflow` 40/40; W.6 12 → 14 rows; `test:all` 62/62 |
-| I7 — observability | not started | — |
+| I7 — observability | committed | red T8 row → `test:output-contracts` 598/598; close row 41/41; `test:all` 62/62 |
 | I8 — extended-tier roadmap | not started | — |
 
 ## Increment I1 — scene transition
@@ -296,6 +307,41 @@ workflow test regressed.
   performance section present from the first commit) remains satisfied. Both carry to I7 and
   later increments.
 
+## Increment I7 — observability polish
+
+**Bar met.** Undo names the undone mutation; the close lists uncommitted rolls; no output-contract
+or workflow row regresses; `check:fast` 52/52 and `test:all` 62/62.
+
+- **Red first.** The `test:output-contracts` T8 row failed on the pre-fix tree:
+  `FAIL T8 undo names the reversed mutation: expected to contain "set_scene_state" but got:`
+  (596 passed, 1 failed). The first expectation named the pre-I1 mutation key; the settled row
+  asserts the live `scene-transition` key and adds a negative check that `set_badge` is not named.
+  Pre-fix the reply was only `[OK] Undo successful.`; post-fix `test:output-contracts` is 598/598.
+- **Close row.** The `test:workflow` row fires an oracle roll, then closes and asserts
+  `[uncommitted-roll]` and `has no following state write`. It passed before the edit because the
+  recap has carried the marker since REQ-404 and `close_session` shares the recap (F8), so it is a
+  regression guard rather than a behavior change (the I6 suggestion row had the same shape).
+- **Structure.** `StateManager.snapshot` stamps the clone with `_snapshot_audit_len`; `undo` reads
+  the first non-bracketed audit tool at or after that index, so the badge switches and
+  `[session-boundary]` entries that follow the mutation cannot shadow it. The redo snapshot
+  carries `_undone_tool` forward. The reply is `[OK] Undo successful.` followed by
+  `Reversed: <tool>.` (and `Re-applied:` on redo); keeping the status line first preserves the
+  golden transcripts' prefix assertions while naming the mutation.
+- **Assertion homes.** The undo label lives in `test-output-contracts` because it is a
+  text-shape contract; the close marker lives in `test-workflow` because it is behavioral
+  (a roll is created, then the session is closed).
+- **Surface.** `manage_history`'s description no longer claims the response reports no diff, so
+  the tool-definition sequence ran: `tool-definitions.json` regenerated (37 tools) and the
+  surface budget re-recorded (full 30,306 / standard 26,320 / small 1,180); the `DECISIONS.md`
+  header carries the new counts.
+- **Anchors.** The `state.ts` edits added 27 lines; three holosuite predicate anchors repathed
+  +27 and the G7 attestation regenerated current. No spec file changed, so no fixture changelog
+  bump and no reassembly delta.
+- **Conditions.** C-1 (the create tool's `server` claim and the drain's `novel` claim counted
+  separately) remains asserted by the package-surface derivation; C-2 (the AAR's Session
+  performance section present from the first commit) remains satisfied. Both carry to the
+  programme close.
+
 ## Findings
 
 | ID | Finding | Disposition |
@@ -307,6 +353,7 @@ workflow test regressed.
 | F5 | `player_intents` is in-memory only (`NovelState` does not declare it and `novelToJSON` omits it), so an intent does not survive save/reload. | Recorded in I3; W.6 does not assert it from the save, and `test:narrative` asserts the in-process briefing. Persisting it is out of scope (new property group). |
 | F6 | The declared-create path has no numeric clamp; the only coercion is the static-stat overlay, which can override a grant. | Recorded in I5; the red row and W.8 exercise the overlay, so the reply is asserted against the stored entry rather than the inputs. |
 | F7 | The World in Motion section's mutating render saved the whole Novel, so a firing pacing window was persisted only when it added a suggestion; the clock-only case lost its advance. | Resolved in I6: the autonomy commit saves before rendering, and the red row uses a suppressed suggestion so the ordering is observable. |
+| F8 | The recap already surfaced `[uncommitted-roll]` and `close_session` shares the recap, so I7's close assertion was green before any edit. | Recorded in I7; the row stays as a regression guard, and the increment's code change is the undo/redo label. |
 
 LOOP OPEN
 

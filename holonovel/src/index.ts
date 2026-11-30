@@ -4421,7 +4421,7 @@ function kwMatch(canonicalDecision: string, keywords: string[]): boolean {
 
 server.registerTool("manage_history", {
   title: "Undo and Redo History",
-  description: "Undo or redo the most recent state mutation, restoring the Novel content snapshot captured before it. Undo reaches the newest mutation under any badge while the stacks stay per badge and are capped by TTRPG_MAX_SNAPSHOT_DEPTH; redo replays what the calling badge undid. Append-only logs, checkpoints, the undo/redo stacks, and the active badge are preserved rather than rolled back, and the response reports success without a diff. Both directions mutate Novel state and persist immediately, and a pending workflow decision blocks both until resolved with respond_decision. Use when: reverting the last mutation (undo) or restoring an undone one (redo). Do NOT use when: an older change is the target — re-run the owning tool (for example manage_story), because only the most recent mutation is stacked.",
+  description: "Undo or redo the most recent state mutation, restoring the Novel content snapshot captured before it. Undo reaches the newest mutation under any badge while the stacks stay per badge and are capped by TTRPG_MAX_SNAPSHOT_DEPTH; redo replays what the calling badge undid. Append-only logs, checkpoints, the undo/redo stacks, and the active badge are preserved rather than rolled back, and the response names the mutation it reversed or re-applied. Both directions mutate Novel state and persist immediately, and a pending workflow decision blocks both until resolved with respond_decision. Use when: reverting the last mutation (undo) or restoring an undone one (redo). Do NOT use when: an older change is the target — re-run the owning tool (for example manage_story), because only the most recent mutation is stacked.",
   inputSchema: {
     action: z.enum(["undo", "redo"]).optional().describe("Which direction to move: undo (revert the last mutation) or redo (re-apply the last undone mutation). Defaults to undo.")
   },
@@ -4432,11 +4432,11 @@ server.registerTool("manage_history", {
     return err("STATE_CONFLICT", "A workflow decision is pending. Resolve it with respond_decision before undoing or redoing.");
   }
   if ((args.action ?? "undo") === "redo") {
-    state.redo(novel, getBadge());
-    return ok("Redo successful.");
+    const redone = state.redo(novel, getBadge());
+    return ok(`Redo successful.\nRe-applied: ${redone?.label || "the previous mutation"}.`);
   }
-  state.undo(novel, getBadge());
-  return ok("Undo successful.");
+  const undone = state.undo(novel, getBadge());
+  return ok(`Undo successful.\nReversed: ${undone?.label || "the previous mutation"}.`);
 });
 
 // REQ-067 — Help and tool discovery: badge-filtered categorized task map with

@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-11-29 — State-claim fidelity I7: observability polish
+
+Undo and redo now name the mutation they reversed or re-applied, and a session close keeps the
+uncommitted-roll marker in its recap.
+
+- `manage_history (undo/redo)` reports `Reversed: <tool>` / `Re-applied: <tool>`, derived from the
+  audit entry appended after the snapshot so a later badge switch or bookkeeping entry cannot be
+  mistaken for the mutation
+- Stamp each undo snapshot with its audit length; the redo snapshot carries the label forward
+- Add the `test:output-contracts` T8 row asserting the scene mutation is named and a badge switch
+  is not, and the `test:workflow` close row asserting `[uncommitted-roll]` reaches the close
+- Regenerate the tool definitions for the `manage_history` description and re-record the surface
+  budget (full 30,306; standard 26,320; small 1,180)
+
 ## 2026-11-29 — State-claim fidelity I6: temporal commit for pacing autonomy
 
 A firing pacing window now commits and saves its faction-clock advance and goal suggestions

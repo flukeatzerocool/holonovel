@@ -2233,10 +2233,31 @@ export class StateManager {
     return best;
   }
 
+  // REQ-196h — the mutation that follows a snapshot appends its audit entry
+  // after this length, so undo can name the mutation it reverses without
+  // mistaking a later bookkeeping or badge-switch entry for it.
+  private mutationToolSince(novel: NovelState, from: number): string {
+    const start = Math.max(0, Math.min(from, novel.audit_log.length));
+    for (let i = start; i < novel.audit_log.length; i++) {
+      const tool = (novel.audit_log[i] as any)?.tool;
+      if (typeof tool === "string" && !tool.startsWith("[")) return tool;
+    }
+    return "";
+  }
+
+  private lastMutationTool(novel: NovelState): string {
+    for (let i = novel.audit_log.length - 1; i >= 0; i--) {
+      const tool = (novel.audit_log[i] as any)?.tool;
+      if (typeof tool === "string" && !tool.startsWith("[")) return tool;
+    }
+    return "";
+  }
+
   snapshot(novel: NovelState, badge: Badge): void {
     const clone = JSON.parse(JSON.stringify(novelToSnapshotJSON(novel)));
     const stackKey = badge;
     this.stampSnapshot(novel, clone);
+    (clone as any)._snapshot_audit_len = novel.audit_log.length;
     novel.undo_stacks[stackKey].push(clone);
     // REQ-041/REQ-129 — stack depth from TTRPG_MAX_SNAPSHOT_DEPTH (min 10).
     const depth = snapshotDepth();
@@ -2258,22 +2279,27 @@ export class StateManager {
     novel.redo_stacks[stackKey] = [];
   }
 
-  undo(novel: NovelState, badge: Badge): { data: any } | null {
+  undo(novel: NovelState, badge: Badge): { data: any; label: string } | null {
     // REQ-041a — the most recent mutation under any badge, not just the caller's.
     const target = this.newestUndoSnapshot(novel, badge);
     if (!target) throw new Error("[STATE_CONFLICT] Nothing to undo.");
 
     const current = JSON.parse(JSON.stringify(novelToSnapshotJSON(novel)));
+    const restore = novel.undo_stacks[target.badge].pop()!;
+    // REQ-196h — name the mutation this snapshot precedes, not a later
+    // badge-switch or bookkeeping entry; the redo snapshot carries it forward.
+    const label = this.mutationToolSince(novel, Number((restore as any)?._snapshot_audit_len ?? 0))
+      || this.lastMutationTool(novel);
+    (current as any)._undone_tool = label;
     novel.redo_stacks[badge].push(current);
 
-    const restore = novel.undo_stacks[target.badge].pop()!;
     const restored = novelFromJSON(restore);
     applyNovelState(novel, restored, "undo");
     this.saveNovel(novel);
-    return { data: restore };
+    return { data: restore, label };
   }
 
-  redo(novel: NovelState, badge: Badge): { data: any } | null {
+  redo(novel: NovelState, badge: Badge): { data: any; label: string } | null {
     const stackKey = badge;
     const stack = novel.redo_stacks[stackKey];
     if (stack.length === 0) throw new Error("[STATE_CONFLICT] Nothing to redo.");
@@ -2283,10 +2309,11 @@ export class StateManager {
     novel.undo_stacks[stackKey].push(current);
 
     const restore = stack.pop()!;
+    const label = String((restore as any)?._undone_tool ?? "") || this.lastMutationTool(novel);
     const restored = novelFromJSON(restore);
     applyNovelState(novel, restored, "undo");
     this.saveNovel(novel);
-    return { data: restore };
+    return { data: restore, label };
   }
 
   // ── Audit ─────────────────────────────────────────────────────

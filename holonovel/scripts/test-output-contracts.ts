@@ -835,6 +835,10 @@ async function main() {
     assertContains(switches[1], '"to":"player"', "T8 new badge recorded");
     const undone = await call(p, "manage_history", { action: "undo" });
     assertContains(undone, "[OK]", "T8 undo after switches");
+    // I7/REQ-196h — the undo names the mutation it reversed, not the badge
+    // switches that followed it.
+    assertContains(undone, "scene-transition", "T8 undo names the reversed mutation");
+    assertNotContains(undone, "set_badge", "T8 undo does not name a badge switch");
     const history = JSON.stringify(JSON.parse(await proto(p, "resources/read", { uri: "scene://history?format=json" })));
     assertNotContains(history, "switch-target", "T8 undo reversed the mutation, not a switch");
     const brief = await proto(p, "prompts/get", { name: "badge_briefing" });
