@@ -346,8 +346,16 @@ function predicateValue(raw: string): unknown {
   return s.replace(/^"|"$/g, "");
 }
 
-function scenePredicateHolds(p: string, novel: any): boolean {
+function scenePredicateHolds(p: string, novel: any, reply = ""): boolean {
   let m: RegExpMatchArray | null;
+  const entity = activeEntity(novel);
+  if ((m = p.match(/^reply=(.*)$/))) return reply.toLowerCase().includes(m[1]!.toLowerCase());
+  if ((m = p.match(/^not inventory\["(.*)"\]$/))) return !(entity?.inventory ?? []).includes(m[1]!);
+  if ((m = p.match(/^inventory\["(.*)"\]$/))) return (entity?.inventory ?? []).includes(m[1]!);
+  if ((m = p.match(/^thing\["(.*)"\]\.(\w+)=(.*)$/))) {
+    const thing = novel?.world?.things?.[m[1]!];
+    return !!thing && (thing[m[2]!] ?? null) === predicateValue(m[3]!);
+  }
   if ((m = p.match(/^scene\.description=(.*)$/))) return novel.scene_description === predicateValue(m[1]!);
   if ((m = p.match(/^scene\.location=(.*)$/))) return (novel.scene_location ?? null) === predicateValue(m[1]!);
   if ((m = p.match(/^scene\.time_of_day=(.*)$/))) return (novel.scene_time_of_day ?? null) === predicateValue(m[1]!);
@@ -384,7 +392,7 @@ function auditPredicateHolds(p: string, novel: any): boolean {
 
 async function checkSceneTransitionAgreement(c: Client): Promise<void> {
   const rows = readAgreementRows("#### W.6.1");
-  assert(rows.length === 6, `W.6 parsed ${rows.length} rows, expected 6`);
+  assert(rows.length === 11, `W.6 parsed ${rows.length} rows, expected 11`);
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i]!;
     const name = `W6 ${row.id}`;
@@ -410,7 +418,7 @@ async function checkSceneTransitionAgreement(c: Client): Promise<void> {
     const savedAfterFlush = readNovel(slug);
     const stateBase = wantPrefix === "OK" ? savedAfterAction : savedAfterFlush;
     for (const p of row.state.split(";").map((s) => s.trim()).filter(Boolean)) {
-      assert(scenePredicateHolds(p, stateBase), `${row.id}: state predicate '${p}' failed — ${JSON.stringify({ description: stateBase.scene_description, location: stateBase.scene_location, type: stateBase.scene_type })}`);
+      assert(scenePredicateHolds(p, stateBase, res.text), `${row.id}: state predicate '${p}' failed — ${JSON.stringify({ description: stateBase.scene_description, location: stateBase.scene_location, type: stateBase.scene_type })}`);
     }
     for (const p of row.audit.split(";").map((s) => s.trim()).filter(Boolean)) {
       assert(auditPredicateHolds(p, savedAfterAction), `${row.id}: audit predicate '${p}' failed against the action's save`);

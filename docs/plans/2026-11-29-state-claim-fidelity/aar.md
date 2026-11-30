@@ -1,7 +1,7 @@
 # AAR — state-claim fidelity programme
 
-**Status:** IN PROGRESS — increments I0, I1, and I2 are committed; increments I3–I8 are not
-started.
+**Status:** IN PROGRESS — increments I0, I1, I2, and I3 are committed; increments I4–I8 are
+not started.
 
 Programme plan: `plan.md`. Tasks: `tasks.md`.
 
@@ -9,11 +9,11 @@ This is a programme AAR: one section per increment, with a single terminal token
 flips to `LOOP PAUSED` when the final increment closes.
 
 **Why the session stopped here.** The approved plan estimates six to seven focused sessions for
-nine increments, and the repo's standing rule is one increment per session. Increments zero, one,
-and two are committed and green. The remaining six each carry a red-test and agreement-table bar
-that cannot be met truthfully in the same session without unverified work, so the programme
-stops at a committed boundary. The next session resumes at increment three; no later increment
-depends on an unshipped surface.
+nine increments, and the repo's standing rule is one increment per session. Increments zero
+through three are committed and green. The remaining five each carry a red-test and
+agreement-table bar that cannot be met truthfully in the same session without unverified work,
+so the programme stops at a committed boundary. The next session resumes at increment four; no
+later increment depends on an unshipped surface.
 
 ## Session performance
 
@@ -46,6 +46,15 @@ depends on an unshipped surface.
 - **Increment I2 verification.** `test:claim-classes` 5/5 (274 declarations, 41 tools: novel 141,
   server 41, session 12, none 80; unclassified 0); `test:fate` 8/8; `test:appendix-w` 19/19
   (W.5 30 rows, W.6 6 rows, W.7 10 rows); `check-tool-definitions-sync` in sync (37 tools).
+- **Increment I3 baseline.** `check:fast` 52/52 PASS; `test:all` 62/62 (188.0 s).
+- **Increment I3 gates.** `check:fast` 52/52 PASS after regenerating the G7 attestation;
+  `test:all` 62/62 (187.8 s); `test:narrative` 88/88; `test:appendix-w` 19/19 (W.6 11 rows);
+  `check-tool-definitions-sync` in sync (37 tools; no description changed).
+- **Increment I3 verification.** Red first: `test:narrative` failed by name on 2 rows —
+  `throw renders the resolved target` (`got: [OK] You throw the silver coin at ferryman.`) and
+  `give to an absent NPC keeps the item and claims no transfer`
+  (`got: [WARNING] You offer the sword to cellarkeeper.`). After the rewrite both rows pass and
+  W.6 grew from 6 to 11 rows.
 
 ## Increment log
 
@@ -54,7 +63,7 @@ depends on an unshipped surface.
 | I0 — contract | committed | `validate` 0 errors; `check:fast` 52/52 |
 | I1 — scene transition | committed | red test 3 failures → 6/6; W.6 6/6; mutation checks fail by name |
 | I2 — claim classes and base | committed | completeness test 5/5; W.7 10/10; Fate no-op refuses; mutation checks fail by name |
-| I3 — narrative intents | not started | — |
+| I3 — narrative intents | committed | red 2 rows → 4/4; W.6 6 → 11 rows; `test:narrative` 88/88 |
 | I4 — turn coupling | not started | — |
 | I5 — package claims | not started | — |
 | I6 — pacing commit | not started | — |
@@ -126,6 +135,39 @@ live action is added; W.7 is green; the Fate no-op refuses; the mutation check b
   committing the entry before the reply. This is the exact F9 shape the contract names, found
   by the fixture rather than assumed away.
 
+## Increment I3 — narrative-intent verbs
+
+**Bar met.** The absent-NPC case no longer claims a transfer; the resolved-target reply is
+asserted; W.6 grew from 6 to 11 rows and is green; `test:narrative` passes.
+
+- **Red first.** `test:narrative` was extended before the implementation and failed by name:
+  `FAIL T365/REQ-320: throw renders the resolved target, not the command text: expected to
+  contain "Ferryman Kael", got: [OK] You throw the silver coin at ferryman.` and
+  `FAIL T365/REQ-320: give to an absent NPC keeps the item and claims no transfer: expected to
+  contain "not here", got: [WARNING] You offer the sword to cellarkeeper.` After the rewrite:
+  88/88.
+- **Structure.** `resolveNarrativeIntent` reads the Novel, active entity, and room and returns
+  the resolved actor, target, thing, topic, and room without mutating. `applyNarrativeIntent`
+  performs the give/throw transfers and records the intent; `renderNarrativeIntent` renders the
+  reply from `target.name`, so a partial query reports the NPC's committed name. The handler is
+  resolve → apply/intent → audit → save → render. `parser.ts` is untouched; the interception
+  remains at `world-model.ts:559`.
+- **Behaviour.** `give` to an absent NPC keeps the item and replies
+  `<name> is not here. The <thing> stays with you.` with `[WARNING]`; `throw` now names the
+  resolved NPC instead of the command text. `show`/`ask`/`tell` render the resolved name.
+- **W.6.** Five new rows (W6.7–W6.11) cover give, throw, show, ask, and tell. The state
+  predicate vocabulary gained `inventory`, `not inventory`, `thing[...].<field>`, and `reply=`,
+  and the harness row-count assertion moved from 6 to 11.
+- **Intent persistence (discovered).** `player_intents` is an in-memory surface: it is declared
+  nowhere on `NovelState` and `novelToJSON` does not serialize it, so a save/reload drops it.
+  W.6 therefore asserts the reply, the committed inventory/thing, and the committed audit entry,
+  not the intent from the save; `test:narrative` asserts the in-process GM briefing instead.
+  Persisting it would be a new Novel property group and a save-format change, both out of the
+  plan's scope (finding F5).
+- **Conditions.** C-1 (the create tool's `server` claim and the drain's `novel` claim are counted
+  separately) and C-2 (the AAR's Session performance section is present from the first commit)
+  remain open and carry to I4 and later increments.
+
 ## Findings
 
 | ID | Finding | Disposition |
@@ -134,6 +176,7 @@ live action is added; W.7 is green; the Fate no-op refuses; the mutation check b
 | F2 | REQ-196h/T802 needs a temporary evidence-linkage row until the I1 test lands. | Resolved in I1: the row is removed and the scene test titles carry T802. |
 | F3 | The live action list is 274 entries, above the plan's 120-entry stop-and-ask. | Resolved by user ruling in I2: per action, 274 entries, recorded in the decisions file. |
 | F4 | Twenty-two base-capability mutations audited after `recordMutation`'s save, so the audit entry was not in the action's own save. | Resolved in I2: explicit `saveNovel` after each audit; W.7 R7 is green. |
+| F5 | `player_intents` is in-memory only (`NovelState` does not declare it and `novelToJSON` omits it), so an intent does not survive save/reload. | Recorded in I3; W.6 does not assert it from the save, and `test:narrative` asserts the in-process briefing. Persisting it is out of scope (new property group). |
 
 LOOP OPEN
 

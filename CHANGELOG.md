@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-11-29 — State-claim fidelity I3: narrative-intent verbs
+
+The narrative-intent verbs resolve their actor, target, thing, and topic before they apply or
+render, so an absent NPC cannot claim a transfer and a partial name reports the NPC's own name.
+
+- Add `NarrativeIntent` plus `resolveNarrativeIntent`, `applyNarrativeIntent`, and
+  `renderNarrativeIntent` beside `handleNarrativeVerb` in `tools/world-model.ts`
+- Render `give`/`throw`/`show`/`ask`/`tell` from the resolved NPC instead of the command text
+- Make `give` to an absent NPC keep the item and say it stays with you; make `throw` name the
+  resolved target
+- Commit the intent record and the `command` audit entry before the action's save
+- Add five W.6 narrative-intent rows and extend the W.6 predicates with `inventory`, `thing`,
+  and `reply`
+- Add the T365 red case and resolved-target assertions to `test:narrative`
+
 ## 2026-11-29 — State-claim fidelity I2: claim classes and base capabilities
 
 Every host action now declares what persistent state it claims, the base capabilities commit

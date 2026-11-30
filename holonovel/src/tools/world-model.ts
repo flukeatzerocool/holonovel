@@ -959,81 +959,145 @@ function resolveNpcInRoom(novel: any, name: string, roomName: string | null): an
   return null;
 }
 
-// REQ-320 — narrative-intent verbs: record intent to the GM's surface without
-// simulating outcomes. give transfers inventory; throw moves a thing to the
-// room; show/ask/tell record intent only.
-function handleNarrativeVerb(full: string, novel: any, entity: any, currentRoom: string | null): any | null {
+// REQ-320 — a narrative-intent verb resolved against the Novel, the active
+// entity, and the current room. The handlers apply and render this object, so a
+// partial NPC name reports the NPC's own name and an absent target cannot claim
+// a transfer. The union stays local: parser.ts has no NPC or entity surface and
+// these verbs are intercepted before dispatch (`:559`).
+type NarrativeVerb = "ask" | "tell" | "give" | "show" | "throw";
+
+interface NarrativeIntent {
+  verb: NarrativeVerb;
+  command: string;
+  actor: any | null;
+  target: any | null;
+  targetName: string;
+  thing: any | null;
+  thingName: string;
+  topic: string;
+  room: string | null;
+  failure?: { code: string; message: string };
+}
+
+// REQ-320 — resolve the intent without mutating anything. A missing argument or
+// an unheld/non-portable thing becomes a failure the caller returns as an error
+// envelope; an absent NPC is not a failure (REQ-320c), it renders a warning.
+function resolveNarrativeIntent(novel: any, entity: any, currentRoom: string | null, full: string): NarrativeIntent | null {
   const tokens = full.trim().split(/\s+/);
   const verb = tokens[0]?.toLowerCase();
   if (!["ask", "tell", "give", "show", "throw"].includes(verb)) return null;
-
-  const recordIntent = (intent: string, warning = false) => {
-    novel.player_intents = novel.player_intents ?? [];
-    novel.player_intents.push({ intent, warning, timestamp: new Date().toISOString() });
-    const marker = warning ? "[WARNING]" : "[OK]";
-    return `${marker} ${intent}`;
+  const base: NarrativeIntent = {
+    verb: verb as NarrativeVerb, command: full, actor: entity ?? null, target: null,
+    targetName: "", thing: null, thingName: "", topic: "", room: currentRoom,
   };
+  const fail = (code: string, message: string): NarrativeIntent => ({ ...base, failure: { code, message } });
 
   if (verb === "throw") {
-    const thingName = tokens.slice(1).join(" ").replace(/\s+at .+$/, "").trim();
     const atMatch = full.match(/\sat (.+)$/i);
-    if (!thingName || !atMatch) return raw(`[ERROR] [INVALID_INPUT] Throw what at what?`);
-    const lower = thingName.toLowerCase();
-    const idx = (entity?.inventory ?? []).indexOf(lower);
-    if (idx < 0) return raw(`[ERROR] [NOT_FOUND] You're not carrying '${thingName}'.`);
-    // REQ-320b/c — resolve the target in the current room; a matched NPC's
-    // room is the thing's destination, a miss still throws into the room.
-    const npc = resolveNpcInRoom(novel, atMatch[1].trim(), currentRoom);
-    entity.inventory.splice(idx, 1);
-    const thing = novel.world.things.get(lower);
-    if (thing) { thing.location = npc?.location ?? currentRoom; thing.locationType = "room"; }
-    state.saveNovel(novel);
-    audit("command", { command: full, threw: thingName });
-    return raw(recordIntent(`You throw the ${thingName} at ${atMatch[1].trim()}.`, !npc));
+    const thingName = full.replace(/^\s*throw\s+/i, "").replace(/\sat .+$/i, "").trim();
+    if (!thingName || !atMatch) return fail("INVALID_INPUT", "Throw what at what?");
+    const targetName = atMatch[1]!.trim();
+    const intent: NarrativeIntent = {
+      ...base, targetName, thingName, thing: novel.world?.things?.get(thingName.toLowerCase()) ?? null,
+      target: resolveNpcInRoom(novel, targetName, currentRoom),
+    };
+    if ((entity?.inventory ?? []).indexOf(thingName.toLowerCase()) < 0) {
+      return { ...intent, failure: { code: "NOT_FOUND", message: `You're not carrying '${thingName}'.` } };
+    }
+    return intent;
   }
 
-  if (verb === "give") {
+  if (verb === "give" || verb === "show") {
     const toMatch = full.match(/\sto (.+)$/i);
-    const thingName = toMatch ? full.replace(/^give\s+/i, "").replace(/\s+to .+$/i, "").trim() : tokens[1] ?? "";
-    const npcName = toMatch ? toMatch[1].trim() : tokens.slice(2).join(" ");
-    if (!thingName || !npcName) return raw(`[ERROR] [INVALID_INPUT] Give what to whom?`);
-    const lower = thingName.toLowerCase();
-    const thing = novel.world.things.get(lower);
-    if (thing && !thing.portable) return raw(`[ERROR] [RULE_VIOLATION] The ${thing.name} is fixed and cannot be given.`);
-    const idx = (entity?.inventory ?? []).indexOf(lower);
-    if (idx < 0) return raw(`[ERROR] [NOT_FOUND] You're not carrying '${thingName}'.`);
-    // REQ-320b — the target must be in the current room; a miss keeps the item
-    // and records a [WARNING] intent (REQ-320c).
-    const npc = resolveNpcInRoom(novel, npcName, currentRoom);
-    if (!npc) return raw(recordIntent(`You offer the ${thingName} to ${npcName}.`, true));
-    entity.inventory.splice(idx, 1);
-    if (thing) { thing.location = null; thing.locationType = null; }
-    state.saveNovel(novel);
-    audit("command", { command: full, gave: thingName, npc: npc.name });
-    return raw(recordIntent(`You give the ${thingName} to ${npc.name}.`));
+    const thingName = toMatch
+      ? full.replace(new RegExp(`^\\s*${verb}\\s+`, "i"), "").replace(/\s+to .+$/i, "").trim()
+      : tokens[1] ?? "";
+    const targetName = toMatch ? toMatch[1]!.trim() : tokens.slice(2).join(" ");
+    if (!thingName || !targetName) return fail("INVALID_INPUT", verb === "give" ? "Give what to whom?" : "Show what to whom?");
+    const intent: NarrativeIntent = {
+      ...base, targetName, thingName, thing: novel.world?.things?.get(thingName.toLowerCase()) ?? null,
+      target: resolveNpcInRoom(novel, targetName, currentRoom),
+    };
+    if (verb === "give") {
+      if (intent.thing && !intent.thing.portable) {
+        return { ...intent, failure: { code: "RULE_VIOLATION", message: `The ${intent.thing.name} is fixed and cannot be given.` } };
+      }
+      if ((entity?.inventory ?? []).indexOf(thingName.toLowerCase()) < 0) {
+        return { ...intent, failure: { code: "NOT_FOUND", message: `You're not carrying '${thingName}'.` } };
+      }
+    }
+    return intent;
   }
 
-  if (verb === "show") {
-    const toMatch = full.match(/\sto (.+)$/i);
-    const thingName = toMatch ? full.replace(/^show\s+/i, "").replace(/\s+to .+$/i, "").trim() : tokens[1] ?? "";
-    const npcName = toMatch ? toMatch[1].trim() : tokens.slice(2).join(" ");
-    if (!thingName || !npcName) return raw(`[ERROR] [INVALID_INPUT] Show what to whom?`);
-    const npc = resolveNpcInRoom(novel, npcName, currentRoom);
-    audit("command", { command: full, showed: thingName, npc: npcName });
-    return raw(recordIntent(`You show the ${thingName} to ${npc ? npc.name : npcName}.`, !npc));
-  }
+  // ask / tell
+  if (tokens.length < 2) return fail("INVALID_INPUT", verb === "ask" ? "Ask whom?" : "Tell whom?");
+  const targetName = tokens[1]!;
+  const topic = tokens.slice(2).join(" ").replace(/^(about\s+)/i, "");
+  return {
+    ...base, targetName, topic,
+    target: resolveNpcInRoom(novel, targetName, currentRoom),
+  };
+}
 
-  if (verb === "ask" || verb === "tell") {
-    if (tokens.length < 2) return raw(`[ERROR] [INVALID_INPUT] ${verb === "ask" ? "Ask" : "Tell"} whom?`);
-    const npcName = tokens[1];
-    const npc = resolveNpcInRoom(novel, npcName, currentRoom);
-    const topic = tokens.slice(2).join(" ").replace(/^(about\s+)/i, "");
-    const prose = verb === "ask" ? `You ask ${npc ? npc.name : npcName}${topic ? ` about ${topic}` : ""}.` : `You tell ${npc ? npc.name : npcName}${topic ? ` about ${topic}` : ""}.`;
-    audit("command", { command: full, npc: npcName, topic: topic || null });
-    return raw(recordIntent(prose, !npc));
+// REQ-320 — render the reply from the resolved objects. `target.name` is the
+// NPC's committed name, so a partial query never echoes the command text; an
+// absent give states that the item stays with the actor instead of claiming a
+// transfer.
+function renderNarrativeIntent(intent: NarrativeIntent): { text: string; warning: boolean } {
+  const thing = intent.thing?.name ?? intent.thingName;
+  const target = intent.target?.name ?? intent.targetName;
+  if (intent.verb === "give") {
+    if (!intent.target) return { text: `${intent.targetName} is not here. The ${thing} stays with you.`, warning: true };
+    return { text: `You give the ${thing} to ${target}.`, warning: false };
   }
+  if (intent.verb === "throw") return { text: `You throw the ${thing} at ${target}.`, warning: !intent.target };
+  if (intent.verb === "show") return { text: `You show the ${thing} to ${target}.`, warning: !intent.target };
+  const about = intent.topic ? ` about ${intent.topic}` : "";
+  return { text: `You ${intent.verb} ${target}${about}.`, warning: !intent.target };
+}
 
-  return null;
+// REQ-320 — apply the resolved intent. give transfers a held thing to a present
+// NPC; throw moves a held thing into the target's room (or the current room when
+// no NPC matches); show/ask/tell mutate nothing. The intent is recorded here for
+// the in-memory GM surface (see the AAR's F5: player_intents is not serialized).
+function applyNarrativeIntent(novel: any, intent: NarrativeIntent, text: string, warning: boolean): void {
+  const entity = intent.actor;
+  if (intent.verb === "give" && intent.target && entity) {
+    const idx = (entity.inventory ?? []).indexOf(intent.thingName.toLowerCase());
+    if (idx >= 0) entity.inventory.splice(idx, 1);
+    if (intent.thing) { intent.thing.location = null; intent.thing.locationType = null; }
+  }
+  if (intent.verb === "throw" && entity) {
+    const idx = (entity.inventory ?? []).indexOf(intent.thingName.toLowerCase());
+    if (idx >= 0) entity.inventory.splice(idx, 1);
+    if (intent.thing) { intent.thing.location = intent.target?.location ?? intent.room; intent.thing.locationType = "room"; }
+  }
+  novel.player_intents = novel.player_intents ?? [];
+  novel.player_intents.push({ intent: text, warning, timestamp: new Date().toISOString() });
+}
+
+// REQ-320 — narrative-intent verbs: resolve, apply, audit, commit, then render.
+// The audit and the intent are in the action's own save, so a response never
+// claims state that is not committed.
+function handleNarrativeVerb(full: string, novel: any, entity: any, currentRoom: string | null): any | null {
+  const intent = resolveNarrativeIntent(novel, entity, currentRoom, full);
+  if (!intent) return null;
+  if (intent.failure) return raw(`[ERROR] [${intent.failure.code}] ${intent.failure.message}`);
+
+  const rendered = renderNarrativeIntent(intent);
+  applyNarrativeIntent(novel, intent, rendered.text, rendered.warning);
+  const npc = intent.target?.name ?? intent.targetName;
+  if (intent.verb === "give") {
+    audit("command", { command: full, gave: intent.thingName, npc, ...(intent.target ? {} : { absent: true }) });
+  } else if (intent.verb === "throw") {
+    audit("command", { command: full, threw: intent.thingName, npc });
+  } else if (intent.verb === "show") {
+    audit("command", { command: full, showed: intent.thingName, npc });
+  } else {
+    audit("command", { command: full, npc, topic: intent.topic || null });
+  }
+  state.saveNovel(novel);
+  return raw(`${rendered.warning ? "[WARNING]" : "[OK]"} ${rendered.text}`);
 }
 
 const normThing = (s: string) => s.toLowerCase().trim().replace(/^(?:the|an?)\s+/, "");

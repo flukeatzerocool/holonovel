@@ -559,6 +559,67 @@ async function main() {
     await kill(proc);
   }
 
+  // ── REQ-320 / T365: narrative-intent verbs resolve before they render ──
+  {
+    const proc = await boot();
+    await call(proc, "manage_novel", { action: "create", name: "narrative-verbs" });
+    await call(proc, "set_badge", { badge: "game_master" });
+    await call(proc, "manage_world", { action: "create_room", name: "Hall" });
+    await call(proc, "manage_world", { action: "create_room", name: "Cellar" });
+    await call(proc, "manage_world", { action: "create_thing", name: "silver coin", kind: "thing", location: "Hall", portable: true });
+    await call(proc, "manage_world", { action: "create_thing", name: "sword", kind: "thing", location: "Hall", portable: true });
+    await call(proc, "manage_character", { action: "create", name: "Hero" });
+    await call(proc, "manage_npc", { action: "create", name: "Ferryman Kael", location: "Hall" });
+    await call(proc, "manage_npc", { action: "create", name: "Cellarkeeper", location: "Cellar" });
+    await call(proc, "manage_scene", { action: "set", description: "Hall", location: "Hall" });
+    await call(proc, "run_command", { action: "execute", command: "take silver coin" });
+
+    await test("T365/REQ-320: throw renders the resolved target, not the command text", async () => {
+      const r = await call(proc, "run_command", { action: "execute", command: "throw silver coin at ferryman" });
+      assertContains(r, "[OK]");
+      assertContains(r, "Ferryman Kael");
+      const sheet = await call(proc, "manage_character", { action: "sheet", entity_id: "character_01" });
+      assertNotContains(sheet, "silver coin");
+    });
+
+    await test("T365/REQ-320: give to an absent NPC keeps the item and claims no transfer", async () => {
+      await call(proc, "run_command", { action: "execute", command: "take sword" });
+      const r = await call(proc, "run_command", { action: "execute", command: "give sword to cellarkeeper" });
+      assertContains(r, "[WARNING]");
+      assertContains(r, "not here");
+      assertNotContains(r, "offer");
+      const sheet = await call(proc, "manage_character", { action: "sheet", entity_id: "character_01" });
+      assertContains(sheet, "sword");
+    });
+
+    await test("T365/REQ-320: give renders the resolved target", async () => {
+      const r = await call(proc, "run_command", { action: "execute", command: "give sword to ferryman" });
+      assertContains(r, "[OK]");
+      assertContains(r, "Ferryman Kael");
+      assertNotContains(r, "to ferryman.");
+    });
+
+    await test("T365/REQ-320: show, ask, and tell render the resolved target", async () => {
+      const shown = await call(proc, "run_command", { action: "execute", command: "show lantern to ferryman" });
+      assertContains(shown, "[OK]");
+      assertContains(shown, "Ferryman Kael");
+      assertNotContains(shown, "to ferryman.");
+      const asked = await call(proc, "run_command", { action: "execute", command: "ask ferryman about the tide" });
+      assertContains(asked, "[OK]");
+      assertContains(asked, "Ferryman Kael");
+      assertContains(asked, "tide");
+      const told = await call(proc, "run_command", { action: "execute", command: "tell ferryman about the storm" });
+      assertContains(told, "[OK]");
+      assertContains(told, "Ferryman Kael");
+      assertContains(told, "storm");
+      const b = await briefing(proc);
+      assertContains(b, "### Player Intent");
+      assertContains(b, "You tell Ferryman Kael about the storm.");
+    });
+
+    await kill(proc);
+  }
+
   // ── Social graph: name/id resolution, sheet, briefing, dedupe ──────
   {
     const proc = await boot();
