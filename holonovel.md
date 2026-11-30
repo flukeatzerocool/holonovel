@@ -3908,6 +3908,8 @@ When the world-model tier is empty (no rooms), all parser commands SHALL return 
 A parser command that asserts a persistent world-state change SHALL commit that change and record it in the audit log before the response is emitted; a change that cannot be applied refuses, naming the obstacle, and an internal target that vanished mid-call is a state conflict. The response prefix, the audit entry, and the committed state SHALL agree for every success that asserts a change to a thing's location, containment, a door's open or locked state, the actor's inventory, or a worn item. *Acceptance criterion:* a move through an open door, a put into an open container, a drop by partial name, and a close of a carried container all change the state they name and leave an audit entry; an obstacle returns `[WARNING]` or `[ERROR]` with the state unchanged. _Check:_ T799.
 **REQ-196h — State-claim fidelity across tool surfaces.**
 A tool action asserting a persistent change SHALL commit that change and record its audit entry before the response is emitted, and a refused action SHALL leave every store unchanged. Every tool action SHALL declare a claim class of `novel`, `server`, `session`, or `none`, and `manage_diagnostics (action: health)` SHALL report the declared counts. The parser contract (REQ-196g), base capabilities, narrative transitions, intent verbs, turn recording, and package creation SHALL each satisfy this rule. *Acceptance criterion:* a scene set refused for an invalid scene type leaves the description, history, location, and appearances unchanged after the next save, and a successful scene set persists every named panel before the reply. _Check:_ T802.
+**REQ-196i — Parser command dispatch (Part i).**
+A verb declared by the active Novel's ruleset and admitted by REQ-222 SHALL be recognised by the parser and SHALL answer a `NOT_EXECUTABLE` result naming the verb and the tier, distinct from the unknown-verb result. A verb the active Novel's ruleset does not declare SHALL NOT produce that result. *Acceptance criterion:* on a Novel bound to a package declaring `sneak`, `run_command (action: execute, "sneak")` answers `[ERROR] [NOT_EXECUTABLE]` naming `sneak`; on a Novel bound elsewhere the same command answers the unknown-verb result. *Check:* T806.
 **REQ-283a — Verb coverage tiers (Part a).**
 The parser command catalog SHALL classify every registered command verb into one of three coverage tiers. The `core` tier is the base vocabulary (go, look, examine, take, drop, inventory, wait) — always present. The `standard` tier comprises IF-community baseline verbs (open, close, lock, unlock, push, pull, search, read, listen, smell, sit, stand, wear, remove, eat, drink, light, extinguish, climb, jump, enter, exit, put, insert), available when the world model contains objects supporting the corresponding property.
 
@@ -3916,6 +3918,8 @@ The `extended` tier includes ruleset-derived verbs discovered via REQ-222. `run_
 
 **REQ-283c — Verb coverage tiers (Part c).**
 The tier classification is advisory — it signals parser completeness, not mechanical enforcement. *Acceptance criterion:* A populated world model with openable doors, readable books, and wearable items reports `core` tier verbs (7), `standard` tier verbs (12+ depending on world-model supports), and `extended` tier verbs per REQ-222. A ruleset with no additional verbs reports 0 `extended`. A world model with no openable objects reports the `open` and `close` verbs as registered but unavailable (annotated in the verb list). _Check:_ T333.
+**REQ-283d — Verb coverage tiers (Part d).**
+Every state-claiming verb in the Appendix W.5.3 fixture declaration SHALL be listed in the W.5.3 disposition table and SHALL carry a disposition row: `exception` with a reason, or `agreement` when a W.5.2 row exists. The table and the fixture declaration SHALL be the same set, and the check SHALL fail on a missing row, an extra row, or an empty table. The extended tier's `available` records executability, not world support. *Acceptance criterion:* a fixture declaring one claiming verb and a table with one `exception` row passes; removing the row fails. *Check:* T807.
 **REQ-284a — Implicit action hints (Part a).**
 WHEN a parser command fails because the world does not meet a precondition, THE response SHALL include a hint naming the required action and object when that object exists and is reachable in the world model. The preconditions cover a locked container before unlocking, a closed door before opening, and an object in darkness. Reachable means: the object lies in the current room, in the player's inventory, or in an open container in either.
 
@@ -4061,11 +4065,11 @@ The registered vocabulary SHALL be exposed at `world://kinds` under `parser_comm
 **REQ-222c — Parser command vocabulary extension (Part c).**
 When the builder discovers no additional verbs, the base vocabulary (REQ-196) is the complete command set. *Acceptance criterion:* A ruleset whose equipment section mentions "push" and "pull" as object interactions registers `push` and `pull` under object interaction category with source anchors; a ruleset with no additional verbs exposes only the base vocabulary at `world://kinds/parser_commands`. _Check:_ T264.
 **REQ-222d — Parser command vocabulary extension (Part d).**
-A ruleset package MAY declare parser verbs in its `model` payload under `parser_verbs`. Each declaration SHALL carry `verb` (lowercase), `category` (a parser category or `ruleset_custom`), `args`, `effect` (an object whose `kind` is one of `read`, `navigate`, `transfer`, `mutate`, `narrate`), `stateClaiming` (an explicit boolean), and `source` (a ruleset anchor per REQ-010). A declaration missing a field, naming an unknown category or effect kind, repeating a verb within the same package, or shadowing a base catalog verb SHALL be refused. *Acceptance criterion:* a package declaring `push` as `object_interaction` with `effect.kind: "mutate"` and `stateClaiming: true` is admitted; the same declaration without `stateClaiming` is refused naming the verb and field. *Check:* T803.
+A package MAY declare parser verbs in its `model` under `parser_verbs`. Each declaration SHALL carry `verb` (lowercase, a single whitespace-free token the parser does not already route), `category` (a parser category or `ruleset_custom`), `args`, `effect` (an object whose `kind` is one of `read`, `navigate`, `transfer`, `mutate`, `narrate`), `stateClaiming` (an explicit boolean), and `source` (an anchor per REQ-010). A declaration missing a field, naming an unknown category, effect kind, or routed token, repeating or shadowing a catalog verb SHALL be refused. *Acceptance criterion:* a package declaring `sneak` as `navigation` with `effect.kind: "navigate"` and `stateClaiming: true` is admitted; without `stateClaiming` it is refused naming verb and field. *Check:* T803.
 **REQ-222e — Parser command vocabulary extension (Part e).**
-The typed effect SHALL agree with the claim: `navigate`, `transfer`, and `mutate` require `stateClaiming: true`, while `read` and `narrate` require `false`. `manage_ruleset (action: install)` SHALL refuse a package whose declarations violate REQ-222d or this part, naming the verb and field, and SHALL write no package files; a package already in the data directory SHALL load with each violating declaration skipped and recorded, without failing the package. A package-declared verb is not a registered command verb until REQ-283a classifies it, so REQ-283b applies only to registered verbs. *Acceptance criterion:* a `mutate` verb declaring `stateClaiming: false` is refused at install and skipped at hydration, and dispatching it answers the unknown-verb response. *Check:* T804.
+The typed effect SHALL agree with the claim: `navigate`, `transfer`, and `mutate` require `stateClaiming: true`, while `read` and `narrate` require `false`. `manage_ruleset (action: install)` SHALL refuse a package whose declarations violate REQ-222d or this part, naming verb and field, and SHALL write no files; an installed package SHALL load with each violating declaration skipped and recorded. A package-declared verb SHALL be listed in the extended tier and answered with the not-executable result before REQ-283a classifies it; execution still awaits classification. *Acceptance criterion:* a `mutate` verb declaring `stateClaiming: false` is refused at install and skipped at hydration, and dispatching it answers the unknown-verb response. *Check:* T804.
 **REQ-222f — Parser command vocabulary extension (Part f).**
-The admitted declarations of each hydrated package SHALL be listed at `world://kinds` under a `Package Parser Verbs` section, subject to REQ-309b's badge rule, and `manage_diagnostics (action: health)` SHALL report `spec_health.package_parser_verbs` with the admitted and refused counts, one entry per refusal naming slug, verb, field, and reason, and one entry per verb declared by more than one hydrated package naming the declaring slugs. The report SHALL be derived from the hydrated packages and SHALL clear a package's entries when it is removed. *Acceptance criterion:* a data directory holding one valid package and one violating package reports two admitted and one refused, and lists only the admitted verbs. *Check:* T805.
+The admitted declarations of each hydrated package SHALL be listed at `world://kinds` under a `Package Parser Verbs` section visible only to the Game Master badge, and `manage_diagnostics (action: health)` SHALL report `spec_health.package_parser_verbs` with the admitted and refused counts, one entry per refusal naming slug, verb, field, and reason, and one entry per verb declared by more than one hydrated package naming the declaring slugs. The report SHALL be derived from the hydrated packages and SHALL clear a package's entries when it is removed. *Acceptance criterion:* a data directory holding one valid package and one violating package reports two admitted and one refused, and lists only the admitted verbs. *Check:* T805.
 **REQ-309a — World and narrative surface prominence (Part a).**
 `TTRPG_WORLD_PROMINENCE` configuration with three levels controlling the default surface emphasis of world-model and narrative infrastructure tools across the help task map, `badge_briefing` composition, and `run_command (action: suggest)` intent mapping. The setting SHALL be a build-time configuration recorded in DECISIONS.md (1) and SHALL be server-scoped — it applies as the default to every Novel, overridable per-Novel by `help (action: category)` (REQ-067) and `manage_context (action: briefing_order)` (REQ-082). TTRPG resolution authority is unchanged by this setting — it affects presentation, not mechanics.
 
@@ -10500,9 +10504,11 @@ date-stamps matching CHANGELOG entries.
 | REQ-196f | Parser command dispatch (Part f) | 2026-08-11 |
 | REQ-196g | Parser command dispatch (Part g) | 2026-11-27 |
 | REQ-196h | State-claim fidelity across tool surfaces | 2026-11-29 |
+| REQ-196i | Parser command dispatch (Part i) | 2026-11-30 |
 | REQ-283a | Verb coverage tiers (Part a) | 2026-08-11 |
 | REQ-283b | Verb coverage tiers (Part b) | 2026-08-11 |
 | REQ-283c | Verb coverage tiers (Part c) | 2026-08-11 |
+| REQ-283d | Verb coverage tiers (Part d) | 2026-11-30 |
 | REQ-284a | Implicit action hints (Part a) | 2026-08-11 |
 | REQ-284b | Implicit action hints (Part b) | 2026-08-11 |
 | REQ-284c | Implicit action hints (Part c) | 2026-08-11 |
@@ -11604,7 +11610,9 @@ diet.
 | T800 | Automated | Campaign-less provenance: with no active Novel, `manage_character (action: create)` persists `created_at` and `created_by` to the roster, `manage_npc (action: create)` persists `imported_at` and `codex_modified_at` to the Codex entry, and no Novel file is written, so no Novel audit chain exists. | REQ-040a |
 | T801 | Automated | Ruleset-declared creation: call a package's declared `create` tool, answer each declared step with `respond_decision`, assert the roster entry carries the declared `id_prefix`, the merged grants, the static stats, and each label-only choice under its title-cased step id; assert a later step's grant wins a duplicate key; assert the post-drain `respond_decision` returns `[STATE_CONFLICT]`, `cancel` leaves no new roster entry, a call with no active Novel returns `[ERROR] [STATE_CONFLICT]`, and a malformed declaration returns `[ERROR] [UNIMPLEMENTED]`. | REQ-042g, REQ-042h |
 | T802 | Automated | State-claim fidelity: every tool action has a declared claim class and `spec_health.claim_classes` reports the four counts plus `unclassified`; a scene set refused for an invalid scene type leaves the description, history, location, and appearances unchanged after the next save; a successful scene set persists every named panel and its audit entry before the reply; the narrative-transition, base-capability, and package agreement tables are green. | REQ-196h |
-| T803 | Automated | Package verb declaration: a package declaring `push` with `effect.kind: "mutate"` and `stateClaiming: true` is admitted; the same declaration missing `stateClaiming`, naming an unknown category or effect kind, repeating a verb, or shadowing a base catalog verb is refused with the verb and field named. | REQ-222d |
+| T803 | Automated | Package verb declaration: a package declaring `sneak` as `navigation` with `effect.kind: "navigate"` and `stateClaiming: true` is admitted; the same declaration missing `stateClaiming`, naming an unknown category or effect kind, repeating a verb, or shadowing a base catalog verb is refused with the verb and field named; a multi-token verb, a direction alias (`n`), and `switch` are refused, and the reserved-token set cannot diverge from the parser's routed tokens. | REQ-222d |
+| T806 | Automated | Extended verb tier: `help`, `run_command (action: execute, "verbs")`, `world://kinds`, and `parser_verb_coverage` agree on the extended count for a Novel bound to the fixture, each verb marked `(unavailable)`; a Novel bound elsewhere reports none; `sneak` answers `NOT_EXECUTABLE` under the Game Master badge while a nonsense verb answers `Unknown verb`; a Player on a ruleset-free Novel sees no package section; the conformance package's state-claiming declarations equal the W.5.3 declaration block. | REQ-196i |
+| T807 | Automated | W.5.3 disposition gate: the disposition table and the W.5.3 fixture declaration are the same set, a cardinality floor of one applies, and a missing row, an extra row, or an empty table fails. | REQ-283d |
 | T804 | Automated | Package verb claim agreement: a `mutate` verb declaring `stateClaiming: false` is refused at install with no package files written, and a package already in the data directory loads with that declaration skipped and recorded; dispatching the skipped verb answers the unknown-verb response. | REQ-222e |
 | T805 | Automated | Package verb exposure: `world://kinds` lists the admitted declarations of hydrated packages under `Package Parser Verbs` and not the refused one; `spec_health.package_parser_verbs` reports two admitted and one refused with the refusal entry; a Player badge sees no package verb section. | REQ-222f |
 | T554 | Automated | Admission states: suppressed evidence creates no stance and remains listable; unresolved evidence is excluded from the stance. | REQ-464 |
@@ -14382,6 +14390,28 @@ commands in either cell.
 | climb no exit | `go south; go north` | `climb pole` | `WARNING; entity.current_room="The Pit"` | `entity` |
 | stand not sitting | `go south` | `stand` | `WARNING; entity.sitting=null` | `entity` |
 | exit not in vehicle | `go south` | `exit` | `WARNING; entity.in_vehicle=null` | `entity` |
+
+#### W.5.3 Package-verb dispositions
+
+This is the REQ-283d fixture. The fenced block below *is* the package declaration: a ruleset
+package carrying these `parser_verbs` entries is what the harness installs, and the table
+below records the disposition of each state-claiming verb it declares. A verb with a W.5.2
+agreement row takes `agreement`; a verb with none takes `exception` and a reason. The table
+and the declaration must be the same set.
+
+```json
+{ "parser_verbs": [
+  { "verb": "sneak", "category": "navigation", "args": ["direction"],
+    "effect": { "kind": "navigate" }, "stateClaiming": true,
+    "source": "W.5.3 fixture" }
+] }
+```
+
+| Verb | Disposition | Reason |
+|---|---|---|
+| sneak | exception | no execution contract exists in this build; REQ-196i answers `NOT_EXECUTABLE` |
+
+`study` is declared non-claiming by the same fixture and therefore has no disposition row.
 
 ### W.6 Narrative-transition agreement
 

@@ -15,7 +15,7 @@ import { dedupeRelationships, isRelationshipInvolving, relationshipEndpoints, re
 import { presentEntityIds } from "../core/scene-ledger.js";
 import { getBadge, requireGM, requireNovel } from "../core/server.js";
 import type { Countdown, NovelEntity, NovelState } from "../core/state.js";
-import { Direction, PARSER_CATALOG, READONLY_VERBS, ROOM_DIRECTIONS, WorldModel, WorldThing, verbCatalog, type ParserCategory } from "../world/model.js";
+import { Direction, PARSER_CATALOG, READONLY_VERBS, ROOM_DIRECTIONS, WorldModel, WorldThing, verbCatalog, type PackageParserVerb, type ParserCategory } from "../world/model.js";
 import { bareName, dispatchCommand, isAudibleFrom, isVisibleFrom, roomIsLit, thingRoom, visibleHere } from "../world/parser.js";
 import type { ParserState, RegisterTool, ToolContext } from "./context.js";
 
@@ -498,7 +498,8 @@ register("run_command", {
       return err("FORBIDDEN", "On a ruleset-bound Novel the parser is Game Master only. The Player may issue read-only perception commands (look, examine, search, inventory).");
     }
     // REQ-283 — command("help") groups verbs by tier; command("verbs") is equivalent.
-    return ok(renderVerbCatalog(novel.world));
+    const decls = rulesets.packageVerbAdmitted();
+    return ok(renderVerbCatalog(novel.world, novel.ruleset ? decls.filter((d) => d.slug === novel.ruleset) : []));
   }
   // REQ-319 — `again`/`g` repeat the last command; bare `it`/`them` resolve to
   // the last referenced thing; embedded pronouns substitute it (session-local).
@@ -627,6 +628,10 @@ register("run_command", {
     // REQ-309b — the Player badge never sees GM-only verb names, including in
     // nearest-verb hints.
     allowedVerbs: readOnlyBadge ? READONLY_VERBS : undefined,
+    // REQ-196i — only the active Novel's ruleset contribution is recognised.
+    declaredVerbs: novel.ruleset
+      ? new Set(rulesets.packageVerbAdmitted().filter((d) => d.slug === novel.ruleset).map((d) => d.verb.verb))
+      : undefined,
   };
   const loreBefore = detailLevel() === "rich" ? activeLoreKeys(novel) : null;
   const result = dispatchCommand(command, ctx);
@@ -899,8 +904,11 @@ register("run_command", {
 // REQ-196d / REQ-283b — one canonical help text: tier sections, category
 // blocks within each tier, one-line descriptions, and per-tier counts. `help`,
 // `commands`, `what can I do?`, and `verbs` all return this exact text.
-function renderVerbCatalog(world: WorldModel): string {
-  const tiers = verbCatalog(world);
+function renderVerbCatalog(
+  world: WorldModel,
+  declarations: readonly { slug: string; verb: PackageParserVerb }[] = [],
+): string {
+  const tiers = verbCatalog(world, declarations);
   const availability = new Map<string, boolean>();
   for (const v of [...tiers.core, ...tiers.standard]) availability.set(v.verb, v.available);
   const categoryOrder: ParserCategory[] = [
@@ -926,6 +934,17 @@ function renderVerbCatalog(world: WorldModel): string {
   }
   const aliases = PARSER_CATALOG.filter((cmd) => cmd.tier === "alias").map((cmd) => cmd.verb);
   out.push(`\nAliases: ${aliases.join(", ")}`);
+  // REQ-283b/d — the extended section is rendered from the declarations, not
+  // from PARSER_CATALOG (package verbs are not catalog entries), and its
+  // `(unavailable)` marker comes from the tier's `available` flag.
+  if (tiers.extended.length > 0) {
+    out.push(`\nextended (${tiers.extended.length}):`);
+    for (const entry of tiers.extended) {
+      const decl = declarations.find((d) => d.verb.verb === entry.verb)?.verb;
+      const detail = decl ? `${decl.effect.kind}, ${decl.stateClaiming ? "claims state" : "no claim"}` : "declared";
+      out.push(`    ${entry.verb} — ${detail}${entry.available ? "" : " (unavailable)"}`);
+    }
+  }
   out.push(`\nTiers: core ${tiers.core.length} · standard ${tiers.standard.length} · extended ${tiers.extended.length}`);
   return out.join("\n");
 }

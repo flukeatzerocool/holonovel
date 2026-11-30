@@ -12254,7 +12254,11 @@ function buildSpecHealth(): Record<string, unknown> {
     // REQ-283 — parser verb coverage tiers: core (base vocabulary), standard
     // (IF-community), extended (ruleset-derived). Advisory completeness signal.
     parser_verb_coverage: (() => {
-      const tiers = verbCatalog(novel?.world);
+      // REQ-283b — the tier is scoped to the active Novel's ruleset; the
+      // all-packages view is the separate package_parser_verbs report.
+      const decls = rulesets.packageVerbAdmitted();
+      const scoped = novel?.ruleset ? decls.filter((d) => d.slug === novel.ruleset) : [];
+      const tiers = verbCatalog(novel?.world, scoped);
       return {
         core: tiers.core.length,
         core_available: tiers.core.filter((v) => v.available).length,
@@ -12782,7 +12786,14 @@ server.registerResource("world-kinds", "world://kinds", { title: "World Kinds" }
   const novel = state.activeNovel;
   const badge = getBadge() === "player" ? "player" : "game_master";
   return {
-    contents: [{ uri: "world://kinds", text: worldKinds(badge, !!novel?.ruleset, rulesets.packageVerbAdmitted()), mimeType: "text/markdown" }],
+    contents: [{ uri: "world://kinds", text: worldKinds(
+      badge,
+      !!novel?.ruleset,
+      rulesets.packageVerbAdmitted(),
+      novel?.ruleset
+        ? rulesets.packageVerbAdmitted().filter((d) => d.slug === novel.ruleset)
+        : [],
+    ), mimeType: "text/markdown" }],
   };
 });
 

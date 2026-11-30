@@ -171,7 +171,7 @@ Bucket legend: A = certain gap (no source citation) · B = needs review (cited, 
 | REQ-193 | Pending workflow staleness detection (Part a) (2 sub-parts) | 5.4 Decision workflows | C | T494 | — |
 | REQ-194 | Anchor derivation (Part a) (2 sub-parts) | 5.1 Output and Error Contracts | C | T236 | — |
 | REQ-195 | World-model state tier (Part a) (2 sub-parts) | 5.10 World-Model Layer | C | T238, T414, T415 | — |
-| REQ-196 | Parser command dispatch (Part a) (8 sub-parts) | 5.10 World-Model Layer | C | T239, T261, T313, T643, T799, T802 | — |
+| REQ-196 | Parser command dispatch (Part a) (9 sub-parts) | 5.10 World-Model Layer | C | T239, T261, T313, T643, T799, T802, T806 | — |
 | REQ-197 | Room description generation (Part a) (4 sub-parts) | 5.10 World-Model Layer | C | T240 | — |
 | REQ-198 | World-model CRUD | 5.10 World-Model Layer | C | T241, T261 | — |
 | REQ-199 | Property state tracking | 5.10 World-Model Layer | C | T242, T261 | — |
@@ -255,7 +255,7 @@ Bucket legend: A = certain gap (no source citation) · B = needs review (cited, 
 | REQ-280 | Source-anchor citation (Part a) (3 sub-parts) | 5.1 Output and Error Contracts | C | T329 | — |
 | REQ-281 | Narrative-threads section token (Part a) (3 sub-parts) | 5.5 Badges and Access | C | T330 | — |
 | REQ-282 | NPC voice directive (Part a) (4 sub-parts) | 5.6 State, Lifecycle, Entities, and Adventure Content | C | T332 | — |
-| REQ-283 | Verb coverage tiers (Part a) (3 sub-parts) | 5.10 World-Model Layer | C | T333 | — |
+| REQ-283 | Verb coverage tiers (Part a) (4 sub-parts) | 5.10 World-Model Layer | C | T333, T807 | — |
 | REQ-284 | Implicit action hints (Part a) (6 sub-parts) | 5.10 World-Model Layer | C | T354, T553 | — |
 | REQ-285 | Server notes (Part a) (3 sub-parts) | 5.6 State, Lifecycle, Entities, and Adventure Content | C | T334, T416 | — |
 | REQ-286 | Knowledge-state section token (Part a) (3 sub-parts) | 5.5 Badges and Access | C | T336, T399 | — |

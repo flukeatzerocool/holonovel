@@ -1153,6 +1153,28 @@ commands in either cell.
 | stand not sitting | `go south` | `stand` | `WARNING; entity.sitting=null` | `entity` |
 | exit not in vehicle | `go south` | `exit` | `WARNING; entity.in_vehicle=null` | `entity` |
 
+#### W.5.3 Package-verb dispositions
+
+This is the REQ-283d fixture. The fenced block below *is* the package declaration: a ruleset
+package carrying these `parser_verbs` entries is what the harness installs, and the table
+below records the disposition of each state-claiming verb it declares. A verb with a W.5.2
+agreement row takes `agreement`; a verb with none takes `exception` and a reason. The table
+and the declaration must be the same set.
+
+```json
+{ "parser_verbs": [
+  { "verb": "sneak", "category": "navigation", "args": ["direction"],
+    "effect": { "kind": "navigate" }, "stateClaiming": true,
+    "source": "W.5.3 fixture" }
+] }
+```
+
+| Verb | Disposition | Reason |
+|---|---|---|
+| sneak | exception | no execution contract exists in this build; REQ-196i answers `NOT_EXECUTABLE` |
+
+`study` is declared non-claiming by the same fixture and therefore has no disposition row.
+
 ### W.6 Narrative-transition agreement
 
 This is the REQ-196h fixture for the scene transition (T802). The harness creates a fresh

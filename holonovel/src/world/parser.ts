@@ -1,7 +1,7 @@
 // Parser command dispatch — REQ-196
 // Resolves natural-language commands against world-model current state.
 
-import { WorldModel, WorldRoom, WorldThing, Direction, ROOM_DIRECTIONS, resolveThingName, resolveThingInInventory, nearestVerbs } from "./model.js";
+import { WorldModel, WorldRoom, WorldThing, Direction, ROOM_DIRECTIONS, DIRECTION_ALIASES, resolveThingName, resolveThingInInventory, nearestVerbs } from "./model.js";
 
 export interface ParserContext {
   world: WorldModel;
@@ -16,6 +16,8 @@ export interface ParserContext {
   seenRooms?: Set<string>;
   /** REQ-309b — verbs the caller may issue; filters nearest-verb hints. */
   allowedVerbs?: ReadonlySet<string>;
+  /** REQ-196i — verbs declared by the active Novel's ruleset and admitted by REQ-222. */
+  declaredVerbs?: ReadonlySet<string>;
 }
 
 /** REQ-196g — the resolved persistent effect of a successful command. */
@@ -45,12 +47,6 @@ export interface ParserResult {
   /** REQ-196g — present only on a success; the writer applies this object. */
   effect?: CommandEffect;
 }
-
-const DIRECTION_ALIASES: Record<string, string> = {
-  n: "north", s: "south", e: "east", w: "west",
-  ne: "northeast", nw: "northwest", se: "southeast", sw: "southwest",
-  u: "up", d: "down",
-};
 
 export function dispatchCommand(raw: string, ctx: ParserContext): ParserResult {
   const trimmed = raw.trim();
@@ -139,6 +135,17 @@ export function dispatchCommand(raw: string, ctx: ParserContext): ParserResult {
     case "touch":   return handleTouch(args.join(" "), ctx);
     case "insert":  return handleInsert(args.join(" "), ctx);
     default: {
+      // REQ-196i — a declared verb is recognised and answered distinctly from a
+      // typo. Single-token admission plus PARSER_RESERVED_TOKENS guarantees it
+      // reached here rather than an earlier branch.
+      if (ctx.declaredVerbs?.has(verb)) {
+        return {
+          prefix: "ERROR",
+          code: "NOT_EXECUTABLE",
+          text: `Declared verb '${verb}' is not executable in this build (extended tier).`,
+          correctiveAction: "Use `help` to list executable commands.",
+        };
+      }
       // REQ-196c — an unrecognized command is a not-implemented refusal that
       // names the three nearest valid verbs it may use (REQ-309b filters the
       // list to the caller's vocabulary).

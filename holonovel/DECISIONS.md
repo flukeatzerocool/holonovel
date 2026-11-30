@@ -3972,7 +3972,7 @@ specification cites nothing. This index reports the specification's citations, n
 record's evidence inventory. Checked by `npm run check-req-index` against T29's row and
 test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is H6's scope.
 
-1336 requirements; 725 name a test id, 4 name a non-test surface, 607 name nothing.
+1338 requirements; 727 name a test id, 4 name a non-test surface, 607 name nothing.
 
 | REQ | Title | Appendix E date | Evidence |
 | --- | --- | --- | --- |
@@ -4773,9 +4773,11 @@ test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is 
 | REQ-196f | Parser command dispatch (Part f) | 2026-08-11 | T239 |
 | REQ-196g | Parser command dispatch (Part g) | 2026-11-27 | T799 |
 | REQ-196h | State-claim fidelity across tool surfaces | 2026-11-29 | T802 |
+| REQ-196i | Parser command dispatch (Part i) | 2026-11-30 | T806 |
 | REQ-283a | Verb coverage tiers (Part a) | 2026-08-11 | — |
 | REQ-283b | Verb coverage tiers (Part b) | 2026-08-11 | — |
 | REQ-283c | Verb coverage tiers (Part c) | 2026-08-11 | T333 |
+| REQ-283d | Verb coverage tiers (Part d) | 2026-11-30 | T807 |
 | REQ-284a | Implicit action hints (Part a) | 2026-08-11 | — |
 | REQ-284b | Implicit action hints (Part b) | 2026-08-11 | — |
 | REQ-284c | Implicit action hints (Part c) | 2026-08-11 | — |

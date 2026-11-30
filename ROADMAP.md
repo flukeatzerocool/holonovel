@@ -12,16 +12,15 @@
   this rule; `## Non-goals` is exempt.
 -->
 
-## Extended parser verb tier (P2)
+## Extended verb execution (P2)
 
-- Populate `verbCatalog().extended` from the declarations REQ-222d–f admit (`verbCatalog().extended`
-  is empty today): add `"extended"` to `ParserTier`, translate each admitted declaration into a
-  catalog entry, and classify it per REQ-283a.
-- Ship the tier with the W.5 completeness check extended to package verbs: one agreement row per
-  state-claiming package verb, or a recorded exception with a reason (REQ-196h).
+- Give an admitted package verb an execution contract per effect kind: `navigate` reuses the
+  movement writer, `transfer` the put/take writer, `mutate` a property write, with target
+  resolution from the declaration's `args`.
+- Add the dispatch-time state-claim guard (REQ-196h) and flip the extended tier's `available` to
+  true for verbs that execute; add W.5.2 agreement rows and retire the W.5.3 `exception` rows.
 
-**Trigger:** the package verb surface (REQ-222d–f) is shipped, so every package-declared verb
-already carries `stateClaiming` and a typed effect.
+**Trigger:** a package needs its declared verbs to run rather than answer `NOT_EXECUTABLE`.
 
 ## Non-goals
 

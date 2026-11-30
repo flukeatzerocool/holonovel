@@ -312,6 +312,36 @@ function predicateHolds(p: string, novel: any, audit: string, command: string): 
   return false;
 }
 
+
+// REQ-283d / T807 — the W.5.3 disposition table and the fixture declaration it
+// describes must be the same set, and the table cannot be empty.
+function checkW53Dispositions(): void {
+  const start = specText.indexOf("#### W.5.3");
+  assert(start >= 0, "W.5.3 section exists");
+  const section = specText.slice(start, specText.indexOf("\n###", start));
+  const fence = section.match(/```json\n([\s\S]*?)```/);
+  assert(Boolean(fence), "W.5.3 carries a fenced declaration block");
+  const decl = JSON.parse(fence![1]);
+  const declared = (decl.parser_verbs ?? [])
+    .filter((v: any) => v.stateClaiming === true)
+    .map((v: any) => v.verb)
+    .sort();
+  const rows: string[] = [];
+  for (const line of section.slice(section.indexOf("| Verb |")).split("\n")) {
+    const cells = line.split("|").slice(1, -1).map((c) => c.trim());
+    if (cells.length !== 3) continue;
+    if (cells[0]!.toLowerCase() === "verb" || /^-+$/.test(cells[0]!)) continue;
+    rows.push(cells[0]!);
+  }
+  assert(rows.length >= 1, "W.5.3 has at least one disposition row");
+  const dispositioned = [...new Set(rows)].sort();
+  assert(
+    JSON.stringify(dispositioned) === JSON.stringify(declared),
+    `W.5.3 table ${JSON.stringify(dispositioned)} vs declaration ${JSON.stringify(declared)}`,
+  );
+  console.log(`  W.5.3: ${rows.length} disposition row(s), ${declared.length} claiming verb(s)`);
+}
+
 async function checkCommandAgreement(c: Client): Promise<void> {
   const source = fencedBlockAfter(specText, "#### W.5.1", "spec/appendices-fixtures.md");
   const rows = w5Rows();
@@ -714,6 +744,7 @@ async function main(): Promise<void> {
     await test("R2 (REQ-196b): an [OK] move changes the entity's room", () => checkMoveAgreement(client!));
     await test("R4 (REQ-022b): every advertised keyed address parses and reads", () => checkAdvertisedUris(client!));
     await test("R5 (T799/REQ-196g): command outcomes agree with committed state", () => checkCommandAgreement(client!));
+    await test("R5b (T807/REQ-283d): W.5.3 dispositions cover the fixture declaration", () => checkW53Dispositions());
     await test("R6 (T802/REQ-196h): narrative transitions agree with committed state", () => checkSceneTransitionAgreement());
     await test("R7 (REQ-196h): base capabilities agree with committed state", () => checkClaimAgreement(client!));
 

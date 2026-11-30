@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-11-30 — Extended verb tier lists declared package verbs as not executable
+
+The parser now has an `extended` tier built from the verbs a package declares, scoped to the Novel's ruleset and marked unavailable because nothing executes them yet. A declared verb answers `NOT_EXECUTABLE` instead of "Unknown verb", and W.5 completeness covers package verbs through a disposition table the spec defines.
+
+- `help`, `verbs`, `world://kinds`, and `spec_health.parser_verb_coverage` report the extended tier from the active Novel's ruleset, each verb marked `(unavailable)`.
+- A declared verb answers `[NOT_EXECUTABLE]`; a typo still answers `Unknown verb`.
+- A package-declared verb must be a single token the parser does not already route, so `n`, `switch`, and `take two` are refused; this closes a path where `n` would have moved the character.
+- The `world://kinds` package-verb section requires the Game Master badge in every case, including ruleset-free Novels.
+- W.5.3 carries the fixture declaration and a disposition row per state-claiming verb, gated by T807; the disposition rule is normative.
+- The ROADMAP P2 entry now names execution instead of classification.
+
 ## 2026-11-30 — Package-declared parser verbs carry a claim and a typed effect
 
 Ruleset packages can now declare parser verbs, and the engine refuses a declaration whose typed effect and state claim disagree. This is the surface the extended verb tier was blocked on; the tier itself is still empty and no package verb can be dispatched.

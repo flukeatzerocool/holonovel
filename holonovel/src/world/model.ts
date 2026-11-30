@@ -145,6 +145,14 @@ export const ROOM_DIRECTIONS = [
 
 export type Direction = (typeof ROOM_DIRECTIONS)[number];
 
+// REQ-196i — the short direction forms the parser intercepts before its switch.
+// They live here so `PARSER_RESERVED_TOKENS` is built from the same table.
+export const DIRECTION_ALIASES: Record<string, string> = {
+  n: "north", s: "south", e: "east", w: "west",
+  ne: "northeast", nw: "northwest", se: "southeast", sw: "southwest",
+  u: "up", d: "down",
+};
+
 export function oppositeDirection(dir: Direction): Direction {
   const pairs: Record<string, Direction> = {
     north: "south", south: "north", east: "west", west: "east",
@@ -253,7 +261,7 @@ export function createEmptyWorldModel(): WorldModel {
 
 export type ParserCategory =
   | "navigation" | "inspection" | "object_interaction" | "inventory" | "narrative" | "wait";
-export type ParserTier = "core" | "standard" | "alias";
+export type ParserTier = "core" | "standard" | "alias" | "extended";
 
 export interface ParserCommand {
   verb: string;
@@ -325,6 +333,17 @@ export const PARSER_CATALOG: readonly ParserCommand[] = [
 /** REQ-222b — the registered vocabulary, verb and category with its source. */
 export const BASE_PARSER_COMMANDS = PARSER_CATALOG;
 
+// REQ-222d — every token the parser routes before its `default` case: catalog
+// verbs, direction aliases, and the `switch` sub-verb prefix. A package verb
+// drawn from this set would be intercepted and, for `n`, would even move the
+// character, so the validator refuses it.
+export const PARSER_RESERVED_TOKENS: ReadonlySet<string> = new Set<string>([
+  ...PARSER_CATALOG.map((c) => c.verb),
+  ...ROOM_DIRECTIONS,
+  ...Object.keys(DIRECTION_ALIASES),
+  "switch",
+]);
+
 // ── Package-declared parser verbs (REQ-222d–f) ─────────────────────
 // A ruleset package may declare parser verbs in its `model` payload under
 // `parser_verbs`. One pure validator serves both primitives — install refuses
@@ -363,8 +382,6 @@ const PACKAGE_VERB_CATEGORIES: ReadonlySet<PackageVerbCategory> = new Set<Packag
   "ruleset_custom",
 ]);
 
-const BASE_VERB_NAMES: ReadonlySet<string> = new Set(PARSER_CATALOG.map((c) => c.verb));
-
 /** REQ-222d/e — validate one package's `parser_verbs`; returns every refusal. */
 export function validatePackageParserVerbs(
   input: unknown,
@@ -390,6 +407,8 @@ export function validatePackageParserVerbs(
     if (missing) { fail(missing, "required field is missing"); continue; }
     if (typeof d.verb !== "string" || d.verb.length === 0) { fail("verb", "must be a non-empty string"); continue; }
     if (d.verb !== d.verb.toLowerCase()) { fail("verb", "must be lowercase"); continue; }
+    if (/\s/.test(d.verb)) { fail("verb", "must be a single token"); continue; }
+    if (PARSER_RESERVED_TOKENS.has(d.verb)) { fail("verb", "is already routed by the parser"); continue; }
     if (!PACKAGE_VERB_CATEGORIES.has(d.category as PackageVerbCategory)) {
       fail("category", `unknown category '${String(d.category)}'`); continue;
     }
@@ -415,7 +434,6 @@ export function validatePackageParserVerbs(
       continue;
     }
     if (seen.has(d.verb)) { fail("verb", "duplicate verb in this package"); continue; }
-    if (BASE_VERB_NAMES.has(d.verb)) { fail("verb", "shadows a base catalog verb"); continue; }
     seen.add(d.verb);
     admitted.push({
       verb: d.verb,
@@ -1201,7 +1219,12 @@ export function containmentChain(world: WorldModel, thing: WorldThing): string[]
   return chain;
 }
 
-export function worldKinds(badge: "player" | "game_master" = "game_master", rulesetBound = true, packageVerbs: readonly { slug: string; verb: PackageParserVerb }[] = []): string {
+export function worldKinds(
+  badge: "player" | "game_master" = "game_master",
+  rulesetBound = true,
+  packageVerbs: readonly { slug: string; verb: PackageParserVerb }[] = [],
+  tierDeclarations: readonly { slug: string; verb: PackageParserVerb }[] = packageVerbs,
+): string {
   const lines = ["## Kind Hierarchy"];
   for (const [kind, def] of Object.entries(WORLD_MODEL_KINDS)) {
     const parent = def.parent ? ` (extends ${def.parent})` : "";
@@ -1236,14 +1259,16 @@ export function worldKinds(badge: "player" | "game_master" = "game_master", rule
   }
 
   lines.push("\n## Verb Coverage Tiers");
-  const tiers = verbCatalog(undefined);
+  const tiers = verbCatalog(undefined, tierDeclarations);
   lines.push(`- core (${tiers.core.length}): ${tiers.core.map(v => v.verb).join(", ") || "none"}`);
   lines.push(`- standard (${tiers.standard.length}): ${tiers.standard.map(v => v.available ? v.verb : v.verb + " (unavailable)").join(", ") || "none"}`);
-  lines.push(`- extended (${tiers.extended.length}): ${tiers.extended.map(v => v.verb).join(", ") || "none registered"}`);
+  lines.push(`- extended (${tiers.extended.length}): ${tiers.extended.map(v => v.available ? v.verb : v.verb + " (unavailable)").join(", ") || "none registered"}`);
 
   // REQ-222f — admitted package declarations, below the REQ-309b early return,
   // so a Player badge on a ruleset-bound Novel never sees a verb name.
-  if (packageVerbs.length > 0) {
+  // REQ-222f — the section names package verbs, so it requires the Game Master
+  // badge in every case, not only when a ruleset is bound.
+  if (badge === "game_master" && packageVerbs.length > 0) {
     lines.push("\n## Package Parser Verbs");
     const ordered = [...packageVerbs].sort((a, b) =>
       a.slug.localeCompare(b.slug) || a.verb.verb.localeCompare(b.verb.verb));
@@ -1302,7 +1327,10 @@ const VERB_PROPERTY: Record<string, (t: any) => boolean> = {
   "switch off": (t) => t.switchable,
 };
 
-export function verbCatalog(world: { things: Map<string, any> } | undefined): VerbCatalog {
+export function verbCatalog(
+  world: { things: Map<string, any> } | undefined,
+  declarations: readonly { slug: string; verb: PackageParserVerb }[] = [],
+): VerbCatalog {
   const things = world ? [...world.things.values()] : [];
   const core = CORE_VERBS.map(verb => ({ verb, available: true }));
   const standard = STANDARD_VERBS.map((verb) => {
@@ -1310,7 +1338,14 @@ export function verbCatalog(world: { things: Map<string, any> } | undefined): Ve
     if (!check) return { verb, available: true };
     return { verb, available: things.some(check) };
   });
-  const extended: TieredVerb[] = [];
+  // REQ-283d — for this tier `available` means executable in this build, not
+  // world support. A declaration is listed and marked unavailable until an
+  // execution contract lands.
+  const extended: TieredVerb[] = declarations
+    .map((entry) => entry.verb.verb)
+    .filter((verb, i, all) => all.indexOf(verb) === i)
+    .sort((a, b) => a.localeCompare(b))
+    .map((verb) => ({ verb, available: false }));
   return { core, standard, extended };
 }
 
