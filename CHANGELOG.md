@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-11-29 — State-claim fidelity I2: claim classes and base capabilities
+
+Every host action now declares what persistent state it claims, the base capabilities commit
+their audit entry before the reply, and a no-op stress mark refuses instead of reporting
+success.
+
+- Add `core/claim-classes.ts`: 274 declared actions across four classes, `claimClassFor`, and
+  the ruleset-kind derivation with the drain claim counted separately
+- Report `spec_health.claim_classes` from `manage_diagnostics (action: health)`
+- Refuse `resolve_mechanic (action: fate_stress, op: mark)` with no track and no consequence
+  before the zero-entry is created
+- Commit the audit entry with the mutation at twenty-two base-capability sites
+- Add `test:claim-classes` and wire it into `test:all`
+- Add the W.7 base-capability agreement table (ten rows) and replay it in `test:appendix-w`
+- Add the `test-fate` refusal row and `spec/audit/claim-class-baseline.json` (no exceptions)
+
 ## 2026-11-29 — State-claim fidelity I1: the scene transition
 
 A refused scene set now returns before anything is applied, and a committed scene set

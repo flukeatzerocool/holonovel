@@ -12,14 +12,16 @@
  * Also pins the regressions this increment fixes: the movement/response
  * agreement for an open-but-locked door (REQ-196b), the `unlocked` property
  * clause (REQ-199), percent-encoded keyed resource addresses (REQ-022b), the
- * command-outcome agreement contract (REQ-196g / T799), and the
- * narrative-transition agreement contract (REQ-196h / T802).
+ * command-outcome agreement contract (REQ-196g / T799), the
+ * narrative-transition agreement contract (REQ-196h / T802), and the
+ * base-capability agreement contract (REQ-196h / W.7).
  *
  * Usage: npx tsx scripts/test-appendix-w.ts
  * Exit codes: 0 = pass, 1 = a check failed, 2 = fatal (fixture unreadable).
  *
  * REQ citations: REQ-277 (fixture evolution), REQ-196/REQ-199/REQ-201 (parser,
  * property state, conversion), REQ-196g/T799 (command-outcome agreement),
+ * REQ-196h/T802 (state-claim fidelity, W.6 and W.7),
  * REQ-001/REQ-032/REQ-041/REQ-042/REQ-055/REQ-072/REQ-073/REQ-092 (the remaining
  * W.4 contracts), REQ-022b (resources).
  */
@@ -417,6 +419,68 @@ async function checkSceneTransitionAgreement(c: Client): Promise<void> {
   console.log(`  W.6: ${rows.length} rows, ${rows.filter((r) => r.expected.startsWith("ERROR")).length} refusals`);
 }
 
+// ── Base-capability agreement (REQ-196h / W.7) ─────────────────────
+
+/**
+ * W.7 state predicates: the base-capability stores plus a `reply=` fragment,
+ * so a handler that reports its input instead of the committed value fails.
+ */
+function claimPredicateHolds(p: string, novel: any, reply: string): boolean {
+  let m: RegExpMatchArray | null;
+  if ((m = p.match(/^reply=(.*)$/))) return reply.toLowerCase().includes(m[1]!.toLowerCase());
+  if ((m = p.match(/^fate\.stress\["(.*)"\]=absent$/))) return !(m![1]! in (novel.fate?.stress ?? {}));
+  if ((m = p.match(/^fate\.stress\["(.*)"\]\.(\w+)=(.*)$/))) return novel.fate?.stress?.[m[1]!]?.[m[2]!] === predicateValue(m[3]!);
+  if ((m = p.match(/^fate\.fate_points\["(.*)"\]=(\d+)$/))) return novel.fate?.fate_points?.[m[1]!] === Number(m[2]);
+  if ((m = p.match(/^ironsworn\.momentum\["(.*)"\]=(\d+)$/))) return novel.ironsworn?.momentum?.[m[1]!] === Number(m[2]);
+  if ((m = p.match(/^ironsworn\.progress\["(.*)"\]\.(\w+)=(.*)$/))) {
+    const name = m[1]!;
+    const field = m[2]!;
+    const want = predicateValue(m[3]!);
+    const track = (novel.ironsworn?.progress_tracks ?? []).find((t: any) => t.name === name);
+    return !!track && track[field] === want;
+  }
+  if ((m = p.match(/^forged\.characters\["(.*)"\]=absent$/))) return !(m[1]! in (novel.forged?.characters ?? {}));
+  if ((m = p.match(/^forged\.characters\["(.*)"\]\.(\w+)=(.*)$/))) return novel.forged?.characters?.[m[1]!]?.[m[2]!] === predicateValue(m[3]!);
+  return false;
+}
+
+async function checkClaimAgreement(c: Client): Promise<void> {
+  const rows = readAgreementRows("#### W.7.1");
+  assert(rows.length >= 8 && rows.length <= 10, `W.7 parsed ${rows.length} rows, expected 8–10`);
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i]!;
+    const name = `W7 ${row.id}`;
+    const slug = slugFor(name);
+    await c.call("manage_novel", { action: "create", name });
+    await c.call("set_badge", { badge: "game_master" });
+    for (const step of row.setup.split(";").map((s) => s.trim()).filter(Boolean)) {
+      const setup = parseToolCall(step);
+      const r = await c.call(setup.tool, setup.args);
+      assert(!r.isError, `${row.id}: setup ${setup.tool} failed: ${r.text.slice(0, 160)}`);
+    }
+    const callSpec = parseToolCall(row.action);
+    const res = await c.call(callSpec.tool, callSpec.args);
+    const wantPrefix = row.expected.split(";").map((s) => s.trim()).filter(Boolean)[0]!;
+    const gotPrefix = [...(res.text.match(/^((?:\[[A-Z_]+\]\s*)+)/)?.[1] ?? "").matchAll(/\[([A-Z_]+)\]/g)]
+      .map((x) => x[1]!).join(" ");
+    assert(gotPrefix === wantPrefix, `${row.id}: expected ${wantPrefix}, got ${gotPrefix || "(none)"} — ${res.text.slice(0, 160)}`);
+    // The action's own save: the audit predicate must already be in it.
+    const savedAfterAction = readNovel(slug);
+    // One saving call after the action commits any mutation a refusal leaked.
+    const flush = await c.call("manage_note", { action: "set", key: `w7-flush-${i}`, content: "flush" });
+    assert(!flush.isError, `${row.id}: flush save failed: ${flush.text.slice(0, 160)}`);
+    const savedAfterFlush = readNovel(slug);
+    const stateBase = wantPrefix === "OK" ? savedAfterAction : savedAfterFlush;
+    for (const p of row.state.split(";").map((s) => s.trim()).filter(Boolean)) {
+      assert(claimPredicateHolds(p, stateBase, res.text), `${row.id}: state predicate '${p}' failed — ${res.text.slice(0, 160)}`);
+    }
+    for (const p of row.audit.split(";").map((s) => s.trim()).filter(Boolean)) {
+      assert(auditPredicateHolds(p, savedAfterAction), `${row.id}: audit predicate '${p}' failed against the action's save`);
+    }
+  }
+  console.log(`  W.7: ${rows.length} rows, ${rows.filter((r) => r.expected.startsWith("ERROR")).length} refusals`);
+}
+
 // ── Replay ─────────────────────────────────────────────────────────
 
 interface Observation {
@@ -514,6 +578,7 @@ async function main(): Promise<void> {
     await test("R4 (REQ-022b): every advertised keyed address parses and reads", () => checkAdvertisedUris(client!));
     await test("R5 (T799/REQ-196g): command outcomes agree with committed state", () => checkCommandAgreement(client!));
     await test("R6 (T802/REQ-196h): narrative transitions agree with committed state", () => checkSceneTransitionAgreement(client!));
+    await test("R7 (REQ-196h): base capabilities agree with committed state", () => checkClaimAgreement(client!));
 
     // Fresh Novel for the transcript.
     const played = await replay(client!);

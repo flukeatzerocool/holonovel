@@ -155,6 +155,14 @@ async function main() {
       const clear = await call(proc, "resolve_mechanic", { action: "fate_stress", op: "clear", entity_id: "pc_1", track: "physical" });
       assertContains(clear, "physical 0");
     });
+    await test("REQ-196h: a stress mark with no track and no consequence refuses and creates no entry", async () => {
+      const res = await call(proc, "resolve_mechanic", { action: "fate_stress", op: "mark", entity_id: "pc_noop" });
+      assertContains(res, "[ERROR]");
+      assertContains(res, "INVALID_INPUT");
+      assertContains(res, "physical, mental");
+      const list = await call(proc, "resolve_mechanic", { action: "fate_stress", op: "list" });
+      assertNotContains(list, "pc_noop");
+    });
     proc.kill("SIGKILL");
   }
 

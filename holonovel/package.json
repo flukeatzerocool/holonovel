@@ -83,6 +83,7 @@
     "test:limits": "tsx scripts/test-limits.ts",
     "test:narrative": "tsx scripts/test-narrative.ts",
     "test:scene-transition": "tsx scripts/test-scene-transition.ts",
+    "test:claim-classes": "tsx scripts/test-claim-classes.ts",
     "test:memory-recall": "tsx scripts/test-memory-recall.ts",
     "test:adventure": "tsx scripts/test-adventure.ts",
     "test:artifact-registry": "tsx scripts/test-artifact-registry.ts",

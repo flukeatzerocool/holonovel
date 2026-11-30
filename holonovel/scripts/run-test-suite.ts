@@ -39,6 +39,7 @@ const TESTS = [
   "test:limits",
   "test:narrative",
   "test:scene-transition",
+  "test:claim-classes",
   "test:memory-recall",
   "test:adventure",
   "test:world-remediation",

@@ -57,6 +57,8 @@ import { transition as agentTransition, recordAction, nextTaskId, isTerminal, is
 import { nextPerceptionId, PERCEPTION_KINDS, type PerceptionRecord, type PerceptionKind, type WitnessKind, type PerceptionSense } from "./core/perception.js";
 // REQ-623–REQ-628 — subjective memory: what an entity remembers, GM-only.
 import { nextSubjectiveId, nextReinforcementId, MEMORY_ORIGINS, MEMORY_DISCLOSURES, selectForBriefing, assembleMemorySection, selectForEviction, foldIntoSummary, eventState, playerProjection, disclosureScanTargets, normalizeSubjectiveRecord, deriveValidityWindows, claimChainKey, scoreMemoryParts, type SubjectiveMemoryRecord, type MemoryOrigin, type MemoryDisclosure, type ReinforcementEntry, type ValidityWindow } from "./core/subjective.js";
+// REQ-196h — declared state-claim class per host action, reported in health.
+import { claimClassHealth } from "./core/claim-classes.js";
 // REQ-629–REQ-633 — divergence: what the Novel recorded, checked against a memory.
 import { projectTruthFacts, checkRecord, buildAliases, type DivergenceResult } from "./core/divergence.js";
 import {
@@ -7889,6 +7891,8 @@ server.registerTool("resolve_fate", {
         novel.fate.aspects.push({ name, target });
         state.recordMutation(novel, "create_aspect", "fate");
         audit("create_aspect", { name, target });
+        // REQ-196h — persist the audit entry with the mutation, before the reply.
+        state.saveNovel(novel);
         return ok(`Aspect '${name}' created on '${target}'.`);
       }
       if (op === "remove") {
@@ -7898,6 +7902,8 @@ server.registerTool("resolve_fate", {
         novel.fate.aspects.splice(idx, 1);
         state.recordMutation(novel, "remove_aspect", "fate");
         audit("remove_aspect", { name, target });
+        // REQ-196h — persist the audit entry with the mutation, before the reply.
+        state.saveNovel(novel);
         return ok(`Aspect '${name}' removed.`);
       }
       const entity_id = String(args.entity_id ?? "");
@@ -7910,6 +7916,8 @@ server.registerTool("resolve_fate", {
         novel.fate.fate_points[entity_id] = points - 1;
         state.recordMutation(novel, "invoke_aspect", "fate");
         audit("invoke_aspect", { name, entity_id });
+        // REQ-196h — persist the audit entry with the mutation, before the reply.
+        state.saveNovel(novel);
         return ok(`Invoked aspect '${name}' — +2 or a reroll. '${entity_id}' now has ${points - 1} Fate point(s).`);
       }
       if (op === "compel") {
@@ -7918,6 +7926,8 @@ server.registerTool("resolve_fate", {
         novel.fate.fate_points[entity_id] = points + 1;
         state.recordMutation(novel, "compel_aspect", "fate");
         audit("compel_aspect", { name, entity_id });
+        // REQ-196h — persist the audit entry with the mutation, before the reply.
+        state.saveNovel(novel);
         return ok(`Compelled aspect '${name}' — '${entity_id}' gains one Fate point (now ${points + 1}).`);
       }
       return err("INVALID_INPUT", `Unknown aspect op '${op}'. Valid ops: create, invoke, compel, remove, list.`);
@@ -7941,6 +7951,8 @@ server.registerTool("resolve_fate", {
         novel.fate.fate_points[entity_id] = points - amount;
         state.recordMutation(novel, "spend_fate_point", "fate");
         audit("spend_fate_point", { entity_id, amount });
+        // REQ-196h — persist the audit entry with the mutation, before the reply.
+        state.saveNovel(novel);
         return ok(`'${entity_id}' spent ${amount} Fate point(s) (now ${points - amount}).`);
       }
       if (op === "grant") {
@@ -7949,6 +7961,8 @@ server.registerTool("resolve_fate", {
         novel.fate.fate_points[entity_id] = points + amount;
         state.recordMutation(novel, "grant_fate_point", "fate");
         audit("grant_fate_point", { entity_id, amount });
+        // REQ-196h — persist the audit entry with the mutation, before the reply.
+        state.saveNovel(novel);
         return ok(`'${entity_id}' gained ${amount} Fate point(s) (now ${points + amount}).`);
       }
       if (op === "refresh") {
@@ -7956,6 +7970,8 @@ server.registerTool("resolve_fate", {
         novel.fate.fate_points[entity_id] = FATE_REFRESH;
         state.recordMutation(novel, "refresh_fate_point", "fate");
         audit("refresh_fate_point", { entity_id });
+        // REQ-196h — persist the audit entry with the mutation, before the reply.
+        state.saveNovel(novel);
         return ok(`'${entity_id}' refreshed to ${FATE_REFRESH} Fate points.`);
       }
       return err("INVALID_INPUT", `Unknown fate_point op '${op}'. Valid ops: spend, grant, refresh, list.`);
@@ -7972,6 +7988,12 @@ server.registerTool("resolve_fate", {
       const entity_id = String(args.entity_id ?? "");
       if (!entity_id) return err("INVALID_INPUT", "entity_id is required.");
       if (op !== "mark" && op !== "clear") return err("INVALID_INPUT", `Unknown stress op '${op}'. Valid ops: mark, clear, list.`);
+      // REQ-196h — a mark naming neither a track nor a consequence would
+      // create a zero-entry, record a mutation, and report success while no
+      // stress moved. Refuse before the entry exists, naming the valid tracks.
+      if (op === "mark" && args.track === undefined && args.consequence === undefined) {
+        return err("INVALID_INPUT", "fate_stress mark requires a track (physical, mental) or a consequence (mild, moderate, severe).");
+      }
       novelSnapshot();
       const entry = novel.fate.stress[entity_id] ?? (novel.fate.stress[entity_id] = { physical: 0, mental: 0, consequences: [] });
       if (op === "mark") {
@@ -7980,6 +8002,8 @@ server.registerTool("resolve_fate", {
         if (args.consequence) entry.consequences.push(args.consequence);
         state.recordMutation(novel, "mark_stress", "fate");
         audit("mark_stress", { entity_id, track: args.track, shifts: args.shifts, consequence: args.consequence ?? null });
+        // REQ-196h — persist the audit entry with the mutation, before the reply.
+        state.saveNovel(novel);
         return ok(`Stress on '${entity_id}': physical ${entry.physical}, mental ${entry.mental}, consequences [${entry.consequences.join(", ") || "none"}].`);
       }
       if (op === "clear") {
@@ -7989,6 +8013,8 @@ server.registerTool("resolve_fate", {
         else { entry.physical = 0; entry.mental = 0; entry.consequences = []; }
         state.recordMutation(novel, "clear_stress", "fate");
         audit("clear_stress", { entity_id, track: args.track ?? null, consequence: args.consequence ?? null });
+        // REQ-196h — persist the audit entry with the mutation, before the reply.
+        state.saveNovel(novel);
         return ok(`Stress cleared on '${entity_id}': physical ${entry.physical}, mental ${entry.mental}, consequences [${entry.consequences.join(", ") || "none"}].`);
       }
       return err("INVALID_INPUT", `Unknown stress op '${op}'. Valid ops: mark, clear, list.`);
@@ -8048,24 +8074,32 @@ server.registerTool("resolve_ironsworn", {
         novel.ironsworn.momentum[entity_id] = clamp(amount);
         state.recordMutation(novel, "set_momentum", "ironsworn");
         audit("set_momentum", { entity_id, amount });
+        // REQ-196h — persist the audit entry with the mutation, before the reply.
+        state.saveNovel(novel);
         return ok(`'${entity_id}' momentum set to ${clamp(amount)}.`);
       }
       if (op === "gain") {
         novel.ironsworn.momentum[entity_id] = clamp(current + amount);
         state.recordMutation(novel, "gain_momentum", "ironsworn");
         audit("gain_momentum", { entity_id, amount });
+        // REQ-196h — persist the audit entry with the mutation, before the reply.
+        state.saveNovel(novel);
         return ok(`'${entity_id}' momentum now ${clamp(current + amount)}.`);
       }
       if (op === "lose") {
         novel.ironsworn.momentum[entity_id] = clamp(current - amount);
         state.recordMutation(novel, "lose_momentum", "ironsworn");
         audit("lose_momentum", { entity_id, amount });
+        // REQ-196h — persist the audit entry with the mutation, before the reply.
+        state.saveNovel(novel);
         return ok(`'${entity_id}' momentum now ${clamp(current - amount)}.`);
       }
       if (op === "reset") {
         novel.ironsworn.momentum[entity_id] = IRONSWORN_MOMENTUM_DEFAULT;
         state.recordMutation(novel, "reset_momentum", "ironsworn");
         audit("reset_momentum", { entity_id });
+        // REQ-196h — persist the audit entry with the mutation, before the reply.
+        state.saveNovel(novel);
         return ok(`'${entity_id}' momentum reset to ${IRONSWORN_MOMENTUM_DEFAULT}.`);
       }
       return err("INVALID_INPUT", `Unknown momentum op '${op}'. Valid ops: set, gain, lose, reset, list.`);
@@ -8087,6 +8121,8 @@ server.registerTool("resolve_ironsworn", {
         burned = true;
         state.recordMutation(novel, "burn_momentum", "ironsworn");
         audit("burn_momentum", { entity_id });
+        // REQ-196h — persist the audit entry with the mutation, before the reply.
+        state.saveNovel(novel);
       }
       const band = bandFor(actionScore, c1, c2);
       audit("ironsworn_move", { name: args.name ?? null, adds, action_die: actionDie, challenge_dice: [c1, c2], band, burned });
@@ -8117,6 +8153,8 @@ server.registerTool("resolve_ironsworn", {
         novel.ironsworn.progress_tracks.push({ name, rank, ticks: 0 });
         state.recordMutation(novel, "create_progress", "ironsworn");
         audit("create_progress", { name, rank });
+        // REQ-196h — persist the audit entry with the mutation, before the reply.
+        state.saveNovel(novel);
         return ok(`Progress track '${name}' created (${rank}, ${IRONSWORN_TRACK_BOXES} boxes).`);
       }
       const track = novel.ironsworn.progress_tracks.find((t) => t.name === name)!;
@@ -8124,6 +8162,8 @@ server.registerTool("resolve_ironsworn", {
         track.ticks = Math.min(IRONSWORN_TRACK_BOXES, track.ticks + Number(args.ticks ?? 1));
         state.recordMutation(novel, "mark_progress", "ironsworn");
         audit("mark_progress", { name, ticks: Number(args.ticks ?? 1) });
+        // REQ-196h — persist the audit entry with the mutation, before the reply.
+        state.saveNovel(novel);
         return ok(`Progress track '${name}' at ${track.ticks}/${IRONSWORN_TRACK_BOXES} boxes.`);
       }
       if (op === "test") {
@@ -8218,17 +8258,23 @@ server.registerTool("resolve_forged", {
           char.stress = 0;
           state.recordMutation(novel, "mark_stress_forged", "forged");
           audit("mark_stress_forged", { entity_id, amount, trauma: name || "trauma" });
+          // REQ-196h — persist the audit entry with the mutation, before the reply.
+          state.saveNovel(novel);
           return ok(`'${entity_id}' filled their stress track and gained trauma [${char.trauma.join(", ")}]; stress reset to 0.`);
         }
         if (name && !char.consequences.includes(name)) char.consequences.push(name);
         state.recordMutation(novel, "mark_stress_forged", "forged");
         audit("mark_stress_forged", { entity_id, amount, consequence: name || null });
+        // REQ-196h — persist the audit entry with the mutation, before the reply.
+        state.saveNovel(novel);
         return ok(`'${entity_id}' stress now ${char.stress}/${FORGED_STRESS_MAX}.${name ? ` recorded consequence '${name}'.` : ""}`);
       }
       if (op === "clear") {
         char.stress = Math.max(0, char.stress - Number(args.amount ?? 1));
         state.recordMutation(novel, "clear_stress_forged", "forged");
         audit("clear_stress_forged", { entity_id, amount: Number(args.amount ?? 1) });
+        // REQ-196h — persist the audit entry with the mutation, before the reply.
+        state.saveNovel(novel);
         return ok(`'${entity_id}' stress now ${char.stress}/${FORGED_STRESS_MAX}.`);
       }
       if (op === "resist") {
@@ -8237,6 +8283,8 @@ server.registerTool("resolve_forged", {
         char.stress += cost;
         state.recordMutation(novel, "resist_forged", "forged");
         audit("resist_forged", { entity_id, cost, consequence: name });
+        // REQ-196h — persist the audit entry with the mutation, before the reply.
+        state.saveNovel(novel);
         return ok(`'${entity_id}' resisted '${name}' for ${cost} stress (now ${char.stress}/${FORGED_STRESS_MAX}).`);
       }
       return err("INVALID_INPUT", `Unknown stress op '${op}'. Valid ops: mark, clear, resist, list.`);
@@ -8260,12 +8308,16 @@ server.registerTool("resolve_forged", {
         char.stress = Math.max(0, char.stress - Number(args.amount ?? 2));
         state.recordMutation(novel, "recover_forged", "forged");
         audit("recover_forged", { entity_id, amount: Number(args.amount ?? 2) });
+        // REQ-196h — persist the audit entry with the mutation, before the reply.
+        state.saveNovel(novel);
         return ok(`'${entity_id}' recovered; stress now ${char.stress}/${FORGED_STRESS_MAX}.`);
       }
       if (op === "indulge_vice") {
         char.stress = 0;
         state.recordMutation(novel, "indulge_vice_forged", "forged");
         audit("indulge_vice_forged", { entity_id });
+        // REQ-196h — persist the audit entry with the mutation, before the reply.
+        state.saveNovel(novel);
         return ok(`'${entity_id}' indulged their vice; stress cleared to 0.`);
       }
       return err("INVALID_INPUT", `Unknown downtime op '${op}'. Valid ops: recover, indulge_vice, list.`);
@@ -12024,6 +12076,9 @@ function buildSpecHealth(): Record<string, unknown> {
     // REQ-097a1 / REQ-129c — Novel health: counts, maxima, overflow, warnings.
     healthy,
     health_warnings,
+    // REQ-196h — declared state-claim class counts. `unclassified` stays 0
+    // here; the completeness gate fails before an undeclared action can ship.
+    claim_classes: claimClassHealth(),
     synthesis_gap_count,
     // REQ-083a — rendered lore budget accounting for the briefing lore section.
     lore_budget: recordedLoreBudget ?? { max_tokens: state.maxLoreTokens, used_tokens: 0, omitted_entries: 0 },

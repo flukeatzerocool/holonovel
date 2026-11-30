@@ -14096,7 +14096,7 @@ countdowns, and undo. Exercises the same behavioral contracts as Appendix B (REQ
 REQ-032, REQ-041, REQ-042, REQ-055, REQ-072, REQ-073, REQ-092) over infrastructure-only
 surfaces._
 <!-- fixture version 4 -->
-<!-- fixture changelog: v4 (2026-11-29) — added W.6 narrative-transition agreement table for REQ-196h/T802; v3 (2026-11-27) — added W.5 command-outcome agreement fixture and table for REQ-196g/T799; v2 (2026-11-27) — W.1 unwrapped so no quoted description crosses a physical line and both doors are bound to their exits with the multi-direction form (REQ-196, REQ-199, REQ-201); W.2 counts corrected; W.3 regenerated from the running server with the active-character setup and the current `context`/`end_novel` surfaces (REQ-277). -->
+<!-- fixture changelog: v5 (2026-11-29) — added W.7 base-capability agreement table for REQ-196h (Fate, Ironsworn, Forged); v4 (2026-11-29) — added W.6 narrative-transition agreement table for REQ-196h/T802; v3 (2026-11-27) — added W.5 command-outcome agreement fixture and table for REQ-196g/T799; v2 (2026-11-27) — W.1 unwrapped so no quoted description crosses a physical line and both doors are bound to their exits with the multi-direction form (REQ-196, REQ-199, REQ-201); W.2 counts corrected; W.3 regenerated from the running server with the active-character setup and the current `context`/`end_novel` surfaces (REQ-277). -->
 
 _Tool lines use the §4 fixture notation: `command { "command": "look" }` denotes
 `run_command { "action": "execute", "command": "look" }`, and the other short tokens
@@ -14395,6 +14395,39 @@ an audit entry recorded after the save is absent. The vocabulary is `scene.<fiel
 | W6.4 | `manage_adventure({"action":"load","slug":"tomb-of-the-serpent-king"}); manage_scene({"action":"set","description":"Old Hall"})` | `manage_scene({"action":"set","adventure_scene":"Hall of Statues"})` | `OK` | `scene.waypoint="Hall of Statues"` | `audit:set_scene_state; audit:scene-transition` |
 | W6.5 | `manage_scene({"action":"set","description":"Old Hall"}); manage_countdown({"action":"set","name":"w6-ritual","ticks":5,"type":"narrative"})` | `manage_scene({"action":"set","fast_forward":{"interval":"two days"}})` | `OK` | `countdown["w6-ritual"].ticks=3` | `audit:set_scene_state; audit:fast-forward` |
 | W6.6 | `manage_scene({"action":"set","description":"Old Hall"}); manage_lore({"action":"set","key":"w6-lore","content":"Sunlit places hide the seal.","triggers":["sunlit"],"sticky":2})` | `manage_scene({"action":"set","description":"The Sunlit Vault"})` | `OK` | `lore["w6-lore"].sticky_remaining=2` | `audit:set_scene_state` |
+
+### W.7 Base-capability agreement
+
+This is the REQ-196h fixture for the base capabilities (Fate, Ironsworn, and Forged in the
+Dark). The harness creates a fresh Novel for each row, runs `Setup`, then `Action`, and reads
+the committed Novel JSON from disk. A refused row is followed by one saving call, so a mutation
+the handler made before it refused would land in that save and fail the state predicate.
+
+`Setup` and `Action` are tool calls written `tool({json})`; `;` separates setup calls.
+`State predicate` reads the committed Novel after the action and may also assert the reply text
+with `reply=<substring>` (`;` separates predicates). `Audit predicate` reads the committed
+Novel's `audit_log` from the action's own save, so an audit entry recorded after the save is
+absent. The state vocabulary is `fate.stress["<entity>"].<field>`, `fate.fate_points["<entity>"]`,
+`ironsworn.momentum["<entity>"]`, `ironsworn.progress["<track>"].<field>`,
+`forged.characters["<entity>"].<field>`, the `=absent` form, and `audit:<tool>[=<args substring>]`.
+
+Row W7.1 stores a value that differs from its input (1 + 2 = 3) and asserts the reply reports
+the stored value, so a handler that echoes `shifts` instead of the committed total fails.
+
+#### W.7.1 Agreement table
+
+| ID | Setup | Action | Expected | State predicate | Audit predicate |
+|---|---|---|---|---|---|
+| W7.1 | `resolve_mechanic({"action":"fate_stress","op":"mark","entity_id":"pc_1","track":"physical","shifts":1})` | `resolve_mechanic({"action":"fate_stress","op":"mark","entity_id":"pc_1","track":"physical","shifts":2})` | `OK` | `fate.stress["pc_1"].physical=3; reply=physical 3` | `audit:mark_stress` |
+| W7.2 | | `resolve_mechanic({"action":"fate_stress","op":"mark","entity_id":"pc_noop"})` | `ERROR INVALID_INPUT` | `fate.stress["pc_noop"]=absent` | |
+| W7.3 | | `resolve_mechanic({"action":"fate_point","op":"spend","entity_id":"pc_1","amount":1})` | `OK` | `fate.fate_points["pc_1"]=2; reply=now 2` | `audit:spend_fate_point` |
+| W7.4 | | `resolve_mechanic({"action":"fate_point","op":"grant","entity_id":"pc_1","amount":2})` | `OK` | `fate.fate_points["pc_1"]=5; reply=now 5` | `audit:grant_fate_point` |
+| W7.5 | | `resolve_mechanic({"action":"ironsworn_momentum","op":"set","entity_id":"pc_1","amount":99})` | `OK` | `ironsworn.momentum["pc_1"]=10; reply=momentum set to 10` | `audit:set_momentum` |
+| W7.6 | | `resolve_mechanic({"action":"ironsworn_progress","op":"create","name":"Find the heir","rank":"dangerous"})` | `OK` | `ironsworn.progress["Find the heir"].ticks=0` | `audit:create_progress` |
+| W7.7 | `resolve_mechanic({"action":"ironsworn_progress","op":"create","name":"Find the heir","rank":"dangerous"})` | `resolve_mechanic({"action":"ironsworn_progress","op":"mark","name":"Find the heir","ticks":2})` | `OK` | `ironsworn.progress["Find the heir"].ticks=2; reply=2/10` | `audit:mark_progress` |
+| W7.8 | | `resolve_mechanic({"action":"forged_stress","op":"mark","entity_id":"pc_1","amount":2})` | `OK` | `forged.characters["pc_1"].stress=2; reply=stress now 2/8` | `audit:mark_stress_forged` |
+| W7.9 | `resolve_mechanic({"action":"forged_stress","op":"mark","entity_id":"pc_1","amount":2})` | `resolve_mechanic({"action":"forged_stress","op":"resist","entity_id":"pc_1","name":"Cut"})` | `ERROR NOT_FOUND` | `forged.characters["pc_1"].stress=2` | |
+| W7.10 | `resolve_mechanic({"action":"forged_stress","op":"mark","entity_id":"pc_1","amount":2})` | `resolve_mechanic({"action":"forged_downtime","op":"recover","entity_id":"pc_1"})` | `OK` | `forged.characters["pc_1"].stress=0; reply=stress now 0/8` | `audit:recover_forged` |
 
 ---
 

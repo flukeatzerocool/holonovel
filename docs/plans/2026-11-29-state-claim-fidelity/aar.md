@@ -1,6 +1,7 @@
 # AAR — state-claim fidelity programme
 
-**Status:** IN PROGRESS — increments I0 and I1 are committed; increments I2–I8 are not started.
+**Status:** IN PROGRESS — increments I0, I1, and I2 are committed; increments I3–I8 are not
+started.
 
 Programme plan: `plan.md`. Tasks: `tasks.md`.
 
@@ -8,10 +9,10 @@ This is a programme AAR: one section per increment, with a single terminal token
 flips to `LOOP PAUSED` when the final increment closes.
 
 **Why the session stopped here.** The approved plan estimates six to seven focused sessions for
-nine increments, and the repo's standing rule is one increment per session. Increments zero and
-one are committed and green. The remaining seven each carry a red-test and agreement-table bar
+nine increments, and the repo's standing rule is one increment per session. Increments zero, one,
+and two are committed and green. The remaining six each carry a red-test and agreement-table bar
 that cannot be met truthfully in the same session without unverified work, so the programme
-stops at a committed boundary. The next session resumes at increment two; no later increment
+stops at a committed boundary. The next session resumes at increment three; no later increment
 depends on an unshipped surface.
 
 ## Session performance
@@ -37,6 +38,14 @@ depends on an unshipped surface.
 - **Increment I1 gates.** `check:fast` 52/52 (with the G7 attestation regenerated and the
   index-line anchors repaired: 12 anchors at −75, five at +1); `test:all` 61/61 (60 baseline
   plus `test:scene-transition`); `validate` 0 errors, 322 warnings.
+- **Increment I2 gates.** `check:fast` 52/52 PASS; `test:all` 62/62 (61 baseline plus
+  `test:claim-classes`). The index.ts edits moved holosuite predicate anchors: ten at +52,
+  five at +2, one at +55; repaired with `refresh-predicates --offset`, and the G7 attestation
+  regenerated.
+- **Increment I2 baseline.** `check:fast` 52/52 PASS; `test:all` 61/61 (186.8 s).
+- **Increment I2 verification.** `test:claim-classes` 5/5 (274 declarations, 41 tools: novel 141,
+  server 41, session 12, none 80; unclassified 0); `test:fate` 8/8; `test:appendix-w` 19/19
+  (W.5 30 rows, W.6 6 rows, W.7 10 rows); `check-tool-definitions-sync` in sync (37 tools).
 
 ## Increment log
 
@@ -44,7 +53,7 @@ depends on an unshipped surface.
 |---|---|---|
 | I0 — contract | committed | `validate` 0 errors; `check:fast` 52/52 |
 | I1 — scene transition | committed | red test 3 failures → 6/6; W.6 6/6; mutation checks fail by name |
-| I2 — claim classes and base | not started | — |
+| I2 — claim classes and base | committed | completeness test 5/5; W.7 10/10; Fate no-op refuses; mutation checks fail by name |
 | I3 — narrative intents | not started | — |
 | I4 — turn coupling | not started | — |
 | I5 — package claims | not started | — |
@@ -74,12 +83,57 @@ both mutations failed by name; `test:all` is 61/61.
   order. The temporary REQ-196h/T802 linkage-baseline row is removed; the scene test titles
   carry T802, so the linkage check reports 0 unbaselined findings.
 
+## Increment I2 — claim classes and base capabilities
+
+**Bar met.** The completeness test fails by name when one declaration is removed and when a
+live action is added; W.7 is green; the Fate no-op refuses; the mutation check bites.
+
+- **T16 existing-check discovery.** Searched `scripts/action-conflicts.ts`,
+  `scripts/check-traceability.ts`, `holonovel/scripts/test-appendix-w.ts`, and
+  `holonovel/scripts/test-tool-surface.ts`. None covers a host action's claim class.
+  `action-conflicts` covers action-contract conflicts, `check-traceability` covers register
+  drift, `test-tool-surface` covers catalog projection and profiles, and `test-appendix-w`'s
+  W.5 completeness reads the parser catalog's `stateClaiming` flag — a different surface
+  (parser verbs, not host actions). The W.5 reader is reused for W.7, but no existing gate
+  covers this finding class, so the new gate is not a duplicate.
+- **T17 dry run.** Live schemas expose 41 tools and 267 action values across 34
+  action-discriminated tools, plus 7 tool-level entries with no action parameter: 274
+  declarations. This exceeds the plan's 120-entry stop-and-ask, so the run stopped and asked.
+  The user ruled **per action, 274 entries**; the declaration is authoritative and
+  `spec/audit/claim-class-baseline.json` holds no exceptions.
+- **T18 declaration.** `holonovel/src/core/claim-classes.ts` declares `novel`, `server`,
+  `session`, and `none` per key, with `claimClassFor`, `claimClassCounts`, the six-kind
+  ruleset map (`lookup`/`search`/`info`/`table`/`roll` → none, `create` → server), and the
+  separate drain claim `novel` (condition C-1). `spec_health.claim_classes` reports
+  `{novel 141, server 41, session 12, none 80, unclassified 0}`.
+- **T19 completeness.** `test:claim-classes` enumerates live schemas through the engine
+  façade. Removing `manage_scene.oracle` failed with
+  `undeclared host action(s): manage_scene.oracle`; adding a simulated `simulated` action
+  failed with `undeclared host action(s): manage_scene.simulated` (275 entries). Both restored.
+- **T20 Fate no-op.** `fate_stress (op: mark)` now refuses before the zero-entry is created:
+  `[ERROR] [INVALID_INPUT] fate_stress mark requires a track (physical, mental) or a
+  consequence (mild, moderate, severe).` The new `test-fate` row asserts the entity's stress
+  entry is absent from `op: list` after the refusal.
+- **T21 W.7.** Ten rows across Fate (4), Ironsworn (3), and Forged (3):
+  `W.7: 10 rows, 2 refusals`. Row W7.1 asserts the reply reports the committed total (1 + 2 =
+  3), so echoing the input fails. Mutation check: changing the Fate stress reply to
+  `${args.shifts}` made the harness fail with
+  `W7.1: state predicate 'reply=physical 3' failed — [OK] Stress on 'pc_1': physical 2, ...`.
+  Restored.
+- **Delta found by W.7.** W.7's audit predicate reads the action's own save. Twenty-two base
+  capability mutation sites called `state.recordMutation` (which saves) and then `audit`, so
+  the audit entry landed after the save. Each now calls `state.saveNovel` after the audit,
+  committing the entry before the reply. This is the exact F9 shape the contract names, found
+  by the fixture rather than assumed away.
+
 ## Findings
 
 | ID | Finding | Disposition |
 |---|---|---|
 | F1 | The programme's six-to-seven-session cost cannot be compressed into one unattended session without dropping verification bars. | Recorded; the programme plan is the schedule. Resume at I1. |
 | F2 | REQ-196h/T802 needs a temporary evidence-linkage row until the I1 test lands. | Resolved in I1: the row is removed and the scene test titles carry T802. |
+| F3 | The live action list is 274 entries, above the plan's 120-entry stop-and-ask. | Resolved by user ruling in I2: per action, 274 entries, recorded in the decisions file. |
+| F4 | Twenty-two base-capability mutations audited after `recordMutation`'s save, so the audit entry was not in the action's own save. | Resolved in I2: explicit `saveNovel` after each audit; W.7 R7 is green. |
 
 LOOP OPEN
 
