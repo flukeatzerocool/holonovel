@@ -10,12 +10,12 @@
       "intents": 46,
       "expected_tool_visible": 46,
       "visibility_rate": 1,
-      "expected_action_selected": 44,
-      "selection_precision": 0.957,
-      "wrong_selection_count": 2,
+      "expected_action_selected": 45,
+      "selection_precision": 0.978,
+      "wrong_selection_count": 1,
       "mean_calls": 1.196,
       "recall_at_budget": {
-        "budget_tokens": 29922,
+        "budget_tokens": 30345,
         "expected_action_recalled": 46,
         "recall": 1
       },
@@ -434,10 +434,10 @@
           "calls": 1,
           "expected_calls": 1,
           "selected": {
-            "tool": "manage_codex",
+            "tool": "manage_archive",
             "action": "export"
           },
-          "correct": false
+          "correct": true
         },
         {
           "intent": "undo the last change",
@@ -722,12 +722,12 @@
       "intents": 46,
       "expected_tool_visible": 46,
       "visibility_rate": 1,
-      "expected_action_selected": 44,
-      "selection_precision": 0.957,
-      "wrong_selection_count": 2,
+      "expected_action_selected": 45,
+      "selection_precision": 0.978,
+      "wrong_selection_count": 1,
       "mean_calls": 1.196,
       "recall_at_budget": {
-        "budget_tokens": 26930,
+        "budget_tokens": 27311,
         "expected_action_recalled": 46,
         "recall": 1
       },
@@ -1146,10 +1146,10 @@
           "calls": 1,
           "expected_calls": 1,
           "selected": {
-            "tool": "manage_codex",
+            "tool": "manage_archive",
             "action": "export"
           },
-          "correct": false
+          "correct": true
         },
         {
           "intent": "undo the last change",
@@ -1439,7 +1439,7 @@
       "wrong_selection_count": 29,
       "mean_calls": 1.826,
       "recall_at_budget": {
-        "budget_tokens": 2993,
+        "budget_tokens": 3035,
         "expected_action_recalled": 17,
         "recall": 0.37
       },
@@ -2144,8 +2144,8 @@
   ],
   "held_out": {
     "intents": 10,
-    "selection_precision": 0.4,
-    "wrong_selection_count": 6,
+    "selection_precision": 0.3,
+    "wrong_selection_count": 7,
     "rows": [
       {
         "intent": "begin a fresh story",
@@ -2247,10 +2247,10 @@
         "calls": 1,
         "expected_calls": 1,
         "selected": {
-          "tool": "manage_combat",
-          "action": "advance"
+          "tool": "take_turn",
+          "action": null
         },
-        "correct": true
+        "correct": false
       },
       {
         "intent": "wrap up the session",

@@ -1758,9 +1758,22 @@ card to name, description, and persona, and import structured memories as
 subjective records with predicate `remembers`, the gist as object, mapped
 salience, nature-derived origin, and disclosure defaulting to `secret`. It SHALL record provenance, mark the NPC `[imported]`,
 report unsupported categories, and remain inert narrative context. Media,
-psyche, and files SHALL be reported, not imported. No export path is provided.
+psyche, and files SHALL be reported, not imported. Rights and age per REQ-075k.
 *Acceptance criterion:* the fixture imports with provenance and one memory; an
 oversized or traversal archive is refused. _Check:_ T782.
+
+**REQ-075k — COF rights, consent, and age mapping (Part k).**
+A COF import SHALL map `rights.permissions`, `rights.consent`, `tags.content`,
+and the default preset's depicted age onto the NPC as inert `import_metadata`
+(REQ-444). It SHALL refuse a container whose content class requires a
+permission the container denies, or whose `sexual` or `nudity` class lacks a
+declared age of 18 or more, returning `[ERROR] [INVALID_INPUT]` naming the
+contradiction; Appendix O.14 lists the closed mapping. Absent fields stay
+absent. The NPC card SHALL show the permissions, depicted age, and content
+class to every badge and the consent record only to the Game Master. No COF
+export path exists. *Acceptance criterion:* a fixture carrying a right and an
+age shows both on the card; a contradictory container is refused. _Check:_
+T809.
 
 **REQ-119a — NPC stat block reference (Part a).**
 `manage_npc (action: create)` accepts an optional ruleset reference — the name of a monster, NPC template, or stat block entry from the indexed ruleset. When a reference matches a ruleset entry, the builder populates the NPC's stat fields from that entry's baseline values as defined by the ruleset. Any caller-supplied stat fields override the referenced values.

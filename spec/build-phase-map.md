@@ -1,6 +1,6 @@
 # Build Phase → Spec File Map
 
-<!-- content hash: 474d2fe2ffdc672e5ee146e2c8411e1166c3f6dfed6a766f4096f87b34ffc88a -->
+<!-- content hash: e49fd2712bfb01ba54c89a5ad1077c1340ba7f860028932bbabecc2bdc4470fc -->
 
 The builder reads files on demand per build phase. The assembled `holonovel.md` contains
 all content for distribution and REQ-105; this table enables per-phase targeted loading

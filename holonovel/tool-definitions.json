@@ -1,19 +1,19 @@
 {
   "schema_version": 4,
   "tool_count": 37,
-  "tools_list_bytes": 121224,
+  "tools_list_bytes": 121378,
   "surface_footprint": {
     "estimator": "utf8-bytes-div-4-ceil",
     "profiles": {
       "full": {
         "tools": 37,
-        "bytes": 121224,
-        "tokens": 30306
+        "bytes": 121378,
+        "tokens": 30345
       },
       "standard": {
         "tools": 37,
-        "bytes": 105277,
-        "tokens": 26320
+        "bytes": 105431,
+        "tokens": 26358
       },
       "small": {
         "tools": 6,
@@ -1506,8 +1506,8 @@
     {
       "name": "manage_npc",
       "title": "NPC Management",
-      "description": "Manage non-player characters in the active Novel. create requires a name; ruleset_reference links a stat block without copying it; mind is GM-only and never returned to the Player badge; remove deletes the NPC permanently. get returns the record plus a GM-only compiled identity summary when the NPC has accepted facets. create, update, and remove require the GM or Editor badge, persist to the Novel, are audited, and are undoable via manage_history (action: undo); list and get are read-only. With no Novel active, create writes a Codex entry of kind npc and `npcs://` lists Novel NPCs only. An explicit `context` wins over the active Novel. Use when: introducing, revising, removing, listing, or reading NPCs. Do NOT use when: managing player characters — use manage_character (action: create/import/sheet).",
-      "description_bytes": 812,
+      "description": "Manage non-player characters in the active Novel. create requires a name; ruleset_reference links a stat block without copying it; mind is GM-only and never returned to the Player badge; remove deletes the NPC permanently. get returns the record plus a GM-only compiled identity summary when the NPC has accepted facets. create, update, and remove require the GM or Editor badge, persist to the Novel, are audited, and are undoable via manage_history (action: undo); list and get are read-only. With no Novel active, create writes a Codex entry of kind npc and `npcs://` lists Novel NPCs only. An explicit `context` wins over the active Novel. import_cof reads a COF container's rights, consent, and age as inert metadata and refuses a container whose declared rights contradict its content class. Use when: introducing, revising, removing, listing, or reading NPCs. Do NOT use when: managing player characters — use manage_character (action: create/import/sheet).",
+      "description_bytes": 966,
       "action_enum": [
         "create",
         "update",
@@ -1570,8 +1570,8 @@
         "hasOutputSchema": true,
         "hasAnnotations": true,
         "titleIsMeaningful": true,
-        "definitionBytes": 4411,
-        "descriptionBytes": 812
+        "definitionBytes": 4565,
+        "descriptionBytes": 966
       },
       "category": "",
       "gate": ""

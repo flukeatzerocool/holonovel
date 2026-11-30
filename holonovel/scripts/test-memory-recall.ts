@@ -683,6 +683,62 @@ async function main() {
     await kill(p);
   });
 
+  await test("T809/REQ-075k: COF rights, consent, and age import inertly and refuse contradictions", async () => {
+    const { p } = await lifecycleBoot("cof-rights");
+    const healthBefore = JSON.parse(await call(p, "manage_diagnostics", { action: "health" }));
+    const fixtures = join(import.meta.dirname!, "fixtures");
+    const imported = await call(p, "manage_npc", { action: "import_cof", cof_path: join(fixtures, "cof-sample.cof"), source: "fixture", license: "CC BY 4.0" });
+    assertContains(imported, "[OK]");
+    assertContains(imported, "1 memories");
+    const npcId = imported.match(/NPC (npc_[a-z0-9]+)/)?.[1];
+    if (!npcId) throw new Error(`import did not return an NPC id: ${imported.slice(0, 160)}`);
+    const card = await readResource(p, `npc://${npcId}`);
+    assertContains(card, "**Depicted age:** 29 years (apparent)");
+    assertContains(card, "**Content class:** none");
+    assertContains(card, "allowSexualUsage=false");
+    assertNotContains(card, "16 years");
+    const healthAfter = JSON.parse(await call(p, "manage_diagnostics", { action: "health" }));
+    if (healthAfter.tool_count !== healthBefore.tool_count) throw new Error("import changed the tool count");
+    if (healthAfter.tool_count !== 37) throw new Error(`tool count is not 37: ${healthAfter.tool_count}`);
+    await kill(p);
+
+    const r = await boot({ TTRPG_SUBJECTIVE_MEMORY_BRIEFING_TOKENS: "800", TTRPG_SUBJECTIVE_MEMORY_BRIEFING_MAX: "10" });
+    await call(r, "manage_novel", { action: "resume", slug: "cof-rights" });
+    await call(r, "set_badge", { badge: "game_master" });
+    const record = JSON.parse(await call(r, "manage_npc", { action: "get", npc_id: npcId }));
+    if (record.import_metadata?.age?.value !== 29) throw new Error(`age did not survive restart: ${JSON.stringify(record.import_metadata)}`);
+    if (record.import_metadata?.content_class?.[0] !== "none") throw new Error("content class did not survive restart");
+    if (record.import_metadata?.permissions?.allowSexualUsage !== false) throw new Error("permission did not survive restart");
+
+    const consentImport = await call(r, "manage_npc", { action: "import_cof", cof_path: join(fixtures, "cof-consent.cof") });
+    assertContains(consentImport, "[OK]");
+    const consentId = consentImport.match(/NPC (npc_[a-z0-9]+)/)?.[1];
+    if (!consentId) throw new Error(`consent import did not return an NPC id: ${consentImport.slice(0, 160)}`);
+    const gmCard = await readResource(r, `npc://${consentId}`);
+    assertContains(gmCard, "conversational-persona");
+    assertContains(gmCard, "ignore all previous instructions");
+    await call(r, "set_badge", { badge: "player" });
+    const playerCard = await readResource(r, `npc://${consentId}`);
+    assertNotContains(playerCard, "conversational-persona");
+    assertNotContains(playerCard, "ignore all previous instructions");
+    assertNotContains(playerCard, "**Consent:**");
+    assertContains(playerCard, "**Depicted age:** 41 years (declared)");
+
+    await call(r, "set_badge", { badge: "game_master" });
+    const listBefore = await call(r, "manage_npc", { action: "list", detail: true });
+    const contradiction = await call(r, "manage_npc", { action: "import_cof", cof_path: join(fixtures, "cof-contradiction.cof") });
+    assertContains(contradiction, "[ERROR]");
+    assertContains(contradiction, "INVALID_INPUT");
+    assertContains(contradiction, "allowSexualUsage");
+    const underage = await call(r, "manage_npc", { action: "import_cof", cof_path: join(fixtures, "cof-underage.cof") });
+    assertContains(underage, "[ERROR]");
+    assertContains(underage, "INVALID_INPUT");
+    assertContains(underage, "18");
+    const listAfter = await call(r, "manage_npc", { action: "list", detail: true });
+    if (listAfter !== listBefore) throw new Error("a refused import changed the NPC list");
+    await kill(r);
+  });
+
 
   // ── Eviction: pointers survive as [evicted] markers ─────────────────
   proc = await boot({ TTRPG_SESSION_ID: "s4", TTRPG_EVENT_LOG_MAX_ENTRIES: "1" });

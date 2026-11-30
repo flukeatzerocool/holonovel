@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-11-30 — COF rights, consent, and age import
+
+A COF container now keeps the rights, consent record, and depicted age it shipped with as inert NPC metadata, surfaced on the NPC card, and a container whose declared rights contradict its content class is refused instead of silently imported. The import stays inert: no narration, capability, badge, or registry behavior changes.
+
+- Maps `rights.permissions`, `rights.consent`, `tags.content`, and the default preset's depicted age into an `import_metadata` object on the NPC (REQ-075k), carried verbatim.
+- Renders an Imported Rights and Age block on `npc://<id>` and `manage_npc (action: get)`, with the consent record Game Master only.
+- Refuses a container whose content class requires a denied permission, or whose `sexual`/`nudity` class lacks a declared age of 18 or more, with `[ERROR] [INVALID_INPUT]` before any write.
+- Adds REQ-075k, T809, Appendix O.14, and a `manage_npc` description sentence; regenerates the fingerprint, starter artifact, coverage register, and surface records.
+- Extends T809 over the committed fixtures; T782 keeps passing.
+- Retires the ROADMAP P2 entry; no save-format bump or migration.
+
 ## 2026-11-30 — Artifact refusal corpus is spec-backed and gated in check:fast
 
 One malformed fixture and one conformant twin now exist for each admitted artifact kind, with their expected error class, echoed identity, and reason declared in Appendix W.9. A new REQ-662 and test T808 make the corpus normative, and `test:artifact-registry` runs in `check:fast` so a fixture that stops being refused or a twin that stops admitting fails the build.

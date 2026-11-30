@@ -453,6 +453,7 @@ date-stamps matching CHANGELOG entries.
 | REQ-075h | NPC card import (Part h) | 2026-10-24 |
 | REQ-075i | NPC card export (Part i) | 2026-10-24 |
 | REQ-075j | COF NPC import (Part j) | 2026-11-10 |
+| REQ-075k | COF rights, consent, and age mapping (Part k) | 2026-11-30 |
 | REQ-119a | NPC stat block reference (Part a) | 2026-08-11 |
 | REQ-119b | NPC stat block reference (Part b) | 2026-08-11 |
 | REQ-119c | NPC stat block reference (Part c) | 2026-08-11 |
@@ -2008,6 +2009,7 @@ diet.
 | T806 | Automated | Extended verb tier: `help`, `run_command (action: execute, "verbs")`, `world://kinds`, and `parser_verb_coverage` agree on the extended count for a Novel bound to the fixture, each verb marked `(unavailable)`; a Novel bound elsewhere reports none; `sneak` answers `NOT_EXECUTABLE` under the Game Master badge while a nonsense verb answers `Unknown verb`; a Player on a ruleset-free Novel sees no package section; the conformance package's state-claiming declarations equal the W.5.3 declaration block. | REQ-196i |
 | T807 | Automated | W.5.3 disposition gate: the disposition table and the W.5.3 fixture declaration are the same set, a cardinality floor of one applies, and a missing row, an extra row, or an empty table fails. | REQ-283d |
 | T808 | Automated | Artifact refusal corpus: a malformed ruleset package, adventure module, Novel pack, and codex pack are each refused with the declared Appendix O.2 category and reason while leaving the kind catalog unchanged, and a conformant twin of each admits; the corpus covers every admitted kind exactly once. | REQ-662 |
+| T809 | Automated | COF rights, consent, and age import: a `.cof` fixture imports with its permissions, content class, and default-preset depicted age rendered on the NPC card, and the metadata survives save, restart, and resume; the consent record and subject appear on the Game Master card and are absent from the Player card; a container whose content class contradicts a denied permission or declares an underage intimate subject is refused `[ERROR] [INVALID_INPUT]` with no NPC written and the tool count unchanged. | REQ-075k |
 | T804 | Automated | Package verb claim agreement: a `mutate` verb declaring `stateClaiming: false` is refused at install with no package files written, and a package already in the data directory loads with that declaration skipped and recorded; dispatching the skipped verb answers the unknown-verb response. | REQ-222e |
 | T805 | Automated | Package verb exposure: `world://kinds` lists the admitted declarations of hydrated packages under `Package Parser Verbs` and not the refused one; `spec_health.package_parser_verbs` reports two admitted and one refused with the refusal entry; a Player badge sees no package verb section. | REQ-222f |
 | T554 | Automated | Admission states: suppressed evidence creates no stance and remains listable; unresolved evidence is excluded from the stance. | REQ-464 |
@@ -3265,6 +3267,18 @@ mapping.
 Affect terms and outcome pairs match on whole-word boundaries, never as
 substrings; a term outside these tables is not a cue. An event-anchored fact
 outranks an unanchored restatement when the memory cites an event ordinal.
+
+**O.14 — COF content-class mapping (REQ-075k):**
+
+The import reads a container's `tags.content` and `rights.permissions` and
+refuses a contradiction before writing anything. Only an explicit `false`
+denies a permission; an absent key does not.
+
+| Content class | Required permission | Additional rule |
+|---------------|---------------------|-----------------|
+| `sexual`, `nudity` | `allowSexualUsage` | Requires a declared depicted age of 18 or more; no declared age is refused |
+| `violence`, `gore` | `allowExcessivelyViolentUsage` | None |
+| `political`, `religious` | `allowPoliticalOrReligiousUsage` | None |
 
 ---
 

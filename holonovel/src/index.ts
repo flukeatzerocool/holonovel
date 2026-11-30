@@ -49,7 +49,7 @@ import { reconcileEntity, questionKey, normalizeToken, type EvidenceRecord, type
 import { emptyIdentity, candidatesFromCard, compileKernel, nextCandidateId, applyFacet, revertFacet, normalizeIdentityState, playerIdentityProjection, renderWhoTheyAre, STABILITY_CLASSES, PERSPECTIVES, FACET_KINDS, FACET_AWARENESSES, VALENCE_MIN, VALENCE_MAX, type IdentityState, type IdentityCandidate, type StabilityClass, type IdentityPerspective, type FacetKind, type FacetAwareness } from "./core/identity.js";
 import { evaluate, applySlot, findSlot, nextProposalId, CAUSAL_DOMAINS, type TransitionProposal, type TransitionRecord, type CausalSlot, type CausalDomain, type OriginSource } from "./core/causal.js";
 import { canAccess, deixisOf, excerptOf, nextDocumentId, nextConsumptionId, CONSUMPTION_MODES, type CorpusDocument, type CorpusAccess, type CorpusConsumption, type ConsumptionMode } from "./core/corpus.js";
-import { parseCof } from "./core/cof.js";
+import { fmtCofMetadata, parseCof, stripCofConsent } from "./core/cof.js";
 import { buildIndex, rank, fingerprintItems, allowedScopesFor, type IndexSourceItem, type SemanticIndex, type SemanticRelation } from "./core/semantic.js";
 import { projectGraph, visibleGraph, fingerprintGraph, type GraphSourceSet, type KnowledgeGraph, type GraphScope } from "./core/graph.js";
 import { dedupeRelationships, isRelationshipInvolving, relationshipEdgesFor, relationshipEndpoints, relationshipLines, relationshipPairKey, relationshipTokenPairKey, resolveRelationshipParty, secretRelationshipRecommendations } from "./core/relationships.js";
@@ -646,7 +646,7 @@ function sanitizeNpcForBadge(npc: any, isGM: boolean): any {
   if (isGM) return npc;
   // REQ-075f — mind is GM-only. REQ-075g — talkativeness is GM-only on read.
   const { mind, talkativeness, ...rest } = npc;
-  return rest;
+  return stripCofConsent(rest);
 }
 
 const DISPOSITION_SCALE = ["hostile", "suspicious", "neutral", "friendly"];
@@ -3731,7 +3731,7 @@ function fmtEntitySheet(entity: any): string {
   if (!entity.stats) {
     sheet += `\n_World-model only — no mechanical stats._`;
   }
-  return sheet;
+  return sheet + fmtCofMetadata(entity.import_metadata);
 }
 
 function fmtStats(stats: any): string {
@@ -6506,7 +6506,7 @@ server.registerTool("manage_scene", {
 // REQ-075g/075h/075i — talkativeness, card import, and card export.
 server.registerTool("manage_npc", {
   title: "NPC Management",
-  description: "Manage non-player characters in the active Novel. create requires a name; ruleset_reference links a stat block without copying it; mind is GM-only and never returned to the Player badge; remove deletes the NPC permanently. get returns the record plus a GM-only compiled identity summary when the NPC has accepted facets. create, update, and remove require the GM or Editor badge, persist to the Novel, are audited, and are undoable via manage_history (action: undo); list and get are read-only. With no Novel active, create writes a Codex entry of kind npc and `npcs://` lists Novel NPCs only. An explicit `context` wins over the active Novel. Use when: introducing, revising, removing, listing, or reading NPCs. Do NOT use when: managing player characters — use manage_character (action: create/import/sheet).",
+  description: "Manage non-player characters in the active Novel. create requires a name; ruleset_reference links a stat block without copying it; mind is GM-only and never returned to the Player badge; remove deletes the NPC permanently. get returns the record plus a GM-only compiled identity summary when the NPC has accepted facets. create, update, and remove require the GM or Editor badge, persist to the Novel, are audited, and are undoable via manage_history (action: undo); list and get are read-only. With no Novel active, create writes a Codex entry of kind npc and `npcs://` lists Novel NPCs only. An explicit `context` wins over the active Novel. import_cof reads a COF container's rights, consent, and age as inert metadata and refuses a container whose declared rights contradict its content class. Use when: introducing, revising, removing, listing, or reading NPCs. Do NOT use when: managing player characters — use manage_character (action: create/import/sheet).",
   inputSchema: {
     action: z.enum(["create", "update", "remove", "list", "get", "import_card", "export_card", "import_cof"]).describe("create, update, remove, list, get, import_card, export_card, or import_cof."),
     context: z.enum(["novel", "codex", "roster", "reference"]).optional().describe("Which store to act on. An open Novel answers a create; with no Novel, create writes a Codex entry of kind npc."),
@@ -6746,7 +6746,7 @@ server.registerTool("manage_npc", {
           imported_at: new Date().toISOString(),
         },
       };
-      novel.npcs.set(id, npc);
+      npc.import_metadata = parsed.metadata; novel.npcs.set(id, npc);
       const at = new Date().toISOString();
       for (const memory of parsed.memories) {
         novel.subjective_memory.push({
@@ -6768,7 +6768,7 @@ server.registerTool("manage_npc", {
         });
       }
       state.saveNovel(novel);
-      audit("import_cof", { npc_id: id, memories: parsed.memories.length, unsupported: parsed.unsupported });
+      audit("import_cof", { npc_id: id, memories: parsed.memories.length, unsupported: parsed.unsupported, content_class: parsed.metadata.content_class });
       const note = parsed.unsupported.length > 0 ? ` Unsupported: ${parsed.unsupported.join(", ")}.` : "";
       return ok(`Imported COF '${parsed.name}' as NPC ${id} with ${parsed.memories.length} memories.${note}`);
     }

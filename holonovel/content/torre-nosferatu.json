@@ -81,7 +81,7 @@
       }
     }
   },
-  "data_format": "61a33b721cf1746cf90eda60a951f3bc078cd39fa2657942973e9e459a9a34ee",
+  "data_format": "c95181a7758564f379dfc1ad9a572e52230202e12620486d69ce4c09d730e58c",
   "description": "Torre Nosferatu — a gothic-horror descent. You wake at the top of a seven-floor tower with one candle and no memory of climbing. Every floor hides a key to the stair down. The wax burns with every step. Five strangers are hunting the same exit, each on their own light. Count Orlok rides the edge of your candle and does not cross it. You name yourself at the opening; the rest you earn on your own light.",
   "entities": {
     "character_01": {
@@ -5009,7 +5009,7 @@
   ],
   "session_zero_completed": false,
   "slug": "torre-nosferatu",
-  "spec_version": "2026.11.29",
+  "spec_version": "2026.11.30",
   "story_beats": [
     {
       "beat": "setup",

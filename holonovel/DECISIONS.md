@@ -6,7 +6,7 @@
 
 **Recorded description budget:** 1000 bytes (REQ-024c)
 
-**Recorded surface budgets:** full 30,306 tokens; standard 26,320; small 1,180; estimator UTF-8 bytes / 4, rounded up (REQ-571, Appendix T.3)
+**Recorded surface budgets:** full 30,345 tokens; standard 26,358; small 1,180; estimator UTF-8 bytes / 4, rounded up (REQ-571, Appendix T.3)
 
 **Roadmap rule:** `ROADMAP.md` holds scheduled work only — one section per item, 1–3 bullets, and a `**Trigger:**` line. Standing facts live here; `npm run check-roadmap` enforces the split and resolves the `## Non-goals` pointer.
 
@@ -3972,7 +3972,7 @@ specification cites nothing. This index reports the specification's citations, n
 record's evidence inventory. Checked by `npm run check-req-index` against T29's row and
 test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is H6's scope.
 
-1339 requirements; 728 name a test id, 4 name a non-test surface, 607 name nothing.
+1340 requirements; 729 name a test id, 4 name a non-test surface, 607 name nothing.
 
 | REQ | Title | Appendix E date | Evidence |
 | --- | --- | --- | --- |
@@ -4329,6 +4329,7 @@ test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is 
 | REQ-075h | NPC card import (Part h) | 2026-10-24 | T724 |
 | REQ-075i | NPC card export (Part i) | 2026-10-24 | T725 |
 | REQ-075j | COF NPC import (Part j) | 2026-11-10 | T782 |
+| REQ-075k | COF rights, consent, and age mapping (Part k) | 2026-11-30 | T809 |
 | REQ-119a | NPC stat block reference (Part a) | 2026-08-11 | — |
 | REQ-119b | NPC stat block reference (Part b) | 2026-08-11 | T126 |
 | REQ-119c | NPC stat block reference (Part c) | 2026-08-11 | — |

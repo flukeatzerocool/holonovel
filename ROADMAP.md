@@ -12,17 +12,6 @@
   this rule; `## Non-goals` is exempt.
 -->
 
-## COF rights, consent and age import (P2)
-
-- Map COF rights, consent and age into inert NPC metadata, surface them on the NPC card, and
-  refuse a container whose declared rights contradict its content class; keep imported data
-  inert per REQ-444.
-- Follow increment B of `docs/plans/2026-11-30-narrative-simulation-roadmap.md`, including its
-  red test, blast radius and §4.2 obligations.
-
-**Trigger:** the import fixture round-trips with its rights and age, and a contradictory
-container is refused.
-
 ## World clock (P2)
 
 - Add a Novel-scoped clock (epoch, named periods, calendar date) with one deterministic advance
