@@ -1,23 +1,20 @@
 # AAR — state-claim fidelity programme
 
-**Status:** IN PROGRESS — increments I0, I1, I2, I3, I4, I5, I6, I7, and I8 are committed; the
-programme close (T45–T47) is pending.
+**Status:** COMPLETE — all nine increments and the programme close (T45–T47) are committed.
 
 Programme plan: `plan.md`. Tasks: `tasks.md`.
 
-This is a programme AAR: one section per increment, with a single terminal token at the end. It
-flips to `LOOP PAUSED` when the final increment closes.
+This is a programme AAR: one section per increment, with a single terminal token at the end.
 
-**Why the session stopped here.** The approved plan estimates six to seven focused sessions for
-nine increments, and the repo's standing rule is one increment per session. Increments zero
-through seven are committed and green. Increment eight is roadmap-only and the programme close
-(T45–T47) follows it; no later increment depends on an unshipped runtime surface.
+**Why the session stopped here.** The session completed the programme: I8 and the close ran in
+this session. All nine increments are committed, the full gate is green, and no action item
+remains open.
 
 ## Session performance
 
-- **Outcome vs done bar.** Increment zero's bar is met: REQ-196h and T802 are present, indexed,
-  and cross-referenced; `validate` reports 0 errors; `check:fast` is 52/52. The programme bar is
-  not met; eight increments remain.
+- **Outcome vs done bar (I0 at authoring).** Increment zero's bar was met at I0: REQ-196h and T802
+  are present, indexed, and cross-referenced; `validate` reports 0 errors; `check:fast` is 52/52.
+  The programme-level statement is in the final bullet below.
 - **Scope adherence.** Increment zero is specification and bookkeeping only. One delta from the
   plan: the evidence-linkage baseline gains a temporary `server-drill` row for REQ-196h/T802
   because the automated test lands in increment one; the plan names that row and its removal.
@@ -95,6 +92,29 @@ through seven are committed and green. Increment eight is roadmap-only and the p
   `scene-transition` key and that a `set_badge` entry is not named, so it failed on the pre-fix
   `[OK] Undo successful.` reply. The close row passed before the edit because the recap already
   carried `[uncommitted-roll]` (F8); it remains as the regression guard.
+
+- **Increment I8 baseline.** `check:fast` 52/52 PASS; `test:all` 62/62 (197.3 s).
+- **Increment I8 gates.** `check:fast` 52/52 PASS; `check-roadmap` green (2 sections, the new
+  extended-tier item and `## Non-goals`); `check-gate-table` unchanged and green; no runtime, spec,
+  or tool-surface edit.
+- **Programme close — T45 gates.** `npm run check` PASS (0 errors, 324 warnings); `npm run
+  test:all` 62/62 (190.2 s); `npm run check:conformance` PASS (0 bundle-dependent REQs). Against
+  the increment-zero baseline (`check:fast` 52/52, `test:all` 60/60), `test:all` improved by two
+  harnesses (I1 `test:scene-transition`, I2 `test:claim-classes`); against the handoff baseline
+  (52/52, 62/62) both are equal. `validate` warnings rose 322 → 324 over the programme, entirely
+  proofreading warnings from the I3/I4 spec prose; errors stayed at 0.
+- **Outcome vs done bar (programme).** Every §8 item holds: REQ-196h/T802 present and indexed;
+  274 declared claim classes with 0 unclassified; W.5–W.8 green (W.5 30 rows, W.6 14, W.7 10,
+  W.8 3); `check` and `test:all` green; AAR pauses with zero action items. Nine increments.
+  **Commit-count deviation:** ten commits, not the planned nine — the work order required I8's
+  intermediate commit (`d192261`) before the close commit (`session:close`), so the final
+  increment carries two commits; both share the I8 subject because the existing CHANGELOG heading
+  wins.
+- **Planning-phase intervention (programme).** One: the user approved all nine increments in one
+  ruling and asked for unattended completion; this session's work order repeated that approval for
+  I8 and the close. No re-plan and no mid-execution review.
+- **User intervention (this session).** One: the handoff work order (read the plan, tasks, AAR,
+  gate stamp, then I8 and T45–T47). No correction or redirection during execution.
 
 ## Increment log
 
@@ -342,18 +362,87 @@ or workflow row regresses; `check:fast` 52/52 and `test:all` 62/62.
   performance section present from the first commit) remains satisfied. Both carry to the
   programme close.
 
+## Increment I8 — extended-verb contract, deferred
+
+**Bar met.** `check-roadmap` passes; the entry cites REQ-196h and REQ-283b; no runtime change.
+
+- **Roadmap entry.** `ROADMAP.md` gains `## Extended parser verb tier (P2)`: the tier is built only
+  once every package-declared verb declares `stateClaiming` and carries a typed effect, and the
+  W.5 completeness check extends to package verbs, with one agreement row or a recorded exception
+  per state-claiming package verb.
+- **No runtime or spec delta.** `verbCatalog().extended` remains `[]`; no REQ, fixture, tool
+  definition, or surface-budget change. W.5's completeness loop still reads the parser catalog
+  only, which is the deferral the entry records.
+- **Verification.** `check-roadmap` green (2 sections); `check-gate-table` green and unchanged;
+  `check:fast` 52/52 PASS; commit `d192261`.
+
+## Programme close — T45–T47
+
+| Gate | Token | Verdict |
+|---|---|---|
+| plan gate (stamp `053f3da2`, fresh, standard) | `verdict: passed` | passed |
+| independent-review (cold report `afe490fb`, 5 stages) | passed | passed |
+| build-review | not loaded this session | not run — see Invocation audit |
+| spec-review | no spec delta in I8 | n/a |
+| proofread (inside `validate`) | 0 errors, 324 warnings | passed |
+| full `check` | `check: PASS` | passed |
+| `test:all` | 62 passed, 0 failed (190.2 s) | passed |
+| `check:conformance` | `PASS: no bundle-dependent REQs` | passed |
+
+- **T45.** `npm run check` PASS (0 errors, 324 warnings); `npm run test:all` 62/62 (190.2 s);
+  `npm run check:conformance` PASS (0 bundle-dependent REQs). The gate stamp was re-verified at
+  session start (hash `053f3da2…`, cold report `afe490fb…`, expiry still future).
+- **T46.** This AAR is rewritten to the paused state: every finding below carries a terminal
+  disposition, both programme conditions (C-1, C-2) are closed, and the `## Changelog entry`
+  block carries the I8 commit.
+- **T47.** `npm run session:close -- --increment 2026-11-29-state-claim-fidelity` commits the
+  close; the subject derives from the `CHANGELOG.md` heading and the fast gate runs inside it.
+
 ## Findings
 
 | ID | Finding | Disposition |
 |---|---|---|
-| F1 | The programme's six-to-seven-session cost cannot be compressed into one unattended session without dropping verification bars. | Recorded; the programme plan is the schedule. Resume at I1. |
+| F1 | The programme's six-to-seven-session cost cannot be compressed into one unattended session without dropping verification bars. | Record-and-closed 2026-11-30: the programme shipped one increment per session and the estimate held; no verification bar was dropped. |
 | F2 | REQ-196h/T802 needs a temporary evidence-linkage row until the I1 test lands. | Resolved in I1: the row is removed and the scene test titles carry T802. |
 | F3 | The live action list is 274 entries, above the plan's 120-entry stop-and-ask. | Resolved by user ruling in I2: per action, 274 entries, recorded in the decisions file. |
 | F4 | Twenty-two base-capability mutations audited after `recordMutation`'s save, so the audit entry was not in the action's own save. | Resolved in I2: explicit `saveNovel` after each audit; W.7 R7 is green. |
-| F5 | `player_intents` is in-memory only (`NovelState` does not declare it and `novelToJSON` omits it), so an intent does not survive save/reload. | Recorded in I3; W.6 does not assert it from the save, and `test:narrative` asserts the in-process briefing. Persisting it is out of scope (new property group). |
-| F6 | The declared-create path has no numeric clamp; the only coercion is the static-stat overlay, which can override a grant. | Recorded in I5; the red row and W.8 exercise the overlay, so the reply is asserted against the stored entry rather than the inputs. |
+| F5 | `player_intents` is in-memory only (`NovelState` does not declare it and `novelToJSON` omits it), so an intent does not survive save/reload. | Record-and-closed 2026-11-30: persisting it needs a new property group and a save-format change, both out of scope; W.6 asserts the reply and committed inventory, and `test:narrative` asserts the in-process briefing. |
+| F6 | The declared-create path has no numeric clamp; the only coercion is the static-stat overlay, which can override a grant. | Record-and-closed 2026-11-30: no plan delta adds a clamp; the red row and W.8 exercise the overlay, so the reply is asserted against the stored entry. |
 | F7 | The World in Motion section's mutating render saved the whole Novel, so a firing pacing window was persisted only when it added a suggestion; the clock-only case lost its advance. | Resolved in I6: the autonomy commit saves before rendering, and the red row uses a suppressed suggestion so the ordering is observable. |
-| F8 | The recap already surfaced `[uncommitted-roll]` and `close_session` shares the recap, so I7's close assertion was green before any edit. | Recorded in I7; the row stays as a regression guard, and the increment's code change is the undo/redo label. |
+| F8 | The recap already surfaced `[uncommitted-roll]` and `close_session` shares the recap, so I7's close assertion was green before any edit. | Record-and-closed 2026-11-30: the row stays as a regression guard; the increment's code change is the undo/redo label. Do not "fix" it again. |
+| F9 | `validate` proofreading warnings rose 322 → 324 over the programme (errors stayed 0). | Record-and-closed 2026-11-30 (P3): new spec prose in I3/I4; no gate failed and no finding is actionable. |
 
-LOOP OPEN
+## Conditions
+
+- **C-1 — the create tool's `server` claim and the drain's `novel` claim are counted separately.**
+  Closed at the programme close: asserted by the I5 package-surface derivation and by
+  `test:claim-classes` (5/5, 274 declarations, unclassified 0).
+- **C-2 — the AAR's Session performance section is present from the first commit.** Closed at the
+  programme close: the section has been present since I0 and `check-aar-performance` is green.
+
+## Invocation audit
+
+| Expected | Loaded | Verdict |
+|---|---|---|
+| `programming-orchestrator` | no | n/a — the programme plan and increment routing were already approved and gated before this session |
+| `build-review` | no | miss — recorded as SK-43 |
+| `changelog-before-commit` | no | miss — the gap is already recorded as SK-1/SK-3; no duplicate row appended |
+| `after-action-report` | yes | routed |
+
+Invocation: 4 expected, 1 loaded, 2 misses.
+
+## Changelog entry
+
+**Title:** State-claim fidelity I8: extended-verb contract deferred
+
+**Summary:** The extended parser verb tier stays unbuilt, and `ROADMAP.md` now carries the
+contract the tier must satisfy before it is built.
+
+- Schedule the extended parser verb tier with its admission contract: every package-declared verb
+  declares `stateClaiming` and carries a typed effect, and the W.5 completeness check extends to
+  package verbs (REQ-196h, REQ-283b)
+- No runtime, spec, or tool-surface change: `verbCatalog().extended` remains empty until that
+  contract holds
+
+LOOP PAUSED
 
