@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-11-29 — State-claim fidelity I1: the scene transition
+
+A refused scene set now returns before anything is applied, and a committed scene set
+records its audit entry before the save.
+
+- Add `core/scene-transition.ts`: build/validate, apply, and render the scene transition
+- Rewrite `manage_scene (action: set)` to build → snapshot → apply → record → audit → save
+- Keep countdown, reactivity, discovery, autonomy, pacing, social-cast, story-moment, and
+  relationship-marker side effects in index.ts after apply
+- Add the W.6 narrative-transition agreement table and the shared five/six-cell row reader
+- Add `test-scene-transition` (T802) and wire it into `test:all`
+- Remove the temporary REQ-196h/T802 evidence-linkage row
+
 ## 2026-11-29 — State-claim fidelity I0: the contract
 
 One contract for persistent-state claims beyond the parser, with the claim-class

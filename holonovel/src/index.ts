@@ -39,6 +39,7 @@ import { StateManager, AUDIT_CAP_CORRECTIVE, Badge, NovelState, NovelEntity, Npc
 import { personalityFieldsFor, hasPersonalityData, voiceExamplesFor, renderPersonalityBlock, renderVoiceExample, normalizeVoiceExamples, npcRole, avoidLine } from "./core/personality.js";
 import { renderRecapLonelog, renderCompressLonelog } from "./core/lonelog.js";
 import { presentEntityIds, isPresent, presentIdsForLedger as presentIdsForLedgerDerivation, sessionsSince, loreContradictionWarning } from "./core/scene-ledger.js";
+import { buildSceneTransitionPlan, applySceneTransition, renderSceneTransition } from "./core/scene-transition.js";
 import { appendEvent, supersedeEvent, sliceThrough, describeEntry, evictToCap, type EventSource } from "./core/event-log.js";
 import { stateHash, canonicalJson, STATE_HASH_PROJECTION_VERSION } from "./core/state-hash.js";
 import { hazardRoll as hazardDraw, parseRoomHazard } from "./core/hazard.js";
@@ -4680,32 +4681,6 @@ function npcDepthMarker(novel: NovelState, npc: NpcState): string {
   return "";
 }
 
-// REQ-252a — the declared interval's magnitude for proportional countdown
-// advancement. Digits win; number words cover the prose form the REQ's own
-// acceptance criterion uses ("three days of travel"). Keyword-based and
-// deterministic, never an NLP pass.
-const INTERVAL_WORDS: Record<string, number> = {
-  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8,
-  nine: 9, ten: 10, eleven: 11, twelve: 12, fortnight: 14, twenty: 20,
-};
-function intervalMagnitude(interval: string): number {
-  const digits = interval.match(/\d+/);
-  if (digits) {
-    const n = Number(digits[0]);
-    if (Number.isFinite(n) && n > 0) return Math.round(n);
-  }
-  const lower = interval.toLowerCase();
-  const week = lower.match(/(\w+)\s+weeks?/);
-  if (week) {
-    const n = INTERVAL_WORDS[week[1]] ?? (Number(week[1]) || 1);
-    return n * 7;
-  }
-  for (const [word, value] of Object.entries(INTERVAL_WORDS)) {
-    if (new RegExp(`\\b${word}\\b`).test(lower)) return value;
-  }
-  return 1;
-}
-
 // REQ-176/REQ-307 — entity removal is one path: it snapshots, deletes, clears
 // the active field when it named the removed entity, drops the entity from the
 // presence list, and records the audit entry. Removing the LAST entity clears
@@ -6182,31 +6157,59 @@ server.registerTool("manage_scene", {
     case "set": {
       requireGM();
       const novel = requireNovel();
-      novelSnapshot();
       const { description, location, time_of_day, atmosphere, scene_type, beat, skip_transition_hook, adventure_scene, fast_forward } = args;
       const derived = description === undefined && location !== undefined ? deriveSceneDescription(location, novel) : null;
-      const effectiveDescription = description !== undefined ? description : (derived ?? novel.scene_description);
-      const hadScene = novel.scene_description !== "";
-      const descriptionChanged = hadScene && novel.scene_description !== effectiveDescription;
-      // REQ-250b — a waypoint change is a scene transition even when the
-      // free-text scene state is unchanged.
-      const waypointChanged = adventure_scene !== undefined
-        && (adventure_scene === "" || adventure_scene === null
-          ? novel.adventure_scene_waypoint !== null
-          : novel.adventure_scene_waypoint !== adventure_scene);
-      const isTransition = descriptionChanged || waypointChanged;
-      if (novel.scene_description) {
-        const historyEntry: any = {
-          timestamp: new Date().toISOString(),
-          description: novel.scene_description, location: novel.scene_location,
-          time_of_day: novel.scene_time_of_day, atmosphere: novel.scene_atmosphere,
+      // REQ-196h — build and validate the whole transition before the
+      // snapshot, so a refusal cannot leave a half-applied scene behind.
+      const build = buildSceneTransitionPlan({
+        args: { description, location, time_of_day, atmosphere, scene_type, beat, adventure_scene, fast_forward },
+        current: {
+          description: novel.scene_description,
+          location: novel.scene_location,
+          time_of_day: novel.scene_time_of_day,
+          atmosphere: novel.scene_atmosphere,
+          scene_type: [...novel.scene_type],
           beat: currentBeat(novel),
-          characters_present_ids: presentIdsForLedger(novel),
-        };
-        if (novel.scene_description !== effectiveDescription) novel.scene_history.push(historyEntry);
+          adventure_scene: novel.adventure_scene_waypoint ?? null,
+        },
+        derivedDescription: derived,
+        sceneTypes: resolvedSceneTypes(novel),
+        adventureScenes: (novel.adventure_index?.locations ?? []).map((l: any) => l.name),
+        lore: [...novel.lore.values()].map((e) => ({ key: e.key, enabled: e.enabled, triggers: e.triggers ?? [], sticky: e.sticky, sticky_remaining: e.sticky_remaining })),
+        countdowns: [...novel.countdowns.values()].map((cd) => ({ name: cd.name, type: cd.type, clock_type: cd.clock_type, ticks: cd.ticks })),
+        npcs: [...novel.npcs.entries()].map(([id, npc]) => ({ id, location: npc.location, disposition: npc.disposition, conditions: npc.conditions ?? [] })),
+        presentIds: presentIdsForLedger(novel),
+        now: new Date().toISOString(),
+      });
+      if (!build.ok) return err(build.code, build.message, build.correctiveAction);
+      const plan = build.plan;
+      novelSnapshot();
+      // REQ-335/REQ-337 — record the beat transition before apply sets the new
+      // beat, so the previous beat still reads as the transition source.
+      if (plan.beat !== undefined) recordBeatTransition(novel, plan.beat, firstSentence(plan.panels.description));
+      // apply writes the validated scene panels only.
+      applySceneTransition(novel, plan);
+      // REQ-126 — lore stickiness follows the accepted description.
+      for (const update of plan.loreUpdates) {
+        const entry = novel.lore.get(update.key);
+        if (entry) entry.sticky_remaining = update.sticky_remaining;
       }
-      novel.scene_description = effectiveDescription;
-      if (location !== undefined) novel.scene_location = location;
+      // REQ-252a — fast-forward applies its countdown and NPC movement.
+      if (plan.fastForward) {
+        for (const write of plan.fastForward.countdownWrites) {
+          const cd = novel.countdowns.get(write.name);
+          if (cd) cd.ticks = write.ticks;
+        }
+        for (const name of plan.fastForward.countdownRemovals) novel.countdowns.delete(name);
+        for (const write of plan.fastForward.npcWrites) {
+          const npc = novel.npcs.get(write.npc_id);
+          if (!npc) continue;
+          if (write.location !== undefined) npc.location = write.location;
+          if (write.disposition !== undefined) npc.disposition = write.disposition;
+          if (write.condition !== undefined && !npc.conditions.includes(write.condition)) npc.conditions.push(write.condition);
+        }
+        audit("fast-forward", plan.fastForward.auditArgs, "[fast-forward]");
+      }
       // REQ-075c/d — an NPC whose location matches the new scene has appeared
       // in it; the appearance is deduped by scene description.
       for (const [, npc] of novel.npcs) {
@@ -6214,84 +6217,7 @@ server.registerTool("manage_scene", {
           recordNpcAppearance(novel, npc);
         }
       }
-      if (time_of_day !== undefined) novel.scene_time_of_day = time_of_day;
-      if (atmosphere !== undefined) novel.scene_atmosphere = atmosphere;
-      if (scene_type !== undefined) {
-        const requested = Array.isArray(scene_type) ? scene_type : [scene_type];
-        const catalog = resolvedSceneTypes(novel);
-        const unknown = requested.filter((t: string) => !catalog.includes(t));
-        if (unknown.length > 0) {
-          return err("NOT_FOUND", `Unknown scene type '${unknown.join(", ")}'. Valid values: ${catalog.join(", ")}.`);
-        }
-        novel.scene_type = [...new Set(requested)] as any;
-      }
-      const sceneLower = effectiveDescription.toLowerCase();
-      for (const [, entry] of novel.lore) {
-        if (!entry.enabled) continue;
-        const matched = entry.triggers.some((t) => sceneLower.includes(t.toLowerCase()));
-        if (matched) entry.sticky_remaining = entry.sticky;
-        else if (entry.sticky_remaining > 0) entry.sticky_remaining--;
-      }
-      if (adventure_scene !== undefined) {
-        if (adventure_scene === "" || adventure_scene === null) novel.adventure_scene_waypoint = null;
-        else {
-          const scenes = (novel.adventure_index?.locations ?? []).map((l: any) => l.name);
-          if (!scenes.includes(adventure_scene)) return err("NOT_FOUND", `Adventure scene '${adventure_scene}' not found in the structural index. Nearby scenes: ${scenes.slice(0, 8).join(", ") || "(none)"}.`);
-          novel.adventure_scene_waypoint = adventure_scene;
-        }
-      }
-      let fastForwardSummary: string | null = null;
-      if (fast_forward) {
-        const ff: any = { interval: fast_forward.interval, npc_changes: [], countdown_adjustments: [], lore_triggers: [] };
-        const intervalSpan = intervalMagnitude(fast_forward.interval);
-        if (!fast_forward.skip_countdowns) {
-          for (const [name, cd] of [...novel.countdowns.entries()]) {
-            // REQ-233b2 — a faction clock is transition-driven, not skip-driven;
-            // its mirror is never decremented or deleted here.
-            if (cd.clock_type === "faction") continue;
-            // REQ-252a — narrative countdowns advance by the declared interval
-            // and round countdowns advance proportionally to it.
-            const decrement = cd.type === "round" ? Math.min(intervalSpan, cd.ticks) : intervalSpan;
-            cd.ticks -= decrement;
-            ff.countdown_adjustments.push({ name, type: cd.type, ticks: cd.ticks });
-            if (cd.ticks <= 0) { novel.countdowns.delete(name); ff.countdown_adjustments.push({ name, fired: true }); }
-          }
-        }
-        // REQ-252a — location lore entries whose triggers match the new scene.
-        const sceneLower = effectiveDescription.toLowerCase();
-        for (const [key, entry] of novel.lore) {
-          if (!entry.enabled) continue;
-          if ((entry.triggers ?? []).some((trigger) => trigger.length > 1 && sceneLower.includes(trigger.toLowerCase()))) {
-            ff.lore_triggers.push(key);
-          }
-        }
-        for (const change of fast_forward.changes ?? []) {
-          const npc = novel.npcs.get(change.npc_id);
-          if (npc) {
-            if (change.location !== undefined) npc.location = change.location;
-            if (change.disposition !== undefined) npc.disposition = change.disposition;
-            if (change.condition !== undefined && !npc.conditions.includes(change.condition)) npc.conditions.push(change.condition);
-            ff.npc_changes.push({ npc_id: change.npc_id, location: change.location, disposition: change.disposition });
-          }
-        }
-        // REQ-252a/b — the bridging summary says what transpired during the
-        // skipped interval: countdown deltas, NPC moves, and lore triggers.
-        const bridged: string[] = [`During ${fast_forward.interval}:`];
-        if (ff.countdown_adjustments.length > 0) {
-          bridged.push(`countdowns — ${ff.countdown_adjustments.map((c: any) => `${c.name} ${c.fired ? "fired" : `→ ${c.ticks}`}`).join(", ")}`);
-        } else {
-          bridged.push("countdowns — unchanged");
-        }
-        bridged.push(ff.npc_changes.length > 0
-          ? `NPCs — ${ff.npc_changes.map((c: any) => `${c.npc_id}${c.location ? ` moved to ${c.location}` : ""}${c.disposition ? ` (${c.disposition})` : ""}`).join(", ")}`
-          : "NPCs — unchanged");
-        bridged.push(ff.lore_triggers.length > 0 ? `lore — ${ff.lore_triggers.join(", ")}` : "lore — no new triggers");
-        ff.summary = bridged.join("; ");
-        fastForwardSummary = ff.summary;
-        audit("fast-forward", { interval: fast_forward.interval, ...ff }, "[fast-forward]");
-      }
-      if (beat !== undefined) { recordBeatTransition(novel, beat, firstSentence(effectiveDescription)); novel.scene_beat = beat; }
-      const sceneRoomName = location || effectiveDescription;
+      const sceneRoomName = location || plan.panels.description;
       if (sceneRoomName) {
         const bareRoomName = (s: string) => s.toLowerCase().replace(/^the\s+/, "");
         const wanted = sceneRoomName.toLowerCase();
@@ -6317,22 +6243,22 @@ server.registerTool("manage_scene", {
       }
       // REQ-233a1 — capture the closing scene's markers before the clear so the
       // reactivity cycle can enqueue their pending changes.
-      const transitionMarkers = isTransition ? [...(relationshipMarkers.get(novel.slug) ?? [])] : [];
+      const transitionMarkers = plan.isTransition ? [...(relationshipMarkers.get(novel.slug) ?? [])] : [];
       // REQ-076b3 — the pacing tick resets on every scene transition, including
       // a waypoint-only change.
-      if (isTransition) novel.scene_tick = 0;
-      if (isTransition) {
+      if (plan.isTransition) novel.scene_tick = 0;
+      if (plan.isTransition) {
         relationshipMarkers.delete(novel.slug);
         relationshipLorePrompts.delete(novel.slug);
       }
-      if (isTransition && !skip_transition_hook) {
+      if (plan.isTransition && !skip_transition_hook) {
         // REQ-449 — a scene transition closes the current turn: the excessive-
         // agency mutation counter resets for the next turn.
         state.resetAiMutationTurn();
         audit("scene-transition", {
-          ...(descriptionChanged ? { from: novel.scene_history.slice(-1)[0]?.description } : {}),
-          to: effectiveDescription,
-          ...(waypointChanged ? { adventure_scene: novel.adventure_scene_waypoint } : {}),
+          ...(plan.descriptionChanged ? { from: novel.scene_history.slice(-1)[0]?.description } : {}),
+          to: plan.panels.description,
+          ...(plan.waypointChanged ? { adventure_scene: novel.adventure_scene_waypoint } : {}),
         });
         advanceSceneTransitionCountdowns(novel);
         runWorldReactivityCycle(novel, transitionMarkers);
@@ -6343,28 +6269,27 @@ server.registerTool("manage_scene", {
         // manual selection so speaker rotation restarts.
         novel.social_cast.spoken = [];
         novel.social_cast.selected = null;
-        if (novel.auto_record) recordStoryMoment(novel, effectiveDescription, location ?? null);
+        if (novel.auto_record) recordStoryMoment(novel, plan.panels.description, location ?? null);
       }
       // REQ-611/612 — a scene set that starts or changes the scene clears the
       // social-cast spoken set and manual selection so rotation restarts.
-      if (!hadScene || isTransition) {
+      if (!plan.hadScene || plan.isTransition) {
         novel.social_cast.spoken = [];
         novel.social_cast.selected = null;
       }
+      // REQ-196h — the mutation, event, and audit entry are committed before
+      // the reply is emitted; save happens after the audit, never before it.
       state.recordMutation(novel, "set_scene_state", "scene");
       // REQ-455 — the scene description is an observation that enters play.
-      recordEvent("scene", effectiveDescription, "game_master");
+      recordEvent("scene", plan.panels.description, "game_master");
+      audit("set_scene_state", { description: plan.panels.description, location, time_of_day, atmosphere, beat });
       state.saveNovel(novel);
-      audit("set_scene_state", { description: effectiveDescription, location, time_of_day, atmosphere, beat });
       emitEvent("scene_transition", { location: location ?? null });
       // REQ-076b5/b6/b7 — advisory lore/disposition contradiction check. It
       // never blocks the scene change; it surfaces the conflict for the GM.
-      const contradiction = loreContradictionWarning(novel, location ?? novel.scene_location, effectiveDescription);
-      const sceneSummary = description === undefined && beat !== undefined ? `beat ${beat}` : effectiveDescription || (location ? `location ${location}` : "state updated");
-      const ffSuffix = fastForwardSummary ? `\n\n[fast-forward] ${fastForwardSummary}` : "";
-      let sceneOutput = `Scene set: ${sceneSummary}${ffSuffix}`;
-      if (contradiction) sceneOutput += `\n\n[WARNING] ${contradiction}`;
-      sceneOutput = appendBoundaryWarning(sceneOutput, novel, [effectiveDescription]);
+      const contradiction = loreContradictionWarning(novel, location ?? novel.scene_location, plan.panels.description);
+      let sceneOutput = renderSceneTransition(plan, { contradiction });
+      sceneOutput = appendBoundaryWarning(sceneOutput, novel, [plan.panels.description]);
       return ok(sceneOutput);
     }
     case "directive": {

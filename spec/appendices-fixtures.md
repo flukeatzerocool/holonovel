@@ -877,8 +877,8 @@ mechanics — only parser commands, world-model state, badge gating, Novel lifec
 countdowns, and undo. Exercises the same behavioral contracts as Appendix B (REQ-001,
 REQ-032, REQ-041, REQ-042, REQ-055, REQ-072, REQ-073, REQ-092) over infrastructure-only
 surfaces._
-<!-- fixture version 3 -->
-<!-- fixture changelog: v3 (2026-11-27) — added W.5 command-outcome agreement fixture and table for REQ-196g/T799; v2 (2026-11-27) — W.1 unwrapped so no quoted description crosses a physical line and both doors are bound to their exits with the multi-direction form (REQ-196, REQ-199, REQ-201); W.2 counts corrected; W.3 regenerated from the running server with the active-character setup and the current `context`/`end_novel` surfaces (REQ-277). -->
+<!-- fixture version 4 -->
+<!-- fixture changelog: v4 (2026-11-29) — added W.6 narrative-transition agreement table for REQ-196h/T802; v3 (2026-11-27) — added W.5 command-outcome agreement fixture and table for REQ-196g/T799; v2 (2026-11-27) — W.1 unwrapped so no quoted description crosses a physical line and both doors are bound to their exits with the multi-direction form (REQ-196, REQ-199, REQ-201); W.2 counts corrected; W.3 regenerated from the running server with the active-character setup and the current `context`/`end_novel` surfaces (REQ-277). -->
 
 _Tool lines use the §4 fixture notation: `command { "command": "look" }` denotes
 `run_command { "action": "execute", "command": "look" }`, and the other short tokens
@@ -1152,6 +1152,31 @@ commands in either cell.
 | climb no exit | `go south; go north` | `climb pole` | `WARNING; entity.current_room="The Pit"` | `entity` |
 | stand not sitting | `go south` | `stand` | `WARNING; entity.sitting=null` | `entity` |
 | exit not in vehicle | `go south` | `exit` | `WARNING; entity.in_vehicle=null` | `entity` |
+
+### W.6 Narrative-transition agreement
+
+This is the REQ-196h fixture for the scene transition (T802). The harness creates a fresh
+Novel for each row, runs `Setup`, then `Action`, and reads the committed Novel JSON from
+disk. A refused row is followed by one saving call, so a mutation the handler made before
+it refused would land in that save and fail the state predicate.
+
+`Setup` and `Action` are tool calls written `tool({json})`; `;` separates setup calls.
+`State predicate` reads the committed Novel after the action (`;` separates predicates).
+`Audit predicate` reads the committed Novel's `audit_log` from the action's own save, so
+an audit entry recorded after the save is absent. The vocabulary is `scene.<field>`,
+`scene.type`, `scene.history.length`, `npc["<name>"]`, `countdown["<name>"]`,
+`lore["<key>"]`, and `audit:<tool>[=<args substring>]`.
+
+#### W.6.1 Agreement table
+
+| ID | Setup | Action | Expected | State predicate | Audit predicate |
+|---|---|---|---|---|---|
+| W6.1 | `manage_scene({"action":"set","description":"Old Hall","location":"Hall"})` | `manage_scene({"action":"set","description":"The Sunlit Hall","location":"Hall","time_of_day":"noon","atmosphere":"bright","scene_type":["social","exploration"],"beat":"escalation"})` | `OK` | `scene.description="The Sunlit Hall"; scene.location="Hall"; scene.time_of_day="noon"; scene.atmosphere="bright"; scene.type=social,exploration; scene.beat=escalation; scene.history.length=1` | `audit:set_scene_state=The Sunlit Hall` |
+| W6.2 | `manage_npc({"action":"create","name":"W6 Keeper","location":"Vault"}); manage_scene({"action":"set","description":"Old Hall","location":"Hall","time_of_day":"dawn","atmosphere":"calm","scene_type":"social"})` | `manage_scene({"action":"set","description":"Scene B","location":"Vault","time_of_day":"night","atmosphere":"tense","scene_type":"nonsense"})` | `ERROR NOT_FOUND` | `scene.description="Old Hall"; scene.location="Hall"; scene.time_of_day="dawn"; scene.atmosphere="calm"; scene.type=social; scene.history.length=0; npc["W6 Keeper"].appearance_count=null` | |
+| W6.3 | `manage_adventure({"action":"load","slug":"tomb-of-the-serpent-king"}); manage_npc({"action":"create","name":"W6 Keeper","location":"Vault"}); manage_scene({"action":"set","description":"Old Hall","location":"Hall","time_of_day":"dawn","atmosphere":"calm","scene_type":"social"})` | `manage_scene({"action":"set","description":"Scene C","location":"Vault","time_of_day":"night","atmosphere":"tense","adventure_scene":"No Such Hall"})` | `ERROR NOT_FOUND` | `scene.description="Old Hall"; scene.location="Hall"; scene.time_of_day="dawn"; scene.atmosphere="calm"; scene.type=social; scene.history.length=0; scene.waypoint=null; npc["W6 Keeper"].appearance_count=null` | |
+| W6.4 | `manage_adventure({"action":"load","slug":"tomb-of-the-serpent-king"}); manage_scene({"action":"set","description":"Old Hall"})` | `manage_scene({"action":"set","adventure_scene":"Hall of Statues"})` | `OK` | `scene.waypoint="Hall of Statues"` | `audit:set_scene_state; audit:scene-transition` |
+| W6.5 | `manage_scene({"action":"set","description":"Old Hall"}); manage_countdown({"action":"set","name":"w6-ritual","ticks":5,"type":"narrative"})` | `manage_scene({"action":"set","fast_forward":{"interval":"two days"}})` | `OK` | `countdown["w6-ritual"].ticks=3` | `audit:set_scene_state; audit:fast-forward` |
+| W6.6 | `manage_scene({"action":"set","description":"Old Hall"}); manage_lore({"action":"set","key":"w6-lore","content":"Sunlit places hide the seal.","triggers":["sunlit"],"sticky":2})` | `manage_scene({"action":"set","description":"The Sunlit Vault"})` | `OK` | `lore["w6-lore"].sticky_remaining=2` | `audit:set_scene_state` |
 
 ---
 

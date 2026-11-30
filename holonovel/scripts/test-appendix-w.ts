@@ -11,8 +11,9 @@
  *
  * Also pins the regressions this increment fixes: the movement/response
  * agreement for an open-but-locked door (REQ-196b), the `unlocked` property
- * clause (REQ-199), percent-encoded keyed resource addresses (REQ-022b), and
- * the command-outcome agreement contract (REQ-196g / T799).
+ * clause (REQ-199), percent-encoded keyed resource addresses (REQ-022b), the
+ * command-outcome agreement contract (REQ-196g / T799), and the
+ * narrative-transition agreement contract (REQ-196h / T802).
  *
  * Usage: npx tsx scripts/test-appendix-w.ts
  * Exit codes: 0 = pass, 1 = a check failed, 2 = fatal (fixture unreadable).
@@ -178,24 +179,62 @@ async function checkAdvertisedUris(c: Client): Promise<void> {
 
 interface W5Row { verb: string; setup: string; command: string; expected: string; evidence: string; }
 
-function w5Section(): string {
-  const at = specText.indexOf("#### W.5.2");
-  if (at < 0) fatal("W.5.2 heading not found");
-  const end = specText.indexOf("\n---\n", at);
+/**
+ * The shared agreement-row reader (REQ-196g/T799, REQ-196h/T802). Accepts the
+ * W.5 five-cell shape (id | setup | action | expected | evidence) and the W.6
+ * six-cell shape (id | setup | action | expected | state | audit).
+ */
+export interface AgreementRow {
+  id: string;
+  setup: string;
+  action: string;
+  expected: string;
+  state: string;
+  audit: string;
+  evidence: string;
+}
+
+function agreementSection(heading: string): string {
+  const at = specText.indexOf(heading);
+  if (at < 0) fatal(`${heading} heading not found`);
+  // The section ends at the next heading of any level or a thematic break;
+  // W.6 sits between the W.5 table and the Appendix X rule.
+  const after = at + heading.length;
+  const ends = [
+    specText.indexOf("\n---\n", after),
+    specText.indexOf("\n### ", after),
+    specText.indexOf("\n#### ", after),
+  ].filter((i) => i >= 0);
+  const end = ends.length > 0 ? Math.min(...ends) : -1;
   return specText.slice(at, end < 0 ? undefined : end);
 }
 
-function w5Rows(): W5Row[] {
-  const rows: W5Row[] = [];
-  for (const line of w5Section().split("\n")) {
+function readAgreementRows(heading: string): AgreementRow[] {
+  const rows: AgreementRow[] = [];
+  for (const line of agreementSection(heading).split("\n")) {
     const raw = line.trim();
     if (!raw.startsWith("|")) continue;
     const cells = raw.split("|").slice(1, -1).map((c) => c.trim().replace(/^`|`$/g, ""));
     if (cells.length < 5) continue;
-    if (cells[0]!.toLowerCase() === "verb" || cells[0]!.startsWith("---")) continue;
-    rows.push({ verb: cells[0]!, setup: cells[1]!, command: cells[2]!, expected: cells[3]!, evidence: cells[4]! });
+    if (cells[0]!.toLowerCase() === "id" || cells[0]!.toLowerCase() === "verb" || cells[0]!.startsWith("---")) continue;
+    const six = cells.length >= 6;
+    rows.push({
+      id: cells[0]!,
+      setup: cells[1]!,
+      action: cells[2]!,
+      expected: cells[3]!,
+      state: six ? cells[4]! : "",
+      audit: six ? cells[5]! : "",
+      evidence: six ? "" : cells[4]!,
+    });
   }
   return rows;
+}
+
+function w5Rows(): W5Row[] {
+  return readAgreementRows("#### W.5.2").map((r) => ({
+    verb: r.id, setup: r.setup, command: r.action, expected: r.expected, evidence: r.evidence,
+  }));
 }
 
 function slugFor(name: string): string {
@@ -286,6 +325,96 @@ async function checkCommandAgreement(c: Client): Promise<void> {
   const flagged = PARSER_CATALOG.filter((cmd) => cmd.stateClaiming).map((cmd) => cmd.verb);
   for (const verb of flagged) assert(rows.some((r) => r.verb === verb), `state-claiming verb '${verb}' has no W.5 row`);
   console.log(`  W.5: ${rows.length} rows, ${flagged.length} state-claiming verbs covered`);
+}
+
+// ── Narrative-transition agreement (REQ-196h / T802) ───────────────
+
+function parseToolCall(cell: string): { tool: string; args: Record<string, unknown> } {
+  const m = cell.trim().match(/^([a-z_]+)\((.*)\)$/s);
+  if (!m) throw new Error(`unparseable tool call: ${cell.slice(0, 120)}`);
+  return { tool: m[1]!, args: JSON.parse(m[2]!) };
+}
+
+function predicateValue(raw: string): unknown {
+  const s = raw.trim();
+  if (s === "null") return null;
+  if (s === "true") return true;
+  if (s === "false") return false;
+  if (/^-?\d+(?:\.\d+)?$/.test(s)) return Number(s);
+  return s.replace(/^"|"$/g, "");
+}
+
+function scenePredicateHolds(p: string, novel: any): boolean {
+  let m: RegExpMatchArray | null;
+  if ((m = p.match(/^scene\.description=(.*)$/))) return novel.scene_description === predicateValue(m[1]!);
+  if ((m = p.match(/^scene\.location=(.*)$/))) return (novel.scene_location ?? null) === predicateValue(m[1]!);
+  if ((m = p.match(/^scene\.time_of_day=(.*)$/))) return (novel.scene_time_of_day ?? null) === predicateValue(m[1]!);
+  if ((m = p.match(/^scene\.atmosphere=(.*)$/))) return (novel.scene_atmosphere ?? null) === predicateValue(m[1]!);
+  if ((m = p.match(/^scene\.beat=(.*)$/))) return (novel.scene_beat ?? "") === predicateValue(m[1]!);
+  if ((m = p.match(/^scene\.waypoint=(.*)$/))) return (novel.adventure_scene_waypoint ?? null) === predicateValue(m[1]!);
+  if ((m = p.match(/^scene\.type=(.*)$/))) {
+    const want = m[1]!.split(",").map((s) => s.trim());
+    return JSON.stringify(novel.scene_type ?? []) === JSON.stringify(want);
+  }
+  if ((m = p.match(/^scene\.history\.length=(\d+)$/))) return (novel.scene_history?.length ?? 0) === Number(m[1]);
+  if ((m = p.match(/^npc\["(.*)"\]\.(\w+)=(.*)$/))) {
+    const name = m[1];
+    const field = m[2]!;
+    const npc: any = Object.values(novel.npcs ?? {}).find((n: any) => n?.name === name);
+    return !!npc && (npc[field] ?? null) === predicateValue(m[3]!);
+  }
+  if ((m = p.match(/^(countdown|lore)\["(.*)"\]\.(\w+)=(.*)$/))) {
+    const bag = m[1] === "countdown" ? novel.countdowns : novel.lore;
+    const rec = bag?.[m[2]!];
+    return !!rec && rec[m[3]!] === predicateValue(m[4]!);
+  }
+  return false;
+}
+
+function auditPredicateHolds(p: string, novel: any): boolean {
+  const m = p.match(/^audit:([\w-]+)(?:=(.*))?$/);
+  if (!m) return false;
+  const tool = m[1]!;
+  const needle = m[2];
+  return (novel.audit_log ?? []).some((e: any) =>
+    e.tool === tool && (needle === undefined || String(e.args ?? "").includes(needle)));
+}
+
+async function checkSceneTransitionAgreement(c: Client): Promise<void> {
+  const rows = readAgreementRows("#### W.6.1");
+  assert(rows.length === 6, `W.6 parsed ${rows.length} rows, expected 6`);
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i]!;
+    const name = `W6 ${row.id}`;
+    const slug = slugFor(name);
+    await c.call("manage_novel", { action: "create", name });
+    await c.call("set_badge", { badge: "game_master" });
+    for (const step of row.setup.split(";").map((s) => s.trim()).filter(Boolean)) {
+      const setup = parseToolCall(step);
+      const r = await c.call(setup.tool, setup.args);
+      assert(!r.isError, `${row.id}: setup ${setup.tool} failed: ${r.text.slice(0, 160)}`);
+    }
+    const callSpec = parseToolCall(row.action);
+    const res = await c.call(callSpec.tool, callSpec.args);
+    const wantPrefix = row.expected.split(";").map((s) => s.trim()).filter(Boolean)[0]!;
+    const gotPrefix = [...(res.text.match(/^((?:\[[A-Z_]+\]\s*)+)/)?.[1] ?? "").matchAll(/\[([A-Z_]+)\]/g)]
+      .map((x) => x[1]!).join(" ");
+    assert(gotPrefix === wantPrefix, `${row.id}: expected ${wantPrefix}, got ${gotPrefix || "(none)"} — ${res.text.slice(0, 160)}`);
+    // The action's own save: the audit predicate must already be in it.
+    const savedAfterAction = readNovel(slug);
+    // One saving call after the action commits any mutation a refusal leaked.
+    const flush = await c.call("manage_note", { action: "set", key: `w6-flush-${i}`, content: "flush" });
+    assert(!flush.isError, `${row.id}: flush save failed: ${flush.text.slice(0, 160)}`);
+    const savedAfterFlush = readNovel(slug);
+    const stateBase = wantPrefix === "OK" ? savedAfterAction : savedAfterFlush;
+    for (const p of row.state.split(";").map((s) => s.trim()).filter(Boolean)) {
+      assert(scenePredicateHolds(p, stateBase), `${row.id}: state predicate '${p}' failed — ${JSON.stringify({ description: stateBase.scene_description, location: stateBase.scene_location, type: stateBase.scene_type })}`);
+    }
+    for (const p of row.audit.split(";").map((s) => s.trim()).filter(Boolean)) {
+      assert(auditPredicateHolds(p, savedAfterAction), `${row.id}: audit predicate '${p}' failed against the action's save`);
+    }
+  }
+  console.log(`  W.6: ${rows.length} rows, ${rows.filter((r) => r.expected.startsWith("ERROR")).length} refusals`);
 }
 
 // ── Replay ─────────────────────────────────────────────────────────
@@ -384,6 +513,7 @@ async function main(): Promise<void> {
     await test("R2 (REQ-196b): an [OK] move changes the entity's room", () => checkMoveAgreement(client!));
     await test("R4 (REQ-022b): every advertised keyed address parses and reads", () => checkAdvertisedUris(client!));
     await test("R5 (T799/REQ-196g): command outcomes agree with committed state", () => checkCommandAgreement(client!));
+    await test("R6 (T802/REQ-196h): narrative transitions agree with committed state", () => checkSceneTransitionAgreement(client!));
 
     // Fresh Novel for the transcript.
     const played = await replay(client!);

@@ -38,6 +38,7 @@ const TESTS = [
   "test:data-dir",
   "test:limits",
   "test:narrative",
+  "test:scene-transition",
   "test:memory-recall",
   "test:adventure",
   "test:world-remediation",
