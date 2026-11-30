@@ -1,7 +1,7 @@
 # AAR — state-claim fidelity programme
 
-**Status:** IN PROGRESS — increments I0, I1, I2, I3, I4, I5, I6, and I7 are committed; increment
-I8 is not started.
+**Status:** IN PROGRESS — increments I0, I1, I2, I3, I4, I5, I6, I7, and I8 are committed; the
+programme close (T45–T47) is pending.
 
 Programme plan: `plan.md`. Tasks: `tasks.md`.
 
@@ -108,7 +108,7 @@ through seven are committed and green. Increment eight is roadmap-only and the p
 | I5 — package claims | committed | red row → `test:ruleset-gates` 30/30; W.8 3/3; `test:claim-classes` 5/5 |
 | I6 — pacing commit | committed | red row → `test:workflow` 40/40; W.6 12 → 14 rows; `test:all` 62/62 |
 | I7 — observability | committed | red T8 row → `test:output-contracts` 598/598; close row 41/41; `test:all` 62/62 |
-| I8 — extended-tier roadmap | not started | — |
+| I8 — extended-tier roadmap | committed | roadmap contract bullet; `check-roadmap` green; no runtime change |
 
 ## Increment I1 — scene transition
 

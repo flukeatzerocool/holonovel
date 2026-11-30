@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-11-29 — State-claim fidelity I8: extended-verb contract deferred
+
+The extended parser verb tier stays unbuilt, and `ROADMAP.md` now carries the contract the tier
+must satisfy before it is built.
+
+- Schedule the extended parser verb tier with its admission contract: every package-declared verb
+  declares `stateClaiming` and carries a typed effect, and the W.5 completeness check extends to
+  package verbs (REQ-196h, REQ-283b)
+- No runtime, spec, or tool-surface change: `verbCatalog().extended` remains empty until that
+  contract holds
+
 ## 2026-11-29 — State-claim fidelity I7: observability polish
 
 Undo and redo now name the mutation they reversed or re-applied, and a session close keeps the
