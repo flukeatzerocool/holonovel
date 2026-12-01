@@ -1375,3 +1375,104 @@ function editDistance(a: string, b: string): number {
   }
   return prev[b.length];
 }
+
+// ── REQ-663/REQ-664/REQ-665 — the Novel clock ────────────────────────────
+// An in-world calendar: an epoch date, integer minutes since its 00:00 UTC,
+// and a named-period catalog. Every derived value is pure UTC arithmetic; no
+// host clock or time zone participates.
+
+export interface NovelClock {
+  /** ISO calendar date of the clock's day 0, e.g. `2000-01-01`. */
+  epoch: string;
+  /** Integer minutes since the epoch's 00:00 UTC. */
+  minutes: number;
+  /** Named periods in day order; the first is the 06:00–12:00 slot. */
+  periods: string[];
+}
+
+export const DEFAULT_CLOCK_PERIODS: readonly string[] = ["morning", "afternoon", "evening", "night"];
+
+const CLOCK_DEFAULT_MINUTES = 8 * 60;
+const PERIOD_START_MINUTES: Record<string, number> = {
+  morning: 8 * 60,
+  afternoon: 12 * 60,
+  evening: 18 * 60,
+  night: 22 * 60,
+};
+
+export interface DerivedClock {
+  date: string;
+  clock_time: string;
+  period: string;
+  minute: number;
+  stamp: string;
+}
+
+function epochUtcMs(epoch: string): number {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(epoch);
+  if (!match) return Date.UTC(2000, 0, 1);
+  return Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+}
+
+function utcDateString(ms: number): string {
+  const date = new Date(ms);
+  const pad = (n: number): string => String(n).padStart(2, "0");
+  return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;
+}
+
+export function defaultClock(): NovelClock {
+  return { epoch: "2000-01-01", minutes: CLOCK_DEFAULT_MINUTES, periods: [...DEFAULT_CLOCK_PERIODS] };
+}
+
+/**
+ * REQ-663 — parse a persisted clock. A missing clock defaults from the legacy
+ * `scene_time_of_day` when it names a period, else to 08:00 morning.
+ */
+export function clockFromJSON(raw: unknown, legacyTimeOfDay?: string): NovelClock {
+  const clock = defaultClock();
+  if (raw && typeof raw === "object") {
+    const obj = raw as Record<string, unknown>;
+    if (typeof obj.epoch === "string" && /^\d{4}-\d{2}-\d{2}$/.test(obj.epoch)) clock.epoch = obj.epoch;
+    if (typeof obj.minutes === "number" && Number.isFinite(obj.minutes)) {
+      clock.minutes = Math.max(0, Math.floor(obj.minutes));
+    }
+    if (Array.isArray(obj.periods)) {
+      const periods = obj.periods
+        .filter((period): period is string => typeof period === "string" && period.length > 0)
+        .slice(0, 8);
+      if (periods.length > 0) clock.periods = periods;
+    }
+    return clock;
+  }
+  const legacy = typeof legacyTimeOfDay === "string" ? legacyTimeOfDay.trim().toLowerCase() : "";
+  const start = PERIOD_START_MINUTES[legacy];
+  if (start !== undefined && clock.periods.includes(legacy)) clock.minutes = start;
+  return clock;
+}
+
+/** REQ-663 — derive the calendar date, clock time, and period from the clock. */
+export function deriveClock(clock: NovelClock): DerivedClock {
+  const minutes = Math.max(0, Math.floor(clock.minutes));
+  const days = Math.floor(minutes / 1440);
+  const remaining = minutes % 1440;
+  const date = utcDateString(epochUtcMs(clock.epoch) + days * 86400000);
+  const hours = Math.floor(remaining / 60);
+  const mins = remaining % 60;
+  const periods = clock.periods.length > 0 ? clock.periods : [...DEFAULT_CLOCK_PERIODS];
+  // Six-hour slots; the catalog's last entry is the 00:00–06:00 slot, so the
+  // default 08:00 reads "morning".
+  const slot = (Math.floor(hours / 6) + periods.length - 1) % periods.length;
+  const pad = (n: number): string => String(n).padStart(2, "0");
+  const clockTime = `${pad(hours)}:${pad(mins)}`;
+  return {
+    date,
+    clock_time: clockTime,
+    period: periods[slot]!,
+    minute: minutes,
+    stamp: `${date} ${clockTime} ${periods[slot]!}`,
+  };
+}
+
+export function formatClock(clock: NovelClock): string {
+  return deriveClock(clock).stamp;
+}

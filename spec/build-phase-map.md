@@ -1,6 +1,6 @@
 # Build Phase → Spec File Map
 
-<!-- content hash: e49fd2712bfb01ba54c89a5ad1077c1340ba7f860028932bbabecc2bdc4470fc -->
+<!-- content hash: d808c0df53f6a217b77f5246c7665f9a44638d71225b7377c5485721e14b46cb -->
 
 The builder reads files on demand per build phase. The assembled `holonovel.md` contains
 all content for distribution and REQ-105; this table enables per-phase targeted loading
@@ -49,7 +49,7 @@ reduction in per-phase context.
 |----|--------------------------|-------------------------------------|
 | 1  | 01-foundations.md        | §0–§3: reading guide, mission, failure modes |
 | 2  | 01a-constitution.md      | §4: standing rules and terminology  |
-| 3  | 02-requirements.md       | §5: all REQs, 35 subsections        |
+| 3  | 02-requirements.md       | §5: all REQs, 36 subsections        |
 | 4  | 03-build.md              | §6: build process                   |
 | 5  | 04-runtime.md            | §7: runtime conventions             |
 | 6  | 05-verification.md       | §8: verification workflows          |

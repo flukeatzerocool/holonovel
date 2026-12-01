@@ -1,19 +1,19 @@
 {
   "schema_version": 4,
   "tool_count": 37,
-  "tools_list_bytes": 121378,
+  "tools_list_bytes": 121827,
   "surface_footprint": {
     "estimator": "utf8-bytes-div-4-ceil",
     "profiles": {
       "full": {
         "tools": 37,
-        "bytes": 121378,
-        "tokens": 30345
+        "bytes": 121827,
+        "tokens": 30457
       },
       "standard": {
         "tools": 37,
-        "bytes": 105431,
-        "tokens": 26358
+        "bytes": 105880,
+        "tokens": 26470
       },
       "small": {
         "tools": 6,
@@ -914,7 +914,7 @@
         "remove",
         "list"
       ],
-      "param_count": 15,
+      "param_count": 16,
       "required": [
         "action"
       ],
@@ -922,6 +922,7 @@
         "badge_scope": "Clock visibility (set): game_master hides the clock from the Player badge; shared (default) shows it (REQ-073).",
         "clock_type": "Interaction model (set): danger (default), racing, linked, tug_of_war, faction, or mission.",
         "direction": "Optional direction: increment or decrement (set).",
+        "due_in_minutes": "Minutes from now for an immutable due stamp (set; REQ-666).",
         "link_countdown": "Link two existing clocks (set): the child stays locked until the parent fires.",
         "name": "Countdown name (set/advance/remove).",
         "on_scene_transition": "When true, advance on each scene transition (set).",
@@ -949,9 +950,9 @@
         "ruleset": null
       },
       "context_signals": {
-        "paramCount": 16,
+        "paramCount": 17,
         "requiredParamCount": 1,
-        "paramsWithDescriptions": 16,
+        "paramsWithDescriptions": 17,
         "paramsWithEnums": 4,
         "schemaDescriptionCoverage": 100,
         "hasNestedObjects": true,
@@ -962,7 +963,7 @@
         "hasOutputSchema": true,
         "hasAnnotations": true,
         "titleIsMeaningful": true,
-        "definitionBytes": 4667,
+        "definitionBytes": 4818,
         "descriptionBytes": 698
       },
       "category": "",
@@ -1729,7 +1730,7 @@
         "scene_type": "Scene-type tag or array (set). Valid values are the default catalog (social, exploration, neutral, combat) plus any ruleset-extracted scene types.",
         "seed": "Deterministic seed (oracle).",
         "skip_transition_hook": "Skip the scene-transition hook (set).",
-        "time_of_day": "Time of day (set)."
+        "time_of_day": "Ignored; derived from the Novel clock (set)."
       },
       "output_fields": {
         "status": "Machine-readable result status: OK, NEED_INPUT, WARNING, PARTIAL, or ERROR; an error's Appendix O.2 category rides in `category` (REQ-002, REQ-548c).",
@@ -1758,7 +1759,7 @@
         "hasOutputSchema": true,
         "hasAnnotations": true,
         "titleIsMeaningful": true,
-        "definitionBytes": 4230,
+        "definitionBytes": 4256,
         "descriptionBytes": 920
       },
       "category": "",
@@ -2023,8 +2024,8 @@
     {
       "name": "manage_world",
       "title": "World Model Management",
-      "description": "Manage the world model — rooms, things, exits, and their spatial properties. create and update mutate in place and persist to the Novel; all mutations are audited; remove is permanent and requires re-creation; convert replaces the described subtree; generate creates rooms from installed table pools bounded by TTRPG_WORLD_GEN_MAX_ROOMS. create_exit links both directions and optionally binds an existing door thing so the door blocks passage; create_thing honors location_type only when location is set, and kind forces property defaults. list enumerates rooms, things, and exits; get returns one record by id; both are read-only and require the Game Master or Editor badge. Use when: creating, updating, removing, bulk-converting, generating, or inspecting locations and objects. Do NOT use when: navigating the world — use run_command (action: execute); recording what an entity believes — use manage_belief.",
-      "description_bytes": 917,
+      "description": "Manage the world model — rooms, things, exits, and their spatial properties. create and update mutate in place and persist to the Novel; all mutations are audited; remove is permanent and requires re-creation; convert replaces the described subtree; generate creates rooms from installed table pools. create_exit links both directions and optionally binds an existing door thing so the door blocks passage; create_thing honors location_type only when location is set, and kind forces property defaults. time reports the Novel clock; advance_time adds integer minutes and derives the scene time_of_day. list enumerates rooms, things, and exits; get returns one record by id; both are read-only and require the Game Master or Editor badge. Use when: creating, updating, removing, bulk-converting, generating, inspecting locations and objects, or advancing time. Do NOT use when: navigating the world — use run_command (action: execute); recording what an entity believes — use manage_belief.",
+      "description_bytes": 995,
       "action_enum": [
         "list",
         "get",
@@ -2037,9 +2038,11 @@
         "create_exit",
         "remove_exit",
         "convert",
-        "generate"
+        "generate",
+        "time",
+        "advance_time"
       ],
-      "param_count": 35,
+      "param_count": 36,
       "required": [
         "action"
       ],
@@ -2062,6 +2065,7 @@
         "location_type": "Where the thing is placed (create_thing).",
         "lockable": "When true the thing can be locked (create_thing/update_thing).",
         "locked": "When true the thing starts locked (create_thing/update_thing).",
+        "minutes": "Integer minutes to advance the Novel clock (advance_time).",
         "name": "Room/thing name (create/update/remove).",
         "noise": "Auditory cue text reported by listen (create_thing/update_thing).",
         "openable": "When true the thing can be opened (create_thing/update_thing).",
@@ -2094,9 +2098,9 @@
         "ruleset": null
       },
       "context_signals": {
-        "paramCount": 36,
+        "paramCount": 37,
         "requiredParamCount": 1,
-        "paramsWithDescriptions": 36,
+        "paramsWithDescriptions": 37,
         "paramsWithEnums": 2,
         "schemaDescriptionCoverage": 100,
         "hasNestedObjects": true,
@@ -2107,8 +2111,8 @@
         "hasOutputSchema": true,
         "hasAnnotations": true,
         "titleIsMeaningful": true,
-        "definitionBytes": 6205,
-        "descriptionBytes": 917
+        "definitionBytes": 6477,
+        "descriptionBytes": 995
       },
       "category": "",
       "gate": ""

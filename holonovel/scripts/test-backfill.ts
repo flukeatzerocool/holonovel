@@ -1582,7 +1582,7 @@ async function main() {
       await call(proc, "manage_scene", { action: "set",  description: "The hall echoes.", location: "Throne Room", time_of_day: "dusk", atmosphere: "tense" });
       const sc = JSON.parse(await readResource(proc, "scene://current?format=json"));
       assertContains(sc.location ?? "", "Throne Room");
-      assertContains(sc.time_of_day ?? "", "dusk");
+      assertContains(sc.time_of_day ?? "", "morning");
       assertContains(sc.atmosphere ?? "", "tense");
     });
 

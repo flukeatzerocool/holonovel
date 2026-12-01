@@ -100,9 +100,10 @@
       ]
     },
     "manage_world": {
-      "axis": "rooms, things, exits, and spatial containment",
+      "axis": "rooms, things, exits, spatial containment, and the in-world clock",
       "resolves": [
         "manage_causality",
+        "manage_countdown",
         "run_command"
       ]
     },
@@ -139,7 +140,8 @@
     "manage_countdown": {
       "axis": "generic clocks",
       "resolves": [
-        "manage_vow"
+        "manage_vow",
+        "manage_world"
       ]
     },
     "manage_vow": {

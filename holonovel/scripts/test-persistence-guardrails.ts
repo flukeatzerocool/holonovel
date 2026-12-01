@@ -533,9 +533,9 @@ async function main() {
 
     const seedFile = join(seedDir, "novels", "fmt-source.json");
     const seedData = JSON.parse(readFileSync(seedFile, "utf-8"));
-    await test("T77/REQ-092e: a saved Novel carries novel_format_version 2", async () => {
-      if (seedData.novel_format_version !== 2) {
-        throw new Error(`expected novel_format_version 2, got ${JSON.stringify(seedData.novel_format_version)}`);
+    await test("T77/REQ-092e: a saved Novel carries the current novel_format_version", async () => {
+      if (seedData.novel_format_version !== 3) {
+        throw new Error(`expected novel_format_version 3, got ${JSON.stringify(seedData.novel_format_version)}`);
       }
     });
     rmSync(seedDir, { recursive: true, force: true });
@@ -572,13 +572,19 @@ async function main() {
     writeFileSync(join(novelsDir, "fmt-broken.json"), JSON.stringify(payload("fmt-broken")));
     writeFileSync(join(novelsDir, "fmt-broken.audit.jsonl"), JSON.stringify(broken[0]) + "\n");
     // newer format: loads and warns.
-    writeFileSync(join(novelsDir, "fmt-future.json"), JSON.stringify(payload("fmt-future", 3)));
+    writeFileSync(join(novelsDir, "fmt-future.json"), JSON.stringify(payload("fmt-future", 4)));
+    // v2 with a clock-less payload and two audit entries: keeps the log and
+    // gains a default clock (T811).
+    const v2 = payload("fmt-v2", 2);
+    delete v2.clock;
+    v2.audit_log = chain(["set_note", "set_note"]);
+    writeFileSync(join(novelsDir, "fmt-v2.json"), JSON.stringify(v2));
 
     const fmt = await boot({ TTRPG_DATA_DIR: dir, TTRPG_STARTER_NOVEL: "off" });
 
     await test("T77/REQ-092f: a v1 Novel adopts and deletes its audit sidecar", async () => {
       const data = JSON.parse(readFileSync(join(novelsDir, "fmt-v1.json"), "utf-8"));
-      if (data.novel_format_version !== 2) throw new Error(`v1 not migrated: ${JSON.stringify(data.novel_format_version)}`);
+      if (data.novel_format_version !== 3) throw new Error(`v1 not migrated: ${JSON.stringify(data.novel_format_version)}`);
       if ((data.audit_log ?? []).length !== 2) throw new Error(`adopted log length ${(data.audit_log ?? []).length}`);
       if (existsSync(join(novelsDir, "fmt-v1.audit.jsonl"))) throw new Error("audit sidecar not deleted after adoption");
     });
@@ -603,11 +609,27 @@ async function main() {
       if (!(health.data_health?.markers ?? []).includes("[format-future]")) {
         throw new Error(`[format-future] missing: ${JSON.stringify(health.data_health)}`);
       }
-      if (health.data_health?.format_future?.["fmt-future"] !== 3) {
+      if (health.data_health?.format_future?.["fmt-future"] !== 4) {
         throw new Error(`format_future did not name the stored version: ${JSON.stringify(health.data_health?.format_future)}`);
       }
       // The Novel still loads and lists.
       assertContains(await call(fmt, "manage_novel", { action: "list" }), "fmt-future");
+    });
+
+    await test("T811/REQ-663: a version-2 Novel keeps its audit log and gains a default clock", async () => {
+      const data = JSON.parse(readFileSync(join(novelsDir, "fmt-v2.json"), "utf-8"));
+      if (data.novel_format_version !== 3) {
+        throw new Error(`v2 not migrated to 3: ${JSON.stringify(data.novel_format_version)}`);
+      }
+      if ((data.audit_log ?? []).length !== 2) {
+        throw new Error(`v2 audit log lost in migration: ${JSON.stringify(data.audit_log)}`);
+      }
+      if (!data.clock || data.clock.epoch !== "2000-01-01" || data.clock.minutes !== 480) {
+        throw new Error(`v2 clock not defaulted: ${JSON.stringify(data.clock)}`);
+      }
+      if (data.scene_time_of_day !== "morning") {
+        throw new Error(`v2 scene period not derived: ${JSON.stringify(data.scene_time_of_day)}`);
+      }
     });
 
     await kill(fmt);
@@ -637,6 +659,73 @@ async function main() {
       throw new Error(`restore skipped staleness accounting: ${JSON.stringify(health.pending_workflow)}`);
     }
     await kill(second);
+    rmSync(dir, { recursive: true, force: true });
+  }
+
+  // ── REQ-663/REQ-664/REQ-665: the Novel world clock ───────────────────────
+  {
+    const dir = mkdtempSync(join(tmpdir(), "holonovel-clock-"));
+    const p = await boot({ TTRPG_DATA_DIR: dir, TTRPG_STARTER_NOVEL: "off" });
+    await call(p, "manage_novel", { action: "create", name: "clock-novel" });
+    await call(p, "set_badge", { badge: "game_master" });
+
+    await test("T810/REQ-663: a fresh Novel reports the default clock stamp", async () => {
+      assertContains(await call(p, "manage_world", { action: "time" }), "2000-01-01 08:00 morning");
+    });
+
+    await test("T810/REQ-664: advance_time adds exactly its minutes once", async () => {
+      await call(p, "manage_world", { action: "advance_time", minutes: 90 });
+      assertContains(await call(p, "manage_world", { action: "time" }), "2000-01-01 09:30 morning");
+      // Additive: two 60-minute calls move the clock exactly as far as one 120.
+      await call(p, "manage_world", { action: "advance_time", minutes: 60 });
+      await call(p, "manage_world", { action: "advance_time", minutes: 60 });
+      assertContains(await call(p, "manage_world", { action: "time" }), "2000-01-01 11:30 morning");
+    });
+
+    await test("T810/REQ-665: time of day is derived and ignores authored input", async () => {
+      await call(p, "manage_scene", { action: "set", description: "Clock Hall", time_of_day: "night" });
+      const resp = await send(p, { method: "resources/read", params: { uri: "scene://current?format=json" } });
+      const scene = JSON.parse((resp.result?.contents ?? []).map((c: any) => c.text ?? "").join("\n"));
+      if (scene.time_of_day !== "morning") {
+        throw new Error(`authored time_of_day was not ignored: ${JSON.stringify(scene)}`);
+      }
+      if (scene.calendar_date !== "2000-01-01" || scene.clock_minute !== 690) {
+        throw new Error(`scene clock fields wrong: ${JSON.stringify(scene)}`);
+      }
+    });
+
+    await test("T811/REQ-663: the clock survives export, clone, checkpoint, and reload", async () => {
+      const exportedText = await call(p, "manage_archive", { action: "export", format: "json" });
+      if (!exportedText.trimStart().startsWith("{")) throw new Error(`export failed: ${exportedText.slice(0, 300)}`);
+      const exported = JSON.parse(exportedText);
+      if (!exported.novel?.clock || exported.novel.clock.minutes !== 690) {
+        throw new Error(`export dropped the clock: ${JSON.stringify(exported.novel?.clock)}`);
+      }
+      await call(p, "manage_novel", { action: "clone", source_slug: "clock-novel", new_name: "clock-copy" });
+      await call(p, "manage_archive", { action: "checkpoint_set", label: "clock-690" });
+      await call(p, "manage_world", { action: "advance_time", minutes: 30 });
+      assertContains(await call(p, "manage_world", { action: "time" }), "2000-01-01 12:00 afternoon");
+      const restore = await call(p, "manage_archive", { action: "checkpoint_restore", label: "clock-690" });
+      assertContains(restore, "restore_checkpoint:clock-690");
+      const drained = await call(p, "respond_decision", { decision: "restore_checkpoint:clock-690", option: "yes" });
+      const afterRestore = await call(p, "manage_world", { action: "time" });
+      if (!afterRestore.includes("2000-01-01 11:30 morning")) {
+        throw new Error(`restore did not roll the clock back: drain=${drained.slice(0, 200)} time=${afterRestore}`);
+      }
+      await call(p, "manage_novel", { action: "switch", slug: "clock-copy" });
+      assertContains(await call(p, "manage_world", { action: "time" }), "2000-01-01 11:30 morning");
+      await call(p, "manage_novel", { action: "switch", slug: "clock-novel" });
+    });
+
+    await test("T810/REQ-663: the clock survives save and reload", async () => {
+      await kill(p);
+      const again = await boot({ TTRPG_DATA_DIR: dir, TTRPG_STARTER_NOVEL: "off" });
+      await call(again, "manage_novel", { action: "resume", slug: "clock-novel" });
+      await call(again, "set_badge", { badge: "game_master" });
+      assertContains(await call(again, "manage_world", { action: "time" }), "2000-01-01 11:30 morning");
+      await kill(again);
+    });
+
     rmSync(dir, { recursive: true, force: true });
   }
 

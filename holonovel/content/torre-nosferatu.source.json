@@ -3,6 +3,11 @@
   "name": "Torre Nosferatu",
   "ruleset": null,
   "badge": "none",
+  "novel_format_version": 3,
+  "clock": {
+    "epoch": "2000-01-01",
+    "minutes": 0
+  },
   "entities": {
     "character_01": {
       "id": "character_01",

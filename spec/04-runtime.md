@@ -264,6 +264,7 @@ discarded by `manage_novel (action: end)`):
 | NPC | Entity-bearing | read/write/create/delete (named NPCs per REQ-075) | read-only |
 | Scene | Scene-anchored | read/write | read-only |
 | Countdown | Temporal | read/write/create/delete | read-only |
+| Clock | Temporal | read/write (REQ-663–REQ-666; manage_world (action: time\|advance_time)) | read-only (scene://current, badge_briefing) |
 | Lore | Knowledge-carrying | read/write/create/delete/enable/disable/group/export/import | read-only (badge-filtered per REQ-083) |
 | Synthesis | Ruleset Wisdom | read/write/revert (synthesized per REQ-262; `[supplementary]` items removed by `manage_synthesis (action: revert)` per REQ-103 — `[ruleset]`/`[vendor]` Ruleset Wisdom survives; auto-triggered per REQ-263) | read-only (badge-filtered per REQ-265; deactivatable via REQ-260) |
 | Ruling Ledger | Narrative-memory | read/write (REQ-589) | Game Master only |
@@ -416,7 +417,7 @@ of derived advisory surfaces; it is not a property group and never writes state.
 
 | Archetype | Definition | Example property groups |
 |-----------|-----------|------------------------|
-| Temporal | Progresses over time, fires on completion | Countdown, Faction clock, Pacing signal, Agent Tasks |
+| Temporal | Progresses over time, fires on completion | Countdown, Faction clock, World clock, Pacing signal, Agent Tasks |
 | Entity-bearing | Carries persistent identity with fields | NPC, Faction, Player character |
 | Scene-anchored | Changes trigger scene-transition hooks | Scene state, Adventure waypoint, Story beats |
 | Knowledge-carrying | Content surfaced by trigger matching | Lore, Secret, Knowledge state, Campaign memory, Background, Evidence, Belief State, Knowledge Corpus |

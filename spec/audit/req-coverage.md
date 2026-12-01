@@ -617,4 +617,8 @@ Bucket legend: A = certain gap (no source citation) · B = needs review (cited, 
 | REQ-660 | Preparation parity | 5.6 State, Lifecycle, Entities, and Adventure Content | C | T792, S17 | — |
 | REQ-661 | Context resolution | 5.9 Novel Persistence and Transport | C | T794, T795, T798 | — |
 | REQ-662 | Artifact refusal corpus | 5.7 Determinism, Safety, and Performance | C | T808 | — |
+| REQ-663 | World clock (Part a) | 5.36 Time and the World Clock | C | T810, T811 | — |
+| REQ-664 | World clock (Part b) | 5.36 Time and the World Clock | C | T810 | — |
+| REQ-665 | Derived time of day | 5.36 Time and the World Clock | C | T810 | — |
+| REQ-666 | Dated countdowns | 5.36 Time and the World Clock | C | T812 | — |
 

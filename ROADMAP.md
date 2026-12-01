@@ -12,17 +12,6 @@
   this rule; `## Non-goals` is exempt.
 -->
 
-## World clock (P2)
-
-- Add a Novel-scoped clock (epoch, named periods, calendar date) with one deterministic advance
-  action; make `time_of_day` derived and let countdowns be dated.
-- Declare the clock as a §7.7 property group, bump the save format with graceful migration, and
-  follow increment C of `docs/plans/2026-11-30-narrative-simulation-roadmap.md` (deep review;
-  rehearsed migration).
-
-**Trigger:** the clock survives save, export, clone and checkpoint, and a pre-version save
-migrates.
-
 ## Extended verb execution (P2)
 
 - Give an admitted package verb an execution contract per effect kind: `navigate` reuses the

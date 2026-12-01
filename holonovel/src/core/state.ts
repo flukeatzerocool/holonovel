@@ -19,7 +19,7 @@ import { configBool } from "./config.js";
 import { snapshotDepth } from "./limits.js";
 import { DATA_FORMAT } from "../generated/contract-fingerprints.js";
 import { stateHash, STATE_HASH_PROJECTION_VERSION } from "./state-hash.js";
-import { WorldModel, WorldRoom, WorldThing, Direction, createEmptyWorldModel, oppositeDirection } from "../world/model.js";
+import { WorldModel, WorldRoom, WorldThing, Direction, createEmptyWorldModel, oppositeDirection, NovelClock, defaultClock, clockFromJSON, deriveClock } from "../world/model.js";
 import { normalizePerceptionRecord } from "./perception.js";
 import { normalizeSubjectiveRecord, normalizeReinforcementEntry } from "./subjective.js";
 import { normalizeIdentityMap } from "./identity.js";
@@ -42,7 +42,7 @@ const META_KEY = "__holonovel_meta";
 // `audit_log` (entries lived in `<slug>.audit.jsonl`); version 2 is the
 // current single-file shape. Bump this when the persisted schema changes
 // incompatibly and add the matching migration branch.
-export const NOVEL_FORMAT_VERSION = 2;
+export const NOVEL_FORMAT_VERSION = 3;
 
 // REQ-651 — the single definition of the automatic-startup-reconciliation
 // switch. `off` means no startup write: neither the data-format reconcile nor
@@ -368,7 +368,7 @@ export interface Countdown {
   // opponent (symmetric); `linked_parent` names the clock whose completion
   // unlocks this one.
   opposes?: string;
-  linked_parent?: string;
+  linked_parent?: string; due_minute?: number; due_stamp?: string;
   // REQ-073 — active countdowns are badge-filtered by scope; a faction clock's
   // mirror is Game Master only.
   badge_scope?: "game_master" | "shared";
@@ -866,7 +866,7 @@ export interface NovelState {
   adventure_index: { npcs: Array<{ name: string; description?: string }>; locations: Array<{ name: string; description: string }>; factions: Array<{ name: string; goals?: string }>; premise: string; hooks: string[]; scene_count?: number; materialized_rooms?: string[]; provenance?: { creator?: string; attribution?: string; license?: string; content_hash?: string; signature?: string } } | null;
   adventure_scene_waypoint: string | null;
   // World-model tier
-  world: WorldModel;
+  world: WorldModel; clock: NovelClock;
   // §5.12 Narrative Architecture (REQ-335 through REQ-366)
   story_beats: StoryBeat[]; // REQ-337 — completed beat sequence
   pacing_counter: number; // REQ-336 — tool calls since last transition
@@ -1364,7 +1364,7 @@ export class StateManager {
       genre: "",
       adventure_index: null,
       adventure_scene_waypoint: null,
-      world: createEmptyWorldModel(),
+      world: createEmptyWorldModel(), clock: defaultClock(),
       story_beats: [],
       pacing_counter: 0,
       pacing_autonomy_fired: false,
@@ -1778,7 +1778,7 @@ export class StateManager {
       npcs: new Map(Object.entries(data.npcs ?? {}) as any),
       scene_description: data.scene_description ?? "",
       scene_location: data.scene_location,
-      scene_time_of_day: data.scene_time_of_day,
+      scene_time_of_day: deriveClock(clockFromJSON(data.clock, data.scene_time_of_day)).period,
       scene_atmosphere: data.scene_atmosphere,
       scene_history: data.scene_history ?? [],
       scene_beat: data.scene_beat ?? "",
@@ -1840,7 +1840,7 @@ export class StateManager {
       genre: data.genre ?? "",
       adventure_index: data.adventure_index ?? null,
       adventure_scene_waypoint: data.adventure_scene_waypoint ?? null,
-      world: worldFromJSON(data.world),
+      world: worldFromJSON(data.world), clock: clockFromJSON(data.clock, data.scene_time_of_day),
       story_beats: data.story_beats ?? [],
       pacing_counter: data.pacing_counter ?? 0,
       pacing_autonomy_fired: data.pacing_autonomy_fired ?? false,
@@ -1902,7 +1902,7 @@ export class StateManager {
       return { migrated: false, missingAuditReason: null };
     }
     if (stored >= NOVEL_FORMAT_VERSION) return { migrated: false, missingAuditReason: null };
-
+    if (stored >= 2) { data.novel_format_version = NOVEL_FORMAT_VERSION; return { migrated: true, missingAuditReason: null }; }
     // REQ-092f — v1 auto-migration. The sidecar is plain JSONL even when the
     // primary is compressed (compression arrived after the log was split out).
     const sidecar = filePath ? filePath.replace(/\.json$/, ".audit.jsonl") : null;
@@ -3426,7 +3426,7 @@ function novelToJSON(novel: NovelState): any {
     genre: novel.genre,
     adventure_index: novel.adventure_index,
     adventure_scene_waypoint: novel.adventure_scene_waypoint,
-    world: worldToJSON(novel.world),
+    world: worldToJSON(novel.world), clock: novel.clock,
     story_beats: novel.story_beats,
     pacing_counter: novel.pacing_counter,
     pacing_autonomy_fired: novel.pacing_autonomy_fired,
@@ -3561,7 +3561,7 @@ function novelFromJSON(data: any): NovelState {
     npcs: new Map(Object.entries(data.npcs ?? {})),
     scene_description: data.scene_description ?? "",
     scene_location: data.scene_location,
-    scene_time_of_day: data.scene_time_of_day,
+    scene_time_of_day: deriveClock(clockFromJSON(data.clock, data.scene_time_of_day)).period,
     scene_atmosphere: data.scene_atmosphere,
     scene_history: data.scene_history ?? [],
     scene_beat: data.scene_beat ?? "",
@@ -3623,7 +3623,7 @@ function novelFromJSON(data: any): NovelState {
     genre: data.genre ?? "",
     adventure_index: data.adventure_index ?? null,
     adventure_scene_waypoint: data.adventure_scene_waypoint ?? null,
-    world: worldFromJSON(data.world),
+    world: worldFromJSON(data.world), clock: clockFromJSON(data.clock, data.scene_time_of_day),
     story_beats: data.story_beats ?? [],
     pacing_counter: data.pacing_counter ?? 0,
     pacing_autonomy_fired: data.pacing_autonomy_fired ?? false,

@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-11-30 — World clock
+
+A Novel now carries an in-world calendar: an epoch, elapsed minutes, and a named-period catalog, with one deterministic `manage_world (action: advance_time, minutes)` action. `scene_time_of_day` is derived from the clock rather than authored, countdowns may record an immutable due stamp, and the save format advances to 3 with a version-2 branch that keeps the audit log.
+
+- Adds the `Clock` §7.7 property group (REQ-663–REQ-666), the `time` and `advance_time` world actions, and `due_in_minutes` on countdowns.
+- Derives `scene_time_of_day` from the clock; an authored value is accepted and ignored (REQ-665).
+- Bumps `NOVEL_FORMAT_VERSION` to 3 with an explicit version-2 migration that preserves `audit_log`; the version-1 sidecar migration is unchanged.
+- Adds T810–T812, updates the W6.1–W6.3 expectations, and regenerates the starter Novel at v3 with a night clock.
+- Retires the ROADMAP P2 entry.
+
 ## 2026-11-30 — COF rights, consent, and age import
 
 A COF container now keeps the rights, consent record, and depicted age it shipped with as inert NPC metadata, surfaced on the NPC card, and a container whose declared rights contradict its content class is refused instead of silently imported. The import stays inert: no narration, capability, badge, or registry behavior changes.

@@ -84,7 +84,7 @@ import {
   WorldModel, WorldRoom, WorldThing, WorldKind, Direction, ROOM_DIRECTIONS,
   WORLD_MODEL_KINDS,
   createEmptyWorldModel, convertSource, linkAnnotations, annotationName, worldMap, worldKinds, containmentChain, verbCatalog,
-  BASE_PARSER_COMMANDS, oppositeDirection, PARSER_CATALOG, READONLY_VERBS, type ParserCategory, type AnnotationDirective,
+  BASE_PARSER_COMMANDS, oppositeDirection, PARSER_CATALOG, READONLY_VERBS, type ParserCategory, type AnnotationDirective, deriveClock, formatClock,
 } from "./world/model.js";
 import { createParserState, type ParserState, type RegisterTool, type ToolContext } from "./tools/context.js";
 import { registerWorldCrudTools } from "./tools/world-crud.js";
@@ -6148,7 +6148,7 @@ const MANAGE_SCENE_SCHEMA = {
     action: z.enum(["set", "directive", "presence", "autonomy", "choices", "oracle"]).describe("set, directive, presence, autonomy, choices, or oracle."),
     description: z.string().optional().describe("Scene description (set)."),
     location: z.string().optional().describe("Scene location (set; presence records it with the declaration)."),
-    time_of_day: z.string().optional().describe("Time of day (set)."),
+    time_of_day: z.string().optional().describe("Ignored; derived from the Novel clock (set)."),
     atmosphere: z.string().optional().describe("Atmosphere (set)."),
     scene_type: z.union([z.string(), z.array(z.string())]).optional().describe("Scene-type tag or array (set). Valid values are the default catalog (social, exploration, neutral, combat) plus any ruleset-extracted scene types."),
     beat: z.enum(BEAT_VALUES).optional().describe(`Story-beat tag (set): ${BEAT_VALUES.join(", ")}.`),
@@ -6190,12 +6190,12 @@ server.registerTool("manage_scene", {
     case "set": {
       requireGM();
       const novel = requireNovel();
-      const { description, location, time_of_day, atmosphere, scene_type, beat, skip_transition_hook, adventure_scene, fast_forward } = args;
+      const { description, location, atmosphere, scene_type, beat, skip_transition_hook, adventure_scene, fast_forward } = args;
       const derived = description === undefined && location !== undefined ? deriveSceneDescription(location, novel) : null;
       // REQ-196h — build and validate the whole transition before the
       // snapshot, so a refusal cannot leave a half-applied scene behind.
       const build = buildSceneTransitionPlan({
-        args: { description, location, time_of_day, atmosphere, scene_type, beat, adventure_scene, fast_forward },
+        args: { description, location, atmosphere, scene_type, beat, adventure_scene, fast_forward },
         current: {
           description: novel.scene_description,
           location: novel.scene_location,
@@ -6221,7 +6221,7 @@ server.registerTool("manage_scene", {
       // beat, so the previous beat still reads as the transition source.
       if (plan.beat !== undefined) recordBeatTransition(novel, plan.beat, firstSentence(plan.panels.description));
       // apply writes the validated scene panels only.
-      applySceneTransition(novel, plan);
+      applySceneTransition(novel, plan); novel.scene_time_of_day = deriveClock(novel.clock).period;
       // REQ-126 — lore stickiness follows the accepted description.
       for (const update of plan.loreUpdates) {
         const entry = novel.lore.get(update.key);
@@ -6315,7 +6315,7 @@ server.registerTool("manage_scene", {
       state.recordMutation(novel, "set_scene_state", "scene");
       // REQ-455 — the scene description is an observation that enters play.
       recordEvent("scene", plan.panels.description, "game_master");
-      audit("set_scene_state", { description: plan.panels.description, location, time_of_day, atmosphere, beat });
+      audit("set_scene_state", { description: plan.panels.description, location, time_of_day: novel.scene_time_of_day, atmosphere, beat });
       state.saveNovel(novel);
       emitEvent("scene_transition", { location: location ?? null });
       // REQ-076b5/b6/b7 — advisory lore/disposition contradiction check. It
@@ -6904,7 +6904,7 @@ server.registerTool("manage_countdown", {
   inputSchema: {
     action: z.enum(["set", "advance", "remove", "list"]).describe("set, advance, remove, or list."),
     name: z.string().optional().describe("Countdown name (set/advance/remove)."),
-    ticks: z.number().min(0).optional().describe("Starting ticks (set)."),
+    ticks: z.number().min(0).optional().describe("Starting ticks (set)."), due_in_minutes: z.number().int().min(1).optional().describe("Minutes from now for an immutable due stamp (set; REQ-666)."),
     total: z.number().min(1).optional().describe("Optional capacity for decrement refills (set; defaults to ticks)."),
     type: z.enum(["round", "narrative"]).optional().describe("round or narrative (set)."),
     clock_type: z.enum(["danger", "racing", "linked", "tug_of_war", "faction", "mission"]).optional().describe("Interaction model (set): danger (default), racing, linked, tug_of_war, faction, or mission."),
@@ -6964,7 +6964,7 @@ server.registerTool("manage_countdown", {
         audit("link_countdown", { parent: parentName, child: childName });
         return ok(`Countdown '${childName}' linked to '${parentName}' — it stays locked until the parent completes.`);
       }
-      const { name, ticks, total, type, scope, direction, on_scene_transition, triggers, world_effect, survival, clock_type, opposes, badge_scope } = args;
+      const { name, ticks, total, type, scope, direction, on_scene_transition, triggers, world_effect, survival, clock_type, opposes, badge_scope, due_in_minutes } = args;
       if (opposes !== undefined) {
         if (opposes === name) return err("INVALID_INPUT", "A clock cannot oppose itself.");
         if (!novel.countdowns.has(opposes)) {
@@ -6994,7 +6994,7 @@ server.registerTool("manage_countdown", {
         triggers: triggers ?? existingCd?.triggers,
         world_effect: world_effect ?? existingCd?.world_effect,
         survival: survival ?? existingCd?.survival,
-        created_scene_index: existingCd?.created_scene_index ?? novel.scene_history.length,
+        created_scene_index: existingCd?.created_scene_index ?? novel.scene_history.length, due_minute: existingCd?.due_minute ?? (due_in_minutes !== undefined ? novel.clock.minutes + due_in_minutes : undefined), due_stamp: existingCd?.due_stamp ?? (due_in_minutes !== undefined ? formatClock({ ...novel.clock, minutes: novel.clock.minutes + due_in_minutes }) : undefined),
       });
       // REQ-073a2 — a racing pair is symmetric; record the reverse link so
       // either clock resolves the same opponent.
@@ -7091,7 +7091,7 @@ server.registerTool("manage_countdown", {
       const novel = requireNovel();
       const badge = getBadge();
       const isGM = badge === "game_master" || badge === "none";
-      const rows = [...novel.countdowns.entries()].map(([name, cd]) => ({ name, ticks: cd.ticks, type: cd.type, ...(isGM ? { total: cd.total, scope: cd.scope, direction: cd.direction } : {}) }));
+      const rows = [...novel.countdowns.entries()].map(([name, cd]) => ({ name, ticks: cd.ticks, type: cd.type, ...(isGM ? { total: cd.total, scope: cd.scope, direction: cd.direction, due_stamp: cd.due_stamp ?? null, due_minute: cd.due_minute ?? null } : {}) }));
       return raw(JSON.stringify(rows, null, 2));
     }
     default:
@@ -12407,7 +12407,7 @@ server.registerResource("scene-current", "scene://current", { title: "Current Sc
       ?? [...novel.world.rooms.values()].find((r) => r.name.toLowerCase().includes(novel.scene_location!.toLowerCase()))
       ?? null
     : null;
-  return { contents: [{ uri: "scene://current", text: JSON.stringify({ description: novel.scene_description, location: novel.scene_location, room_id: sceneRoom?.name.toLowerCase() ?? null, room_name: sceneRoom?.name ?? null, time_of_day: novel.scene_time_of_day, atmosphere: novel.scene_atmosphere, type: novel.scene_type }), mimeType: "application/json" }] };
+  return { contents: [{ uri: "scene://current", text: JSON.stringify({ description: novel.scene_description, location: novel.scene_location, room_id: sceneRoom?.name.toLowerCase() ?? null, room_name: sceneRoom?.name ?? null, time_of_day: novel.scene_time_of_day, calendar_date: deriveClock(novel.clock).date, clock_minute: deriveClock(novel.clock).minute, atmosphere: novel.scene_atmosphere, type: novel.scene_type }), mimeType: "application/json" }] };
 });
 
 server.registerResource("scene-history", "scene://history", { title: "Scene History" }, async () => {
@@ -15168,7 +15168,8 @@ function composeBadgeBriefing(novel: NovelState | null | undefined, opts: { muta
   // REQ-109 — the identity header always renders; scene state, surface settings
   // and the beat line are the first registry entry.
   let briefing = `## Badge Briefing — ${badgeLabel(badge).toUpperCase()}
-**Novel:** ${novel.name} (${novel.slug})`;
+**Novel:** ${novel.name} (${novel.slug})
+**Time:** ${formatClock(novel.clock)}`;
 
   for (const token of order.tokens) {
     const section = BRIEFING_BY_TOKEN.get(token);

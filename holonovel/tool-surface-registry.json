@@ -4028,6 +4028,23 @@
       "successors": [],
       "edges": []
     },
+    "manage_world.advance_time": {
+      "group": "referee",
+      "phases": [
+        "none",
+        "setup",
+        "scene",
+        "combat",
+        "downtime",
+        "closed"
+      ],
+      "entry": false,
+      "mutation_class": "write",
+      "ruleset": null,
+      "preconditions": [],
+      "successors": [],
+      "edges": []
+    },
     "manage_world.causal_admit": {
       "group": "referee",
       "phases": [
@@ -4319,6 +4336,23 @@
       ],
       "entry": false,
       "mutation_class": "write",
+      "ruleset": null,
+      "preconditions": [],
+      "successors": [],
+      "edges": []
+    },
+    "manage_world.time": {
+      "group": "lookup",
+      "phases": [
+        "none",
+        "setup",
+        "scene",
+        "combat",
+        "downtime",
+        "closed"
+      ],
+      "entry": false,
+      "mutation_class": "read",
       "ruleset": null,
       "preconditions": [],
       "successors": [],

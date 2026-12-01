@@ -108,6 +108,12 @@ Determinism is not a claim about narrative prose. The narrator's wording is not
 reproducible and is not part of the state contract. Determinism covers the
 engine's decisions: dice, ordering, derived records, and state transitions.
 
+In-world time follows the same rule. The Novel clock is an epoch date plus an
+integer minute count; `manage_world (action: advance_time)` is an explicit
+integer addition, and no host-clock or time-zone read participates in state
+(REQ-663, REQ-664). Its date, time, and period are pure projections of the
+persisted count.
+
 Replay rests on three artifacts.
 
 1. **Canonical state hash.** SHA-256 over a sorted-key canonical JSON projection

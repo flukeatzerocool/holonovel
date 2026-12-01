@@ -3550,6 +3550,42 @@ async function main() {
     await kill(p);
   });
 
+  await test("T810/REQ-663 + REQ-665: the clock drives scene time and the scene resource", async () => {
+    const p = await boot();
+    await call(p, "manage_novel", { action: "create", name: "clock-output" });
+    await call(p, "set_badge", { badge: "game_master" });
+    await call(p, "manage_world", { action: "advance_time", minutes: 240 });
+    const scene = JSON.parse(await proto(p, "resources/read", { uri: "scene://current?format=json" }));
+    if (scene.clock_minute !== 720 || scene.calendar_date !== "2000-01-01") {
+      throw new Error(`T810 scene clock fields wrong: ${JSON.stringify(scene)}`);
+    }
+    await call(p, "manage_scene", { action: "set", description: "Noon Hall", time_of_day: "night" });
+    const after = JSON.parse(await proto(p, "resources/read", { uri: "scene://current?format=json" }));
+    if (after.time_of_day !== "afternoon") {
+      throw new Error(`T810 authored time_of_day was not ignored: ${JSON.stringify(after)}`);
+    }
+    await kill(p);
+  });
+
+  await test("T812/REQ-666: a dated countdown keeps an immutable due stamp", async () => {
+    const p = await boot();
+    await call(p, "manage_novel", { action: "create", name: "dated-countdown" });
+    await call(p, "set_badge", { badge: "game_master" });
+    await call(p, "manage_countdown", { action: "set", name: "first", ticks: 3, type: "narrative", due_in_minutes: 90 });
+    const first = JSON.parse(await call(p, "manage_countdown", { action: "list" })).find((r: any) => r.name === "first");
+    if (first?.due_stamp !== "2000-01-01 09:30 morning") {
+      throw new Error(`T812 due stamp missing or wrong: ${JSON.stringify(first)}`);
+    }
+    await call(p, "manage_countdown", { action: "set", name: "second", ticks: 2, type: "narrative", due_in_minutes: 30 });
+    await call(p, "manage_world", { action: "advance_time", minutes: 600 });
+    await call(p, "manage_countdown", { action: "remove", name: "second" });
+    const after = JSON.parse(await call(p, "manage_countdown", { action: "list" })).find((r: any) => r.name === "first");
+    if (after?.due_stamp !== "2000-01-01 09:30 morning" || after?.ticks !== 3) {
+      throw new Error(`T812 due stamp moved or the clock ticked it: ${JSON.stringify(after)}`);
+    }
+    await kill(p);
+  });
+
   harnessComplete();
   console.log(`\n${passed} passed, ${failed} failed`);
   rmSync(DATA_DIR, { recursive: true, force: true });

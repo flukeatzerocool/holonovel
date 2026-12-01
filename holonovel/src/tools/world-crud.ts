@@ -8,7 +8,7 @@
 import { z } from "zod";
 import {
   WorldRoom, WorldThing, WorldKind, Direction, ROOM_DIRECTIONS, WORLD_MODEL_KINDS,
-  createEmptyWorldModel, convertSource, oppositeDirection,
+  createEmptyWorldModel, convertSource, oppositeDirection, deriveClock, formatClock,
 } from "../world/model.js";
 import { createRng, sessionRoll } from "../core/rng.js";
 import { requireGM, requireNovel } from "../core/server.js";
@@ -26,8 +26,8 @@ const MANAGE_WORLD_CAUSAL_PARAMS = new Set(["causal_scope", "causal_domain", "ca
 // `create_thing` share it so the two creation paths cannot disagree.
 const DEFAULT_VEHICLE_CAPACITY = 4;
 const MANAGE_WORLD_SCHEMA = {
-    action: z.enum(["list", "get", "create_room", "update_room", "remove_room", "create_thing", "update_thing", "remove_thing", "create_exit", "remove_exit", "convert", "generate", "causal_propose", "causal_admit", "causal_reject", "causal_list", "causal_state", "causal_ingress"]).describe("World: list, get, create_room, update_room, remove_room, create_thing, update_thing, remove_thing, create_exit, remove_exit, convert, or generate. Causal: causal_propose, causal_admit, causal_reject, causal_list, causal_state, or causal_ingress."),
-    name: z.string().optional().describe("Room/thing name (create/update/remove)."),
+    action: z.enum(["list", "get", "create_room", "update_room", "remove_room", "create_thing", "update_thing", "remove_thing", "create_exit", "remove_exit", "convert", "generate", "causal_propose", "causal_admit", "causal_reject", "causal_list", "causal_state", "causal_ingress", "time", "advance_time"]).describe("World: list, get, create_room, update_room, remove_room, create_thing, update_thing, remove_thing, create_exit, remove_exit, convert, or generate. Clock: time or advance_time. Causal: causal_propose, causal_admit, causal_reject, causal_list, causal_state, or causal_ingress."),
+    name: z.string().optional().describe("Room/thing name (create/update/remove)."), minutes: z.number().int().min(1).optional().describe("Integer minutes to advance the Novel clock (advance_time)."),
     id: z.string().optional().describe("Room or thing id (get; the lowercased name)."),
     description: z.string().optional().describe("Optional description (create/update)."),
     kind: z.string().optional().describe("Optional thing kind (create_thing)."),
@@ -84,7 +84,7 @@ const MANAGE_WORLD_SCHEMA = {
 
 register("manage_world", {
   title: "World Model Management",
-  description: "Manage the world model — rooms, things, exits, and their spatial properties. create and update mutate in place and persist to the Novel; all mutations are audited; remove is permanent and requires re-creation; convert replaces the described subtree; generate creates rooms from installed table pools bounded by TTRPG_WORLD_GEN_MAX_ROOMS. create_exit links both directions and optionally binds an existing door thing so the door blocks passage; create_thing honors location_type only when location is set, and kind forces property defaults. list enumerates rooms, things, and exits; get returns one record by id; both are read-only and require the Game Master or Editor badge. Use when: creating, updating, removing, bulk-converting, generating, or inspecting locations and objects. Do NOT use when: navigating the world — use run_command (action: execute); recording what an entity believes — use manage_belief.",
+  description: "Manage the world model — rooms, things, exits, and their spatial properties. create and update mutate in place and persist to the Novel; all mutations are audited; remove is permanent and requires re-creation; convert replaces the described subtree; generate creates rooms from installed table pools. create_exit links both directions and optionally binds an existing door thing so the door blocks passage; create_thing honors location_type only when location is set, and kind forces property defaults. time reports the Novel clock; advance_time adds integer minutes and derives the scene time_of_day. list enumerates rooms, things, and exits; get returns one record by id; both are read-only and require the Game Master or Editor badge. Use when: creating, updating, removing, bulk-converting, generating, inspecting locations and objects, or advancing time. Do NOT use when: navigating the world — use run_command (action: execute); recording what an entity believes — use manage_belief.",
   inputSchema: pickParams(MANAGE_WORLD_SCHEMA, Object.keys(MANAGE_WORLD_SCHEMA).filter((key) => !MANAGE_WORLD_CAUSAL_PARAMS.has(key))),
 }, async (args: any) => {
   if (typeof args.action === "string" && args.action.startsWith("causal_")) return knowledgeTools().handleCausalActions(mergeScopedArgs(args, "causal"));
@@ -141,6 +141,26 @@ register("manage_world", {
       state.saveNovel(novel);
       audit("create_room", { name: args.name });
       return ok(`Room '${args.name}' created.`);
+    }
+    case "time": {
+      requireGM();
+      const novel = requireNovel();
+      return ok(`[CLOCK] ${formatClock(novel.clock)}`);
+    }
+    case "advance_time": {
+      requireGM();
+      const novel = requireNovel();
+      const minutes = Math.floor(Number(args.minutes));
+      if (!Number.isFinite(minutes) || minutes < 1) return err("INVALID_INPUT", "advance_time requires a positive integer minutes.");
+      worldSnapshot();
+      const before = formatClock(novel.clock);
+      novel.clock.minutes += minutes;
+      const derived = deriveClock(novel.clock);
+      novel.scene_time_of_day = derived.period;
+      state.recordMutation(novel, "advance_time", "clock");
+      state.saveNovel(novel);
+      audit("advance_time", { minutes, before, after: derived.stamp });
+      return ok(`Clock advanced ${minutes} minute${minutes === 1 ? "" : "s"}: ${before} → ${derived.stamp}`);
     }
     case "update_room": {
       requireGM();

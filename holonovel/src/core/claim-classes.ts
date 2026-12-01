@@ -68,6 +68,8 @@ const DECLARATION: Readonly<Record<string, ClaimClass>> = {
   "manage_world.remove_exit": "novel",
   "manage_world.convert": "novel",
   "manage_world.generate": "novel",
+  "manage_world.time": "none",
+  "manage_world.advance_time": "novel",
   "manage_world.causal_propose": "novel",
   "manage_world.causal_admit": "novel",
   "manage_world.causal_reject": "novel",

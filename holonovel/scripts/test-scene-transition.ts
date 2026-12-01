@@ -225,7 +225,7 @@ async function main(): Promise<void> {
 
       assertEqual(saved.scene_description, "The Sunlit Hall", "description");
       assertEqual(saved.scene_location, "Hall", "location");
-      assertEqual(saved.scene_time_of_day, "noon", "time_of_day");
+      assertEqual(saved.scene_time_of_day, "morning", "time_of_day");
       assertEqual(saved.scene_atmosphere, "bright", "atmosphere");
       assertEqual(saved.scene_type, ["social", "exploration"], "scene_type");
       assertEqual(saved.scene_beat, "escalation", "beat");

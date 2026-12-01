@@ -2,11 +2,11 @@
 
 **Spec hash:** 1e59bf4a6ec0c7cb6f6fd77cf2f9ef55344b9c393fe63ee49d170bc1c35b930b
 
-**Recorded tool budget:** 37 listed (246 canonical actions; 4 retired hidden tools + 1 retired hidden action carrying 54 tombstone declarations) (REQ-429, REQ-581)
+**Recorded tool budget:** 37 listed (248 canonical actions; 4 retired hidden tools + 1 retired hidden action carrying 54 tombstone declarations) (REQ-429, REQ-581)
 
 **Recorded description budget:** 1000 bytes (REQ-024c)
 
-**Recorded surface budgets:** full 30,345 tokens; standard 26,358; small 1,180; estimator UTF-8 bytes / 4, rounded up (REQ-571, Appendix T.3)
+**Recorded surface budgets:** full 30,457 tokens; standard 26,470; small 1,180; estimator UTF-8 bytes / 4, rounded up (REQ-571, Appendix T.3)
 
 **Roadmap rule:** `ROADMAP.md` holds scheduled work only — one section per item, 1–3 bullets, and a `**Trigger:**` line. Standing facts live here; `npm run check-roadmap` enforces the split and resolves the `## Non-goals` pointer.
 
@@ -3972,7 +3972,7 @@ specification cites nothing. This index reports the specification's citations, n
 record's evidence inventory. Checked by `npm run check-req-index` against T29's row and
 test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is H6's scope.
 
-1340 requirements; 729 name a test id, 4 name a non-test surface, 607 name nothing.
+1344 requirements; 733 name a test id, 4 name a non-test surface, 607 name nothing.
 
 | REQ | Title | Appendix E date | Evidence |
 | --- | --- | --- | --- |
@@ -5285,6 +5285,10 @@ test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is 
 | REQ-621c | Artifact operation authorization and audit | 2026-10-31 | T739 |
 | REQ-621d | Artifact path containment | 2026-10-31 | T739 |
 | REQ-662 | Artifact refusal corpus | 2026-11-30 | T808 |
+| REQ-663 | World clock (Part a) | 2026-11-30 | T810 |
+| REQ-664 | World clock (Part b) | 2026-11-30 | T810 |
+| REQ-665 | Derived time of day | 2026-11-30 | T810 |
+| REQ-666 | Dated countdowns | 2026-11-30 | T812 |
 | REQ-622 | Room hazard annotations | 2026-10-30 | T741 |
 | REQ-622a | Encounter hazard resolution | 2026-10-30 | T741 |
 | REQ-622b | Trap hazard resolution | 2026-10-31 | T742 |
