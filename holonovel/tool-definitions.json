@@ -1,19 +1,19 @@
 {
   "schema_version": 4,
   "tool_count": 37,
-  "tools_list_bytes": 121827,
+  "tools_list_bytes": 122478,
   "surface_footprint": {
     "estimator": "utf8-bytes-div-4-ceil",
     "profiles": {
       "full": {
         "tools": 37,
-        "bytes": 121827,
-        "tokens": 30457
+        "bytes": 122478,
+        "tokens": 30620
       },
       "standard": {
         "tools": 37,
-        "bytes": 105880,
-        "tokens": 26470
+        "bytes": 106531,
+        "tokens": 26633
       },
       "small": {
         "tools": 6,
@@ -1304,12 +1304,14 @@
         "secret_list",
         "knowledge"
       ],
-      "param_count": 15,
+      "param_count": 17,
       "required": [
         "action"
       ],
       "params": {
         "badge_scope": "game_master or shared (set/update).",
+        "condition": "Activation predicate: one comparison 'path op literal' over a closed scalar path — party.size, world.room, world.room_count, world.thing_count, countdown.<name>.remaining, countdown.<name>.total. Ordering is numeric-only and world.room is equality-only (case-insensitive). An unknown root, malformed path, or room ordering returns [INVALID_INPUT] listing the valid paths (set/update).",
+        "constant": "Always active regardless of triggers, sticky counter, world target, and condition; visibility, presence, and TTRPG_MAX_LORE_TOKENS still apply (set/update; default false).",
         "content": "Lore content (set/update).",
         "data": "JSON or Markdown lorebook data (import).",
         "detail": "Return full lore entries instead of summary entries (list).",
@@ -1339,9 +1341,9 @@
         "ruleset": null
       },
       "context_signals": {
-        "paramCount": 16,
+        "paramCount": 18,
         "requiredParamCount": 1,
-        "paramsWithDescriptions": 16,
+        "paramsWithDescriptions": 18,
         "paramsWithEnums": 4,
         "schemaDescriptionCoverage": 100,
         "hasNestedObjects": false,
@@ -1352,7 +1354,7 @@
         "hasOutputSchema": true,
         "hasAnnotations": true,
         "titleIsMeaningful": true,
-        "definitionBytes": 3658,
+        "definitionBytes": 4309,
         "descriptionBytes": 967
       },
       "category": "",

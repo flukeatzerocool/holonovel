@@ -134,6 +134,11 @@ export function migrateNovelData(data: any): any {  const out: any = { ...data }
           // rule; known_by starts empty until a reveal records an entity.
           visibility: v.visibility ?? "gm_only",
           known_by: Array.isArray(v.known_by) ? v.known_by : [],
+          // REQ-083g/083h — both fields are optional and normalize on read;
+          // a removed or empty condition becomes absent, and only an explicit
+          // `true` is constant. The save format stays 3 (D6).
+          ...(typeof v.condition === "string" && v.condition.trim() ? { condition: v.condition.trim() } : { condition: undefined }),
+          constant: v.constant === true,
         },
       ]),
     );
@@ -343,6 +348,11 @@ export interface LoreEntry {
   // REQ-328 — lore-world coupling: world-model target that triggers the entry
   // on interaction instead of (or alongside) keyword match.
   world_target?: string;
+  // REQ-083g — one comparison over a closed scalar state path; a fourth
+  // positive activation signal beside keyword, sticky, and world target.
+  condition?: string;
+  // REQ-083h — always active, subject to visibility, presence, and the budget.
+  constant?: boolean;
 }
 
 // REQ-622c — survival-resource annotation. The declared parameters live on the

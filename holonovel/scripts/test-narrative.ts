@@ -1362,6 +1362,13 @@ async function main() {
       assert(health.lore_budget && health.lore_budget.max_tokens === 40, `lore_budget missing: ${JSON.stringify(health.lore_budget)}`);
       assert(health.lore_budget.used_tokens <= 40, `used_tokens over budget: ${JSON.stringify(health.lore_budget)}`);
       assert(health.lore_budget.omitted_entries >= 1, `omitted_entries not reported: ${JSON.stringify(health.lore_budget)}`);
+      // REQ-083a/REQ-186a — a section that stops rendering reports zero, not
+      // the previous briefing's figure.
+      for (const n of [1, 2, 3]) await call(proc, "manage_lore", { action: "toggle", key: `budget-lore-${n}` });
+      const empty = await briefing(proc);
+      assert(!empty.includes("### Lore"), "disabled lore still rendered a section");
+      const reset = JSON.parse(await call(proc, "manage_diagnostics", { action: "health" }));
+      assert(reset.lore_budget.used_tokens === 0, `lore_budget kept a stale figure: ${JSON.stringify(reset.lore_budget)}`);
     });
 
     await kill(proc);

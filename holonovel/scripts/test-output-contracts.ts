@@ -2127,8 +2127,28 @@ async function main() {
         if (!found.includes(token)) throw new Error(`REQ-186a discover('${query}') omitted ${token}`);
       }
     }
-    passed++;
+    // REQ-186a/REQ-083g — the lore predicate agrees with the rendered section
+    // under a fitting budget, with the badge set explicitly.
+    await call(p, "set_badge", { badge: "game_master" });
+    await call(p, "manage_lore", { action: "set", key: "parity_fit", content: "A fitting lore line.", triggers: ["parity"], visibility: "shared" });
+    await call(p, "manage_scene", { action: "set", description: "parity scene", location: "hall" });
+    const fitBrief = await proto(p, "prompts/get", { name: "badge_briefing" });
+    const fitHealth = JSON.parse(await call(p, "manage_diagnostics", { action: "health" }));
+    const fitRow = fitHealth.section_tokens.find((r: any) => r.token === "lore");
+    if (fitBrief.includes("### Lore") !== fitRow.has_content) throw new Error("REQ-186a lore has_content disagrees under a fitting budget");
     await kill(p);
+    // An over-tight budget must omit the section and report no content.
+    const tight = await boot({ TTRPG_MAX_LORE_TOKENS: "1" });
+    await call(tight, "manage_novel", { action: "create", name: "w9c-tight" });
+    await call(tight, "set_badge", { badge: "game_master" });
+    await call(tight, "manage_lore", { action: "set", key: "parity_tight", content: `${"A long lore line ".repeat(8)}`, constant: true, visibility: "shared" });
+    const tightBrief = await proto(tight, "prompts/get", { name: "badge_briefing" });
+    const tightHealth = JSON.parse(await call(tight, "manage_diagnostics", { action: "health" }));
+    const tightRow = tightHealth.section_tokens.find((r: any) => r.token === "lore");
+    if (tightBrief.includes("### Lore") !== tightRow.has_content) throw new Error("REQ-186a lore has_content disagrees under an over-tight budget");
+    if (tightRow.has_content !== false) throw new Error("REQ-186a has_content true for an omitted lore section");
+    passed++;
+    await kill(tight);
   });
 
   await test("T299/REQ-155: sticky counter decay", async () => {

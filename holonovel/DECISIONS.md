@@ -6,7 +6,7 @@
 
 **Recorded description budget:** 1000 bytes (REQ-024c)
 
-**Recorded surface budgets:** full 30,457 tokens; standard 26,470; small 1,180; estimator UTF-8 bytes / 4, rounded up (REQ-571, Appendix T.3)
+**Recorded surface budgets:** full 30,620 tokens; standard 26,633; small 1,180; estimator UTF-8 bytes / 4, rounded up (REQ-571, Appendix T.3)
 
 **Roadmap rule:** `ROADMAP.md` holds scheduled work only — one section per item, 1–3 bullets, and a `**Trigger:**` line. Standing facts live here; `npm run check-roadmap` enforces the split and resolves the `## Non-goals` pointer.
 
@@ -896,6 +896,36 @@ that carries it.
   on a lore key sets `player_discovered` and appends the entity; reveal on a
   secret key keeps its existing branch and perception record. (REQ-083d,
   REQ-083f, REQ-308b)
+
+### Lore activation predicates — 2026-11-30
+
+- **D1 — One comparison, not an expression language.** A condition is
+  `path op literal` over the fixed roots `party.size`, `world.room`,
+  `world.room_count`, `world.thing_count`, and
+  `countdown.<name>.remaining|total`; `badge.active` and entity stats are
+  excluded (the badge is a security boundary, and an entity stat's type is
+  unknown until import). Ordering is numeric-only; `world.room` supports
+  `==`/`!=` and compares case-insensitively. Composition is by adding
+  entries. (REQ-083g)
+- **D2 — The condition is a positive signal, not a keyword gate.** Activation
+  order is enabled → constant → keyword → sticky → world target → condition;
+  an entry fires when any one holds. (REQ-083g)
+- **D3 — Write-time validation, read-time tolerance.** `set`/`update` return
+  `[INVALID_INPUT]` and enumerate the paths; an unresolved path (a removed
+  countdown) leaves the entry inert and appears in
+  `spec_health.lore_conditions_unresolved`. Import drops an invalid condition
+  with a `[WARNING]` rather than refusing the Novel. (REQ-083g)
+- **D4 — `constant` is always active and budgeted.** It supersedes sticky
+  decay for that entry but remains subject to visibility, presence, and
+  `TTRPG_MAX_LORE_TOKENS`; `spec_health.lore_constants` reports rendered
+  constants and their tokens. (REQ-083h)
+- **D5 — No save-format bump.** Both fields are optional and normalize in
+  `migrateNovelData`; the format stays 3, matching the additive precedent of
+  `visibility`/`known_by`. (REQ-083g, REQ-083h)
+- **D6 — `has_content` means at least one line renders.** The registry
+  predicate and the renderer share `selectLoreLines` (visibility, presence,
+  activation, budget), and the recorded lore budget resets at the start of each
+  briefing composition so an omitted section reports zero. (REQ-186a)
 
 ### Publication engine retirement — 2026-11-07
 
@@ -3972,7 +4002,7 @@ specification cites nothing. This index reports the specification's citations, n
 record's evidence inventory. Checked by `npm run check-req-index` against T29's row and
 test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is H6's scope.
 
-1344 requirements; 733 name a test id, 4 name a non-test surface, 607 name nothing.
+1346 requirements; 735 name a test id, 4 name a non-test surface, 607 name nothing.
 
 | REQ | Title | Appendix E date | Evidence |
 | --- | --- | --- | --- |
@@ -5289,6 +5319,8 @@ test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is 
 | REQ-664 | World clock (Part b) | 2026-11-30 | T810 |
 | REQ-665 | Derived time of day | 2026-11-30 | T810 |
 | REQ-666 | Dated countdowns | 2026-11-30 | T812 |
+| REQ-083g | State-condition activation | 2026-11-30 | T813 |
+| REQ-083h | Constant lore entries | 2026-11-30 | T813 |
 | REQ-622 | Room hazard annotations | 2026-10-30 | T741 |
 | REQ-622a | Encounter hazard resolution | 2026-10-30 | T741 |
 | REQ-622b | Trap hazard resolution | 2026-10-31 | T742 |

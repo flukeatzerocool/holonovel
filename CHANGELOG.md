@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-11-30 — Lore activation predicates
+
+A lore entry can now carry a single state comparison that activates it by itself, and an always-on flag, so a core fact no longer needs a fake keyword planted in the scene text. The briefing lore section and its `has_content` predicate now share one selector, so a section that renders nothing no longer reports content or a stale token figure.
+
+- Adds `condition` — one comparison over `party.size`, `world.room`, `world.room_count`, `world.thing_count`, or a countdown's remaining/total — as a fourth positive activation signal; an unknown root, malformed path, ordering on the room path, or literal type mismatch returns `[INVALID_INPUT]` (REQ-083g).
+- Adds `constant` for always-on entries, still bounded by visibility, presence, and `TTRPG_MAX_LORE_TOKENS`; `spec_health.lore_constants` reports the rendered count and tokens (REQ-083h).
+- Reports unresolved condition paths in `spec_health.lore_conditions_unresolved` and the valid roots in `lore_condition_paths`; an import drops an invalid condition with a `[WARNING]`.
+- Unifies the lore registry predicate and renderer through `selectLoreLines`; `has_content` is true only when a line survives the budget, and the recorded budget resets each composition (REQ-186a).
+- Adds T813, extends T83 (zero-budget reset) and T225 (fitting and over-tight parity), adds both fields to Appendix L, and regenerates the fingerprints, tool definitions, coverage register, and surface baseline.
+- Retires the ROADMAP P2 entry; no save-format bump (the format stays 3).
+
 ## 2026-11-30 — World clock
 
 A Novel now carries an in-world calendar: an epoch, elapsed minutes, and a named-period catalog, with one deterministic `manage_world (action: advance_time, minutes)` action. `scene_time_of_day` is derived from the clock rather than authored, countdowns may record an immutable due stamp, and the save format advances to 3 with a version-2 branch that keeps the audit log.

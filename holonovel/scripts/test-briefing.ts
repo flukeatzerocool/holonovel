@@ -629,6 +629,83 @@ async function main() {
     await kill(p);
   });
 
+  // ── T813 — REQ-083g/083h lore activation predicates and section parity ──
+  await test("T813/REQ-083g: a condition is a positive activation signal", async () => {
+    const p = await boot(); await newNovel(p, "t813-cond");
+    await call(p, "manage_lore", { action: "set", key: "party_ready", content: "The pair can open the gate.", condition: "party.size >= 2", visibility: "shared" });
+    let brief = await promptText(p, "badge_briefing");
+    assert(!brief.includes("party_ready"), "condition false entry rendered");
+    await call(p, "manage_character", { action: "create", name: "One" });
+    await call(p, "manage_character", { action: "create", name: "Two" });
+    brief = await promptText(p, "badge_briefing");
+    assert(brief.includes("party_ready"), "condition true entry did not render");
+    await kill(p);
+  });
+
+  await test("T813/REQ-083g: a condition-only entry needs no keyword", async () => {
+    const p = await boot(); await newNovel(p, "t813-only");
+    await call(p, "manage_lore", { action: "set", key: "vault_room", content: "The vault reeks of ozone.", condition: "world.room == vault", visibility: "shared" });
+    await call(p, "manage_scene", { action: "set", location: "Vault", description: "A sealed room." });
+    const brief = await promptText(p, "badge_briefing");
+    assert(brief.includes("vault_room"), "condition-only room entry did not render (case-insensitive equal)");
+    await kill(p);
+  });
+
+  await test("T813/REQ-083g: an unknown root or room ordering is refused", async () => {
+    const p = await boot(); await newNovel(p, "t813-bad");
+    const unknown = await call(p, "manage_lore", { action: "set", key: "bad_root", content: "x", condition: "bogus.path == 1" });
+    assert(unknown.includes("[ERROR] [INVALID_INPUT]"), "unknown root not refused: " + unknown.slice(0, 160));
+    assert(unknown.includes("party.size") && unknown.includes("countdown.<name>.remaining"), "valid roots not enumerated");
+    const ordering = await call(p, "manage_lore", { action: "set", key: "bad_order", content: "x", condition: "world.room > 1" });
+    assert(ordering.includes("[ERROR] [INVALID_INPUT]"), "ordering on the room path not refused: " + ordering.slice(0, 160));
+    const mismatch = await call(p, "manage_lore", { action: "set", key: "bad_type", content: "x", condition: "party.size == 'many'" });
+    assert(mismatch.includes("[ERROR] [INVALID_INPUT]"), "literal type mismatch not refused: " + mismatch.slice(0, 160));
+    await kill(p);
+  });
+
+  await test("T813/REQ-083g: a removed countdown path is inert and reported", async () => {
+    const p = await boot(); await newNovel(p, "t813-gone");
+    await call(p, "manage_countdown", { action: "set", name: "doom", ticks: 3, total: 6 });
+    await call(p, "manage_lore", { action: "set", key: "doom_done", content: "The doom clock has run out.", condition: "countdown.doom.remaining <= 0", visibility: "shared" });
+    let brief = await promptText(p, "badge_briefing");
+    assert(!brief.includes("doom_done"), "condition false countdown entry rendered");
+    await call(p, "manage_countdown", { action: "remove", name: "doom" });
+    brief = await promptText(p, "badge_briefing");
+    assert(!brief.includes("doom_done"), "unresolved countdown entry rendered");
+    const h = await health(p);
+    const unresolved = (h.lore_conditions_unresolved ?? []).find((r: any) => r.key === "doom_done");
+    assert(unresolved && unresolved.path === "countdown.doom.remaining", "unresolved path not reported: " + JSON.stringify(h.lore_conditions_unresolved));
+    await kill(p);
+  });
+
+  await test("T813/REQ-083h: a constant entry is always on and budgeted", async () => {
+    const p = await boot(); await newNovel(p, "t813-const");
+    await call(p, "manage_lore", { action: "set", key: "core_fact", content: "The city floats above the sea.", constant: true, visibility: "gm_only" });
+    let brief = await promptText(p, "badge_briefing");
+    assert(brief.includes("core_fact"), "constant entry with no triggers did not render");
+    const h = await health(p);
+    assert(h.lore_constants && h.lore_constants.count >= 1, "lore_constants count missing: " + JSON.stringify(h.lore_constants));
+    assert(h.lore_constants.tokens > 0, "lore_constants tokens missing: " + JSON.stringify(h.lore_constants));
+    assert(Array.isArray(h.lore_condition_paths) && h.lore_condition_paths.includes("party.size"), "lore_condition_paths missing");
+    await call(p, "set_badge", { badge: "player" });
+    brief = await promptText(p, "badge_briefing");
+    assert(!brief.includes("core_fact"), "gm_only constant leaked to the Player badge");
+    await kill(p);
+  });
+
+  await test("T813/REQ-083h + REQ-186a: an over-tight budget omits the section and resets the budget", async () => {
+    const p = await boot({ TTRPG_MAX_LORE_TOKENS: "1" }); await newNovel(p, "t813-tight");
+    await call(p, "manage_lore", { action: "set", key: "long_fact", content: `${"A long constant fact ".repeat(8)}`, constant: true, visibility: "shared" });
+    const brief = await promptText(p, "badge_briefing");
+    assert(!brief.includes("### Lore"), "lore section rendered under an over-tight budget");
+    assert(!brief.includes("long_fact"), "over-budget entry rendered");
+    const h = await health(p);
+    assert(h.lore_budget && h.lore_budget.used_tokens === 0, "lore_budget did not reset: " + JSON.stringify(h.lore_budget));
+    const loreRow = (h.section_tokens ?? []).find((r: any) => r.token === "lore");
+    assert(loreRow && loreRow.has_content === false, "has_content disagreees with the omitted section: " + JSON.stringify(loreRow));
+    await kill(p);
+  });
+
   harnessComplete();
   console.log(`\n${passed} passed, ${failed} failed`);
   rmSync(DATA_DIR, { recursive: true, force: true });

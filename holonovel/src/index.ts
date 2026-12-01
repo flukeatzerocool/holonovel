@@ -16,6 +16,7 @@ import * as path from "path";
 import * as crypto from "crypto";
 
 import { expandMacros } from "./core/macros.js";
+import { parseLoreCondition, evaluateLoreCondition, validConditionRoots } from "./core/lore-condition.js";
 import { summaryEntries } from "./core/enumeration.js";
 import { buildSurfaceReport } from "./surface-report.js";
 import { composeBadgeOrientation, composeIntro, composeNarrativeTone, composeNovelSetup, composeRunWorkflow, composeSessionZero, type PromptInputs, type ToolCategory } from "./core/prompt-composition.js";
@@ -964,13 +965,13 @@ function lorePresenceSatisfied(novel: NovelState, entry: LoreEntry, badge: Badge
   return (entry.known_by ?? []).some((id) => isPresent(novel, id));
 }
 
-// REQ-083a/REQ-155a/REQ-328a — activation for the briefing lore section:
-// keyword match, a live sticky counter, or a world target reachable from the
-// active entity's room. World-target activation is placement-based rather than
-// a per-interaction log; the substitution is recorded in holonovel/DECISIONS.md
-// under accepted tradeoffs with governing REQ-328a.
+// REQ-083a/REQ-083g/REQ-083h/REQ-155a/REQ-328a — activation for the briefing
+// lore section, in order: enabled, constant, keyword, sticky, world target,
+// then the state condition (a positive signal; OR, not a keyword gate).
 function loreActiveForSection(novel: NovelState, entry: LoreEntry): boolean {
   if (!entry.enabled) return false;
+  // REQ-083h — a constant entry is active regardless of the four signals.
+  if (entry.constant === true) return true;
   const scene = (novel.scene_description ?? "").toLowerCase();
   if ((entry.triggers ?? []).some((t: string) => scene.includes(String(t).toLowerCase()))) return true;
   if ((entry as any).sticky_remaining > 0) return true;
@@ -985,33 +986,46 @@ function loreActiveForSection(novel: NovelState, entry: LoreEntry): boolean {
       if (names.includes(target) && String((thing as any).location ?? "").toLowerCase() === room) return true;
     }
   }
+  // REQ-083g — condition is the fourth positive signal. An unresolved path is
+  // inert and is reported by spec_health, never an error here.
+  if (entry.condition) return evaluateLoreCondition(entry.condition, novel).ok;
   return false;
 }
 
 // REQ-083a/REQ-328b — rendered budget accounting, read by spec_health.
 let recordedLoreBudget: { max_tokens: number | null; used_tokens: number; omitted_entries: number } | null = null;
 
-// REQ-083a/REQ-083f/REQ-155a/REQ-328b — triggered lore section. Entries render
-// in priority order (key breaks ties), world-targeted rows carry `[world]
-// <target>`, and TTRPG_MAX_LORE_TOKENS caps the rendered set.
-function composeLoreSection(novel: NovelState, badge: Badge): string {
+type LoreLine = { key: string; text: string; constant: boolean };
+
+// REQ-083a/REQ-083f/REQ-083g/REQ-083h/REQ-186a/REQ-328b — the single pure
+// selector behind both the rendered lore section and its `has_content`
+// predicate: visibility, presence, activation, then the token budget.
+function selectLoreLines(novel: NovelState, badge: Badge): { lines: LoreLine[]; usedChars: number; omitted: number } {
   const active = [...novel.lore.values()]
-    .filter((e) => loreVisible(e, badge) && loreActiveForSection(novel, e) && lorePresenceSatisfied(novel, e, badge))
+    .filter((e) => loreVisible(e, badge) && lorePresenceSatisfied(novel, e, badge) && loreActiveForSection(novel, e))
     .sort((a, b) => ((b as any).priority ?? 0) - ((a as any).priority ?? 0) || a.key.localeCompare(b.key));
   const budget = state.maxLoreTokens;
-  const lines: string[] = [];
+  const lines: LoreLine[] = [];
   let usedChars = 0;
   let omitted = 0;
   for (const entry of active) {
     const world = (entry as any).world_target ? ` [world] ${(entry as any).world_target}` : "";
-    const line = `- [${entry.key}]${world} ${entry.content}`;
-    if (budget !== null && Math.ceil((usedChars + line.length) / 4) > budget) { omitted++; continue; }
-    usedChars += line.length;
-    lines.push(line);
+    const text = `- [${entry.key}]${world} ${entry.content}`;
+    if (budget !== null && Math.ceil((usedChars + text.length) / 4) > budget) { omitted++; continue; }
+    usedChars += text.length;
+    lines.push({ key: entry.key, text, constant: entry.constant === true });
   }
-  recordedLoreBudget = { max_tokens: budget, used_tokens: Math.ceil(usedChars / 4), omitted_entries: omitted };
+  return { lines, usedChars, omitted };
+}
+
+// REQ-083a/REQ-083f/REQ-155a/REQ-328b — triggered lore section. Entries render
+// in priority order (key breaks ties), world-targeted rows carry `[world]
+// <target>`, and TTRPG_MAX_LORE_TOKENS caps the rendered set.
+function composeLoreSection(novel: NovelState, badge: Badge): string {
+  const { lines, usedChars, omitted } = selectLoreLines(novel, badge);
+  recordedLoreBudget = { max_tokens: state.maxLoreTokens, used_tokens: Math.ceil(usedChars / 4), omitted_entries: omitted };
   if (lines.length === 0) return "";
-  return `\n\n### Lore\n${lines.join("\n")}`;
+  return `\n\n### Lore\n${lines.map((l) => l.text).join("\n")}`;
 }
 
 // REQ-197c — the set of lore entries active for the current badge; `rich`
@@ -7124,6 +7138,8 @@ const MANAGE_LORE_SCHEMA = {
     sticky: z.number().optional().describe("Optional sticky weight (set/update)."),
     group: z.string().nullable().optional().describe("Group name, or null to clear (set/update/group)."),
     world_target: z.string().optional().describe("Optional world-model target reference (set/set_secret)."),
+    condition: z.string().optional().describe("Activation predicate: one comparison 'path op literal' over a closed scalar path — party.size, world.room, world.room_count, world.thing_count, countdown.<name>.remaining, countdown.<name>.total. Ordering is numeric-only and world.room is equality-only (case-insensitive). An unknown root, malformed path, or room ordering returns [INVALID_INPUT] listing the valid paths (set/update)."),
+    constant: z.boolean().optional().describe("Always active regardless of triggers, sticky counter, world target, and condition; visibility, presence, and TTRPG_MAX_LORE_TOKENS still apply (set/update; default false)."),
     known_by: z.array(z.string()).optional().describe("Entity or faction ids that already know the secret (set_secret)."),
     entity_id: z.string().optional().describe("Entity or faction id to reveal to / whose knowledge to read (reveal/knowledge)."),
     format: z.string().optional().describe("Optional output format (export)."),
@@ -7161,7 +7177,11 @@ server.registerTool("manage_lore", {
       requireGM();
       const novel = requireNovel();
       novelSnapshot();
-      const { key, content, triggers, badge_scope, priority, sticky, group, world_target, visibility } = args;
+      const { key, content, triggers, badge_scope, priority, sticky, group, world_target, visibility, condition, constant } = args;
+      if (condition !== undefined && String(condition).trim()) {
+        const parsed = parseLoreCondition(String(condition));
+        if ("error" in parsed) return err("INVALID_INPUT", parsed.error);
+      }
       const existingLore = novel.lore.get(key);
       const entry: LoreEntry = {
         key,
@@ -7177,6 +7197,12 @@ server.registerTool("manage_lore", {
         // REQ-083d — a new entry without visibility defaults to gm_only.
         visibility: visibility ?? existingLore?.visibility ?? "gm_only",
         known_by: existingLore?.known_by ?? [],
+        // REQ-083g/083h — both optional; an omitted update preserves the stored
+        // value, and a new entry without either carries neither signal.
+        condition: condition !== undefined
+          ? (String(condition).trim() || undefined)
+          : existingLore?.condition,
+        constant: constant ?? existingLore?.constant ?? false,
       };
       // REQ-129b1 — lore cardinality applies to new entries; updates upsert.
       if (!novel.lore.has(key)) {
@@ -7193,9 +7219,20 @@ server.registerTool("manage_lore", {
       requireGM();
       const novel = requireNovel();
       novelSnapshot();
-      const { key, content, triggers, badge_scope, priority, sticky, group, visibility } = args;
+      const { key, content, triggers, badge_scope, priority, sticky, group, visibility, condition, constant } = args;
       const entry = novel.lore.get(key);
       if (!entry) return err("NOT_FOUND", `Lore entry '${key}' not found.`);
+      if (condition !== undefined) {
+        const text = String(condition).trim();
+        if (text) {
+          const parsed = parseLoreCondition(text);
+          if ("error" in parsed) return err("INVALID_INPUT", parsed.error);
+          entry.condition = text;
+        } else {
+          delete entry.condition;
+        }
+      }
+      if (constant !== undefined) entry.constant = constant === true;
       if (content !== undefined) entry.content = content;
       if (triggers !== undefined) entry.triggers = triggers;
       if (badge_scope !== undefined) entry.badge_scope = badge_scope;
@@ -7317,6 +7354,7 @@ server.registerTool("manage_lore", {
         badge_scope: e.badge_scope, visibility: e.visibility, known_by: e.known_by,
         priority: e.priority, sticky: e.sticky,
         enabled: e.enabled, group: e.group,
+        condition: e.condition, constant: e.constant ?? false,
       })), null, 2));
     }
     case "import": {
@@ -7330,7 +7368,15 @@ server.registerTool("manage_lore", {
           return ok(`Dry-run: ${parsed.length} lore entries would be imported.`);
         }
         if (m === "replace") novel.lore.clear();
+        const invalidConditions: string[] = [];
         for (const e of parsed) {
+          // REQ-083g/D4 — an invalid condition imports with a warning and is
+          // dropped; the entry itself still imports.
+          let condition: string | undefined;
+          if (typeof e.condition === "string" && e.condition.trim()) {
+            if ("error" in parseLoreCondition(e.condition)) invalidConditions.push(String(e.key));
+            else condition = e.condition.trim();
+          }
           novel.lore.set(e.key, {
             key: e.key, content: e.content, triggers: e.triggers ?? [],
             badge_scope: e.badge_scope ?? "game_master",
@@ -7340,10 +7386,15 @@ server.registerTool("manage_lore", {
             priority: e.priority ?? 0,
             sticky: e.sticky ?? 0, sticky_remaining: e.sticky ?? 0,
             enabled: e.enabled ?? true, group: e.group,
+            condition,
+            constant: e.constant === true,
           });
         }
         state.saveNovel(novel);
-        return ok(`Imported ${parsed.length} lore entries (${m} mode).`);
+        const warning = invalidConditions.length > 0
+          ? `\n[WARNING] Invalid condition dropped on imported entries: ${invalidConditions.join(", ")}.`
+          : "";
+        return ok(`Imported ${parsed.length} lore entries (${m} mode).${warning}`);
       } catch {
         return err("INVALID_INPUT", "Could not parse lorebook data. Provide valid JSON array.");
       }
@@ -12138,6 +12189,25 @@ function buildSpecHealth(): Record<string, unknown> {
     synthesis_gap_count,
     // REQ-083a — rendered lore budget accounting for the briefing lore section.
     lore_budget: recordedLoreBudget ?? { max_tokens: state.maxLoreTokens, used_tokens: 0, omitted_entries: 0 },
+    // REQ-083g — conditions whose path no longer resolves (e.g. a removed
+    // countdown). The entry stays inert; this is the audit surface.
+    lore_conditions_unresolved: novel
+      ? [...novel.lore.values()]
+        .filter((e) => e.condition)
+        .map((e) => {
+          const out = evaluateLoreCondition(e.condition as string, novel);
+          return out.unresolvedPath ? { key: e.key, path: out.unresolvedPath } : null;
+        })
+        .filter((r): r is { key: string; path: string } => r !== null)
+      : [],
+    // REQ-083h — constant entries rendered, and the tokens they consume.
+    lore_constants: (() => {
+      const lines = novel ? selectLoreLines(novel, getBadge()).lines.filter((l) => l.constant) : [];
+      return { count: lines.length, tokens: Math.ceil(lines.reduce((n, l) => n + l.text.length, 0) / 4) };
+    })(),
+    // REQ-083g — the closed condition path catalog, discoverable without an
+    // error probe.
+    lore_condition_paths: validConditionRoots(),
     story_journal_entries: novel ? novel.story_journal.length : 0,
     story_journal_chars: storyChars,
     snapshot_depth: snapshotDepthUsed,
@@ -14470,7 +14540,7 @@ const BRIEFING_SECTIONS: BriefingSection[] = [
     group: "active lore entries",
     layer: "critical",
     empty: "omit",
-    hasContent: (c) => c.novel.lore.size > 0,
+    hasContent: (c) => selectLoreLines(c.novel, c.badge).lines.length > 0,
     render: (c) => composeLoreSection(c.novel, c.badge),
   },
   {
@@ -15170,6 +15240,10 @@ function composeBadgeBriefing(novel: NovelState | null | undefined, opts: { muta
   let briefing = `## Badge Briefing — ${badgeLabel(badge).toUpperCase()}
 **Novel:** ${novel.name} (${novel.slug})
 **Time:** ${formatClock(novel.clock)}`;
+
+  // REQ-083a/REQ-186a — a fresh briefing composition starts with no recorded
+  // lore budget, so an omitted section reports zero rather than a stale figure.
+  recordedLoreBudget = null;
 
   for (const token of order.tokens) {
     const section = BRIEFING_BY_TOKEN.get(token);
