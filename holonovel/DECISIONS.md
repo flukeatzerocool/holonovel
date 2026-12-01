@@ -1,6 +1,6 @@
 # DECISIONS.md — holonovel MCP Server
 
-**Spec hash:** 1e59bf4a6ec0c7cb6f6fd77cf2f9ef55344b9c393fe63ee49d170bc1c35b930b
+**Spec hash:** 7d88e96dc3d448aac9d4e49435b6d56c794f1a427901fa61b5617800dc763d6a
 
 **Recorded tool budget:** 37 listed (248 canonical actions; 4 retired hidden tools + 1 retired hidden action carrying 54 tombstone declarations) (REQ-429, REQ-581)
 
@@ -1322,6 +1322,55 @@ that carries it.
   Build invocation; its emitter exists only after the Build workflow authors
   it. Registered slugs with a committed or recorded emitter are invoked
   directly.
+
+### Holonovel Spec Update — 2026-11-30 (Lore activation predicates)
+
+- **Delta class:** major. Changed surfaces: Lore activation predicates; World clock; COF rights, consent, and age import; Artifact refusal corpus is spec-backed and gated in check:fast; Extended verb tier lists declared package verbs as not executable.
+- **Fingerprint delta:** full — changed: source, config, lockfile, extraction, surfaces; unchanged: none; reused: none; evidence: reconciliation record (28 changed REQ). Prior spec bcf83c50 → current 7d88e96d.
+
+- **Scoping advice:** typecheck then Pattern Buffer sub-workflows for the changed surfaces; dependency reinstall and typecheck only; re-index generation data only, reusing prior extraction output; Pattern Buffer sub-workflows for the changed tools, resources, or prompts
+
+| REQ | Disposition | Evidence |
+|---|---|---|
+| REQ-040a | implemented | bucket C (cited, exercised) |
+| REQ-042g | implemented | bucket C (cited, exercised) |
+| REQ-042h | implemented | bucket C (cited, exercised) |
+| REQ-073a2 | implemented | bucket C (cited, exercised) |
+| REQ-075j | implemented | bucket C (cited, exercised) |
+| REQ-075k | implemented | bucket C (cited, exercised) |
+| REQ-076a1 | implemented | bucket C (cited, exercised) |
+| REQ-076a2 | implemented | bucket C (cited, exercised) |
+| REQ-076b1 | implemented | bucket C (cited, exercised) |
+| REQ-083g | implemented | bucket C (cited, exercised) |
+| REQ-083h | implemented | bucket C (cited, exercised) |
+| REQ-092e | implemented | bucket C (cited, exercised) |
+| REQ-092f | implemented | bucket C (cited, exercised) |
+| REQ-092h2 | implemented | bucket C (cited, exercised) |
+| REQ-186a | implemented | bucket C (cited, exercised) |
+| REQ-196g | implemented | bucket C (cited, exercised) |
+| REQ-196h | implemented | bucket C (cited, exercised) |
+| REQ-196i | implemented | bucket C (cited, exercised) |
+| REQ-222d | implemented | bucket C (cited, exercised) |
+| REQ-222e | implemented | bucket C (cited, exercised) |
+| REQ-222f | implemented | bucket C (cited, exercised) |
+| REQ-283d | implemented | bucket C (cited, exercised) |
+| REQ-574 | implemented | bucket C (cited, exercised) |
+| REQ-662 | implemented | bucket C (cited, exercised) |
+| REQ-663 | implemented | bucket C (cited, exercised) |
+| REQ-664 | implemented | bucket C (cited, exercised) |
+| REQ-665 | implemented | bucket C (cited, exercised) |
+| REQ-666 | implemented | bucket C (cited, exercised) |
+
+| Component | Prior | Current |
+|---|---|---|
+| source | `cc089aa1047c32c2…` | `2ea2fa4b74d237e1…` |
+| config | `7a33d1535164e89b…` | `b117bedb64913fc3…` |
+| lockfile | `2131d95c030e7f97…` | `4b723ea1aab9bf4b…` |
+| extraction | `749155b153677546…` | `ea40156aff16f484…` |
+| surfaces | `6e22b1524cc99fa3…` | `2b7b56171d204e25…` |
+- **Verification:** Gates: fast check suite passed; server harness suite ran; spec SHA 7d88e96dc3d448aac9d4e49435b6d56c794f1a427901fa61b5617800dc763d6a; deploy verification is the deploy stage (REQ-418).
+
+<!-- @spec-update:7d88e96dc3d448aac9d4e49435b6d56c794f1a427901fa61b5617800dc763d6a -->
 
 ### Holonovel Spec Update — 2026-11-27 (G2: Appendix W replay and encoded resource addresses)
 
