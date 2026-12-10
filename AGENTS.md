@@ -332,7 +332,7 @@ This runs (the table is generated from the gate manifest):
 | `check-context-audit` | yes | yes | Context audit table and generated page match the requireNovel() call sites (REQ-661) |
 | `test:spec-tooling` | yes | yes | Self-tests for spec-delta and assembly tooling |
 | `test:script-tooling` | yes | yes | Self-tests for the script discipline and quality detectors |
-| `lint:ts` | yes | yes | Biome correctness and suspicious lint over scripts |
+| `lint:ts` | yes | yes | Biome correctness and suspicious lint over scripts, server core, and tools |
 | `test:gate-red-proofs` | yes | yes | Deliberate-failure fixtures for four baseline-backed gates |
 | `test:coverage` | yes | yes | Self-tests for the coverage ratchet arithmetic |
 | `test:plan-blast-radius` | yes | yes | Self-tests for the plan Files-expected derived-surface checker |

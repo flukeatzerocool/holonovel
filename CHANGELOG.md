@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-10 — Server lint phase 2
+
+The curated lint gate now covers the server core and tools, not only the root scripts. Nineteen findings were repaired; the large entry point stays out of scope until its split.
+
+- Extends `lint:ts` to `holonovel/src/core` and `holonovel/src/tools`; `src/index.ts` remains deferred.
+- Fixes 8 unused variables, 4 unused parameters, 3 unused imports, 2 assignment expressions, 1 global `isNaN`, and 1 prototype call.
+- Removes the dead `findThingByName` helper and three unused combat locals.
+- Uses the `_` parameter prefix where the signature is a call contract.
+- Updates the gate description and the `AGENTS.md` table.
+
 ## 2026-12-10 — Coverage lane
 
 A weekly, advisory coverage lane measures a six-suite sample of the server against committed floors. The sample baseline is separate from the full-suite reference, and a self-test proves a one-point breach fails.
