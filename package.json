@@ -23,6 +23,8 @@
     "check-script-quality": "npx tsx scripts/check-script-quality.ts",
     "test:script-tooling": "npx tsx scripts/test-script-tooling.ts",
     "test:gate-red-proofs": "npx tsx scripts/test-gate-red-proofs.ts",
+    "test:coverage": "npx tsx scripts/test-coverage.ts",
+    "coverage": "npx tsx scripts/coverage.ts",
     "test:plan-blast-radius": "npx tsx scripts/test-plan-blast-radius.ts",
     "check-plan-blast-radius": "npx tsx scripts/check-plan-blast-radius.ts",
     "test:aip-ledger": "npx tsx scripts/test-aip-ledger.ts",
@@ -118,6 +120,7 @@
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
     "@types/node": "^24",
+    "c8": "10.1.3",
     "markdownlint-cli": "^0.49.1",
     "tsx": "^4",
     "typescript": ">=6"

@@ -1,0 +1,23 @@
+{
+  "measured": {
+    "statements": 69.8,
+    "branches": 64.47,
+    "functions": 74.78,
+    "lines": 69.8
+  },
+  "floors": {
+    "statements": 67,
+    "branches": 62,
+    "functions": 72,
+    "lines": 67
+  },
+  "sample": [
+    "test:golden-replay",
+    "test:holosuite-novel",
+    "test:appendix-w",
+    "test:memory-recall",
+    "test:security",
+    "test:persistence"
+  ],
+  "note": "Two points below the measured sampled lane. The full-suite reference is 94.65/80.42/97/94.65; do not use it as the sampled floor."
+}

@@ -81,6 +81,12 @@ const RAW_GATES: Gate[] = [
     full: npm("test:gate-red-proofs"),
   },
   {
+    name: "test:coverage",
+    description: "Self-tests for the coverage ratchet arithmetic",
+    fast: npm("test:coverage"),
+    full: npm("test:coverage"),
+  },
+  {
     name: "test:plan-blast-radius",
     description: "Self-tests for the plan Files-expected derived-surface checker",
     fast: npm("test:plan-blast-radius"),

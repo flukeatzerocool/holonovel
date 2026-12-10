@@ -37,6 +37,7 @@ const SWEEPS: Sweep[] = [
   { name: "pipeline harness", command: ["npm", "run", "test:pipeline"] },
   { name: "loop audit", command: ["npm", "run", "loop-audit", "--", "--write", "--check"] },
   { name: "gate cost", command: ["npm", "run", "gate-cost"] },
+  { name: "coverage", command: ["npm", "run", "coverage"], advisory: true },
   { name: "registers", command: ["npm", "run", "check-registers:strict"] },
   { name: "markers", command: ["npm", "run", "check-markers"] },
 ];

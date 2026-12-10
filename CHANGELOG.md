@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-10 — Coverage lane
+
+A weekly, advisory coverage lane measures a six-suite sample of the server against committed floors. The sample baseline is separate from the full-suite reference, and a self-test proves a one-point breach fails.
+
+- Adds `c8@10.1.3` and a sampled lane: 69.8% statements, 64.47% branches, 74.78% functions, 69.8% lines.
+- Records floors two points below the sample: 67/62/72/67.
+- Adds `test:coverage`, which proves a metric one point below its floor fails.
+- Runs the lane in the weekly sweep as advisory; the full suite remains a manual reference.
+- Ignores and deletes the raw coverage directory after the report.
+
 ## 2026-12-10 — Gate red-proofs
 
 Four baseline-backed gates now have deliberate-failure fixtures, and the unread claim-class baseline is gone. A baseline→fixture map records which test proves each safeguard can fail.
