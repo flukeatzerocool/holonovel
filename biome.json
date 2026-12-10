@@ -1,7 +1,12 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
   "files": {
-    "includes": ["scripts/**/*.ts", "!scripts/fixtures/lint/**"]
+    "includes": [
+      "scripts/**/*.ts",
+      "holonovel/src/core/**/*.ts",
+      "holonovel/src/tools/**/*.ts",
+      "!scripts/fixtures/lint/**"
+    ]
   },
   "formatter": { "enabled": false },
   "linter": {
