@@ -103,3 +103,9 @@ step.
 
 LOOP OPEN — next action: commit (`npm run session:close`), then publish on the
 user's instruction.
+
+## Loop disposition (2026-12-10)
+
+Publication is a separate, explicitly authorized step; no increment finding remains.
+
+LOOP PAUSED

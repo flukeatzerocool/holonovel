@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-10 — Loop token and open-set drain
+
+The loop contract now reads the terminal token as the last standalone line, so an earlier prose mention can no longer mark a closed increment open. Sixteen AARs carry a standalone token, nine stale open increments carry a terminal disposition, and the status report shows the open count.
+
+- Reads the last standalone `LOOP PAUSED` / `LOOP OPEN` line; a prose mention is
+- Adds five regression tests, including the false-open shape where prose says
+- Normalises 16 AARs and closes nine stale OPEN increments with a recorded
+- Schedules the social-graph F1 coupling on `ROADMAP.md` and records the
+- Reports the open count in `status` and `loop-audit`.
+
 ## 2026-11-30 — Lore activation predicates
 
 A lore entry can now carry a single state comparison that activates it by itself, and an always-on flag, so a core fact no longer needs a fake keyword planted in the scene text. The briefing lore section and its `has_content` predicate now share one selector, so a section that renders nothing no longer reports content or a stale token figure.

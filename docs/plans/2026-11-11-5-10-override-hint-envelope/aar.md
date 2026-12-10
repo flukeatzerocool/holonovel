@@ -114,3 +114,9 @@ catch-up, not a behavior fix).
 LOOP OPEN — the increment's own contract is closed, but `test:all` stays red on
 two scheduled pre-existing items: the holosuite anchor repoint (P2, trigger
 fired) and the pattern-buffer verb-refusal conflict (P1).
+
+## Loop disposition (2026-12-10)
+
+The two pre-existing `test:all` reds are green at HEAD (`test:all` 63/63); no open finding remains.
+
+LOOP PAUSED

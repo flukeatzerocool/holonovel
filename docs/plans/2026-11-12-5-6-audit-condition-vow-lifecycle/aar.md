@@ -125,3 +125,9 @@ to execute the plan, not to publish.
 
 LOOP PAUSED — no new action items; the one new finding is scheduled on
 `ROADMAP.md` and in the review register.
+
+## Loop disposition (2026-12-10)
+
+Terminal token restored for the 2026-12-10 contract repair. No open finding.
+
+LOOP PAUSED

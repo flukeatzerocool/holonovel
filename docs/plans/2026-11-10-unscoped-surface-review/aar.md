@@ -80,3 +80,9 @@ Plan: `plan.md` (stamped fresh, standard depth; cold pass artifact
 LOOP OPEN — `check:fast` is blocked by the open increment
 `2026-11-10-5-21-5-23-capability-remediation` (missing `aar.md`); this
 increment's own four gates are green.
+
+## Loop disposition (2026-12-10)
+
+The blocking increment (`2026-11-10-5-21-5-23-capability-remediation`) is closed; this increment's own gates were green.
+
+LOOP PAUSED

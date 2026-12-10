@@ -91,7 +91,10 @@ are backfilled with the planning-phase counts from the board record.
 
 ## AAR terminal tokens
 
-Every `aar.md` ends with exactly one:
+Every `aar.md` ends with exactly one standalone token line — a line whose only
+content is the token, optionally backticked and/or with a trailing period. A
+prose mention earlier in the file is not terminal; a record with no standalone
+token falls back to its last textual mention and the gate warns.
 
 - `LOOP PAUSED` — every finding has a terminal disposition, and the gating
   suite is green. A terminal disposition is one of: fixed in the increment; a

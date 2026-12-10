@@ -80,3 +80,9 @@ behaviour and pass on the new:
 `LOOP PAUSED` — gates green, findings dispositioned, the only open work is
 already on `ROADMAP.md` (authorization surface F-P1-7/8/9; citation repair;
 anchor automation). Zero new action items.
+
+## Loop disposition (2026-12-10)
+
+Terminal token restored for the 2026-12-10 contract repair. No open finding.
+
+LOOP PAUSED

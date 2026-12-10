@@ -17,7 +17,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { validateIncrements } from "./lib/loop-artifacts.js";
+import { listIncrements, validateIncrements } from "./lib/loop-artifacts.js";
 import {
   artifactOverage,
   countLines,
@@ -39,6 +39,19 @@ function tree(increments: Array<{ name: string; token: string | null }>): string
     writeFileSync(join(dir, "tasks.md"), "# Tasks\n");
     writeFileSync(join(dir, "aar.md"), token ? `# AAR\n\n${token}\n` : "# AAR\n\nno token here\n");
   }
+  return root;
+}
+
+// An increment with arbitrary AAR text, so the token cases can place prose and
+// terminal tokens exactly where the regression needs them.
+function rawTree(name: string, aar: string): string {
+  const root = mkdtempSync(join(tmpdir(), "loop-artifacts-"));
+  roots.push(root);
+  const dir = join(root, "docs", "plans", name);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "plan.md"), "# Plan\n\n**Done bar:** the thing works\n");
+  writeFileSync(join(dir, "tasks.md"), "# Tasks\n");
+  writeFileSync(join(dir, "aar.md"), aar);
   return root;
 }
 
@@ -111,6 +124,49 @@ try {
     const named = validateIncrements(root, { requirePausedFor: "2026-01-01-a" });
     expect(plain.length === 1 && MISSING_MESSAGE.test(plain[0].message), "plain call must report the missing token");
     expect(named.length === 1 && MISSING_MESSAGE.test(named[0].message), "named call must report the missing token, not OPEN");
+  });
+
+  // ── Terminal-token rule (Increment A) ─────────────────────────────────
+  check("a prose mention before a terminal token reads the terminal token", () => {
+    const root = rawTree(
+      "2026-01-01-a",
+      "# AAR\n\nThis stays `LOOP OPEN` until the follow-on closes.\n\nLOOP PAUSED\n",
+    );
+    const inc = listIncrements(root)[0];
+    expect(inc.loopToken === "LOOP PAUSED", `got ${inc.loopToken}`);
+    expect(inc.tokenSource === "terminal", `source ${inc.tokenSource}`);
+  });
+
+  check("a backticked terminal token is terminal", () => {
+    const root = rawTree("2026-01-01-a", "# AAR\n\n`LOOP PAUSED`\n");
+    const inc = listIncrements(root)[0];
+    expect(inc.loopToken === "LOOP PAUSED" && inc.tokenSource === "terminal", JSON.stringify(inc));
+  });
+
+  check("the last standalone token wins", () => {
+    const root = rawTree("2026-01-01-a", "# AAR\n\nLOOP OPEN\n\nLOOP PAUSED\n");
+    const inc = listIncrements(root)[0];
+    expect(inc.loopToken === "LOOP PAUSED", `got ${inc.loopToken}`);
+  });
+
+  check("an inline-only token falls back and warns", () => {
+    const root = rawTree("2026-01-01-a", "# AAR\n\nThe status stays LOOP PAUSED here.\n");
+    const inc = listIncrements(root)[0];
+    expect(inc.loopToken === "LOOP PAUSED" && inc.tokenSource === "fallback", JSON.stringify(inc));
+    const findings = validateIncrements(root);
+    expect(
+      findings.some((finding) => finding.level === "warning" && /standalone terminal token/.test(finding.message)),
+      JSON.stringify(findings),
+    );
+  });
+
+  check("the false-open shape reads PAUSED", () => {
+    const root = rawTree(
+      "2026-01-01-a",
+      "# AAR\n\nStays `LOOP OPEN` until the next increment.\n\nLOOP PAUSED\n",
+    );
+    const inc = listIncrements(root)[0];
+    expect(inc.loopToken === "LOOP PAUSED", `got ${inc.loopToken}`);
   });
 
   // --lenient: an in-flight increment warns instead of reddening the fast gate.

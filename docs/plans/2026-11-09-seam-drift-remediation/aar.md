@@ -59,3 +59,9 @@ None from this increment. Publication (push, deploy verification) is out of
 scope per the plan; the AAR therefore cannot claim a deployed state.
 
 `LOOP OPEN`
+
+## Loop disposition (2026-12-10)
+
+No finding from this increment; publication was out of scope.
+
+LOOP PAUSED

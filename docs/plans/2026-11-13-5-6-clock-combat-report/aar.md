@@ -86,3 +86,9 @@ pre-existing `test:all` red set, scheduled on `ROADMAP.md` in this increment and
 reproduced at HEAD before any edit.
 
 LOOP OPEN — action item: *Pre-existing server-suite reds (P1)* on `ROADMAP.md`.
+
+## Loop disposition (2026-12-10)
+
+The pre-existing server-suite reds are green at HEAD (`test:all` 63/63); the roadmap item is retired.
+
+LOOP PAUSED

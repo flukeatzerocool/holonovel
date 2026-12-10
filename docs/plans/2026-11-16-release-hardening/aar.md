@@ -143,3 +143,9 @@ Not requested. Report only. P4 remains blocked on the operator's explicit order.
 Invocation: 6 expected, 5 loaded, 1 miss.
 
 LOOP OPEN
+
+## Loop disposition (2026-12-10)
+
+The changelog-skill invocation miss is recorded as SK-45 in the skill-findings register; it is a skill finding, not an increment finding.
+
+LOOP PAUSED

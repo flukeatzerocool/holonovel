@@ -18,6 +18,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { handleHelp, rejectUnknown } from "./lib/args.js";
 import { describePublishRun, type PublishRecord } from "./lib/publish-state.js";
+import { listIncrements } from "./lib/loop-artifacts.js";
 
 const USAGE = `Usage: npx tsx scripts/status.ts
 
@@ -82,6 +83,11 @@ function main(): void {
     return pkg.version;
   });
   const latestTag = safe("latest tag", () => git(["describe", "--tags", "--abbrev=0"]));
+  const openIncrements = safe("open increments", () => {
+    const open = listIncrements(ROOT).filter((increment) => increment.loopToken === "LOOP OPEN");
+    if (open.length === 0) return "0";
+    return `${open.length} (${open.map((increment) => increment.name).join(", ")})`;
+  });
   const roadmapItems = safe("roadmap", () => {
     const path = join(ROOT, "ROADMAP.md");
     if (!existsSync(path)) return "0";
@@ -97,6 +103,7 @@ function main(): void {
   console.log(`  last pipeline run: ${lastPublish}`);
   console.log(`  version:           ${version} (latest tag ${latestTag})`);
   console.log(`  open roadmap:      ${roadmapItems} item(s)`);
+  console.log(`  open increments:   ${openIncrements}`);
 
   if (unpushed !== "unavailable (unpushed)" && Number(unpushed) > 0) {
     console.log("");

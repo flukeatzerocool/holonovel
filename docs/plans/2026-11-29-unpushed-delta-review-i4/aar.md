@@ -84,3 +84,9 @@ audit paths checked, `findings.md` published, no source edit.
 | A-7 | Info | Per-card AIP substitution disclaimer | record |
 
 `LOOP OPEN` — I5 disposes the open findings; `findings.md` is the manifest.
+
+## Loop disposition (2026-12-10)
+
+Programme-pending: this increment closes with I5. The programme AAR owns the terminal disposition.
+
+LOOP OPEN

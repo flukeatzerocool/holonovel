@@ -29,6 +29,7 @@ import {
   type IncrementSize,
   type Overage,
 } from "./lib/loop-bounds.js";
+import { terminalToken } from "./lib/loop-artifacts.js";
 
 const ROOT = join(import.meta.dirname, "..");
 const REPORT_PATH = join(ROOT, "spec", "audit", "loop-audit.md");
@@ -94,6 +95,8 @@ interface Metrics {
   increments: number;
   incrementsMissingAar: number;
   incrementsMissingLoopToken: number;
+  incrementsOpen: number;
+  incrementsOpenNames: string[];
   baselineStatus: "ok" | "absent" | "malformed";
   artifactOversize: Overage[];
   gateRows: Record<string, GateRow>;
@@ -177,12 +180,17 @@ function readIncrements(): {
   increments: number;
   missingAar: number;
   missingLoop: number;
+  open: number;
+  openNames: string[];
   sizes: IncrementSize[];
 } {
-  if (!existsSync(PLANS_DIR)) return { increments: 0, missingAar: 0, missingLoop: 0, sizes: [] };
+  if (!existsSync(PLANS_DIR)) {
+    return { increments: 0, missingAar: 0, missingLoop: 0, open: 0, openNames: [], sizes: [] };
+  }
   const dirs = readdirSync(PLANS_DIR, { withFileTypes: true }).filter((entry) => entry.isDirectory());
   let missingAar = 0;
   let missingLoop = 0;
+  const openNames: string[] = [];
   const sizes: IncrementSize[] = [];
   for (const dir of dirs) {
     const planPath = join(PLANS_DIR, dir.name, "plan.md");
@@ -195,9 +203,18 @@ function readIncrements(): {
       continue;
     }
     const aar = readFileSync(aarPath, "utf-8");
-    if (!/LOOP (PAUSED|OPEN)/.test(aar)) missingLoop++;
+    const { token } = terminalToken(aar);
+    if (!token) missingLoop++;
+    else if (token === "LOOP OPEN") openNames.push(dir.name);
   }
-  return { increments: dirs.length, missingAar, missingLoop, sizes };
+  return {
+    increments: dirs.length,
+    missingAar,
+    missingLoop,
+    open: openNames.length,
+    openNames,
+    sizes,
+  };
 }
 
 function readGateRows(): Record<string, GateRow> {
@@ -315,6 +332,8 @@ function computeMetrics(): Metrics {
     increments: increments.increments,
     incrementsMissingAar: increments.missingAar,
     incrementsMissingLoopToken: increments.missingLoop,
+    incrementsOpen: increments.open,
+    incrementsOpenNames: increments.openNames,
     baselineStatus: baselineRead.status,
     artifactOversize,
     gateRows: readGateRows(),
@@ -349,6 +368,10 @@ function renderMarkdown(metrics: Metrics): string {
   lines.push(`| Tracked increments | ${metrics.increments} |`);
   lines.push(`| Increments missing AAR | ${metrics.incrementsMissingAar} |`);
   lines.push(`| AARs missing LOOP token | ${metrics.incrementsMissingLoopToken} |`);
+  lines.push(`| Increments LOOP OPEN | ${metrics.incrementsOpen} |`);
+  if (metrics.incrementsOpenNames.length > 0) {
+    lines.push(`| Open increment names | ${metrics.incrementsOpenNames.join(", ")} |`);
+  }
   lines.push("");
   lines.push("## Publication loop");
   lines.push("");

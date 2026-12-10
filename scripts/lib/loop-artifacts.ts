@@ -9,6 +9,7 @@ import { join } from "node:path";
 export const INCREMENTS_DIR = "docs/plans";
 
 export type Level = "error" | "warning";
+export type TokenSource = "terminal" | "fallback" | "none";
 
 export interface Finding {
   increment: string;
@@ -23,7 +24,29 @@ export interface Increment {
   hasTasks: boolean;
   hasAar: boolean;
   loopToken: "LOOP PAUSED" | "LOOP OPEN" | null;
+  tokenSource: TokenSource;
   doneBar: string | null;
+}
+
+/**
+ * The terminal token is the last line whose only content is `LOOP PAUSED` or
+ * `LOOP OPEN`, optionally backticked and/or with a trailing period. An earlier
+ * prose mention is not terminal. A record with no standalone token falls back
+ * to its last textual mention and is reported as a warning by the gate.
+ */
+export function terminalToken(aar: string): { token: Increment["loopToken"]; source: TokenSource } {
+  const standalone = /^[ \t]*`?(LOOP (PAUSED|OPEN))`?[.]?[ \t]*$/gm;
+  const matches = [...aar.matchAll(standalone)];
+  if (matches.length > 0) {
+    return {
+      token: matches[matches.length - 1][1] as Increment["loopToken"],
+      source: "terminal",
+    };
+  }
+  const fallback = aar.match(/LOOP PAUSED|LOOP OPEN/);
+  return fallback
+    ? { token: fallback[0] as Increment["loopToken"], source: "fallback" }
+    : { token: null, source: "none" };
 }
 
 export function listIncrements(root: string): Increment[] {
@@ -41,7 +64,7 @@ export function listIncrements(root: string): Increment[] {
     const hasAar = existsSync(aarPath);
     const aar = hasAar ? readFileSync(aarPath, "utf-8") : "";
     const plan = hasPlan ? readFileSync(planPath, "utf-8") : "";
-    const token = aar.match(/LOOP PAUSED|LOOP OPEN/);
+    const { token, source } = terminalToken(aar);
     const doneBar = plan.match(/\*\*Done bar:?\*\*\s*(.+)/i);
     increments.push({
       name: dir.name,
@@ -49,7 +72,8 @@ export function listIncrements(root: string): Increment[] {
       hasPlan,
       hasTasks,
       hasAar,
-      loopToken: (token?.[0] as Increment["loopToken"]) ?? null,
+      loopToken: token,
+      tokenSource: source,
       doneBar: doneBar?.[1]?.trim() ?? null,
     });
   }
@@ -82,7 +106,17 @@ export function validateIncrements(
         level: "error",
         message: "aar.md has no LOOP PAUSED / LOOP OPEN terminal token",
       });
-    } else if (
+      continue;
+    }
+    if (increment.tokenSource === "fallback") {
+      findings.push({
+        increment: increment.name,
+        level: "warning",
+        message:
+          "aar.md has no standalone terminal token; using the last textual mention",
+      });
+    }
+    if (
       increment.loopToken === "LOOP OPEN" &&
       options.requirePausedFor === increment.name
     ) {

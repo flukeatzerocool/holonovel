@@ -85,3 +85,9 @@ source edit.
 
 `LOOP OPEN` — I5 owns the dispositions; I4 consolidates these into
 `findings.md`.
+
+## Loop disposition (2026-12-10)
+
+Programme-pending: this increment closes with I5. The programme AAR owns the terminal disposition.
+
+LOOP OPEN

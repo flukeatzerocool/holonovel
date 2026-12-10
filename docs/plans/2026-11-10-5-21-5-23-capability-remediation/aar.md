@@ -81,3 +81,9 @@ The roadmap section is removed, the two findings sit under
 
 Gates green, findings dispositioned, no open P0/P1 outside the scheduled
 roadmap. **LOOP PAUSED.**
+
+## Loop disposition (2026-12-10)
+
+Terminal token restored for the 2026-12-10 contract repair. No open finding.
+
+LOOP PAUSED

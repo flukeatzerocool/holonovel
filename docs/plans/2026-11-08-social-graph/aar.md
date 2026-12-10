@@ -104,3 +104,9 @@ passes. One pre-existing normative gap remains open (F1); it is outside this
 plan's bar and needs its own increment.
 
 LOOP OPEN
+
+## Loop disposition (2026-12-10)
+
+F1 (REQ-236b relationship marker / P48 coupling) is scheduled on `ROADMAP.md`; no unscheduled finding remains.
+
+LOOP PAUSED

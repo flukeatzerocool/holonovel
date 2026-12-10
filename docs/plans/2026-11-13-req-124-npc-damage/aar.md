@@ -88,3 +88,9 @@ work.
 
 LOOP PAUSED — gates green, no open P0/P1 beyond scheduled roadmap, zero new
 action items.
+
+## Loop disposition (2026-12-10)
+
+Terminal token restored for the 2026-12-10 contract repair. No open finding.
+
+LOOP PAUSED

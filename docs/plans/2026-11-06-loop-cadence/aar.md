@@ -64,3 +64,9 @@ the new `test:pipeline` gate (11/11); this increment closed through
 
 LOOP OPEN — one scheduled action: the first real publish on the `next` engine
 must record the recovery path it used (or state that none was needed).
+
+## Loop disposition (2026-12-10)
+
+The pending publish rehearsal is a publication-pipeline action, not an increment finding; `push-pipeline.sh` owns it. No open finding remains.
+
+LOOP PAUSED

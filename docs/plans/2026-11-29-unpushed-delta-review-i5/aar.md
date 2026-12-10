@@ -112,3 +112,9 @@ commit a stale CalVer on close.
 - Add `version-bump --date` and call it from `session-close`
 - Update the automation runbook and the midnight close note
 - Full gate and `test:all` 60/60
+
+## Loop disposition (2026-12-10)
+
+Programme-pending: this increment closes when I6/I8/I9 land. The programme AAR owns the terminal disposition.
+
+LOOP OPEN

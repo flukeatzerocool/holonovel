@@ -94,3 +94,9 @@ Verdict against the plan's done bar: **met with three recorded deviations**.
 `LOOP PAUSED` — gates green (`test:all` 56/56, `check:fast` PASS), findings
 dispositioned, and the only open work is the next roadmap bullet (F-P1-4,
 F-P1-13), already scheduled.
+
+## Loop disposition (2026-12-10)
+
+Terminal token restored for the 2026-12-10 contract repair. No open finding.
+
+LOOP PAUSED
