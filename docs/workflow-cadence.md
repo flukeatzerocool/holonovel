@@ -9,7 +9,8 @@ anything that is not routine belongs in a plan with a tracked action.
 questions → research → plan → execute → AAR → fix if necessary → commit
 ```
 
-1. Create `docs/plans/<date>-<slug>/` with `plan.md`, `tasks.md`, `aar.md`.
+1. Create `.holonovel-state/plans/<date>-<slug>/` with `plan.md`, `tasks.md`,
+   `aar.md` (the tracked `docs/plans/` directory is the historical archive).
 2. Execute the plan. A deviation is an amendment to `plan.md`, not a silent
    improvise.
 3. Every AAR finding ends as a dated `ROADMAP.md` entry, a
@@ -100,7 +101,7 @@ scheduled are explicitly parked, not "in progress".
 
 | Loop | Signal | Surface |
 |---|---|---|
-| Session | plans, AARs, loop tokens | `docs/plans/` (gated by `check-loop-artifacts`) |
+| Session | plans, AARs, loop tokens | `.holonovel-state/plans/` (local) and `docs/plans/` (archive), gated by `check-loop-artifacts` |
 | Session | drift, repeats, session size | `spec/audit/loop-audit.md` |
 | Publication | step outcomes, resume state | `.holonovel-state/publish-run.json` (local) |
 | Publication | failures and their guards | `docs/publish-pipeline.md` |

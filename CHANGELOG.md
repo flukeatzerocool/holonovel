@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-10 — Increment retention
+
+New increment records now live in a local, ignored store and are pruned after 30 days; the historical archive stays tracked and gated. A pruner refuses cited records and missing changelog headings, and 132 uncited cold artifacts left git.
+
+- Adds `plansDirs` and a dual-store `listIncrements`; `HOLONOVEL_PLANS_DIR` overrides the local root.
+- Updates the six readers to resolve records from either store; the archive still validates in CI.
+- Adds `plan-prune`: 30-day dry run by default, `--apply`, a seven-day trash, and refusals for cited records and missing changelog headings.
+- Moves 32 `plan.cold` directories and 12 `evidence.json` files (132 files) to the ignored archive.
+- Adds `test:plan-prune` as a fast gate and updates the retention docs and layer map.
+
 ## 2026-12-10 — Server lint phase 2
 
 The curated lint gate now covers the server core and tools, not only the root scripts. Nineteen findings were repaired; the large entry point stays out of scope until its split.

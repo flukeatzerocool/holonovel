@@ -6,9 +6,18 @@ Per-increment working record for the session loop:
 questions → research → plan → execute → AAR → fix if necessary → commit
 ```
 
-These artifacts are **tracked** (unlike `plans/`, which stays gitignored). They
-are the loop's memory: a plan and an AAR that git cannot see cannot be audited,
-linked from a commit, or recovered next session.
+New increment records live in the git-ignored local store
+`.holonovel-state/plans/`; the historical `docs/plans/` archive stays tracked and
+gated. `HOLONOVEL_PLANS_DIR` overrides the local root. The gate reads both, so a
+fresh clone still validates the archive and the local store can be absent.
+
+## Retention
+
+`npm run plan-prune` reports records older than 30 days. It is a dry run by
+default; `--apply` moves eligible records to a seven-day trash. A record is
+never removed when it is cited from `spec/`, `AGENTS.md`, or `README.md`, or when
+its date has no `## <date>` heading in `CHANGELOG.md`. The durable record is the
+CHANGELOG entry, the review register row, and the commit.
 
 ## Layout
 

@@ -45,7 +45,8 @@ docs/engine-contract.md Non-normative engine contract (state authority, turns,
                           determinism, event stream, save format, adapter seam)
 docs/workflow-cadence.md  Per-session, weekly, and monthly workflow ritual
 docs/publish-pipeline.md  Publication failure ledger: symptom, fix, guard, recovery
-docs/plans/               Tracked increment artifacts (plan/tasks/AAR) per session
+docs/plans/               Tracked historical increment archive (plan/tasks/AAR)
+.holonovel-state/plans/   Local increment store for new records (git-ignored)
 CHANGELOG.md            Revision history (date-headed, bulleted)
 AGENTS.md               This file — AI maintainer orientation
 package.json            Task runner (lint, validate, typecheck)
@@ -335,6 +336,7 @@ This runs (the table is generated from the gate manifest):
 | `lint:ts` | yes | yes | Biome correctness and suspicious lint over scripts, server core, and tools |
 | `test:gate-red-proofs` | yes | yes | Deliberate-failure fixtures for four baseline-backed gates |
 | `test:coverage` | yes | yes | Self-tests for the coverage ratchet arithmetic |
+| `test:plan-prune` | yes | yes | Self-tests for the local increment retention decisions |
 | `test:plan-blast-radius` | yes | yes | Self-tests for the plan Files-expected derived-surface checker |
 | `check-aar-performance` | yes | yes | AARs dated 2026-11-29+ carry a Session performance section and planning-intervention line |
 | `test:workflows` | yes | yes | Self-tests for the CI workflow pin and job-hygiene detectors |
@@ -380,7 +382,7 @@ This runs (the table is generated from the gate manifest):
 | `check:conformance` | yes | yes | Spec-to-code bundle dependence |
 | `action-conflicts` | yes | yes | Action contract conflicts across tools |
 | `check-gate-table` | yes | yes | AGENTS.md gate table matches the manifest |
-| `check-loop-artifacts` | yes | yes | Increment plan/tasks/AAR contract under docs/plans |
+| `check-loop-artifacts` | yes | yes | Increment plan/tasks/AAR contract in the local store and archive |
 | `check-spec-copy` | no | yes | The untracked package spec copy matches the assembled spec |
 | `test:pipeline` | no | yes | Hermetic publication-pipeline harness |
 | `check-anchors` | yes | yes | Evidence anchors resolve by identity; fix-anchors repaths a move declared by --offset |
