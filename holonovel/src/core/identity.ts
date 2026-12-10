@@ -173,7 +173,7 @@ export function normalizeIdentityMap(raw: unknown): Record<string, IdentityState
 // scenario and first-message fields, which describe play, not identity.
 const EXCLUDED_CARD_FIELDS = new Set(["scenario", "first_mes", "first_message", "mes_example", "example_dialogue"]);
 
-export function candidatesFromCard(characterId: string, card: Record<string, unknown>, at: string): IdentityCandidate[] {
+export function candidatesFromCard(_characterId: string, card: Record<string, unknown>, at: string): IdentityCandidate[] {
   const out: IdentityCandidate[] = [];
   let n = 0;
   for (const [field, raw] of Object.entries(card)) {

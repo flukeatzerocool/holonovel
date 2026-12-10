@@ -19,7 +19,7 @@ import { configBool } from "./config.js";
 import { snapshotDepth } from "./limits.js";
 import { DATA_FORMAT } from "../generated/contract-fingerprints.js";
 import { stateHash, STATE_HASH_PROJECTION_VERSION } from "./state-hash.js";
-import { WorldModel, WorldRoom, WorldThing, Direction, createEmptyWorldModel, oppositeDirection, NovelClock, defaultClock, clockFromJSON, deriveClock } from "../world/model.js";
+import { WorldModel, createEmptyWorldModel, NovelClock, defaultClock, clockFromJSON, deriveClock } from "../world/model.js";
 import { normalizePerceptionRecord } from "./perception.js";
 import { normalizeSubjectiveRecord, normalizeReinforcementEntry } from "./subjective.js";
 import { normalizeIdentityMap } from "./identity.js";
@@ -1197,7 +1197,7 @@ export class StateManager {
     const budgetRaw = process.env.TTRPG_MAX_LORE_TOKENS;
     if (budgetRaw) {
       const budget = parseInt(budgetRaw, 10);
-      if (!isNaN(budget) && budget > 0) this.maxLoreTokens = budget;
+      if (!Number.isNaN(budget) && budget > 0) this.maxLoreTokens = budget;
     }
   }
 
@@ -2450,7 +2450,7 @@ export class StateManager {
   // §5.19 REQ-401/403 — record a state-mutating write for the state_ledger
   // token and drift detection. `group` groups tools into the REQ-401 per-group
   // mutation counts (scene, journal, countdown, note, personality, npc, vow).
-  recordMutation(novel: NovelState, tool: string, group: string): void {
+  recordMutation(novel: NovelState, _tool: string, group: string): void {
     // REQ-449 — excessive-agency mutation ceiling: when autonomy is full+auto,
     // consecutive mutations within one turn are bounded; exceeding the ceiling
     // surfaces a [NEED_INPUT] refusal before the mutation commits.
@@ -2742,9 +2742,6 @@ export class StateManager {
 
     const combat = novel.combat;
     const currentName = combat.turn_order[combat.current_turn];
-    const isEntity = novel.entities.has(currentName);
-    const isNpc = novel.npcs.has(currentName);
-    const isDanger = combat.dangers.some(d => d.name === currentName);
 
     // REQ-206 — combat-round condition expiry: conditions with a round duration
     // decrement when the affected participant's turn resolves, then expire at
@@ -3536,7 +3533,7 @@ const RESERVED_FUTURE_FIELDS = new Set(["__proto__", "constructor", "prototype",
 function captureFutureFields(data: any, known: object): Record<string, unknown> {
   const extras: Record<string, unknown> = {};
   for (const key of Object.keys(data ?? {})) {
-    if (RESERVED_FUTURE_FIELDS.has(key) || Object.prototype.hasOwnProperty.call(known, key)) continue;
+    if (RESERVED_FUTURE_FIELDS.has(key) || Object.hasOwn(known, key)) continue;
     extras[key] = data[key];
   }
   return extras;

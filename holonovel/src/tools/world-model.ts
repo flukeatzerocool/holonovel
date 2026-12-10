@@ -62,7 +62,7 @@ const {
   advanceSceneTransitionCountdowns, effectiveWisdomItems, badgeCanSeeWisdom,
   currentBeat, activeLoreKeys, effectiveRoomDescriptionMode, runWorldReactivityCycle,
   relationshipMarkers, playerReadonlyVerbs, parserState,
-  detailLevel, playerRegister, roomDescriptionMode, setRoomDescriptionMode,
+  detailLevel, playerRegister, setRoomDescriptionMode,
 } = p;
 // --- World-Model Tools ---
 
@@ -1120,15 +1120,6 @@ function handleNarrativeVerb(full: string, novel: any, entity: any, currentRoom:
 }
 
 const normThing = (s: string) => s.toLowerCase().trim().replace(/^(?:the|an?)\s+/, "");
-// All-things lookup (used where location is irrelevant, e.g. dropping a held
-// item): exact normalized match first, then substring.
-function findThingByName(world: WorldModel, name: string): WorldThing | null {
-  const want = normThing(name);
-  const all = [...world.things.values()];
-  return all.find((t) => normThing(t.name) === want)
-    ?? all.find((t) => { const n = normThing(t.name); return n.includes(want) || want.includes(n); })
-    ?? null;
-}
 function findMatchingThing(name: string, world: WorldModel, roomName: string | null): WorldThing | null {
   // Reachability mirrors the parser's `getReachableThing`: exact normalized
   // match first (so `vault door` does not match `door`), then substring.

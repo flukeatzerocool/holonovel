@@ -19,7 +19,7 @@ import { fingerprintGraph, projectGraph, visibleGraph, type GraphScope, type Gra
 import { FACET_AWARENESSES, FACET_KINDS, PERSPECTIVES, STABILITY_CLASSES, VALENCE_MAX, VALENCE_MIN, applyFacet, candidatesFromCard, compileKernel, emptyIdentity, nextCandidateId, normalizeIdentityState, playerIdentityProjection, revertFacet, type FacetAwareness, type FacetKind, type IdentityCandidate, type IdentityPerspective, type IdentityState, type StabilityClass } from "../core/identity.js";
 import { PERCEPTION_KINDS, nextPerceptionId, type PerceptionKind, type PerceptionRecord } from "../core/perception.js";
 import { dedupeRelationships, resolveRelationshipParty } from "../core/relationships.js";
-import { getBadge, novelSnapshot, requireGM, requireNotObserver, requireNovel, requirePlayer } from "../core/server.js";
+import { getBadge, novelSnapshot, requireGM, requireNotObserver, requireNovel } from "../core/server.js";
 import { allowedScopesFor, buildIndex, fingerprintItems, rank, type IndexSourceItem } from "../core/semantic.js";
 import type { NovelState } from "../core/state.js";
 import { MEMORY_DISCLOSURES, MEMORY_ORIGINS, deriveValidityWindows, eventState, foldIntoSummary, nextReinforcementId, nextSubjectiveId, playerProjection, scoreMemoryParts, selectForEviction, type MemoryDisclosure, type MemoryOrigin, type ReinforcementEntry, type SubjectiveMemoryRecord } from "../core/subjective.js";
@@ -1193,7 +1193,8 @@ const handleSubjectiveActions = async (args: any) => {
       // evicted record into the entity's consolidation summary before removal.
       const scoreInputs = memoryScoreInputs(novel);
       const consolidationMax = configInt("TTRPG_SUBJECTIVE_MEMORY_CONSOLIDATION_MAX", 2000);
-      const ladder = novel.compression_ladder ?? (novel.compression_ladder = { version: 1, arc: [], campaign: null });
+      if (!novel.compression_ladder) novel.compression_ladder = { version: 1, arc: [], campaign: null };
+      const ladder = novel.compression_ladder;
       const foldEntity = (entityId: string, evict: SubjectiveMemoryRecord[]) => {
         if (evict.length === 0) return;
         ladder.entities = ladder.entities ?? {};

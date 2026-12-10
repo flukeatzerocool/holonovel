@@ -114,7 +114,12 @@ export function buildIndex(items: IndexSourceItem[], builtAt: string): SemanticI
   }
   for (const r of records) {
     const root = find(r.id);
-    (clusters[root] ??= []).push(r.id);
+    let bucket = clusters[root];
+    if (!bucket) {
+      bucket = [];
+      clusters[root] = bucket;
+    }
+    bucket.push(r.id);
     r.cluster = root;
   }
   // Keep only real clusters (size > 1).

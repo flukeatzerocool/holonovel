@@ -203,7 +203,7 @@ function searchIndexVisible(slug: string, query: string, maxResults: number, bad
 // Generic ruleset tool handlers. Tools are expressed as data (REQ-389); the
 // host dispatches on the tool's `kind` so a package's tools serve without the
 // host re-parsing source Markdown.
-function gatedRulesetTool(slug: string, schema: RulesetToolSchema, toolName: string) {
+function gatedRulesetTool(slug: string, schema: RulesetToolSchema, _toolName: string) {
   return async (args: any) => {
     if (!rulesets.isInstalled(slug)) {
       return err("STATE_CONFLICT", `Ruleset '${slug}' is not installed.`);
@@ -407,7 +407,7 @@ function registerPackageTools(slug: string): void {
         inputSchema: jsonSchemaToZod(schema.inputSchema),
         annotations,
       }, gatedRulesetTool(slug, schema, toolName));
-    } catch (e: any) {
+    } catch {
       // Tool name already registered or schema unrecoverable — skip.
     }
   }

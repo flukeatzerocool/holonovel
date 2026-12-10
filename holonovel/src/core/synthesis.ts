@@ -292,7 +292,7 @@ function novelDerivedItems(novel: any): Record<string, any[]> {
     const journalText = projection.journal.map((j) => j.entry).join(" ").toLowerCase();
     const sceneText = [projection.scene.description, projection.scene.atmosphere].join(" ").toLowerCase();
     const unreferenced = projection.npcs.filter(([, name]) => name && !journalText.includes(String(name).toLowerCase())).map(([, name]) => String(name));
-    const intersects = projection.npcs.filter(([, name, p]) => String(p.goals ?? "").split(/\s+/).some((w) => w.length > 3 && sceneText.includes(w.toLowerCase()))).map(([, name]) => String(name));
+    const intersects = projection.npcs.filter(([, , p]) => String(p.goals ?? "").split(/\s+/).some((w) => w.length > 3 && sceneText.includes(w.toLowerCase()))).map(([, name]) => String(name));
     const parts: string[] = [];
     if (unreferenced.length) parts.push(`Not yet referenced recently: ${unreferenced.slice(0, 5).join(", ")}`);
     if (intersects.length) parts.push(`Goals intersecting the current scene: ${intersects.slice(0, 5).join(", ")}`);

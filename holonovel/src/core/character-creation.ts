@@ -8,7 +8,7 @@
 // ruleset is bound, or the bound package carries no character-creation data,
 // creation degrades to a profile-only contract (REQ-219, REQ-399c).
 
-import { createRng, rollWithRng, Rng } from "./rng.js";
+import { createRng, rollWithRng } from "./rng.js";
 
 // ── Ruleset-declared types ──────────────────────────────────────────────
 

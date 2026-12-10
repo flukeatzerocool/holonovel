@@ -59,8 +59,6 @@ export const DIMENSION_WEIGHTS: Record<Dimension, number> = {
 export const PASSING_TIER = "B";
 
 const DESCRIPTION_BUDGET_FALLBACK = 1000;
-const PERSISTENCE_TOKENS = ["persist", "audit", "record"];
-const REVERSIBILITY_TOKENS = ["revert", "undo", "reversib", "permanent", "append-only", "idempotent", "derived"];
 const MUTATION_VERBS = /\b(creates?|updates?|removes?|deletes?|destroys?|installs?|applies?|persists?|writes?)\b/i;
 // REQ-553 — a negated mutation verb ("writes no state", "changes no badge",
 // "creates no files") is a read-only claim, not a mutation claim. Strip those
