@@ -24,6 +24,7 @@ import { walkTsFiles } from "./lib/walk.js";
 import { parseSubworkflowMap } from "./lib/subworkflow.js";
 import { parseFlag, parseValueFlag, handleHelp } from "./lib/args.js";
 import { expandReqCitations } from "./lib/req-citations.js";
+import { conformanceGateVerdict, dedicatedGateVerdict } from "./lib/conformance-gate.js";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const IMPL_SRC_DIR = path.join(ROOT, "holonovel", "src");
@@ -601,8 +602,9 @@ function main(): void {
     const m = report.match(/no dedicated exercised test: (\d+)/);
     const n = m ? parseInt(m[1], 10) : 0;
     if (gate) {
-      process.stdout.write(n > 0 ? `FAIL: ${n} REQ(s) with no dedicated evidence\n` : "PASS: every bucket-C REQ has dedicated evidence\n");
-      process.exit(n > 0 ? 1 : 0);
+      const verdict = dedicatedGateVerdict(n);
+      process.stdout.write(`${verdict.message}\n`);
+      process.exit(verdict.ok ? 0 : 1);
     }
     return;
   }
@@ -625,8 +627,9 @@ function main(): void {
     if (process.env.HOLONOVEL_CONFORMANCE_REPORT === "1") {
       process.stdout.write("\n" + renderDedicatedReport(buildDossiers()));
     }
-    process.stdout.write(n > 0 ? `FAIL: ${n} bundle-dependent REQ(s)\n` : "PASS: no bundle-dependent REQs\n");
-    process.exit(n > 0 ? 1 : 0);
+    const verdict = conformanceGateVerdict(n);
+    process.stdout.write(`${verdict.message}\n`);
+    process.exit(verdict.ok ? 0 : 1);
   }
 
   const all = buildDossiers();

@@ -333,6 +333,7 @@ This runs (the table is generated from the gate manifest):
 | `test:spec-tooling` | yes | yes | Self-tests for spec-delta and assembly tooling |
 | `test:script-tooling` | yes | yes | Self-tests for the script discipline and quality detectors |
 | `lint:ts` | yes | yes | Biome correctness and suspicious lint over scripts |
+| `test:gate-red-proofs` | yes | yes | Deliberate-failure fixtures for four baseline-backed gates |
 | `test:plan-blast-radius` | yes | yes | Self-tests for the plan Files-expected derived-surface checker |
 | `check-aar-performance` | yes | yes | AARs dated 2026-11-29+ carry a Session performance section and planning-intervention line |
 | `test:workflows` | yes | yes | Self-tests for the CI workflow pin and job-hygiene detectors |

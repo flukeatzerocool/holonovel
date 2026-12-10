@@ -19,6 +19,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { surfaceAliases, type SurfaceRegistryLike } from "./lib/surface.js";
 import { parseRecordedBudgets } from "./lib/surface-record.js";
+import { budgetDefects, budgetsFor } from "./lib/surface-budget.js";
 
 const ROOT = join(import.meta.dirname, "..");
 const DEFS = join(ROOT, "holonovel", "tool-definitions.json");
@@ -85,18 +86,8 @@ if (!footprint) fail("tool-definitions.json is missing surface_footprint — run
 const full = footprint.profiles.full;
 const standard = footprint.profiles.standard;
 const small = footprint.profiles.small;
-const budgets = {
-  standard: Math.ceil(full.tokens * 0.9),
-  small: Math.ceil(full.tokens * 0.1),
-};
-
-const defects: string[] = [];
-if (standard.tokens > budgets.standard) {
-  defects.push(`standard projection ${standard.tokens} tokens exceeds budget ${budgets.standard}`);
-}
-if (small.tokens > budgets.small) {
-  defects.push(`small projection ${small.tokens} tokens exceeds budget ${budgets.small}`);
-}
+const budgets = budgetsFor(full.tokens);
+const defects = budgetDefects(full.tokens, standard.tokens, small.tokens);
 
 const declared = Object.values(registry.actions);
 const canonicalActions = declared.filter((decl) => !decl.compatibility).length;

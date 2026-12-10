@@ -1,5 +1,0 @@
-{
-  "schema_version": 1,
-  "purpose": "Reviewed exceptions to the REQ-196h claim-class declaration. The declaration in holonovel/src/core/claim-classes.ts is authoritative; this file carries only entries whose class cannot be read from the handler, each with a reason. An exception without a reason is a defect (plan section 9).",
-  "exceptions": []
-}

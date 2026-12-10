@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-10 — Gate red-proofs
+
+Four baseline-backed gates now have deliberate-failure fixtures, and the unread claim-class baseline is gone. A baseline→fixture map records which test proves each safeguard can fail.
+
+- Extracts the action-conflict, surface-budget, and conformance-gate decisions into pure functions; behaviour is unchanged.
+- Adds 13 red-proof cases covering an unbaselined action group, an over-budget projection, an undispositioned register row, and a non-zero conformance count.
+- Deletes `spec/audit/claim-class-baseline.json`; no code read it and it held no entries.
+- Adds `spec/audit/baseline-tests.md`, mapping each committed baseline to its fixture.
+- Wires `test:gate-red-proofs` as a fast gate and regenerates the `AGENTS.md` table.
+
 ## 2026-12-10 — Tooling lint gate
 
 The root scripts now run a curated Biome correctness and suspicious check as a fast gate. Thirty-five findings were repaired, and a deliberate fixture proves the rule set can fail without blocking the gate.

@@ -75,6 +75,12 @@ const RAW_GATES: Gate[] = [
     full: npm("lint:ts"),
   },
   {
+    name: "test:gate-red-proofs",
+    description: "Deliberate-failure fixtures for four baseline-backed gates",
+    fast: npm("test:gate-red-proofs"),
+    full: npm("test:gate-red-proofs"),
+  },
+  {
     name: "test:plan-blast-radius",
     description: "Self-tests for the plan Files-expected derived-surface checker",
     fast: npm("test:plan-blast-radius"),

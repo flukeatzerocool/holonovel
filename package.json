@@ -22,6 +22,7 @@
     "check-script-discipline": "npx tsx scripts/check-script-discipline.ts",
     "check-script-quality": "npx tsx scripts/check-script-quality.ts",
     "test:script-tooling": "npx tsx scripts/test-script-tooling.ts",
+    "test:gate-red-proofs": "npx tsx scripts/test-gate-red-proofs.ts",
     "test:plan-blast-radius": "npx tsx scripts/test-plan-blast-radius.ts",
     "check-plan-blast-radius": "npx tsx scripts/check-plan-blast-radius.ts",
     "test:aip-ledger": "npx tsx scripts/test-aip-ledger.ts",

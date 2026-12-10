@@ -19,6 +19,11 @@
 import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { readSpec, extractActionBindings } from "./lib/parse-spec.js";
+import {
+  baselineKey,
+  candidateGroups,
+  unbaselinedCandidates,
+} from "./lib/action-conflicts.js";
 import { handleHelp } from "./lib/args.js";
 
 const BASELINE_PATH = join(import.meta.dirname, "..", "spec", "audit", "action-conflicts-baseline.json");
@@ -69,48 +74,15 @@ function loadBaselineEntries(): BaselineEntry[] {
 }
 
 function loadBaseline(): Set<string> {
-  return new Set(loadBaselineEntries().map((b) => `${b.tool}\u0000${b.action}`));
+  return new Set(loadBaselineEntries().map((entry) => baselineKey(entry.tool, entry.action)));
 }
 
 const bindings = extractActionBindings(readSpec());
 
-interface Candidate {
-  tool: string;
-  action: string;
-  pairs: { reqA: string; paramsA: string[]; reqB: string; paramsB: string[] }[];
-}
-
-// Group bindings by tool/action, keeping each REQ's named-parameter set.
-const groups = new Map<string, Map<string, Set<string>>>();
-for (const b of bindings) {
-  const key = `${b.tool}\u0000${b.action}`;
-  if (!groups.has(key)) groups.set(key, new Map());
-  const reqs = groups.get(key)!;
-  if (!reqs.has(b.reqId)) reqs.set(b.reqId, new Set());
-  for (const p of b.params) reqs.get(b.reqId)!.add(p);
-}
-
-const candidates: Candidate[] = [];
-for (const [key, reqs] of [...groups.entries()].sort()) {
-  const named = [...reqs.entries()].filter(([, p]) => p.size > 0);
-  const pairs: Candidate["pairs"] = [];
-  for (let i = 0; i < named.length; i++) {
-    for (let j = i + 1; j < named.length; j++) {
-      const [reqA, paramsA] = named[i];
-      const [reqB, paramsB] = named[j];
-      if (![...paramsA].some((p) => paramsB.has(p))) {
-        pairs.push({ reqA, paramsA: [...paramsA].sort(), reqB, paramsB: [...paramsB].sort() });
-      }
-    }
-  }
-  if (pairs.length > 0) {
-    const [tool, action] = key.split("\u0000");
-    candidates.push({ tool, action, pairs });
-  }
-}
+const candidates = candidateGroups(bindings);
 
 const baseline = checkMode ? loadBaseline() : new Set<string>();
-const unbaselined = candidates.filter((c) => !baseline.has(`${c.tool}\u0000${c.action}`));
+const unbaselined = unbaselinedCandidates(candidates, baseline);
 
 if (asJson) {
   process.stdout.write(JSON.stringify({ candidates, unbaselined: unbaselined.map((c) => `${c.tool} (action: ${c.action})`), bindingCount: bindings.length }, null, 2) + "\n");
