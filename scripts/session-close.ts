@@ -29,7 +29,7 @@ import {
   renderChangelogEntry,
   type ChangelogEntry,
 } from "./lib/changelog-entry.js";
-import { isSpecIncrement, planCommits, type CommitPlan } from "./lib/commit-plan.js";
+import { planCommits, type CommitPlan } from "./lib/commit-plan.js";
 import { writeGateRun } from "./lib/gate-run-manifest.js";
 import { INCREMENTS_DIR, listIncrements, validateIncrements } from "./lib/loop-artifacts.js";
 import { collectStagedGuards } from "./lib/publish-guards.js";

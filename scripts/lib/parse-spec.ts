@@ -20,8 +20,7 @@ const REQ_HEADER_RE = /\*\*(REQ-\d{3}[a-z0-9]*\s+—\s+.+?)\.\*\*/g;
 
 function findReqBoundaries(text: string): { id: string; start: number; end: number }[] {
   const boundaries: { id: string; start: number; end: number }[] = [];
-  let match: RegExpExecArray | null;
-  while ((match = REQ_HEADER_RE.exec(text)) !== null) {
+  for (const match of text.matchAll(REQ_HEADER_RE)) {
     boundaries.push({ id: match[1].match(/^(REQ-\d{3}[a-z0-9]*)/)![1], start: match.index + match[0].length, end: -1 });
   }
   const terminatorRe = /\*\*REQ-\d{3}[a-z0-9]*\s+—|^#{1,4}\s+/gm;
@@ -51,8 +50,7 @@ export interface ReqHeader {
 export function extractReqHeaders(text: string): ReqHeader[] {
   const out: ReqHeader[] = [];
   const re = new RegExp(REQ_HEADER_RE.source, "g");
-  let match: RegExpExecArray | null;
-  while ((match = re.exec(text)) !== null) {
+  for (const match of text.matchAll(re)) {
     const id = match[1].match(/^(REQ-\d{3}[a-z0-9]*)/)![1];
     out.push({ id, title: match[1].slice(id.length).replace(/^\s*—\s*/, "").trim() });
   }
@@ -164,8 +162,7 @@ export function extractActionBindings(text: string): ActionBinding[] {
     const acIdx = entry.body.indexOf("*Acceptance criterion:*");
     const body = acIdx >= 0 ? entry.body.slice(0, acIdx) : entry.body;
     const re = new RegExp(ACTION_BINDING_RE.source, "g");
-    let match: RegExpExecArray | null;
-    while ((match = re.exec(body)) !== null) {
+    for (const match of body.matchAll(re)) {
       const params = match[3]
         .split(",")
         .map(parseParamToken)

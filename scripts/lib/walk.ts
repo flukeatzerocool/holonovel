@@ -4,14 +4,14 @@
 // (an empty `ext` matches every file). An unreadable or missing directory
 // contributes no files.
 
-import { readdirSync } from "node:fs";
+import { readdirSync, type Dirent } from "node:fs";
 import { join } from "node:path";
 
 const SKIP_DIRS = new Set(["node_modules", "dist", ".git"]);
 
 export function walkFiles(dir: string, ext: string): string[] {
   const out: string[] = [];
-  let entries;
+  let entries: Dirent[];
   try {
     entries = readdirSync(dir, { withFileTypes: true });
   } catch {

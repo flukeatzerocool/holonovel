@@ -139,6 +139,16 @@ function main(): void {
   check(parseChangelogEntry(aarBody(goodBlock.replace("- first bullet\n- second bullet", ""))).status === "malformed", "no bullets is malformed");
   check(parseChangelogEntry(aarBody(goodBlock.replace("Derived bookkeeping entry", "2026-11-16 — Derived"))).status === "malformed", "a date-prefixed title is malformed");
   check(parseChangelogEntry(aarBody(goodBlock.replace("Derived bookkeeping entry", "x".repeat(101)))).status === "malformed", "an over-long title is malformed");
+  const wrapped = parseChangelogEntry(
+    aarBody(goodBlock.replace(
+      "- first bullet\n- second bullet",
+      "- first bullet that wraps\n  onto a second line\n- second bullet",
+    )),
+  );
+  check(
+    wrapped.status === "ok" && wrapped.entry.bullets[0] === "first bullet that wraps onto a second line",
+    "a wrapped bullet joins its continuation line",
+  );
 
   const rendered = parsed.status === "ok" ? renderChangelogEntry("2026-11-16", parsed.entry) : "";
   check(

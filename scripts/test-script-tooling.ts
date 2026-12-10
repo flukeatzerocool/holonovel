@@ -10,11 +10,16 @@
  *
  * Exit codes: 0 = pass, 1 = assertion failure, 2 = fatal.
  */
+import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { contentIssues, shellIssues } from "./lib/script-discipline.js";
 import { isReqHeaderRegex, topLevelHelpers, duplicateHelperPairs } from "./lib/script-quality.js";
 import { jobHygiene } from "./lib/workflow-hygiene.js";
 import { candidateReason, manifestGateNames, savingMs } from "./lib/gate-retirement.js";
 import type { Gate } from "./lib/gate-manifest.js";
+
+const ROOT = join(import.meta.dirname, "..");
 
 let passed = 0;
 let failed = 0;
@@ -229,6 +234,31 @@ exit 0
     candidateReason(row("playability", 99), undefined, fixtureGates, 20).reason === "not in the manifest",
     "a row absent from the manifest is never a candidate",
   );
+
+  // ── Lint fixture (Increment B) ──────────────────────────────────────────
+  const mainConfig = JSON.parse(readFileSync(join(ROOT, "biome.json"), "utf-8")) as {
+    linter: { rules: unknown };
+  };
+  const fixtureConfig = JSON.parse(
+    readFileSync(join(ROOT, "scripts", "fixtures", "lint", "lint-fixture.json"), "utf-8"),
+  ) as { linter: { rules: unknown } };
+  check(
+    JSON.stringify(mainConfig.linter.rules) === JSON.stringify(fixtureConfig.linter.rules),
+    "the lint fixture's rules match the gate's rules",
+  );
+  const biome = join(ROOT, "node_modules", ".bin", "biome");
+  const fixtureRun = spawnSync(
+    biome,
+    ["lint", "--config-path", join(ROOT, "scripts", "fixtures", "lint", "lint-fixture.json"), join(ROOT, "scripts", "fixtures", "lint", "unused.ts")],
+    { cwd: ROOT, encoding: "utf-8" },
+  );
+  check(fixtureRun.status === 1, "the lint fixture fails the rule set");
+  check(
+    /noUnusedVariables/.test(`${fixtureRun.stdout}${fixtureRun.stderr}`),
+    "the lint fixture fails by rule name",
+  );
+  const gateRun = spawnSync(biome, ["lint", "scripts"], { cwd: ROOT, encoding: "utf-8" });
+  check(gateRun.status === 0, "the gate passes with the ignored fixture present");
 
   console.log(`\nscript-tooling self-tests: ${passed} passed, ${failed} failed`);
   process.exit(failed > 0 ? 1 : 0);

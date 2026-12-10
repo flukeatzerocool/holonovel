@@ -57,7 +57,6 @@ import { parseSubworkflowMap } from "./lib/subworkflow.js";
 import { expandReqCitations } from "./lib/req-citations.js";
 
 const __dirname = import.meta.dirname;
-const SPEC = path.resolve(__dirname, "..", "holonovel.md");
 
 const sddStrict = process.argv.includes("--sdd-strict");
 const quick = process.argv.includes("--quick");
@@ -341,12 +340,11 @@ function checkCrossRefs(text: string): string[] {
 
   const allReqs = new Set([...manifest, ...defined]);
   const citedRe = /\bREQ-(\d{3}[a-z0-9]*)\b/g;
-  let cm: RegExpExecArray | null;
   const allReqsSorted = [...allReqs].sort();
   function hasSubReq(prefix: string): boolean {
     return allReqsSorted.some((r) => r.startsWith(prefix) && r !== prefix);
   }
-  while ((cm = citedRe.exec(text)) !== null) {
+  for (const cm of text.matchAll(citedRe)) {
     const r = cm[0];
     if (!allReqs.has(r) && !hasSubReq(r) && !cm[1].startsWith("0")) {
       issues.push(`dangling citation: ${r} at position ${cm.index} — not in manifest or REQ headers`);
@@ -368,14 +366,12 @@ function checkEvidenceHomes(text: string): string[] {
   const sec8 = text.match(/## 8\. Verification Workflows[\s\S]*?(?=## 9\.)/)?.[0] ?? "";
   const gateRe = /^\|\s*(G\d+[ab]?)\s+\|/gm;
   const gates = new Set<string>();
-  let g: RegExpExecArray | null;
-  while ((g = gateRe.exec(sec8)) !== null) gates.add(g[1]);
+  for (const g of sec8.matchAll(gateRe)) gates.add(g[1]);
 
   const sec9 = text.match(/## 9\. Artifacts and Handoff[\s\S]*?(?=## 10\.)/)?.[0] ?? "";
   const evidenceRe = /evidence-g(\d+[ab]?)/g;
   const homes = new Set<string>();
-  let e: RegExpExecArray | null;
-  while ((e = evidenceRe.exec(sec9)) !== null) homes.add(e[1]);
+  for (const e of sec9.matchAll(evidenceRe)) homes.add(e[1]);
 
   for (const gate of gates) {
     if (gate === "G7") {
@@ -787,8 +783,7 @@ function checkStaleGateReferences(text: string): string[] {
   const workflowsSection = text.slice(workflowsStart, workflowsEnd !== -1 ? workflowsEnd : undefined);
   const canonicalWorkflows = new Set<string>();
   const workflowRe = /\|\s*(G\d+[a-z0-9]*)\s*\|/g;
-  let tableMatch: RegExpExecArray | null;
-  while ((tableMatch = workflowRe.exec(workflowsSection)) !== null) canonicalWorkflows.add(tableMatch[1]);
+  for (const tableMatch of workflowsSection.matchAll(workflowRe)) canonicalWorkflows.add(tableMatch[1]);
 
   const lines = text.split("\n");
   let inBlock = false;
@@ -835,7 +830,6 @@ function reportSectionCounts(text: string): void {
 function generateTraceability(text: string, reqIndex: Map<string, string>): void {
   const reqs = [...reqIndex.keys()].sort();
   const testIds = extractTestIds(text);
-  const citedTests = findTestCitations(text);
 
   console.log("\n=== TRACEABILITY MATRIX ===\n");
 
@@ -952,7 +946,7 @@ function checkPatternBufferCoverageMap(text: string, reqIndex: Map<string, strin
       for (const r of line.matchAll(/(\d{3})–(\d{3})/g)) {
         const lo = parseInt(r[1], 10);
         const hi = parseInt(r[2], 10);
-        if (!isNaN(lo) && !isNaN(hi)) {
+        if (!Number.isNaN(lo) && !Number.isNaN(hi)) {
           for (let n = lo; n <= hi; n++) familyIds.add(String(n).padStart(3, "0"));
         }
       }
@@ -1004,7 +998,7 @@ function checkSection52CoverageMap(text: string, reqIndex: Map<string, string>):
     for (const r of line.matchAll(/(\d{3})–(\d{3})/g)) {
       const lo = parseInt(r[1], 10);
       const hi = parseInt(r[2], 10);
-      if (!isNaN(lo) && !isNaN(hi)) {
+      if (!Number.isNaN(lo) && !Number.isNaN(hi)) {
         for (let n = lo; n <= hi; n++) familyIds.add(String(n).padStart(3, "0"));
       }
     }
@@ -1046,7 +1040,7 @@ function checkPatternBufferBlockingParity(text: string): string[] {
   const listBlocking = new Set<number>();
   for (const tok of listM[1].replace(/\s*and\s*/g, ",").split(",")) {
     const n = parseInt(tok.trim(), 10);
-    if (!isNaN(n)) listBlocking.add(n);
+    if (!Number.isNaN(n)) listBlocking.add(n);
   }
   for (const n of [...proseBlocking].sort((a, b) => a - b)) {
     if (!listBlocking.has(n)) issues.push(`ERROR: T540 — S${n} is marked (Blocking.) in §6.6 prose but absent from the REQ-141i blocking list`);
@@ -1295,7 +1289,7 @@ function checkSectionIndexCompleteness(text: string): string[] {
         const bn = b.slice(0, 3);
         const aNum = parseInt(an);
         const bNum = parseInt(bn);
-        if (!isNaN(aNum) && !isNaN(bNum) && /^\d{3}$/.test(a) && /^\d{3}$/.test(b)) {
+        if (!Number.isNaN(aNum) && !Number.isNaN(bNum) && /^\d{3}$/.test(a) && /^\d{3}$/.test(b)) {
           for (let n = Math.min(aNum, bNum); n <= Math.max(aNum, bNum); n++) bases.add(String(n).padStart(3, "0"));
         } else {
           bases.add(an);

@@ -21,7 +21,6 @@ import { handleHelp, parseFlag, rejectUnknown } from "./lib/args.js";
 import { readAndCompute } from "./lib/contract-fingerprint.js";
 import {
   loadRegistry, saveRegistry, installedManifests, resolveEmitter, runRebuildWithGates, baseEmissionState,
-  type RegistryEntry,
 } from "./lib/ruleset-registry.js";
 import { validateToolSchema } from "../holonovel/src/rulesets.js";
 import { locateStateDir } from "../holonovel/src/core/data-dir.js";
@@ -58,14 +57,6 @@ interface TierOutcome {
   name: string;
   outcome: "current" | "updated" | "deferred" | "planned";
   reason?: string;
-}
-
-function readManifest(slug: string): any {
-  try {
-    return JSON.parse(readFileSync(join(installDir, slug, "manifest.json"), "utf-8"));
-  } catch {
-    return {};
-  }
 }
 
 // REQ-430 — the same load-time predicate the host uses for

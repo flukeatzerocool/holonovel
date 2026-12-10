@@ -1,13 +1,24 @@
 # Changelog
 
+## 2026-12-10 — Tooling lint gate
+
+The root scripts now run a curated Biome correctness and suspicious check as a fast gate. Thirty-five findings were repaired, and a deliberate fixture proves the rule set can fail without blocking the gate.
+
+- Adds Biome 2.6.10 with formatting off and an explicit rule set; `noShadow` and `noExplicitAny` stay deferred.
+- Fixes 35 findings: unused imports and variables, assignment-in-expression loops, global `isNaN`, implicit `any`, and a `forEach` return.
+- Adds a deliberate-failure fixture and a matching-config runner; the gate ignores the fixture and the fixture fails by rule name.
+- Wires `lint:ts` as a fast gate and regenerates the `AGENTS.md` table.
+- Joins wrapped AAR changelog bullets so the rendered entry no longer drops a continuation line.
+- Adds a script-quality disposition for the fixture.
+
 ## 2026-12-10 — Loop token and open-set drain
 
 The loop contract now reads the terminal token as the last standalone line, so an earlier prose mention can no longer mark a closed increment open. Sixteen AARs carry a standalone token, nine stale open increments carry a terminal disposition, and the status report shows the open count.
 
-- Reads the last standalone `LOOP PAUSED` / `LOOP OPEN` line; a prose mention is
-- Adds five regression tests, including the false-open shape where prose says
-- Normalises 16 AARs and closes nine stale OPEN increments with a recorded
-- Schedules the social-graph F1 coupling on `ROADMAP.md` and records the
+- Reads the last standalone `LOOP PAUSED` / `LOOP OPEN` line; a prose mention is not terminal, and a missing standalone token warns on the fallback.
+- Adds five regression tests, including the false-open shape where prose says OPEN and the file ends PAUSED.
+- Normalises 16 AARs and closes nine stale OPEN increments with a recorded disposition; the five programme increments remain open.
+- Schedules the social-graph F1 coupling on `ROADMAP.md` and records the changelog-skill miss as SK-45.
 - Reports the open count in `status` and `loop-audit`.
 
 ## 2026-11-30 — Lore activation predicates

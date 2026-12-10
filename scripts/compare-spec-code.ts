@@ -68,15 +68,18 @@ const MAX_IDS_PER_TEST_NAME = 4;
 // run rather than once per audit function (the scripts tree has three callers).
 let specCache: string | null = null;
 function specText(): string {
-  return (specCache ??= readSpec());
+  specCache ??= readSpec();
+  return specCache;
 }
 let implScriptsCache: string[] | null = null;
 function walkScripts(): string[] {
-  return (implScriptsCache ??= walkTsFiles(IMPL_SCRIPTS_DIR));
+  implScriptsCache ??= walkTsFiles(IMPL_SCRIPTS_DIR);
+  return implScriptsCache;
 }
 let implSrcCache: string[] | null = null;
 function walkSrc(): string[] {
-  return (implSrcCache ??= walkTsFiles(IMPL_SRC_DIR));
+  implSrcCache ??= walkTsFiles(IMPL_SRC_DIR);
+  return implSrcCache;
 }
 
 function gatherTestNames(): TestNameEntry[] {
@@ -417,7 +420,7 @@ function renderBundleReport(): string {
     exercisedOf.set(base, set);
   }
   const droppable = (id: string): boolean => {
-    for (const [base, exercised] of exercisedOf) {
+    for (const exercised of exercisedOf.values()) {
       if (!exercised.has(id)) continue;
       let others = 0;
       for (const t of exercised) if (t !== id) others++;

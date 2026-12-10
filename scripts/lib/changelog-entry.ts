@@ -78,10 +78,25 @@ export function parseChangelogEntry(aarText: string): ChangelogParse {
   if (summary === "") return { status: "malformed", reason: "'**Summary:**' is empty" };
 
   const bullets: string[] = [];
+  let current: string | null = null;
   for (let i = summaryAt + 1; i < body.length; i++) {
-    const match = body[i]!.match(/^\s*-\s+(.+)$/);
-    if (match) bullets.push(match[1]!.trim());
+    const line = body[i]!;
+    const match = line.match(/^\s*-\s+(.+)$/);
+    if (match) {
+      if (current !== null) bullets.push(current.trim());
+      current = match[1]!.trim();
+    } else if (
+      current !== null &&
+      line.trim() !== "" &&
+      !/^\*\*/.test(line.trim()) &&
+      !/^`?LOOP (PAUSED|OPEN)`?[.]?$/.test(line.trim())
+    ) {
+      // A wrapped bullet continues on the next line; join it rather than
+      // dropping the continuation from the rendered CHANGELOG.
+      current += ` ${line.trim()}`;
+    }
   }
+  if (current !== null) bullets.push(current.trim());
   if (bullets.length === 0) return { status: "malformed", reason: "no '- ' bullets" };
   if (bullets.length > MAX_BULLETS) {
     return { status: "malformed", reason: `${bullets.length} bullets (max ${MAX_BULLETS})` };

@@ -72,7 +72,8 @@ export function contentIssues(rel: string, content: string, isLib: boolean): str
     issues.push(`${rel}: path resolution — use import.meta.dirname`);
   }
 
-  for (const m of content.matchAll(/catch\s*(?:\([^)]*\))?\s*\{\s*\}/g)) {
+  const emptyCatch = /catch\s*(?:\([^)]*\))?\s*\{\s*\}/g;
+  while (emptyCatch.exec(content) !== null) {
     issues.push(`${rel}: empty catch block without a comment explaining why it is safe`);
   }
 

@@ -69,6 +69,12 @@ const RAW_GATES: Gate[] = [
     full: npm("test:script-tooling"),
   },
   {
+    name: "lint:ts",
+    description: "Biome correctness and suspicious lint over scripts",
+    fast: npm("lint:ts"),
+    full: npm("lint:ts"),
+  },
+  {
     name: "test:plan-blast-radius",
     description: "Self-tests for the plan Files-expected derived-surface checker",
     fast: npm("test:plan-blast-radius"),

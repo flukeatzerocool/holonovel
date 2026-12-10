@@ -233,8 +233,7 @@ function validateReadmeCommandTable(): { ok: boolean; issues: string[] } {
   const pkgScripts = Object.keys(pkg.scripts);
 
   const tableCmdPattern = /`npm run (\S+)`/g;
-  let match: RegExpExecArray | null;
-  while ((match = tableCmdPattern.exec(readme)) !== null) {
+  for (const match of readme.matchAll(tableCmdPattern)) {
     const cmd = match[1];
     if (!pkgScripts.includes(cmd)) {
       issues.push(`README references 'npm run ${cmd}' — not found in package.json scripts`);
@@ -253,8 +252,7 @@ function validateWikiCommandTable(filePath: string): { ok: boolean; issues: stri
   const pkgScripts = Object.keys(pkg.scripts);
 
   const tableCmdPattern = /`npm run (\S+)`/g;
-  let match: RegExpExecArray | null;
-  while ((match = tableCmdPattern.exec(content)) !== null) {
+  for (const match of content.matchAll(tableCmdPattern)) {
     const cmd = match[1];
     if (!pkgScripts.includes(cmd)) {
       issues.push(`${basename(filePath)} references 'npm run ${cmd}' — not found in package.json scripts`);

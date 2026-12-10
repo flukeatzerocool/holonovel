@@ -5,7 +5,7 @@
  * Verifies README structure, voice, links, and comparison table against the
  * README DESIGN comment. Exit codes: 0 = pass, 1 = an error-class finding.
  */
-import { readReadme, extractHeadings, extractLinks, extractBlockquotes, extractBulletLists, proseOnly, proseLines, slugify } from "./lib/parse-readme.js";
+import { readReadme, extractHeadings, extractLinks, extractBulletLists, proseOnly, proseLines, slugify } from "./lib/parse-readme.js";
 import { jaccard } from "./lib/similarity.js";
 
 const toolNames = [
@@ -226,8 +226,7 @@ function checkVoiceDrift(text: string): Issue[] {
 
   for (const { line, content } of plines) {
     if (content.trim().startsWith(">")) continue;
-    let match: RegExpExecArray | null;
-    while ((match = firstPersonRe.exec(content)) !== null) {
+    for (const match of content.matchAll(firstPersonRe)) {
       const ctx = content.slice(Math.max(0, match.index - 20), match.index + match[0].length + 20);
       issues.push({
         line,

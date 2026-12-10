@@ -21,6 +21,12 @@
       "justification": "Invoked from the holonovel/AGENTS.md retirement runbook, not a CI gate."
     },
     {
+      "check": "reachability",
+      "path": "scripts/fixtures/lint/unused.ts",
+      "disposition": "lint-fixture",
+      "justification": "Deliberate unused-variable fixture, linted explicitly by `test-script-tooling` to prove the `lint:ts` rule set can fail; the gate ignores the path."
+    },
+    {
       "check": "duplicate-helper",
       "path": "holonovel/scripts/run_pattern_buffer.ts",
       "disposition": "intentional-divergence",

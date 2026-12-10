@@ -51,8 +51,7 @@ export function extractLinks(text: string): { url: string; label: string; line: 
     }
     if (inBlock) continue;
     const re = /\[([^\]]*)\]\(([^)]+)\)/g;
-    let match: RegExpExecArray | null;
-    while ((match = re.exec(lines[i])) !== null) {
+    for (const match of lines[i].matchAll(re)) {
       links.push({ label: match[1], url: match[2], line: i + 1 });
     }
   }

@@ -57,8 +57,7 @@ export function checkDecisionsCitations(text: string): string[] {
     const t = terminatorRe.exec(text);
     const body = t ? text.slice(bodyStart, t.index) : text.slice(bodyStart);
     const citeRe = /DECISIONS\.md \((\d+)\)/g;
-    let c: RegExpExecArray | null;
-    while ((c = citeRe.exec(body)) !== null) {
+    for (const c of body.matchAll(citeRe)) {
       const n = parseInt(c[1], 10);
       if (n < 1 || n > 6) {
         issues.push(`${h[1]}: DECISIONS.md section (${n}) is undefined — §9 enumerates sections (1)–(6)`);

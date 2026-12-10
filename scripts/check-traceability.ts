@@ -46,7 +46,6 @@ function symbolExistsInIndex(serverDir: string, symbol: string): { exists: boole
 
   const toolRe = new RegExp(`registerTool\\((${escapeRegex(JSON.stringify(symbol))})`);
   const resourceRe = new RegExp(`registerResource\\((${escapeRegex(JSON.stringify(symbol))})`);
-  const resourceTemplateRe = new RegExp(`registerResource\\((${escapeRegex(JSON.stringify(symbol))}),\\s*new ResourceTemplate`);
 
   for (let i = 0; i < lines.length; i++) {
     if (toolRe.test(lines[i])) return { exists: true, kind: "tool", line: i + 1 };

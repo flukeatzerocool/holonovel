@@ -34,7 +34,7 @@ function main(): never {
     process.exit(1);
   }
 
-  let report;
+  let report: ReturnType<typeof checkManifest>;
   try {
     const pkg = JSON.parse(readFileSync(join(ROOT, "holonovel", "package.json"), "utf-8"));
     report = checkManifest(pkg);

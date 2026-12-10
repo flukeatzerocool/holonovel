@@ -21,7 +21,7 @@
  * Exit codes: 0 = all checks pass, 1 = one or more violations, 2 = unexpected
  * fatal error.
  */
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, type Dirent } from "node:fs";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { handleHelp } from "./lib/args.js";
@@ -61,7 +61,7 @@ const issues: string[] = [];
 
 function listWorkflows(): string[] {
   const out: string[] = [];
-  let entries;
+  let entries: Dirent[];
   try {
     entries = readdirSync(workflowsDir, { withFileTypes: true });
   } catch {

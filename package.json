@@ -5,6 +5,7 @@
   "main": "index.js",
   "scripts": {
     "lint": "markdownlint holonovel.md README.md",
+    "lint:ts": "biome lint scripts",
     "validate": "npx tsx scripts/validate.ts",
     "validate:sdd": "npx tsx scripts/validate.ts --sdd-strict",
     "validate:traceability": "npx tsx scripts/validate.ts --traceability",
@@ -114,8 +115,9 @@
     "node": ">=24"
   },
   "devDependencies": {
-    "markdownlint-cli": "^0.49.1",
+    "@biomejs/biome": "2.6.10",
     "@types/node": "^24",
+    "markdownlint-cli": "^0.49.1",
     "tsx": "^4",
     "typescript": ">=6"
   }

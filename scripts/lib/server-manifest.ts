@@ -164,7 +164,9 @@ export function validateManifest(value: Json, schema: Json): ManifestValidation 
     }
 
     if (Array.isArray(target) && isObject(node.items)) {
-      target.forEach((item, index) => validate(node.items, item, `${path}[${index}]`));
+      target.forEach((item, index) => {
+        validate(node.items, item, `${path}[${index}]`);
+      });
     }
 
     if (Array.isArray(node.allOf)) {
