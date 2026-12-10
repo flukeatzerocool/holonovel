@@ -6,9 +6,10 @@
  * legacy 2026-11-28 AARs are not retroactively failed.
  * Exit codes: 0 = pass, 1 = findings or bad input, 2 = fatal.
  */
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { aarDate, checkAarPerformance } from "./lib/aar-performance.js";
+import { listIncrements } from "./lib/loop-artifacts.js";
 
 const ROOT = join(import.meta.dirname, "..");
 const USAGE = `Usage: npx tsx scripts/check-aar-performance.ts [--since YYYY-MM-DD] [--all] [--json]
@@ -35,15 +36,14 @@ for (const arg of args) {
   if (arg.startsWith("--")) { console.error(`check-aar-performance: unknown argument ${arg}`); process.exit(1); }
 }
 
-const dir = join(ROOT, "docs", "plans");
 const findings: Array<{ increment: string; errors: string[] }> = [];
-for (const name of readdirSync(dir).filter((entry) => /^\d{4}-\d{2}-\d{2}-/.test(entry))) {
-  const aar = join(dir, name, "aar.md");
+for (const increment of listIncrements(ROOT)) {
+  const aar = join(increment.dir, "aar.md");
   if (!existsSync(aar)) continue;
-  const date = aarDate(`${name}/aar.md`) ?? name.slice(0, 10);
+  const date = aarDate(increment.name) ?? increment.name.slice(0, 10);
   if (since !== null && date < since) continue;
   const errors = checkAarPerformance(readFileSync(aar, "utf8"));
-  if (errors.length > 0) findings.push({ increment: name, errors });
+  if (errors.length > 0) findings.push({ increment: increment.name, errors });
 }
 
 if (json) {

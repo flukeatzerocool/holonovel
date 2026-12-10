@@ -21,7 +21,7 @@
  */
 import { join } from "node:path";
 import { handleHelp, parseFlag, rejectUnknown } from "./lib/args.js";
-import { INCREMENTS_DIR, nameProblem, validateIncrements } from "./lib/loop-artifacts.js";
+import { nameProblem, plansDirs, validateIncrements } from "./lib/loop-artifacts.js";
 
 const ROOT = join(import.meta.dirname, "..");
 
@@ -44,7 +44,7 @@ function main(): void {
   const warnings = findings.filter((finding) => finding.level === "warning");
 
   if (json) {
-    console.log(JSON.stringify({ directory: INCREMENTS_DIR, findings }, null, 2));
+    console.log(JSON.stringify({ directories: plansDirs(ROOT), findings }, null, 2));
   } else {
     for (const finding of findings) {
       const prefix = finding.level === "error" ? "ERROR" : "WARNING";
@@ -55,7 +55,7 @@ function main(): void {
       .filter((problem): problem is string => problem !== null);
     for (const problem of naming) console.error(`ERROR ${problem}`);
     if (errors.length === 0 && warnings.length === 0 && naming.length === 0) {
-      console.log(`PASS: loop artifacts under ${INCREMENTS_DIR} satisfy the contract`);
+      console.log(`PASS: loop artifacts under ${plansDirs(ROOT).join(", ")} satisfy the contract`);
     } else {
       console.log(`loop artifacts: ${errors.length} error(s), ${warnings.length} warning(s)`);
     }

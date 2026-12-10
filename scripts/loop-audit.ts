@@ -16,7 +16,7 @@
  * drift; 2 = fatal error.
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { handleHelp, parseFlag, rejectUnknown } from "./lib/args.js";
 import { readHookEvents } from "./lib/hook-events.js";
@@ -29,11 +29,10 @@ import {
   type IncrementSize,
   type Overage,
 } from "./lib/loop-bounds.js";
-import { terminalToken } from "./lib/loop-artifacts.js";
+import { listIncrements } from "./lib/loop-artifacts.js";
 
 const ROOT = join(import.meta.dirname, "..");
 const REPORT_PATH = join(ROOT, "spec", "audit", "loop-audit.md");
-const PLANS_DIR = join(ROOT, "docs", "plans");
 const TIMING_PATH = join(ROOT, ".holonovel-state", "gate-timing.json");
 const BOUNDS_BASELINE = join(ROOT, "spec", "audit", "loop-artifact-baseline.json");
 
@@ -184,31 +183,26 @@ function readIncrements(): {
   openNames: string[];
   sizes: IncrementSize[];
 } {
-  if (!existsSync(PLANS_DIR)) {
-    return { increments: 0, missingAar: 0, missingLoop: 0, open: 0, openNames: [], sizes: [] };
-  }
-  const dirs = readdirSync(PLANS_DIR, { withFileTypes: true }).filter((entry) => entry.isDirectory());
+  const increments = listIncrements(ROOT);
   let missingAar = 0;
   let missingLoop = 0;
   const openNames: string[] = [];
   const sizes: IncrementSize[] = [];
-  for (const dir of dirs) {
-    const planPath = join(PLANS_DIR, dir.name, "plan.md");
-    const aarPath = join(PLANS_DIR, dir.name, "aar.md");
-    const planLines = existsSync(planPath) ? countLines(readFileSync(planPath, "utf-8")) : 0;
-    const aarLines = existsSync(aarPath) ? countLines(readFileSync(aarPath, "utf-8")) : 0;
-    sizes.push({ name: dir.name, planLines, aarLines });
-    if (!existsSync(aarPath)) {
+  for (const increment of increments) {
+    const planPath = join(increment.dir, "plan.md");
+    const aarPath = join(increment.dir, "aar.md");
+    const planLines = increment.hasPlan ? countLines(readFileSync(planPath, "utf-8")) : 0;
+    const aarLines = increment.hasAar ? countLines(readFileSync(aarPath, "utf-8")) : 0;
+    sizes.push({ name: increment.name, planLines, aarLines });
+    if (!increment.hasAar) {
       missingAar++;
       continue;
     }
-    const aar = readFileSync(aarPath, "utf-8");
-    const { token } = terminalToken(aar);
-    if (!token) missingLoop++;
-    else if (token === "LOOP OPEN") openNames.push(dir.name);
+    if (!increment.loopToken) missingLoop++;
+    else if (increment.loopToken === "LOOP OPEN") openNames.push(increment.name);
   }
   return {
-    increments: dirs.length,
+    increments: increments.length,
     missingAar,
     missingLoop,
     open: openNames.length,

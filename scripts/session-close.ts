@@ -31,7 +31,7 @@ import {
 } from "./lib/changelog-entry.js";
 import { planCommits, type CommitPlan } from "./lib/commit-plan.js";
 import { writeGateRun } from "./lib/gate-run-manifest.js";
-import { INCREMENTS_DIR, listIncrements, validateIncrements } from "./lib/loop-artifacts.js";
+import { listIncrements, plansDirs, validateIncrements } from "./lib/loop-artifacts.js";
 import { collectStagedGuards } from "./lib/publish-guards.js";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -275,7 +275,7 @@ function main(): void {
       );
     }
   }
-  const aarPath = target ? join(INCREMENTS_DIR, target.name, "aar.md") : null;
+  const aarPath = target ? join(target.dir, "aar.md") : null;
   const block =
     aarPath && existsSync(aarPath)
       ? parseChangelogEntry(readFileSync(aarPath, "utf-8"))
@@ -327,7 +327,7 @@ function main(): void {
     : findings;
   const errors = scoped.filter((finding) => finding.level === "error");
   if (increment && !target) {
-    console.error(`session-close: no increment named ${increment} under ${INCREMENTS_DIR}`);
+    console.error(`session-close: no increment named ${increment} under ${plansDirs(ROOT).join(" or ")}`);
     process.exit(1);
   }
   for (const finding of scoped) {

@@ -24,6 +24,8 @@
     "test:script-tooling": "npx tsx scripts/test-script-tooling.ts",
     "test:gate-red-proofs": "npx tsx scripts/test-gate-red-proofs.ts",
     "test:coverage": "npx tsx scripts/test-coverage.ts",
+    "test:plan-prune": "npx tsx scripts/test-plan-prune.ts",
+    "plan-prune": "npx tsx scripts/plan-prune.ts",
     "coverage": "npx tsx scripts/coverage.ts",
     "test:plan-blast-radius": "npx tsx scripts/test-plan-blast-radius.ts",
     "check-plan-blast-radius": "npx tsx scripts/check-plan-blast-radius.ts",

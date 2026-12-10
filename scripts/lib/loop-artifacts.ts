@@ -4,9 +4,22 @@
 // (entry point) so the contract is defined once. Pure filesystem reads; no git,
 // no writes.
 import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
+/** The tracked archive; kept for the existing increments. */
 export const INCREMENTS_DIR = "docs/plans";
+/** The local store for new working papers (git-ignored). */
+export const LOCAL_STORE_DIR = ".holonovel-state/plans";
+
+/**
+ * The stores to read, local first. `HOLONOVEL_PLANS_DIR` overrides the local
+ * root; the tracked archive is always read so the historical contract remains
+ * gated in CI. On a name collision the local record wins.
+ */
+export function plansDirs(root: string): string[] {
+  const local = process.env.HOLONOVEL_PLANS_DIR?.trim() || LOCAL_STORE_DIR;
+  return [resolve(root, local), resolve(root, INCREMENTS_DIR)];
+}
 
 export type Level = "error" | "warning";
 export type TokenSource = "terminal" | "fallback" | "none";
@@ -50,34 +63,36 @@ export function terminalToken(aar: string): { token: Increment["loopToken"]; sou
 }
 
 export function listIncrements(root: string): Increment[] {
-  const base = join(root, INCREMENTS_DIR);
-  if (!existsSync(base)) return [];
-  const dirs = readdirSync(base, { withFileTypes: true }).filter((entry) => entry.isDirectory());
-  const increments: Increment[] = [];
-  for (const dir of dirs) {
-    const path = join(base, dir.name);
-    const planPath = join(path, "plan.md");
-    const tasksPath = join(path, "tasks.md");
-    const aarPath = join(path, "aar.md");
-    const hasPlan = existsSync(planPath);
-    const hasTasks = existsSync(tasksPath);
-    const hasAar = existsSync(aarPath);
-    const aar = hasAar ? readFileSync(aarPath, "utf-8") : "";
-    const plan = hasPlan ? readFileSync(planPath, "utf-8") : "";
-    const { token, source } = terminalToken(aar);
-    const doneBar = plan.match(/\*\*Done bar:?\*\*\s*(.+)/i);
-    increments.push({
-      name: dir.name,
-      dir: path,
-      hasPlan,
-      hasTasks,
-      hasAar,
-      loopToken: token,
-      tokenSource: source,
-      doneBar: doneBar?.[1]?.trim() ?? null,
-    });
+  const byName = new Map<string, Increment>();
+  for (const base of plansDirs(root)) {
+    if (!existsSync(base)) continue;
+    const dirs = readdirSync(base, { withFileTypes: true }).filter((entry) => entry.isDirectory());
+    for (const dir of dirs) {
+      if (byName.has(dir.name)) continue;
+      const path = join(base, dir.name);
+      const planPath = join(path, "plan.md");
+      const tasksPath = join(path, "tasks.md");
+      const aarPath = join(path, "aar.md");
+      const hasPlan = existsSync(planPath);
+      const hasTasks = existsSync(tasksPath);
+      const hasAar = existsSync(aarPath);
+      const aar = hasAar ? readFileSync(aarPath, "utf-8") : "";
+      const plan = hasPlan ? readFileSync(planPath, "utf-8") : "";
+      const { token, source } = terminalToken(aar);
+      const doneBar = plan.match(/\*\*Done bar:?\*\*\s*(.+)/i);
+      byName.set(dir.name, {
+        name: dir.name,
+        dir: path,
+        hasPlan,
+        hasTasks,
+        hasAar,
+        loopToken: token,
+        tokenSource: source,
+        doneBar: doneBar?.[1]?.trim() ?? null,
+      });
+    }
   }
-  return increments.sort((a, b) => a.name.localeCompare(b.name));
+  return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export function validateIncrements(

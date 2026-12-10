@@ -7,10 +7,11 @@
  * omits the generated artifacts or anchor libraries that trigger rewrites.
  * Exit codes: 0 = no findings, 1 = findings (or bad input), 2 = fatal.
  */
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { missingDerivedSurfaces, parsePlanFiles, shouldCheck, type DerivedFinding } from "./lib/derived-surfaces.js";
+import { listIncrements } from "./lib/loop-artifacts.js";
 
 const ROOT = join(import.meta.dirname, "..");
 const USAGE = `Usage: npx tsx scripts/check-plan-blast-radius.ts [--plan <path>]... [--all] [--since YYYY-MM-DD] [--base <ref>] [--json]
@@ -63,10 +64,8 @@ for (let i = 0; i < args.length; i++) {
 }
 
 if (all) {
-  const dir = join(ROOT, "docs", "plans");
-  plans = readdirSync(dir)
-    .filter((name) => /^\d{4}-\d{2}-\d{2}-/.test(name))
-    .map((name) => join(dir, name, "plan.md"))
+  plans = listIncrements(ROOT)
+    .map((increment) => join(increment.dir, "plan.md"))
     .filter((path) => existsSync(path));
 }
 if (plans.length === 0) fail("no plan given; use --plan <path> or --all");

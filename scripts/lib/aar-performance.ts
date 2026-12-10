@@ -19,6 +19,6 @@ export function checkAarPerformance(text: string): string[] {
 }
 
 export function aarDate(path: string): string | null {
-  const match = path.match(/docs\/plans\/(\d{4}-\d{2}-\d{2})-/);
+  const match = path.match(/(?:^|\/)(\d{4}-\d{2}-\d{2})-/);
   return match ? match[1] : null;
 }

@@ -87,6 +87,12 @@ const RAW_GATES: Gate[] = [
     full: npm("test:coverage"),
   },
   {
+    name: "test:plan-prune",
+    description: "Self-tests for the local increment retention decisions",
+    fast: npm("test:plan-prune"),
+    full: npm("test:plan-prune"),
+  },
+  {
     name: "test:plan-blast-radius",
     description: "Self-tests for the plan Files-expected derived-surface checker",
     fast: npm("test:plan-blast-radius"),
@@ -371,7 +377,7 @@ const RAW_GATES: Gate[] = [
   },
   {
     name: "check-loop-artifacts",
-    description: "Increment plan/tasks/AAR contract under docs/plans",
+    description: "Increment plan/tasks/AAR contract in the local store and archive",
     fast: npm("check-loop-artifacts", "--lenient"),
     full: npm("check-loop-artifacts"),
   },
