@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-11 — taxonomy gate hardening and closure (T814–T816)
+
+The §7.7 taxonomy now has three derived-chain checks: T814 resolves the archetype-example column, T815 resolves every coupling token against the registry, and T816 requires every registry lifecycle token to have a requirement consumer. The in-code alias map is gone, SR-1–SR-14 carry Resolved rows, and the delta §7.7 review returns the top score on every dimension.
+
+- Adds `parseSurfaceRegistry` and the T814–T816 predicates; wires them into `checkCouplingCompleteness`.
+- Deletes `ALIASES`; the property table and the §7.7.0a registry are the resolver.
+- Renames the three coupling tokens and rewords §7.7.1b, T420, T421, and Appendix M to name the registry.
+- Records Resolved dispositions for SR-1–SR-14 in the review register.
+
 ## 2026-12-11 — lifecycle reconciliation for clone, checkpoint, archive, export (SR-2, SR-3, SR-9, SR-13)
 
 The four operation requirements now consume the §7.7.0a Lifecycle column instead of restating it. Clone and archive carry every registry surface that names them; checkpoint names the registry and its exclusions; a new export requirement gives the `export` token a consumer. The class paragraphs stop restating lifecycle duties.

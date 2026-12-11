@@ -49,6 +49,10 @@ import {
   type LinkageBaselineEntry,
   labelsFromContent,
   unresolvedPatternRuleTokens,
+  parseSurfaceRegistry,
+  unresolvedArchetypeExamples,
+  unresolvedCouplingTokens,
+  unresolvedRegistryLifecycle,
   extractSection,
 } from "./lib/req-checks.js";
 import { walkTsFiles as walkTsFilesRaw } from "./lib/walk.js";
@@ -1056,21 +1060,6 @@ function checkCouplingCompleteness(text: string): string[] {
   const VALID_ARCHETYPES = new Set(["Temporal", "Entity-bearing", "Scene-anchored", "Knowledge-carrying", "Narrative-memory", "Spatial", "Relational", "Decision", "Guidance", "Session", "Ruleset Wisdom", "Mechanical"]);
   const CONTENT_SOURCE_MARKER = "[content source]";
   const NON_PROPERTY_MARKER = "[non-property]";
-  const ALIASES: Record<string, string[]> = {
-    Combat: ["Entity-bearing"],
-    Entity: ["Entity-bearing"],
-    Vehicle: ["Spatial"],
-    "Undo/Redo/Badge": ["Session"],
-    suggest_actions: ["Ruleset Wisdom"],
-    resolve_intent: ["Decision"],
-    "run_command (action: suggest)": ["Ruleset Wisdom"],
-    "run_command (action: resolve)": ["Decision"],
-    "Pacing Window": ["Temporal"],
-    "NPC Autonomy": ["Entity-bearing"],
-    "NPC Mind": ["Entity-bearing"],
-    "Constraint Overrides": ["Decision"],
-    "Player Signal": ["Session"],
-  };
 
   const propsMatch = text.match(/\*\*Novel properties\.\*\*[\s\S]*?(?=\nDangers and non-entity)/);
   const propsText = propsMatch ? propsMatch[0] : "";
@@ -1114,11 +1103,16 @@ function checkCouplingCompleteness(text: string): string[] {
   }
   if (propGroups.length === 0) { issues.push("ERROR: No property groups found in §7.7 table"); return issues; }
 
+  const registry = parseSurfaceRegistry(text);
+  const registryArchetypes: Record<string, string[]> = Object.fromEntries(
+    [...registry].map(([surface, entry]) => [surface, entry.archetypes]),
+  );
   const resolveArchetypes = (token: string): string[] | null => {
     const t = token.trim();
     const group = propGroups.find((g) => g.name === t);
     if (group) return group.archetypes;
-    if (ALIASES[t]) return ALIASES[t];
+    const surface = registry.get(t);
+    if (surface) return surface.archetypes;
     return null;
   };
 
@@ -1160,6 +1154,13 @@ function checkCouplingCompleteness(text: string): string[] {
     }
   }
 
+  // T814/T815/T816 — the derived-chain predicates. T815 reports every unresolved
+  // coupling token once; the archetype-mismatch loop below skips a null resolve so
+  // the same defect is not reported twice.
+  for (const issue of unresolvedArchetypeExamples(text)) issues.push(issue);
+  for (const issue of unresolvedCouplingTokens(text)) issues.push(issue);
+  for (const issue of unresolvedRegistryLifecycle(registry, text)) issues.push(issue);
+
   const patternMatch = text.match(/\*\*Coupling pattern rules\.\*\*[\s\S]*?(?=#### 7\.7\.1 Cross-property coupling)/);
   const patternSection = patternMatch ? patternMatch[0] : "";
   const patternRules = new Set<string>();
@@ -1194,7 +1195,7 @@ function checkCouplingCompleteness(text: string): string[] {
   const vocabularyIssues = unresolvedPatternRuleTokens(
     [...patternRuleArchetypes].map(([rule, r]) => ({ rule, srcTokens: r.src, tgtTokens: r.tgt })),
     VALID_ARCHETYPES,
-    ALIASES,
+    registryArchetypes,
   );
   for (const { rule, token } of vocabularyIssues) {
     issues.push(`ERROR: Pattern rule ${rule} has archetype token "${token}" outside the §7.7.0 vocabulary`);
@@ -1221,10 +1222,7 @@ function checkCouplingCompleteness(text: string): string[] {
     if (parts.length !== 2) continue;
     const srcArch = resolveArchetypes(parts[0]);
     const tgtArch = resolveArchetypes(parts[1]);
-    if (!srcArch || !tgtArch) {
-      issues.push(`ERROR: Coupling row "${row.pair}" has an unresolvable property token`);
-      continue;
-    }
+    if (!srcArch || !tgtArch) continue; // reported by unresolvedCouplingTokens (T815)
     // §7.7.1a pairs are unordered: the row arrow names the interaction, not
     // the pattern rule's src→tgt direction, so validate the archetype set as a
     // whole rather than side-by-side (CR-5 reviewed and closed as stale).

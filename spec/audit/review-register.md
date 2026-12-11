@@ -11,6 +11,62 @@ condition — not a gate's emitted message; a message alone is not evidence.
 
 ## Resolved
 
+### 2026-12-11 Holodeck taxonomy remediation
+
+Closed by `docs/plans/2026-12-11-holodeck-taxonomy-amended/`. Findings SR-1–SR-14
+from the 2026-12-11 review of `spec/04-runtime.md` §7.7 and
+`spec/02-requirements.md` §5.13.
+
+- **SR-1 — the §7.7 enabling requirement has no subject. Resolved 2026-12-11.** Predicate:
+  `spec/02-requirements.md:3882` body starts `(§7.7) SHALL be assigned` with no subject. Closed
+  by: step 1.1 (REQ-369a rewritten with `Every Novel property group defined in §7.7`).
+- **SR-2 — the "same footing" clause contradicts the checkpoint exclusions. Resolved
+  2026-12-11.** Predicate: `spec/04-runtime.md:361-374` "same footing as property groups"
+  contradicts REQ-241a's checkpoint exclusions. Closed by: steps 2.2 and 3.2 (clause deleted;
+  REQ-241a references the registry).
+- **SR-3 — the clone/archive enumerations omit the social cast. Resolved 2026-12-11.**
+  Predicate: `spec/04-runtime.md:568-582` clone/archive enumerations omit the social cast.
+  Closed by: steps 3.1 and 3.3 (REQ-240a/REQ-334b cite the registry Lifecycle column).
+- **SR-4 — T420 promises group-level coverage §7.7.1b does not require. Resolved
+  2026-12-11.** Predicate: `spec/appendices-reference.md:1908` T420 promised group-level
+  coverage. Closed by: step 1.2 (archetype-level usage asserted; group orphans permitted).
+- **SR-5 — the example cells name surfaces that resolve to nothing and are unparsed.
+  Resolved 2026-12-11.** Predicate: `spec/04-runtime.md:418-431` example cells named surfaces
+  that resolve to nothing and were unparsed by `scripts/validate.ts:1054-1266`. Closed by:
+  steps 1.4 and 4.2 (example column replaced; T814 parses it).
+- **SR-6 — registry membership is conflated with persistence. Resolved 2026-12-11.**
+  Predicate: `spec/04-runtime.md:361` conflates registry membership with persistence. Closed
+  by: steps 2.1, 2.4, and 3.2 (§7.7.0a registry; REQ-370c membership predicate).
+- **SR-7 — the NPC Mind row duplicates the NPC → World in Motion P30 row. Resolved
+  2026-12-11.** Predicate: `spec/04-runtime.md:576` NPC Mind row duplicated NPC → World in
+  Motion P30. Closed by: steps 2.1 and 2.3 (row folded; NPC Mind is a registry sub-surface).
+- **SR-8 — the alias map is normative in code only. Resolved 2026-12-11.** Predicate:
+  `scripts/validate.ts:1059-1073` alias map was normative in code only. Closed by: steps 4.3b
+  and 4.3c (tokens renamed; `ALIASES` deleted; registry is the resolver).
+- **SR-9 — the blanket inclusion clause is contradicted by checkpoints. Resolved
+  2026-12-11.** Predicate: `spec/04-runtime.md:367-374` blanket inclusion clause was
+  contradicted by checkpoints. Closed by: steps 2.2 and 3.2 (clause deleted; registry drives
+  the checkpoint).
+- **SR-10 — the example-column naming drifted (plural, case). Resolved 2026-12-11.**
+  Predicate: `spec/04-runtime.md:418-431` example-column naming drift (plural, case). Closed
+  by: step 1.4 (every example cell uses its registry/property-table spelling).
+- **SR-11 — the class contracts are TOC-invisible run-in paragraphs. Resolved 2026-12-11.**
+  Predicate: `spec/04-runtime.md:361-374` class contracts were TOC-invisible run-in
+  paragraphs. Closed by: step 2.1 (§7.7.0a is a real `#####` heading).
+- **SR-12 — the terminology table has no *Holodeck archetype* entry. Resolved 2026-12-11.**
+  Predicate: `spec/01a-constitution.md` terminology table had no *Holodeck archetype* entry;
+  the ECS sense of "archetype" collides. Closed by: step 1.5 (definition added).
+- **SR-13 — lifecycle duties are restated in prose and REQs. Resolved 2026-12-11.**
+  Predicate: `spec/04-runtime.md:361-374` lifecycle duties were restated in prose and REQs.
+  Closed by: steps 2.2 and 3.1–3.6 (registry is the single declaration; REQs cite it).
+- **SR-14 — T421 asserts a property of spec prose. Resolved 2026-12-11.** Predicate:
+  `spec/appendices-reference.md:1909` T421 asserted a property of spec prose. Closed by: step
+  1.3 (assertion deleted; T421 asserts behaviour).
+- **Rule co-change (Appendix M) — the authoring checklist and the validator moved together.
+  Resolved 2026-12-11.** The Appendix M "New Novel-persisted state" line now sends a new
+  persisted surface to the §7.7.0a registry (`REQ-370c`), and the same increment wires
+  T814–T816. Recorded here so the co-change is reviewed rather than self-attesting.
+
 ### 2026-11-27 command-outcome fidelity
 
 Closed by `docs/plans/2026-11-27-command-outcome-fidelity/`.

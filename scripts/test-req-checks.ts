@@ -4,9 +4,9 @@
 // Exercises checkEmptyReqBodies / checkTruncatedReqBodies against synthetic
 // fixtures, including the `---`-terminated empty-body case (the F1 finding).
 
-import type { LinkageFinding } from "./lib/req-checks.js";
+import type { LinkageFinding, SurfaceRegistryEntry } from "./lib/req-checks.js";
 import { checkNewBucketB, CHECK_MARKERS, extractCheckCitations, checkReqEvidenceLinkage, checkEvidenceRecordContract, diffLinkageBaseline, LINKAGE_CLASSES, labelsFromContent } from "./lib/req-checks.js";
-import { checkEmptyReqBodies, checkTruncatedReqBodies, checkReqIdGrammar, checkDecisionsCitations, checkPropertyGroupCount, checkBuildPhaseMapCounts, checkFamilyCheckCoverage, checkReqProceduralContent, checkReqDefaultClauses, checkReqWorkedExamples, checkReqThresholds, checkBaseCapabilityDefaults, checkIndependentVerificationCoverage, checkLicenseSourceParity, checkToolTokenDrift, checkReqSentenceCount, checkHarnessTitleIds, checkHarnessCommentIds, unresolvedPatternRuleTokens } from "./lib/req-checks.js";
+import { checkEmptyReqBodies, checkTruncatedReqBodies, checkReqIdGrammar, checkDecisionsCitations, checkPropertyGroupCount, checkBuildPhaseMapCounts, checkFamilyCheckCoverage, checkReqProceduralContent, checkReqDefaultClauses, checkReqWorkedExamples, checkReqThresholds, checkBaseCapabilityDefaults, checkIndependentVerificationCoverage, checkLicenseSourceParity, checkToolTokenDrift, checkReqSentenceCount, checkHarnessTitleIds, checkHarnessCommentIds, unresolvedPatternRuleTokens, parseSurfaceRegistry, unresolvedArchetypeExamples, unresolvedCouplingTokens, unresolvedRegistryLifecycle } from "./lib/req-checks.js";
 import { extractReferenceProse, extractActionBindings, findDuplicateReqIds, extractReqBodiesWithSentences } from "./lib/parse-spec.js";
 import { extractAppendixM, decideGuardedRuleChange } from "./lib/guarded-rule.js";
 import { parseFindings, checkReviewFindings, checkProofreadDispositions } from "./lib/register-checks.js";
@@ -655,6 +655,117 @@ test("an archetype token outside the vocabulary fails and names its rule", () =>
   if (issues[0].rule !== "P60" || issues[0].token !== "Surface") {
     throw new Error(`issue names the wrong rule/token: ${JSON.stringify(issues[0])}`);
   }
+});
+
+// ─── T814–T816: surface registry derived-chain checks (REQ-370c) ────────────
+
+function registryFixture(rows: string): Map<string, SurfaceRegistryEntry> {
+  const text = [
+    "##### 7.7.0a Surface registry",
+    "| Surface | Kind | Archetypes | Lifecycle |",
+    "|---|---|---|---|",
+    rows,
+    "#### 7.7.1 Cross-property coupling",
+  ].join("\n");
+  return parseSurfaceRegistry(text);
+}
+
+test("T814: an archetype-example cell naming an unknown surface fails", () => {
+  const text = [
+    "**Novel properties.**",
+    "| Property | Archetypes | GM Access | Notes |",
+    "|---|---|---|---|",
+    "| Scene | Scene-anchored | GM | |",
+    "Dangers and non-entity",
+    "##### 7.7.0a Surface registry",
+    "| Surface | Kind | Archetypes | Lifecycle |",
+    "|---|---|---|---|",
+    "| Badge state | Novel state | Session | clone |",
+    "",
+    "#### 7.7.1 Cross-property coupling",
+    "| Archetype | Definition | Example property groups |",
+    "|---|---|---|",
+    "| Temporal | Progresses | Scene, Faction clock |",
+  ].join("\n");
+  const issues = unresolvedArchetypeExamples(text);
+  if (!issues.some((i) => i.includes("T814") && i.includes("Faction clock"))) {
+    throw new Error(`unknown example not flagged: ${JSON.stringify(issues)}`);
+  }
+  const ok = text.replace("Scene, Faction clock", "Scene, Badge state");
+  if (unresolvedArchetypeExamples(ok).length !== 0) {
+    throw new Error(`resolvable example wrongly flagged: ${JSON.stringify(unresolvedArchetypeExamples(ok))}`);
+  }
+});
+
+test("T815: a coupling token resolving to no table fails, [non-property] exempt", () => {
+  const text = [
+    "**Novel properties.**",
+    "| Property | Archetypes | GM Access | Notes |",
+    "|---|---|---|---|",
+    "| Scene | Scene-anchored | GM | |",
+    "Dangers and non-entity",
+    "##### 7.7.0a Surface registry",
+    "| Surface | Kind | Archetypes | Lifecycle |",
+    "|---|---|---|---|",
+    "| Combat state | sub-surface of entity | Entity-bearing | clone |",
+    "",
+    "#### 7.7.1",
+    "##### 7.7.1a Active couplings",
+    "| Property pair | Pattern Rule | Coupling | Holodeck model | Badge Scope | Nature | REQs |",
+    "|---|---|---|---|---|---|---|",
+    "| Scene → Combat state | P24 | x | y | — | Mechanical | REQ-1 |",
+    "| Scene → Surface | P1 | x | y | — | Mechanical | REQ-1 |",
+    "| Foo [non-property] → Surface | P1 | x | y | — | Mechanical | REQ-1 |",
+    "##### 7.7.1b Coupling curation",
+  ].join("\n");
+  const issues = unresolvedCouplingTokens(text);
+  if (!issues.some((i) => i.includes("T815") && i.includes("Surface"))) {
+    throw new Error(`unknown coupling token not flagged: ${JSON.stringify(issues)}`);
+  }
+  if (issues.length !== 1) {
+    throw new Error(`[non-property] row not skipped or extra issue: ${JSON.stringify(issues)}`);
+  }
+});
+
+test("T816: a registry clone token with no requirement consumer fails", () => {
+  const registry = registryFixture("| Combat state | sub-surface of entity | Entity-bearing | clone |");
+  const reqs = [
+    "§7.7.0a surface whose Lifecycle column includes checkpoint.",
+    "§7.7.0a surface whose Lifecycle column includes archive.",
+    "§7.7.0a surface whose Lifecycle column includes export.",
+  ].join(" ");
+  const issues = unresolvedRegistryLifecycle(registry, reqs);
+  if (!issues.some((i) => i.includes("T816") && i.includes("clone"))) {
+    throw new Error(`clone token without consumer not flagged: ${JSON.stringify(issues)}`);
+  }
+});
+
+test("T816: a different surface with archive fails independently", () => {
+  const registry = registryFixture("| Social cast | state surface | — | archive |");
+  const reqs = [
+    "§7.7.0a surface whose Lifecycle column includes clone.",
+    "§7.7.0a surface whose Lifecycle column includes checkpoint.",
+    "§7.7.0a surface whose Lifecycle column includes export.",
+  ].join(" ");
+  const issues = unresolvedRegistryLifecycle(registry, reqs);
+  if (!issues.some((i) => i.includes("T816") && i.includes("archive"))) {
+    throw new Error(`archive token without consumer not flagged: ${JSON.stringify(issues)}`);
+  }
+});
+
+test("T816: a registry with every operation consumer passes", () => {
+  const registry = registryFixture(
+    [
+      "| Combat state | sub-surface of entity | Entity-bearing | clone |",
+      "| Social cast | state surface | — | archive |",
+    ].join("\n"),
+  );
+  const reqs = [
+    "§7.7.0a surface whose Lifecycle column includes clone.",
+    "§7.7.0a surface whose Lifecycle column includes archive.",
+  ].join(" ");
+  const issues = unresolvedRegistryLifecycle(registry, reqs);
+  if (issues.length !== 0) throw new Error(`well-formed registry flagged: ${JSON.stringify(issues)}`);
 });
 
 test("a harness title ID must resolve to the catalogue or a suffixed parent", () => {

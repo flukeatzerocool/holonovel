@@ -581,6 +581,184 @@ export function unresolvedPatternRuleTokens(
   return issues;
 }
 
+// ─── Surface registry and derived-chain checks (REQ-370c; T814–T816) ────────
+
+export interface SurfaceRegistryEntry {
+  kind: string;
+  archetypes: string[];
+  lifecycle: string[];
+}
+
+/** The §7.7.0a lifecycle vocabulary. Every registry row carries ≥1 token. */
+export const SURFACE_LIFECYCLE_VOCAB = [
+  "clone",
+  "checkpoint",
+  "archive",
+  "export",
+  "reference",
+  "none",
+  "rebuilt",
+] as const;
+
+const REGISTRY_EMPTY_CELL = "—";
+
+// Parse the §7.7.0a registry table into a surface-name map. The coupling
+// resolver, the lifecycle predicate, and the self-tests all consume this parser
+// so a registry edit cannot leave one of them behind (REQ-370c; T816).
+export function parseSurfaceRegistry(text: string): Map<string, SurfaceRegistryEntry> {
+  const out = new Map<string, SurfaceRegistryEntry>();
+  const start = text.indexOf("##### 7.7.0a Surface registry");
+  if (start < 0) return out;
+  const end = text.indexOf("#### 7.7.1", start);
+  const section = end >= 0 ? text.slice(start, end) : text.slice(start);
+  let inTable = false;
+  for (const line of section.split("\n")) {
+    if (!inTable) {
+      if (line.includes("| Surface |") && line.includes("Lifecycle")) inTable = true;
+      continue;
+    }
+    if (!line.startsWith("|")) {
+      if (line.trim().length > 0) break;
+      continue;
+    }
+    if (/^\|[\s\-:|]+\|?$/.test(line)) continue;
+    const cols = line.split("|").map((s) => s.trim());
+    while (cols.length > 0 && cols[0] === "") cols.shift();
+    while (cols.length > 0 && cols[cols.length - 1] === "") cols.pop();
+    if (cols.length < 4) continue;
+    const [name, kind, archetypeCell, lifecycleCell] = cols;
+    if (name === "Surface") continue;
+    const archetypes =
+      archetypeCell === REGISTRY_EMPTY_CELL
+        ? []
+        : archetypeCell.split(",").map((s) => s.trim()).filter(Boolean);
+    const lifecycle = lifecycleCell.split(",").map((s) => s.trim()).filter(Boolean);
+    out.set(name, { kind, archetypes, lifecycle });
+  }
+  return out;
+}
+
+// The §7.7 property-table row names — the other half of the coupling/examply
+// resolver. Kept local so this module stays import-free.
+function parsePropertyNames(text: string): string[] {
+  const start = text.indexOf("**Novel properties.**");
+  if (start < 0) return [];
+  const end = text.indexOf("\nDangers and non-entity", start);
+  const block = end >= 0 ? text.slice(start, end) : text.slice(start);
+  const names: string[] = [];
+  for (const line of block.split("\n")) {
+    if (!line.startsWith("|") || /^\|[\s\-:|]+\|?$/.test(line)) continue;
+    const cols = line.split("|").map((s) => s.trim()).filter(Boolean);
+    if (cols.length >= 2 && cols[0] && cols[0] !== "Property" && !cols[0].startsWith("-")) {
+      names.push(cols[0]);
+    }
+  }
+  return names;
+}
+
+interface ArchetypeExampleCell {
+  archetype: string;
+  examples: string[];
+}
+
+function parseArchetypeExamples(text: string): ArchetypeExampleCell[] {
+  const out: ArchetypeExampleCell[] = [];
+  const start = text.indexOf("| Archetype | Definition | Example property groups |");
+  if (start < 0) return out;
+  const end = text.indexOf("\n\n", start);
+  const block = end >= 0 ? text.slice(start, end) : text.slice(start);
+  for (const line of block.split("\n")) {
+    if (!line.startsWith("|") || /^\|[\s\-:|]+\|?$/.test(line)) continue;
+    const cols = line.split("|").map((s) => s.trim());
+    while (cols.length > 0 && cols[0] === "") cols.shift();
+    while (cols.length > 0 && cols[cols.length - 1] === "") cols.pop();
+    if (cols.length < 3 || cols[0] === "Archetype") continue;
+    out.push({ archetype: cols[0], examples: cols[2].split(",").map((s) => s.trim()).filter(Boolean) });
+  }
+  return out;
+}
+
+function parseCouplingTokens(text: string): string[] {
+  const start = text.indexOf("##### 7.7.1a Active couplings");
+  if (start < 0) return [];
+  const end = text.indexOf("##### 7.7.1b Coupling curation", start);
+  const section = end >= 0 ? text.slice(start, end) : text.slice(start);
+  const tokens: string[] = [];
+  for (const line of section.split("\n")) {
+    if (!line.startsWith("|") || line.includes("Property pair") || /^\|[\s\-:|]+\|?$/.test(line)) continue;
+    const cols = line.split("|").map((s) => s.trim()).filter(Boolean);
+    if (!cols.length) continue;
+    const pair = cols[0].replace(/\s*[↔→]\s*/g, "→").trim();
+    if (pair.includes("[non-property]")) continue; // §7.7.1b exemption
+    for (const token of pair.split("→").map((s) => s.trim())) if (token) tokens.push(token);
+  }
+  return tokens;
+}
+
+// T814 — every archetype-example cell names a §7.7 property group or a §7.7.0a
+// registry surface. The example column was unparsed, so this is a new check.
+export function unresolvedArchetypeExamples(text: string): string[] {
+  const issues: string[] = [];
+  const propertyNames = new Set(parsePropertyNames(text));
+  const registry = parseSurfaceRegistry(text);
+  for (const cell of parseArchetypeExamples(text)) {
+    for (const name of cell.examples) {
+      if (propertyNames.has(name) || registry.has(name)) continue;
+      issues.push(`ERROR: T814 — archetype "${cell.archetype}" example "${name}" resolves to no property group or registry surface`);
+    }
+  }
+  return issues;
+}
+
+// T815 — every coupling-row token names a §7.7 property group or a §7.7.0a
+// registry surface. This is the existing coupling resolution with the registry
+// as the source; `[non-property]` rows inherit the §7.7.1b exemption.
+export function unresolvedCouplingTokens(text: string): string[] {
+  const issues: string[] = [];
+  const propertyNames = new Set(parsePropertyNames(text));
+  const registry = parseSurfaceRegistry(text);
+  for (const token of parseCouplingTokens(text)) {
+    if (propertyNames.has(token) || registry.has(token)) continue;
+    issues.push(`ERROR: T815 — coupling row token "${token}" resolves to no property group or registry surface`);
+  }
+  return issues;
+}
+
+// T816 — the registry lifecycle is self-consistent and every operation token it
+// names has a requirement consumer. It is a reference-coverage check, not a
+// name-coverage check: a validity window is not used.
+export function unresolvedRegistryLifecycle(
+  registry: ReadonlyMap<string, SurfaceRegistryEntry>,
+  requirementsText: string,
+): string[] {
+  const issues: string[] = [];
+  const vocab = new Set<string>(SURFACE_LIFECYCLE_VOCAB);
+  const ops = ["clone", "checkpoint", "archive", "export"] as const;
+  const present = new Set<string>();
+  for (const [name, entry] of registry) {
+    if (entry.lifecycle.length === 0) {
+      issues.push(`ERROR: T816 — registry surface "${name}" carries no lifecycle token`);
+      continue;
+    }
+    for (const token of entry.lifecycle) {
+      if (!vocab.has(token)) {
+        issues.push(`ERROR: T816 — registry surface "${name}" has lifecycle token "${token}" outside the vocabulary`);
+      } else if ((ops as readonly string[]).includes(token)) {
+        present.add(token);
+      }
+    }
+  }
+  for (const op of ops) {
+    if (!present.has(op)) continue;
+    const literal = `§7.7.0a surface whose Lifecycle column includes ${op}`;
+    if (!requirementsText.includes(literal)) {
+      issues.push(`ERROR: T816 — lifecycle token "${op}" appears in the registry but no requirement references "${literal}"`);
+    }
+  }
+  return issues;
+}
+
+
 // Appendix M's ≤8-sentence rule. The sentence list comes from the shared
 // splitter via `extractReqBodiesWithSentences`, which truncates the body at
 // `*Acceptance criterion:*` — a trailing `_Check:_` stays inside the counted
