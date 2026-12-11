@@ -363,9 +363,6 @@ export const PACKAGE_MUTATE_PROPERTIES: readonly PackageMutateProperty[] = [
   "open", "locked", "lit", "switched_on",
 ];
 
-/** REQ-196i/REQ-222g — every admitted kind has a writer in this build. */
-export const EXECUTABLE_EFFECT_KINDS: ReadonlySet<PackageEffectKind> = new Set(PACKAGE_EFFECT_KINDS);
-
 export type PackageVerbCategory = ParserCategory | "ruleset_custom";
 
 export interface PackageParserVerb {
@@ -1369,9 +1366,11 @@ export function verbCatalog(
     if (unique.some((seen) => seen.verb.verb === entry.verb.verb)) continue;
     unique.push(entry);
   }
+  // REQ-283d — every admitted effect kind has a writer, and the dispatcher's
+  // exhaustive switch makes a new kind a compile error, so availability is true.
   const extended: TieredVerb[] = unique
     .sort((a, b) => a.verb.verb.localeCompare(b.verb.verb))
-    .map(({ verb }) => ({ verb: verb.verb, available: EXECUTABLE_EFFECT_KINDS.has(verb.effect.kind) }));
+    .map(({ verb }) => ({ verb: verb.verb, available: true }));
   return { core, standard, extended };
 }
 
@@ -1397,6 +1396,50 @@ export function packageClaimViolation(
   if (decl.stateClaiming && !wrote) return "STATE_CONFLICT";
   if (!decl.stateClaiming && wrote) return "STATE_CONFLICT";
   return null;
+}
+
+/** REQ-222g — the declaration a command dispatches, or undefined. */
+function commandDeclaration(
+  declarations: ReadonlyMap<string, PackageParserVerb> | undefined,
+  command: string,
+): PackageParserVerb | undefined {
+  const verb = command.trim().split(/\s+/)[0]?.toLowerCase() ?? "";
+  return declarations?.get(verb);
+}
+
+/** REQ-222g — a command whose declaration carries a `navigate` effect. */
+export function isDeclaredNavigate(
+  command: string,
+  declarations: ReadonlyMap<string, PackageParserVerb> | undefined,
+): boolean {
+  return commandDeclaration(declarations, command)?.effect.kind === "navigate";
+}
+
+/**
+ * REQ-221/REQ-317/REQ-222g — a declared `navigate` verb is a navigation verb:
+ * combat blocks it and a vehicle moves with it, exactly as `go` does.
+ */
+export function packageNavigationGate(
+  command: string,
+  declarations: ReadonlyMap<string, PackageParserVerb> | undefined,
+  env: { combatActive: boolean; inVehicle: boolean },
+): "combat" | "vehicle" | null {
+  if (!isDeclaredNavigate(command, declarations)) return null;
+  if (env.combatActive) return "combat";
+  if (env.inVehicle) return "vehicle";
+  return null;
+}
+
+/** REQ-196h — resolve the declaration and apply the claim guard in one step. */
+export function guardDeclaredResult(
+  declarations: ReadonlyMap<string, PackageParserVerb> | undefined,
+  command: string,
+  result: { prefix: string; effect?: unknown; disambiguation?: unknown },
+): { code: string; decl: PackageParserVerb } | null {
+  const decl = commandDeclaration(declarations, command);
+  if (!decl) return null;
+  const code = packageClaimViolation(decl, result);
+  return code ? { code, decl } : null;
 }
 
 // REQ-196c — the `count` nearest catalog verbs by edit distance. `allowed`

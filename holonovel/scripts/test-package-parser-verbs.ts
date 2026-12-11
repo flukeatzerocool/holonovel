@@ -20,6 +20,9 @@ installHarnessGuard();
 import {
   validatePackageParserVerbs,
   packageClaimViolation,
+  guardDeclaredResult,
+  isDeclaredNavigate,
+  packageNavigationGate,
   PARSER_RESERVED_TOKENS,
   DIRECTION_ALIASES,
   PARSER_CATALOG,
@@ -252,6 +255,15 @@ async function main(): Promise<void> {
       assert.match(typo.text, /Unknown verb 'zzz'/, `typo: ${typo.text}`);
     });
 
+    await test("T806/REQ-221: a declared navigate verb is blocked in combat", async () => {
+      await second.call("set_badge", { badge: "game_master" });
+      const init = await second.call("manage_combat", { action: "init", participants: [], dangers: [{ name: "shadow" }], seed: "7" });
+      assert.ok(!init.isError, `combat init failed: ${init.text}`);
+      const blocked = await second.call("run_command", { action: "execute", command: "sneak north" });
+      assert.match(blocked.text, /\[STATE_CONFLICT\]/, `combat must block a declared navigate: ${blocked.text}`);
+      await second.call("manage_combat", { action: "end" });
+    });
+
     // Binding is one-way: switch to an X-bound Novel for the scoping rows.
     await second.call("manage_novel", { action: "create", name: "verb-fixture-x" });
     const bindX = await second.call("manage_ruleset", { action: "bind", slug: "x" });
@@ -358,6 +370,36 @@ async function main(): Promise<void> {
       assert.equal(packageClaimViolation(nonClaiming as unknown as PackageParserVerb, { prefix: "OK", text: "x", effect: { kind: "move", room: "B" } }), "STATE_CONFLICT", "a non-claiming effect is refused");
       assert.equal(packageClaimViolation(claiming as unknown as PackageParserVerb, { prefix: "OK", text: "x", effect: { kind: "move", room: "B" } }), null, "a claiming effect passes");
       assert.equal(packageClaimViolation(claiming as unknown as PackageParserVerb, { prefix: "ERROR", text: "x" }), null, "a refusal passes");
+      // CR-9/CR-18 — the guard's declaration lookup and its call-site shape.
+      const decls = new Map(MODEL_V.parser_verbs.map((decl) => [decl.verb, decl] as const));
+      const violation = guardDeclaredResult(decls as unknown as ReadonlyMap<string, PackageParserVerb>, "sneak north", { prefix: "OK", text: "x" });
+      assert.equal(violation?.code, "STATE_CONFLICT", "the guard resolves the declaration from the command");
+      assert.equal(violation?.decl.verb, "sneak");
+      assert.equal(guardDeclaredResult(decls as unknown as ReadonlyMap<string, PackageParserVerb>, "study plaque", { prefix: "OK", text: "x" }), null, "a non-claiming success passes");
+      assert.equal(guardDeclaredResult(decls as unknown as ReadonlyMap<string, PackageParserVerb>, "zzz", { prefix: "OK", text: "x" }), null, "an undeclared verb is not guarded");
+    });
+
+    await test("T806/REQ-222g: a declared navigate verb is classified for the combat and vehicle guards", () => {
+      const decls = new Map(MODEL_V.parser_verbs.map((decl) => [decl.verb, decl] as const));
+      const map = decls as unknown as ReadonlyMap<string, PackageParserVerb>;
+      assert.equal(isDeclaredNavigate("sneak north", map), true, "sneak is a navigate verb");
+      assert.equal(isDeclaredNavigate("study plaque", map), false, "study is not");
+      assert.equal(packageNavigationGate("sneak north", map, { combatActive: true, inVehicle: false }), "combat", "combat blocks a declared navigate");
+      assert.equal(packageNavigationGate("sneak north", map, { combatActive: false, inVehicle: true }), "vehicle", "a vehicle moves a declared navigate");
+      assert.equal(packageNavigationGate("sneak north", map, { combatActive: false, inVehicle: false }), null, "open ground has no gate");
+      assert.equal(packageNavigationGate("study plaque", map, { combatActive: true, inVehicle: true }), null, "a non-navigate verb is not gated");
+    });
+
+    await test("T806/REQ-222g: the W.5.2 package rows are exactly the W.5.3 claiming verbs", () => {
+      const catalog = PARSER_CATALOG.map((cmd) => cmd.verb);
+      const skippedRows = w5Rows(SPEC).filter((row) => !isCatalogVerbRow(row.verb, catalog));
+      // A modifier row ("prise lamp") shares the declared verb's first token.
+      const skipped = [...new Set(skippedRows.map((row) => row.verb.split(/\s+/)[0]))].sort();
+      const declared = fixtureModel().parser_verbs
+        .filter((decl: any) => decl.stateClaiming === true)
+        .map((decl: any) => decl.verb)
+        .sort();
+      assert.deepEqual(skipped, declared, "the ruleset-free replay skips exactly the W.5.3 claiming verbs");
     });
   } finally {
     await second.close();

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-11 — parser-verb safety and claim fidelity (CR-4, CR-9, CR-13, CR-16, CR-18)
+
+Package-declared commands now obey the combat and vehicle guards, the declared-verb dispatcher is exhaustive, and the claim guard is wired and tested.
+
+- Classifies a declared `navigate` verb like `go` in the REQ-221 combat block and the REQ-317 vehicle branch (CR-4).
+- Removes the executable-kind set and both unreachable refusals; the effect dispatch is an exhaustive switch (CR-8).
+- Extracts `guardDeclaredResult`, discards the undo snapshot on a refusal, and tests the call-site shape (CR-9, CR-18).
+- States the `transfer` arity rule in REQ-222g and asserts the W.5.2 skip set matches the W.5.3 claiming verbs (CR-13, CR-16).
+
 ## 2026-12-11 — checkpoint and export lifecycle truth (CR-1, CR-3, CR-6)
 
 Checkpoints rewind story state and leave bookkeeping alone, full exports drop per-role undo history, and the registry gate checks structure instead of a prose literal.

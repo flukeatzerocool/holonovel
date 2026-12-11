@@ -15,7 +15,7 @@ import { dedupeRelationships, isRelationshipInvolving, relationshipEndpoints, re
 import { presentEntityIds } from "../core/scene-ledger.js";
 import { getBadge, requireGM, requireNovel } from "../core/server.js";
 import type { Countdown, NovelEntity, NovelState } from "../core/state.js";
-import { Direction, PARSER_CATALOG, READONLY_VERBS, ROOM_DIRECTIONS, WorldModel, WorldThing, packageClaimViolation, packageEffectLabel, verbCatalog, type PackageParserVerb, type ParserCategory } from "../world/model.js";
+import { Direction, PARSER_CATALOG, READONLY_VERBS, ROOM_DIRECTIONS, WorldModel, WorldThing, guardDeclaredResult, isDeclaredNavigate, packageEffectLabel, verbCatalog, type PackageParserVerb, type ParserCategory } from "../world/model.js";
 import { bareName, dispatchCommand, isAudibleFrom, isVisibleFrom, roomIsLit, thingRoom, visibleHere } from "../world/parser.js";
 import type { ParserState, RegisterTool, ToolContext } from "./context.js";
 
@@ -533,6 +533,8 @@ register("run_command", {
     requireGM();
   }
   // A read-only perception leaves no undo entry or audit mutation.
+  const undoBadge = executeBadge;
+  const undoDepthBefore = (novel.undo_stacks?.[undoBadge] ?? []).length;
   if (!readOnlyBadge) worldSnapshot();
   const entity = state.getActiveEntity();
 
@@ -540,12 +542,21 @@ register("run_command", {
     return raw(`[ERROR] [STATE_CONFLICT] The world model has not been populated. Use an adventure module or \`convert_source\` to populate rooms before using parser commands.`);
   }
 
+  // REQ-196i — the active Novel's admitted declarations, keyed by verb. Built
+  // before the navigation guards so a declared navigate verb is classified like
+  // `go` (REQ-221 combat, REQ-317 vehicle).
+  const declarations = novel.ruleset
+    ? new Map(rulesets.packageVerbAdmitted()
+      .filter((d) => d.slug === novel.ruleset)
+      .map((d) => [d.verb.verb, d.verb] as const))
+    : undefined;
+
   // REQ-221 — combat-navigation interaction: while combat is active, navigation
-  // verbs (go/enter/exit/move) return [STATE_CONFLICT]; inspection and
-  // non-spatial commands continue to function.
+  // verbs (go/enter/exit/move) and every declared `navigate` verb return
+  // [STATE_CONFLICT]; inspection and non-spatial commands continue to function.
   const navVerbs = new Set(["go", "walk", "move", "enter", "exit", "north", "south", "east", "west", "n", "s", "e", "w", "northeast", "northwest", "southeast", "southwest", "ne", "nw", "se", "sw", "up", "down", "u", "d"]);
   const firstWord = command.trim().split(/\s+/)[0]?.toLowerCase() ?? "";
-  if (novel.combat && novel.combat.active && navVerbs.has(firstWord)) {
+  if (novel.combat && novel.combat.active && (navVerbs.has(firstWord) || isDeclaredNavigate(command, declarations))) {
     return raw(`[ERROR] [STATE_CONFLICT] Combat is active — cannot navigate. Call \`manage_combat (action: end)\` first or flee per the ruleset's retreat mechanic.`);
   }
 
@@ -569,7 +580,10 @@ register("run_command", {
     const vt = command.trim().split(/\s+/);
     const vv = vt[0].toLowerCase();
     const isExit = vv === "exit" || vv === "out" || (vv === "get" && vt[1] === "out");
-    const dir = (vv === "go" || vv === "walk" || vv === "move") ? vt[1]?.toLowerCase()
+    // REQ-317/REQ-222g — a declared navigate verb drives the vehicle exactly as
+    // `go` does, so its operand is the direction.
+    const declaredNavigate = isDeclaredNavigate(command, declarations);
+    const dir = (vv === "go" || vv === "walk" || vv === "move" || declaredNavigate) ? vt[1]?.toLowerCase()
       : (ROOM_DIRECTIONS.includes(vv as any) ? vv : undefined);
     if (vv === "look") {
       parserState.lastCommand = command;
@@ -630,21 +644,17 @@ register("run_command", {
     allowedVerbs: readOnlyBadge ? READONLY_VERBS : undefined,
     // REQ-196i — the active Novel's admitted declarations, keyed by verb, so the
     // dispatcher resolves operands from the declaration rather than a bare name.
-    declarations: novel.ruleset
-      ? new Map(rulesets.packageVerbAdmitted()
-        .filter((d) => d.slug === novel.ruleset)
-        .map((d) => [d.verb.verb, d.verb] as const))
-      : undefined,
+    declarations,
   };
   const loreBefore = detailLevel() === "rich" ? activeLoreKeys(novel) : null;
   const result = dispatchCommand(command, ctx);
-  // REQ-196h — a package verb must honour the claim its declaration carries.
-  const declared = ctx.declarations?.get(command.trim().split(/\s+/)[0]?.toLowerCase() ?? "");
-  if (declared) {
-    const violation = packageClaimViolation(declared, result);
-    if (violation) {
-      return raw(`[ERROR] [${violation}] Declared verb '${declared.verb}' ${declared.stateClaiming ? "claimed state but wrote none" : "wrote state but claims none"}.`);
-    }
+  // REQ-196h — a package verb must honour the claim its declaration carries. A
+  // refusal is a no-op, so the undo snapshot taken above is discarded (CR-18).
+  const guarded = guardDeclaredResult(declarations, command, result);
+  if (guarded) {
+    const stack = novel.undo_stacks?.[undoBadge];
+    if (stack && stack.length > undoDepthBefore) stack.pop();
+    return raw(`[ERROR] [${guarded.code}] Declared verb '${guarded.decl.verb}' ${guarded.decl.stateClaiming ? "claimed state but wrote none" : "wrote state but claims none"}.`);
   }
   // REQ-196e — a disambiguation prompt is informational: neither movement
   // nor the take/drop/open side effects run until the caller picks a match.

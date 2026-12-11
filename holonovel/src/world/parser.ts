@@ -1,7 +1,7 @@
 // Parser command dispatch — REQ-196
 // Resolves natural-language commands against world-model current state.
 
-import { WorldModel, WorldRoom, WorldThing, Direction, ROOM_DIRECTIONS, DIRECTION_ALIASES, resolveThingName, resolveThingInInventory, nearestVerbs, EXECUTABLE_EFFECT_KINDS, type PackageParserVerb } from "./model.js";
+import { WorldModel, WorldRoom, WorldThing, Direction, ROOM_DIRECTIONS, DIRECTION_ALIASES, resolveThingName, resolveThingInInventory, nearestVerbs, type PackageParserVerb } from "./model.js";
 
 export interface ParserContext {
   world: WorldModel;
@@ -139,17 +139,7 @@ export function dispatchCommand(raw: string, ctx: ParserContext): ParserResult {
       // Single-token admission plus PARSER_RESERVED_TOKENS guarantees it
       // reached here rather than an earlier branch.
       const decl = ctx.declarations?.get(verb);
-      if (decl) {
-        if (!EXECUTABLE_EFFECT_KINDS.has(decl.effect.kind)) {
-          return {
-            prefix: "ERROR",
-            code: "NOT_EXECUTABLE",
-            text: `Declared verb '${verb}' is not executable in this build (extended tier).`,
-            correctiveAction: "Use `help` to list executable commands.",
-          };
-        }
-        return dispatchDeclaredVerb(decl, args, ctx);
-      }
+      if (decl) return dispatchDeclaredVerb(decl, args, ctx);
       // REQ-196c — an unrecognized command is a not-implemented refusal that
       // names the three nearest valid verbs it may use (REQ-309b filters the
       // list to the caller's vocabulary).
@@ -1114,12 +1104,17 @@ function dispatchDeclaredVerb(decl: PackageParserVerb, args: string[], ctx: Pars
     }
     case "mutate":
       return dispatchDeclaredMutate(decl, operand, ctx);
-    default:
+    default: {
+      // Exhaustive: every admitted effect kind has a case above, so a new kind
+      // is a compile error rather than an unreachable refusal.
+      const impossible: never = decl.effect.kind;
+      void impossible;
       return {
         prefix: "ERROR",
         code: "NOT_EXECUTABLE",
         text: `Declared verb '${decl.verb}' has no execution contract in this build.`,
       };
+    }
   }
 }
 
