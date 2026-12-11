@@ -1,6 +1,7 @@
 # AAR — Holodeck taxonomy remediation (amended)
 
 **Status:** complete — four increments, one commit each.
+**Amended:** 2026-12-11 — Info findings SR-15–SR-17 listed per the done-bar.
 **Plan:** `docs/plans/2026-12-11-holodeck-taxonomy-amended/plan.md`
 (sha256 `828cf8948e7df4121a309910571292b7cc6d1c40d73ecec6f3035c37c159fc77`).
 **Baseline:** `12019df2ca0a48924db8184451d2f071ebfb04f9`.
@@ -74,6 +75,20 @@ Files expected changed:
 | 6. Ambiguity | 5/5 |
 | 7. Spec smells | 5/5 |
 | 8. Coherence | 5/5 |
+
+### Info findings (permitted at 5/5)
+
+The delta review opened three Info-level findings; none requires a change.
+
+- **SR-15** `spec/04-runtime.md` §7.7.0a — the four `property-group exception`
+  rows deliberately repeat their archetype from the property table; the intro
+  paragraph states why, so the duplication is documented rather than drift.
+- **SR-16** `spec/02-requirements.md` `REQ-370a` — the T815 citation sits on the
+  Part-a body, as the approved plan directs; the Part-a/Part-b convention is
+  otherwise unchanged.
+- **SR-17** `spec/audit/review-register.md` — the proofread baseline records 293
+  warnings against 320 live; these are the grandfathered proofreading warnings
+  tracked by DP-3, not new defects.
 
 ## Commits
 
