@@ -12,16 +12,6 @@
   this rule; `## Non-goals` is exempt.
 -->
 
-## Social-graph relationship coupling (P2)
-
-- Implement REQ-236b's relationship-change marker and the P48 disposition coupling for the
-  social graph.
-- Extend the graph tests to assert the marker is written on a relationship change and read by
-  the disposition path.
-
-**Trigger:** a social-graph increment is scheduled, or a Novel needs relationship-driven
-dispositions.
-
 ## Non-goals
 
 Authoritative list and rationale: `holonovel/DECISIONS.md` § Non-goals.

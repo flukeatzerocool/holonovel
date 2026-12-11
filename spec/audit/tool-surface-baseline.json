@@ -202,19 +202,19 @@
         "retired": true
       }
     ],
-    "full_tokens": 30620,
-    "tools_list_bytes": 122478
+    "full_tokens": 30625,
+    "tools_list_bytes": 122497
   },
   "measurements": {
     "full": {
       "tools": 37,
-      "bytes": 122478,
-      "tokens": 30620
+      "bytes": 122497,
+      "tokens": 30625
     },
     "standard": {
       "tools": 37,
-      "bytes": 106531,
-      "tokens": 26633
+      "bytes": 106550,
+      "tokens": 26638
     },
     "small": {
       "tools": 6,
@@ -265,11 +265,11 @@
     }
   },
   "budgets": {
-    "standard": 27558,
-    "small": 3062
+    "standard": 27563,
+    "small": 3063
   },
   "worst_case": {
-    "standard_tokens": 26633,
+    "standard_tokens": 26638,
     "small_tokens": 1180
   },
   "groups": [
@@ -277,7 +277,7 @@
       "group": "table",
       "tools": 6,
       "standard_tools": 37,
-      "standard_tokens": 26633,
+      "standard_tokens": 26638,
       "small_tools": 6,
       "small_tokens": 1180
     },
@@ -285,7 +285,7 @@
       "group": "explore",
       "tools": 6,
       "standard_tools": 37,
-      "standard_tokens": 26633,
+      "standard_tokens": 26638,
       "small_tools": 6,
       "small_tokens": 909
     },
@@ -293,7 +293,7 @@
       "group": "resolve",
       "tools": 6,
       "standard_tools": 37,
-      "standard_tokens": 26633,
+      "standard_tokens": 26638,
       "small_tools": 6,
       "small_tokens": 1157
     },
@@ -301,7 +301,7 @@
       "group": "narrate",
       "tools": 6,
       "standard_tools": 37,
-      "standard_tokens": 26633,
+      "standard_tokens": 26638,
       "small_tools": 6,
       "small_tokens": 1054
     },
@@ -309,7 +309,7 @@
       "group": "lookup",
       "tools": 6,
       "standard_tools": 37,
-      "standard_tokens": 26633,
+      "standard_tokens": 26638,
       "small_tools": 6,
       "small_tokens": 1006
     },
@@ -317,7 +317,7 @@
       "group": "referee",
       "tools": 6,
       "standard_tools": 37,
-      "standard_tokens": 26633,
+      "standard_tokens": 26638,
       "small_tools": 6,
       "small_tokens": 1033
     },
@@ -325,7 +325,7 @@
       "group": "author",
       "tools": 6,
       "standard_tools": 37,
-      "standard_tokens": 26633,
+      "standard_tokens": 26638,
       "small_tools": 6,
       "small_tokens": 995
     },
@@ -333,7 +333,7 @@
       "group": "maintain",
       "tools": 6,
       "standard_tools": 37,
-      "standard_tokens": 26633,
+      "standard_tokens": 26638,
       "small_tools": 6,
       "small_tokens": 1155
     }

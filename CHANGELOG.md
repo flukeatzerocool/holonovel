@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-11 — hostile relationship type and social-graph coupling (P48)
+
+`manage_relationship (action: set)` accepts `hostile`, and a flip to hostile marks the narrative threads and shifts both involved NPCs one step toward hostile, with the graph harness proving the coupling.
+
+- Adds `hostile` to the relationship vocabulary in the spec, the state type, and the tool schema.
+- Rewrites REQ-236b's trigger set around the reachable escalation pairs.
+- Shifts dispositions toward the new type for rival and hostile flips; a flip away does not soften.
+- Classifies a hostile relationship as negative in divergence polarity.
+- Extends `test-graph` with the marker, both shifts, the edge label, and staleness.
+- Shares the briefing reader between the narrative and graph harnesses.
+- Retires the social-graph relationship-coupling roadmap section.
+
 ## 2026-12-11 — package parser verbs execute (REQ-222g)
 
 A ruleset package's declared parser verbs now execute through the base writers instead of answering `NOT_EXECUTABLE`, and the Appendix W fixtures assert every effect kind.

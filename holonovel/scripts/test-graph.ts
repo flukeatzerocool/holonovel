@@ -8,6 +8,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { installHarnessGuard, harnessComplete } from "./lib/harness-guard.js";
+import { readBriefing } from "./lib/briefing.js";
 installHarnessGuard();
 
 const SERVER_SCRIPT = join(process.cwd(), "src", "index.ts");
@@ -18,6 +19,7 @@ function attach(proc: any) { buffer = ""; proc.stdout!.on("data", (d: Buffer) =>
 async function boot() { const p = spawn("npx", ["tsx", SERVER_SCRIPT], { env: { ...process.env, TTRPG_DATA_DIR: DATA_DIR }, stdio: ["pipe", "pipe", "pipe"] }); attach(p); await send(p, { method: "initialize", params: { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "graph", version: "1" } } }); p.stdin!.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n"); await new Promise((r) => setTimeout(r, 250)); return p; }
 async function call(proc: any, name: string, args: any = {}): Promise<string> { const r = await send(proc, { method: "tools/call", params: { name, arguments: args } }); if (r.error) throw new Error(`${name}: ${r.error.message ?? JSON.stringify(r.error)}`); const c = r.result?.content ?? []; return c.map((x: any) => x?.text ?? "").join("\n"); }
 async function kill(proc: any) { try { proc.kill("SIGKILL"); } catch { /* already exited */ } await new Promise((r) => setTimeout(r, 100)); }
+async function briefing(proc: any): Promise<string> { return readBriefing(send, proc); }
 
 let passed = 0; let failed = 0;
 async function test(name: string, fn: () => void | Promise<void>): Promise<void> {
@@ -113,6 +115,41 @@ async function main() {
     const player = await graph(p);
     assert(!player.nodes.some((n: any) => n.type === "npc"), "NPC node leaked to Player graph");
     assert(!player.nodes.some((n: any) => n.id === "lore:secret"), "GM-scope lore leaked to Player graph");
+    await kill(p);
+  });
+
+  // ── T602b: relationship coupling on the social graph (REQ-236b, P48) ──
+  await test("T602b/REQ-236b: a hostile flip marks the threads and shifts both NPCs", async () => {
+    const p = await boot(); await newNovel(p, "kg6");
+    await call(p, "manage_world", { action: "create_room", name: "Hall" });
+    const bobOut = await call(p, "manage_npc", { action: "create", name: "Bob", location: "Hall", disposition: "neutral" });
+    const bobId = bobOut.match(/\(([^)]+)\)/)?.[1] ?? "npc_1";
+    const coraOut = await call(p, "manage_npc", { action: "create", name: "Cora", location: "Hall", disposition: "suspicious" });
+    const coraId = coraOut.match(/\(([^)]+)\)/)?.[1] ?? "npc_2";
+    await call(p, "manage_relationship", { action: "set", entity_a: "Bob", entity_b: "Cora", type: "ally" });
+    await build(p);
+    const before = await graph(p);
+    assert(before.edges.some((e: any) => e.type === "relates_to" && e.label === "ally"), "ally edge missing");
+
+    await call(p, "manage_relationship", { action: "set", entity_a: "Bob", entity_b: "Cora", type: "hostile" });
+    const brief = await briefing(p);
+    assert(brief.includes("Relationship changed: Bob and Cora are now hostile."), "hostile marker missing: " + brief.slice(0, 200));
+    const bob = JSON.parse(await call(p, "manage_npc", { action: "get", npc_id: bobId }));
+    assert(bob.disposition === "suspicious", `Bob should shift to suspicious, got ${bob.disposition}`);
+    const cora = JSON.parse(await call(p, "manage_npc", { action: "get", npc_id: coraId }));
+    assert(cora.disposition === "hostile", `Cora should shift to hostile, got ${cora.disposition}`);
+
+    const status = await call(p, "manage_knowledge", { action: "graph_status" });
+    assert(status.includes("STALE"), "the flip should make the projection stale: " + status);
+    await build(p);
+    const after = await graph(p);
+    assert(after.edges.some((e: any) => e.type === "relates_to" && e.label === "hostile"), "hostile edge missing after rebuild");
+
+    // A flip away from hostile does not soften either NPC (P48 is one-way).
+    await call(p, "manage_relationship", { action: "set", entity_a: "Bob", entity_b: "Cora", type: "ally" });
+    const bobAfter = JSON.parse(await call(p, "manage_npc", { action: "get", npc_id: bobId }));
+    const coraAfter = JSON.parse(await call(p, "manage_npc", { action: "get", npc_id: coraId }));
+    assert(bobAfter.disposition === "suspicious" && coraAfter.disposition === "hostile", "a flip away from hostile must not shift dispositions");
     await kill(p);
   });
 

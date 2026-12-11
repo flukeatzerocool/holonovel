@@ -10,6 +10,7 @@ import { resourceReader } from "./lib/jsonrpc.js";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { installHarnessGuard, harnessComplete } from "./lib/harness-guard.js";
+import { readBriefing } from "./lib/briefing.js";
 installHarnessGuard();
 
 const SERVER_SCRIPT = join(import.meta.dirname!, "..", "src", "index.ts");
@@ -92,10 +93,7 @@ async function storyRecord(proc: ChildProcess, args: Record<string, unknown> = {
 }
 
 async function briefing(proc: ChildProcess): Promise<string> {
-  const resp = await send(proc, { method: "prompts/get", params: { name: "badge_briefing", arguments: {} } });
-  if (resp.error) throw new Error(`RPC error: ${JSON.stringify(resp.error)}`);
-  const messages = resp.result?.messages ?? [];
-  return messages.map((m: any) => (m?.content?.text ?? "")).join("\n");
+  return readBriefing(send, proc);
 }
 
 async function callRaw(proc: ChildProcess, name: string, args: Record<string, unknown> = {}): Promise<any> {

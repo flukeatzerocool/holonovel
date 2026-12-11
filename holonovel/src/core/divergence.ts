@@ -74,6 +74,7 @@ const RELATIONSHIP_POLARITY: Record<string, FactPolarity> = {
   dependent: "positive",
   neutral: "neutral",
   rival: "negative",
+  hostile: "negative",
   suspicious: "negative",
 };
 

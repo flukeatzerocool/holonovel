@@ -541,7 +541,7 @@ export interface SecretState {
 export interface Relationship {
   entity_a: string;
   entity_b: string;
-  type: "ally" | "rival" | "neutral" | "mentor" | "dependent" | "suspicious";
+  type: "ally" | "rival" | "hostile" | "neutral" | "mentor" | "dependent" | "suspicious";
   value?: number;
   description?: string;
 }

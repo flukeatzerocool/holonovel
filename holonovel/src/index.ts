@@ -1151,6 +1151,8 @@ function composeNotesSection(novel: NovelState, badge: Badge): string {
 function shouldMarkRelationshipChange(previous: string | undefined, next: string | undefined): boolean {
   if (!next || previous === next) return false;
   if (!previous || previous === "neutral" || next === "neutral") return true;
+  // REQ-236b — any change to or from hostile is an escalation worth marking.
+  if (previous === "hostile" || next === "hostile") return true;
   const pair = [previous, next].sort().join("|");
   return pair === "ally|rival" || pair === "ally|suspicious" || pair === "rival|suspicious";
 }
@@ -1194,17 +1196,18 @@ function relationshipMarkerLines(novel: NovelState, badge: Badge, activeId?: str
   return [];
 }
 
-// P48 — each involved NPC shifts one step toward suspicious on a flip to
-// rival. Characters and factions are skipped; a more-hostile NPC is not
+// P48 — each involved NPC shifts one step toward the new type on a rival or
+// hostile flip. Characters and factions are skipped; a more-hostile NPC is not
 // softened.
 function shiftRelationshipDispositions(novel: NovelState, row: Relationship): void {
+  const target = row.type === "hostile" ? "hostile" : "suspicious";
   for (const token of [row.entity_a, row.entity_b]) {
     const party = resolveRelationshipParty(novel, token);
     if (!party) continue;
     const npc = novel.npcs.get(party.id);
     if (!npc) continue;
     const previous = npc.disposition ?? "neutral";
-    const next = shiftDispositionToward(previous, "suspicious");
+    const next = shiftDispositionToward(previous, target);
     if (next === previous) continue;
     npc.disposition = next;
     audit("relationship_disposition", {
@@ -7700,12 +7703,12 @@ server.registerTool("manage_faction", {
 // Relationship (REQ-236) — consolidated set/get surface.
 server.registerTool("manage_relationship", {
   title: "Relationship Management",
-  description: "Manage directed relationships between entities, NPCs, or factions. set is keyed by the ordered (entity_a, entity_b) pair and updates type, value, or description in place rather than duplicating; type is one of ally, rival, neutral, mentor, dependent, or suspicious, and value is an optional numeric strength. get returns outgoing and incoming edges separately. set requires the GM or Editor badge, persists to the Novel, and is undoable via manage_history (action: undo); get is read-only. Use when: setting or reading how two parties relate. Do NOT use when: tracking faction standing or progress — use manage_faction (action: update).",
+  description: "Manage directed relationships between entities, NPCs, or factions. set is keyed by the ordered (entity_a, entity_b) pair and updates type, value, or description in place rather than duplicating; type is one of ally, rival, hostile, neutral, mentor, dependent, or suspicious, and value is an optional numeric strength. get returns outgoing and incoming edges separately. set requires the GM or Editor badge, persists to the Novel, and is undoable via manage_history (action: undo); get is read-only. Use when: setting or reading how two parties relate. Do NOT use when: tracking faction standing or progress — use manage_faction (action: update).",
   inputSchema: {
     action: z.enum(["set", "get"]).describe("set or get."),
     entity_a: z.string().optional().describe("The source entity (set)."),
     entity_b: z.string().optional().describe("The target entity (set)."),
-    type: z.enum(["ally", "rival", "neutral", "mentor", "dependent", "suspicious"]).optional().describe("Relationship type (set)."),
+    type: z.enum(["ally", "rival", "hostile", "neutral", "mentor", "dependent", "suspicious"]).optional().describe("Relationship type (set)."),
     value: z.number().optional().describe("Optional relationship strength (set)."),
     description: z.string().optional().describe("Optional description (set)."),
     entity_id: z.string().optional().describe("Entity whose relationships to list (get)."),
@@ -7733,7 +7736,7 @@ server.registerTool("manage_relationship", {
       if (shouldMarkRelationshipChange(previousType, effType)) {
         recordRelationshipMarker(novel, row, effType ?? "", previousType);
       }
-      if (previousType !== "rival" && effType === "rival") {
+      if (previousType !== effType && (effType === "rival" || effType === "hostile")) {
         shiftRelationshipDispositions(novel, row);
       }
       state.saveNovel(novel);
