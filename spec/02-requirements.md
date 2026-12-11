@@ -3880,7 +3880,7 @@ The `spec_health` `narrative_coherence` flag SHALL report a disposition of `pass
 ### 5.13 Holodeck Coupling Model
 
 **REQ-369a — Holodeck archetype taxonomy (Part a).**
-(§7.7) SHALL be assigned one or more archetypes — Temporal, Entity-bearing, Scene-anchored, Knowledge-carrying, Narrative-memory, Spatial, Relational, Decision, Guidance, Session, Ruleset Wisdom, or Mechanical — as defined in §7.7.0. Every cross-property coupling in §7.7.1 SHALL trace to one or more coupling pattern rules (P1–P61, §7.7.0). A coupling that does not trace to a pattern rule is a spec defect.
+Every Novel property group defined in §7.7 SHALL be assigned one or more archetypes — Temporal, Entity-bearing, Scene-anchored, Knowledge-carrying, Narrative-memory, Spatial, Relational, Decision, Guidance, Session, Ruleset Wisdom, or Mechanical — as defined in §7.7.0. Every cross-property coupling in §7.7.1 SHALL trace to one or more coupling pattern rules (P1–P61, §7.7.0). A coupling that does not trace to a pattern rule is a spec defect.
 
 **REQ-369b — Holodeck archetype taxonomy (Part b).**
 Archetypes tagged `[content source]` denote input sources that fill property groups — the derivation skips them in the coupling cross-product. `npm run validate` SHALL verify that every coupling row in §7.7.1a cites a valid pattern rule. *Acceptance criterion:* `npm run validate` reports no untraced coupling rows and no coupling row with an invalid or missing pattern rule reference. _Check:_ T420, T436, T437, T438.

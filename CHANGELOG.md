@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-11 — Holodeck taxonomy repairs (SR-1, SR-4, SR-10, SR-12, SR-14)
+
+The §7.7 taxonomy's enabling requirement regains its subject, and four text defects are repaired before the structural work: the archetype-example column names only surfaces that exist, T420 stops promising group-level coverage the curated table does not require, T421 asserts behaviour instead of the state of spec prose, and *Holodeck archetype* is defined. CalVer advances to 2026.12.11.
+
+- Restores REQ-369a's missing subject: every Novel property group SHALL be assigned an archetype (SR-1).
+- Replaces the §7.7.0 archetype-example column so every example resolves to a property-table or registry row (SR-5, SR-10).
+- Aligns T420 with §7.7.1b: archetype-level usage is asserted, group-level orphans are permitted (SR-4).
+- Removes T421's assertion about spec prose; it asserts behaviour (SR-14).
+- Defines *Holodeck archetype* in the §4 terminology table (SR-12).
+- Advances the CalVer to 2026.12.11.
+
 ## 2026-12-10 — Increment retention
 
 New increment records now live in a local, ignored store and are pruned after 30 days; the historical archive stays tracked and gated. A pruner refuses cited records and missing changelog headings, and 132 uncited cold artifacts left git.

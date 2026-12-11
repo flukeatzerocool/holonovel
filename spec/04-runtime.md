@@ -417,18 +417,18 @@ of derived advisory surfaces; it is not a property group and never writes state.
 
 | Archetype | Definition | Example property groups |
 |-----------|-----------|------------------------|
-| Temporal | Progresses over time, fires on completion | Countdown, Faction clock, World clock, Pacing signal, Agent Tasks |
-| Entity-bearing | Carries persistent identity with fields | NPC, Faction, Player character |
-| Scene-anchored | Changes trigger scene-transition hooks | Scene state, Adventure waypoint, Story beats |
-| Knowledge-carrying | Content surfaced by trigger matching | Lore, Secret, Knowledge state, Campaign memory, Background, Evidence, Belief State, Knowledge Corpus |
-| Narrative-memory | Records story events for later recall | Story journal, Session recap, Event Log, Transition Ledger, Perception Ledger, Subjective Memory |
-| Spatial | Defines physical constraints and locations | World model (rooms, things, exits, vehicles), Causal State |
-| Relational | Links entities through typed connections | Relationships |
-| Decision | Presents structured player choices | Choices, Vows, Pending Workflow |
-| Guidance | Advisory content, never mechanical | Server notes, Anti-slop, Narrative tone |
-| Session | Scoped to the operator's presence | GM Context, Notes, Badge state, Player signals |
-| Ruleset Wisdom | Ruleset-extracted behavioral content — the seven output modules (voice_examples, briefing_order, lore_templates, action_patterns, supplementary_guidance, adventure_advice, narrative_voices) produced during Discovery from the ruleset's own text per REQ-225. Persists as build output; not subject to synthesis reversion. Rendered as first-class server behavior, not advisory guidance — where the ruleset describes genre conventions, the server enacts them. Runtime content is the host's vendor manifest (§11.4); ruleset-native items are artifact-scope (§6.3). | Synthesis (all 7 output modules) |
-| Mechanical | Ruleset-extracted resolution mechanics with Holodeck coupling effects. Defined during Discovery from extraction categories 1–6. Couples with other archetypes per P34–P37 — the ruleset's own text determines which mechanics affect which Holodeck surfaces. Where the ruleset describes a spell that destroys objects, the Holodeck registers the coupling; where the ruleset describes genre pacing, Wisdom drives the clock. Same Holodeck, different ruleset = different coupling map. | Mechanics (populated during Discovery per REQ-377) |
+| Temporal | Progresses over time, fires on completion | Countdown, Clock, Pacing Signal, Agent Tasks |
+| Entity-bearing | Carries persistent identity with fields | NPC, Faction, Player character (Roster) |
+| Scene-anchored | Changes trigger scene-transition hooks | Scene, Adventure Scene Waypoint, Story Beats |
+| Knowledge-carrying | Content surfaced by trigger matching | Lore, Secret, Campaign Memory, Background, Evidence, Belief State, Knowledge Corpus |
+| Narrative-memory | Records story events for later recall | Story Journal, Event Log, Transition Ledger, Perception Ledger, Subjective Memory |
+| Spatial | Defines physical constraints and locations | World, Causal State |
+| Relational | Links entities through typed connections | Relationship |
+| Decision | Presents structured player choices | Vow, Pending Workflow |
+| Guidance | Advisory content, never mechanical | Server Notes |
+| Session | Scoped to the operator's presence | GM Context, Notes, Badge state, Voice Feedback, Narrative Directive, Player Signal |
+| Ruleset Wisdom | Ruleset-extracted behavioral content — the seven output modules (voice_examples, briefing_order, lore_templates, action_patterns, supplementary_guidance, adventure_advice, narrative_voices) produced during Discovery from the ruleset's own text per REQ-225. Persists as build output; not subject to synthesis reversion. Rendered as first-class server behavior, not advisory guidance — where the ruleset describes genre conventions, the server enacts them. Runtime content is the host's vendor manifest (§11.4); ruleset-native items are artifact-scope (§6.3). | Synthesis |
+| Mechanical | Ruleset-extracted resolution mechanics with Holodeck coupling effects. Defined during Discovery from extraction categories 1–6. Couples with other archetypes per P34–P37 — the ruleset's own text determines which mechanics affect which Holodeck surfaces. Where the ruleset describes a spell that destroys objects, the Holodeck registers the coupling; where the ruleset describes genre pacing, Wisdom drives the clock. Same Holodeck, different ruleset = different coupling map. | Mechanics |
 
 **Coupling pattern rules.** Each rule is a behavioral contract — a "what," not a
 "how." Every row in the coupling table (§7.7.1) traces to one or more of these

@@ -12,6 +12,17 @@
   this rule; `## Non-goals` is exempt.
 -->
 
+## Holodeck taxonomy remediation (P1)
+
+- Execute the approved four-increment plan recorded in
+  `.holonovel-state/plans/2026-12-11-holodeck-taxonomy/`: repair the enabling
+  requirement, add the §7.7.0a surface registry and membership predicate,
+  reconcile clone/checkpoint/archive/export, then wire the three checks.
+- Close review findings SR-1–SR-14 and bring the §7.7 review to 8/8 at 5/5.
+
+**Trigger:** the approved plan is scheduled; closes when the fourth increment
+lands and the delta review returns 5/5.
+
 ## Extended verb execution (P2)
 
 - Give an admitted package verb an execution contract per effect kind: `navigate` reuses the
