@@ -355,6 +355,25 @@ async function main() {
       await call(proc, "manage_archive", { action: "checkpoint_set",  label: "pre-combat" });
       const list = await call(proc, "manage_archive", { action: "checkpoint_list" });
       assertContains(list, "pre-combat");
+      // REQ-241a / §7.7.0a — the snapshot carries story state and excludes
+      // bookkeeping. Red until the checkpoint writer stops serializing them.
+      const cpNovel = JSON.parse(readFileSync(join(DATA_DIR, "novels", "bf.json"), "utf8"));
+      const cpState = cpNovel.checkpoints.find((c: any) => c.label === "pre-combat")?.state ?? {};
+      for (const key of ["undo_stacks", "redo_stacks", "metadata"]) {
+        if (key in cpState) throw new Error(`checkpoint snapshot carries ${key}`);
+      }
+      for (const key of ["world", "npcs", "gm_context", "social_cast", "combat", "fate"]) {
+        if (!(key in cpState)) throw new Error(`checkpoint snapshot is missing ${key}`);
+      }
+      for (const key of ["event_log", "perception_ledger", "subjective_memory"]) {
+        if (key in cpState) throw new Error(`checkpoint snapshot carries append-only ${key}`);
+      }
+      // A post-capture world edit is inside the snapshot's scope and must be
+      // rewound by the restore.
+      await call(proc, "manage_world", { action: "create_room", name: "post-capture-room", description: "ephemeral" });
+      const beforeRestore = JSON.parse(readFileSync(join(DATA_DIR, "novels", "bf.json"), "utf8"));
+      const eventBeforeRestore = beforeRestore.event_log.length;
+      const metadataCreated = beforeRestore.metadata.created;
       await call(proc, "resolve_mechanic", { action: "fate_point",  op: "spend",  entity_id: "pc_1",  amount: 1 });
       if (npcId) await call(proc, "manage_npc", { action: "update", npc_id: npcId, mind: { directive: "Changed directive." } });
       const restore = await call(proc, "manage_archive", { action: "checkpoint_restore",  label: "pre-combat" });
@@ -367,6 +386,17 @@ async function main() {
         const npcAfter = await call(proc, "manage_npc", { action: "get", npc_id: npcId });
         assertContains(npcAfter, "Original directive.");
         if (npcAfter.toLowerCase().includes("changed directive")) throw new Error("checkpoint restore did not revert NPC mind");
+      }
+      // §7.7.0a — inclusion and exclusion observed on the live Novel.
+      const afterRestore = JSON.parse(readFileSync(join(DATA_DIR, "novels", "bf.json"), "utf8"));
+      if (JSON.stringify(afterRestore.world.rooms).toLowerCase().includes("post-capture-room")) {
+        throw new Error("checkpoint restore did not rewind the world model");
+      }
+      if (afterRestore.event_log.length < eventBeforeRestore) {
+        throw new Error("checkpoint restore rewound the event log");
+      }
+      if (afterRestore.metadata.created !== metadataCreated) {
+        throw new Error("checkpoint restore rewound metadata");
       }
       await call(proc, "manage_archive", { action: "checkpoint_remove",  label: "pre-combat" });
     });

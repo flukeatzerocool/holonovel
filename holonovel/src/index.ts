@@ -4399,7 +4399,7 @@ Character '${entity.name}' created as ${entity.id} with derived statistics.`);
         return err("STATE_CONFLICT", `Checkpoint '${label}' failed its state-hash check; restore aborted.`);
       }
       const restored = stateData ? importNovelJSON(stateData) : null;
-      applyNovelState(novel, restored ?? novel, "undo");
+      applyNovelState(novel, restored ?? novel, "checkpoint");
       novel.pending_workflow = null;
       state.saveNovel(novel);
       audit("checkpoint_restored", { label }, "[checkpoint-restored]");
@@ -10541,6 +10541,10 @@ Options: yes, cancel${driftWarn}`;
       if (embedded) data.adventure = embedded;
       // REQ-241b — checkpoints are excluded from export unless requested.
       if (!args.include_checkpoints) delete data.novel.checkpoints;
+      // §7.7.0a — undo/redo stacks are tool state, not story state; a shared
+      // bundle carries neither (the state hash projection already ignores them).
+      delete data.novel.undo_stacks;
+      delete data.novel.redo_stacks;
       if (exportScope === "player") {
         // REQ-096b — player-safe bundle: omit GM-only tiers, redact the rest.
         data.novel = redactNovelForPlayer(data.novel);
@@ -10947,6 +10951,11 @@ Options: yes, cancel${driftWarn}`;
       delete snapshot.perception_ledger;
       delete snapshot.subjective_memory;
       delete snapshot.checkpoints;
+      // §7.7.0a — tool state and file metadata are outside the checkpoint
+      // lifecycle; the state hash projection already ignores them.
+      delete snapshot.undo_stacks;
+      delete snapshot.redo_stacks;
+      delete snapshot.metadata;
       // REQ-241b — record the capture ordinal and snapshot digest (REQ-601).
       novel.checkpoints.push({
         label: args.label,

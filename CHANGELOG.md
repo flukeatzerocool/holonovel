@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-11 — checkpoint and export lifecycle truth (CR-1, CR-3, CR-6)
+
+Checkpoints rewind story state and leave bookkeeping alone, full exports drop per-role undo history, and the registry gate checks structure instead of a prose literal.
+
+- Adds `checkpoint` to the six story surfaces in §7.7.0a, defines the default lifecycle, and adds Event Log and Perception Ledger exception rows (CR-1, CR-6).
+- Drops undo/redo/metadata from the checkpoint snapshot and undo/redo from a full export; restore preserves metadata for an older snapshot (CR-1, CR-3).
+- Replaces T816's literal-consumer loop with structure checks; T279 and T100 now assert the included and excluded surfaces (CR-6).
+
 ## 2026-12-11 — hostile relationship type and social-graph coupling (P48)
 
 `manage_relationship (action: set)` accepts `hostile`, and a flip to hostile marks the narrative threads and shifts both involved NPCs one step toward hostile, with the graph harness proving the coupling.

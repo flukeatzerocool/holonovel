@@ -727,44 +727,30 @@ test("T815: a coupling token resolving to no table fails, [non-property] exempt"
   }
 });
 
-test("T816: a registry clone token with no requirement consumer fails", () => {
-  const registry = registryFixture("| Combat state | sub-surface of entity | Entity-bearing | clone |");
-  const reqs = [
-    "§7.7.0a surface whose Lifecycle column includes checkpoint.",
-    "§7.7.0a surface whose Lifecycle column includes archive.",
-    "§7.7.0a surface whose Lifecycle column includes export.",
-  ].join(" ");
-  const issues = unresolvedRegistryLifecycle(registry, reqs);
-  if (!issues.some((i) => i.includes("T816") && i.includes("clone"))) {
-    throw new Error(`clone token without consumer not flagged: ${JSON.stringify(issues)}`);
+test("T816: a registry row with no lifecycle token fails", () => {
+  const registry = registryFixture("| Combat state | sub-surface of entity | Entity-bearing | |");
+  const issues = unresolvedRegistryLifecycle(registry);
+  if (!issues.some((i) => i.includes("T816") && i.includes("no lifecycle token"))) {
+    throw new Error(`empty lifecycle not flagged: ${JSON.stringify(issues)}`);
   }
 });
 
-test("T816: a different surface with archive fails independently", () => {
-  const registry = registryFixture("| Social cast | state surface | — | archive |");
-  const reqs = [
-    "§7.7.0a surface whose Lifecycle column includes clone.",
-    "§7.7.0a surface whose Lifecycle column includes checkpoint.",
-    "§7.7.0a surface whose Lifecycle column includes export.",
-  ].join(" ");
-  const issues = unresolvedRegistryLifecycle(registry, reqs);
-  if (!issues.some((i) => i.includes("T816") && i.includes("archive"))) {
-    throw new Error(`archive token without consumer not flagged: ${JSON.stringify(issues)}`);
+test("T816: an unknown lifecycle token fails", () => {
+  const registry = registryFixture("| Social cast | state surface | — | archive, teleport |");
+  const issues = unresolvedRegistryLifecycle(registry);
+  if (!issues.some((i) => i.includes("T816") && i.includes("teleport"))) {
+    throw new Error(`unknown token not flagged: ${JSON.stringify(issues)}`);
   }
 });
 
-test("T816: a registry with every operation consumer passes", () => {
+test("T816: a well-formed registry passes without a requirement literal", () => {
   const registry = registryFixture(
     [
       "| Combat state | sub-surface of entity | Entity-bearing | clone |",
       "| Social cast | state surface | — | archive |",
     ].join("\n"),
   );
-  const reqs = [
-    "§7.7.0a surface whose Lifecycle column includes clone.",
-    "§7.7.0a surface whose Lifecycle column includes archive.",
-  ].join(" ");
-  const issues = unresolvedRegistryLifecycle(registry, reqs);
+  const issues = unresolvedRegistryLifecycle(registry);
   if (issues.length !== 0) throw new Error(`well-formed registry flagged: ${JSON.stringify(issues)}`);
 });
 

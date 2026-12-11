@@ -502,26 +502,30 @@ fuzzy, or semantic matching.
 A coupling row names story state or one of the surfaces below. The property table
 above classifies story state; this registry classifies every surface a coupling
 row may name that is not a property group, and every property group whose
-lifecycle departs from the uniform default. A coupling-row token that resolves to
-neither table is a spec defect. The four rows marked `property-group exception`
-repeat their archetype from the property table on purpose: they exist to carry a
-lifecycle that differs from the default.
+lifecycle departs from the default. A coupling-row token that resolves to
+neither table is a spec defect. The default lifecycle of a Novel property group
+is `clone, checkpoint, archive, export`; a property group that departs from it
+appears here as a `property-group exception` row that states its own set. The
+rows marked `property-group exception` repeat their archetype from the property
+table on purpose: they exist to carry a lifecycle that differs from the default.
 
 | Surface | Kind | Archetypes | Lifecycle |
 |---|---|---|---|
 | Content sources (ruleset, supplementary ruleset, adventure module) | content source | `[content source]` | none |
 | Subjective Memory | property-group exception | Narrative-memory | clone, archive, export |
-| World | property-group exception | Spatial | clone, archive, export |
-| GM Context | property-group exception | Session | clone, archive, export |
-| Pending Workflow | property-group exception | Decision | clone, archive, export |
-| Combat state | sub-surface of entity | Entity-bearing | clone, archive, export |
-| NPC Mind | sub-surface of NPC | Entity-bearing | clone, archive, export |
-| Vehicle | sub-surface of World | Spatial | clone, archive, export |
+| Event Log | property-group exception | Narrative-memory | clone, archive, export |
+| Perception Ledger | property-group exception | Narrative-memory | clone, archive, export |
+| World | property-group exception | Spatial | clone, checkpoint, archive, export |
+| GM Context | property-group exception | Session | clone, checkpoint, archive, export |
+| Pending Workflow | property-group exception | Decision | clone, checkpoint, archive, export |
+| Combat state | sub-surface of entity | Entity-bearing | clone, checkpoint, archive, export |
+| NPC Mind | sub-surface of NPC | Entity-bearing | clone, checkpoint, archive, export |
+| Vehicle | sub-surface of World | Spatial | clone, checkpoint, archive, export |
 | Undo/redo stacks | tool state | Session | clone, archive |
-| Badge state | Novel state | Session | clone, archive, export |
-| Host base capabilities | state surface | — | clone, archive, export |
+| Badge state | Novel state | Session | clone, checkpoint, archive, export |
+| Host base capabilities | state surface | — | clone, checkpoint, archive, export |
 | Character identity | state surface, two tiers | — | clone, checkpoint, archive, export |
-| Social cast | state surface | — | clone, archive, export |
+| Social cast | state surface | — | clone, checkpoint, archive, export |
 | Player character (Roster) | roster reference | Entity-bearing | reference |
 | Pacing Window | config | Temporal | none |
 | NPC Autonomy | config | Entity-bearing | none |

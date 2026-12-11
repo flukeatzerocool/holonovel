@@ -5361,7 +5361,7 @@ test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is 
 | REQ-620 | Local artifact registry | 2026-10-29 | T738 |
 | REQ-621 | Artifact admission | 2026-10-29 | T739 |
 | REQ-096m | Novel sharing | 2026-10-29 | T740 |
-| REQ-096n | Novel interchange (Part n) | 2026-12-11 | T100 |
+| REQ-096n | Novel interchange (Part n) | 2026-12-11 | T100, T691 |
 | REQ-621a | Novel pack admission | 2026-10-29 | T739 |
 | REQ-621b | Artifact removal | 2026-10-31 | T739 |
 | REQ-621c | Artifact operation authorization and audit | 2026-10-31 | T739 |

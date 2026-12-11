@@ -3717,7 +3717,7 @@ export const BOOKKEEPING_STATE_FIELDS = [
   "pending_staleness_counter",
 ] as const;
 
-export type ApplyNovelMode = "undo" | "replace";
+export type ApplyNovelMode = "undo" | "replace" | "checkpoint";
 
 // Overwrite every Novel-tier field of `target` from `source`. The field list is
 // the serialized state's own key set, so a newly added §7.7 group cannot be
@@ -3728,23 +3728,27 @@ export function applyNovelState(
   mode: ApplyNovelMode = "undo",
 ): void {
   const preserve = new Set<string>(["undo_stacks", "redo_stacks", "ruleset"]);
-  if (mode === "undo") {
+  if (mode === "undo" || mode === "checkpoint") {
     for (const key of APPEND_ONLY_STATE_FIELDS) preserve.add(key);
     for (const key of BOOKKEEPING_STATE_FIELDS) preserve.add(key);
     // REQ-040d — a badge switch is not a state operation for undo purposes, so
     // restoring a snapshot must not hand the caller a different badge.
     preserve.add("badge");
   }
+  // REQ-241a — metadata is outside the checkpoint snapshot: an old checkpoint
+  // that still carries it must not rewind the live file metadata.
+  if (mode === "checkpoint") preserve.add("metadata");
   const src = source as unknown as Record<string, unknown>;
   const dst = target as unknown as Record<string, unknown>;
   // REQ-627/REQ-647 — the memory store is append-only and preserved on undo, so
   // its folds must be preserved too: a fold outlives the eviction it recorded.
-  const liveFoldEntities = mode === "undo" ? target.compression_ladder?.entities : undefined;
+  const liveFoldEntities =
+    mode === "undo" || mode === "checkpoint" ? target.compression_ladder?.entities : undefined;
   for (const key of Object.keys(src)) {
     if (preserve.has(key)) continue;
     dst[key] = src[key];
   }
-  if (mode === "undo" && source.compression_ladder) {
+  if ((mode === "undo" || mode === "checkpoint") && source.compression_ladder) {
     target.compression_ladder = {
       ...source.compression_ladder,
       ...(liveFoldEntities ? { entities: liveFoldEntities } : {}),

@@ -134,6 +134,11 @@ async function main() {
         assertContains(forkNpc, "mind");
         assertContains(forkNpc, "Guard the fork's secret.");
       }
+      // REQ-240a / §7.7.0a — the clone carries the registry's clone surfaces.
+      const forkNovel = JSON.parse(readFileSync(join(DATA_DIR, "novels", "fork.json"), "utf8"));
+      for (const key of ["world", "npcs", "gm_context", "social_cast", "combat"]) {
+        if (!(key in forkNovel)) throw new Error(`clone is missing ${key}`);
+      }
       await call(proc, "manage_novel", { action: "switch",  slug: "renamed" });
     });
 
@@ -168,6 +173,14 @@ async function main() {
       const parsed = JSON.parse(exported); // must be parseable JSON
       assertContains(exported, "\"slug\"");
       assertContains(exported, "\"name\"");
+      // REQ-096n / §7.7.0a — a full export carries story state and excludes
+      // per-role undo history. Red until the export stops serializing them.
+      for (const key of ["undo_stacks", "redo_stacks"]) {
+        if (key in parsed.novel) throw new Error(`export carries ${key}`);
+      }
+      for (const key of ["world", "npcs", "gm_context", "social_cast", "combat"]) {
+        if (!(key in parsed.novel)) throw new Error(`export is missing ${key}`);
+      }
       // Appendix Q envelope: format_version (integer) + manifest object.
       assertContains(exported, "\"format_version\"");
       assertContains(exported, "\"manifest\"");
@@ -466,6 +479,11 @@ async function main() {
       if (npcId) {
         const npcAfter = await call(proc, "manage_npc", { action: "get", npc_id: npcId });
         assertContains(npcAfter, "Keep the archive sealed.");
+      }
+      // REQ-334b / §7.7.0a — the restore carries the archive surfaces.
+      const restored = JSON.parse(readFileSync(join(DATA_DIR, "novels", "archive-me.json"), "utf8"));
+      for (const key of ["world", "npcs", "gm_context", "social_cast", "combat"]) {
+        if (!(key in restored)) throw new Error(`unarchive is missing ${key}`);
       }
     });
 

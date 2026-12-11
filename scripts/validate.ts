@@ -1159,7 +1159,7 @@ function checkCouplingCompleteness(text: string): string[] {
   // the same defect is not reported twice.
   for (const issue of unresolvedArchetypeExamples(text)) issues.push(issue);
   for (const issue of unresolvedCouplingTokens(text)) issues.push(issue);
-  for (const issue of unresolvedRegistryLifecycle(registry, text)) issues.push(issue);
+  for (const issue of unresolvedRegistryLifecycle(registry)) issues.push(issue);
 
   const patternMatch = text.match(/\*\*Coupling pattern rules\.\*\*[\s\S]*?(?=#### 7\.7\.1 Cross-property coupling)/);
   const patternSection = patternMatch ? patternMatch[0] : "";

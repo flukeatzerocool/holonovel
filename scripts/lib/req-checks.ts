@@ -622,9 +622,9 @@ export function parseSurfaceRegistry(text: string): Map<string, SurfaceRegistryE
       continue;
     }
     if (/^\|[\s\-:|]+\|?$/.test(line)) continue;
-    const cols = line.split("|").map((s) => s.trim());
-    while (cols.length > 0 && cols[0] === "") cols.shift();
-    while (cols.length > 0 && cols[cols.length - 1] === "") cols.pop();
+    // Positional parse: keep empty cells so a row with no lifecycle token is
+    // observable instead of being dropped by a trailing-empty pop (REQ-370c).
+    const cols = line.split("|").slice(1, -1).map((s) => s.trim());
     if (cols.length < 4) continue;
     const [name, kind, archetypeCell, lifecycleCell] = cols;
     if (name === "Surface") continue;
@@ -724,17 +724,15 @@ export function unresolvedCouplingTokens(text: string): string[] {
   return issues;
 }
 
-// T816 — the registry lifecycle is self-consistent and every operation token it
-// names has a requirement consumer. It is a reference-coverage check, not a
-// name-coverage check: a validity window is not used.
+// T816 — the registry lifecycle is self-consistent: every row carries at least
+// one token and every token is in the vocabulary. The consumer guarantee is a
+// behaviour test per operation (checkpoint T279, export T100, clone T278,
+// archive T381), not a sentence in a requirement — so no prose literal is read.
 export function unresolvedRegistryLifecycle(
   registry: ReadonlyMap<string, SurfaceRegistryEntry>,
-  requirementsText: string,
 ): string[] {
   const issues: string[] = [];
   const vocab = new Set<string>(SURFACE_LIFECYCLE_VOCAB);
-  const ops = ["clone", "checkpoint", "archive", "export"] as const;
-  const present = new Set<string>();
   for (const [name, entry] of registry) {
     if (entry.lifecycle.length === 0) {
       issues.push(`ERROR: T816 — registry surface "${name}" carries no lifecycle token`);
@@ -743,16 +741,7 @@ export function unresolvedRegistryLifecycle(
     for (const token of entry.lifecycle) {
       if (!vocab.has(token)) {
         issues.push(`ERROR: T816 — registry surface "${name}" has lifecycle token "${token}" outside the vocabulary`);
-      } else if ((ops as readonly string[]).includes(token)) {
-        present.add(token);
       }
-    }
-  }
-  for (const op of ops) {
-    if (!present.has(op)) continue;
-    const literal = `§7.7.0a surface whose Lifecycle column includes ${op}`;
-    if (!requirementsText.includes(literal)) {
-      issues.push(`ERROR: T816 — lifecycle token "${op}" appears in the registry but no requirement references "${literal}"`);
     }
   }
   return issues;
