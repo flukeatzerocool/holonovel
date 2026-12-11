@@ -333,6 +333,9 @@ the property's behavioral nature. Coupling pattern rules between archetypes dict
 every cross-property interaction — the coupling table (§7.7.1) is derived from
 these rules, not hand-enumerated.
 
+Surfaces outside the property table, and property groups whose lifecycle departs
+from the default, are classified in §7.7.0a.
+
 **Content Sources.** Rulesets, supplementary rulesets, and adventure modules are
 *inputs* that populate Novel property groups. They are not Holodeck archetypes —
 they do not appear in the coupling table (§7.7.1). When a content source populates
@@ -349,32 +352,22 @@ and progress tracks (REQ-438–440); Forged action rolls, stress, trauma, named
 consequences, and downtime (REQ-441–443) — persists with the Novel (REQ-092)
 but is not a Novel property group and has no coupling rows in §7.7.1.
 Base-capability state is self-contained: it mutates only through its own tool
-actions and does not couple to any property group. Base-capability state is Novel-tier state on the
-same footing as property groups: copy, snapshot, archive, and interchange
-operations (REQ-240, REQ-241, REQ-334, REQ-096) SHALL include it wherever they
-include property-group state. A future base capability that defines
-cross-property effects SHALL register as a property group with archetypes and
-coupling rows per REQ-370.
+actions and does not couple to any property group. A future base capability that
+defines cross-property effects SHALL register as a property group with archetypes
+and coupling rows per REQ-370.
 
 **NPC mind.** NPC mind state (REQ-075f) — the per-NPC GM-only private
 journal, directive, auto-play flag, identity core, and shared notes — is
-Novel-tier state on the same footing as property groups: copy, snapshot,
-archive, and interchange operations (REQ-240, REQ-241, REQ-334, REQ-096) SHALL
-include it wherever they include property-group state. Mind content is GM-only
-per REQ-075f and SHALL be stripped from every Player-badge surface.
+Novel-tier state. Mind content is GM-only per REQ-075f and SHALL be stripped from
+every Player-badge surface.
 
 **Social cast.** Social-scene cast state (REQ-611/612) — the speaker-selection
 strategy, muted set, pooled spoken-set, and manual selection — is Novel-tier
-state on the same footing as property groups: copy, snapshot, archive, and
-interchange operations (REQ-240, REQ-241, REQ-334, REQ-096) SHALL include it
-wherever they include property-group state. It mutates only through
-`manage_staging (action: cast|next_speaker)` and does not couple to any
-property group.
+state. It mutates only through `manage_staging (action: cast|next_speaker)` and
+does not couple to any property group.
 
 **Subjective memory.** Subjective-memory state (REQ-623–REQ-648) is Novel-tier
-state on the same footing as property groups for copy, archive, and interchange
-operations (REQ-240, REQ-334, REQ-096): clone and export carry the records and
-their disclosure levels. Checkpoint snapshots exclude the store so a restore
+state. Checkpoint snapshots exclude the store so a restore
 cannot remove a record appended after capture (REQ-627); a consolidation fold in
 the compression ladder travels with clone, checkpoint, and archive and is
 preserved across undo and restore.
@@ -504,6 +497,42 @@ fuzzy, or semantic matching.
 | P60 | Session → Session | GM narrative directives containing catalog keywords select TTRPG_SURFACE_PROFILE — "show all tools" selects full, "use a small catalog" selects small | Navigational | The GM controls how much of the tool catalog the narrator sees |
 | P61 | Narrative-memory → Narrative-memory | An explicit GM recall (`subjective_recall`) raises that record's score through the reinforcement bonus and resets its decay anchor | Mechanical | The GM decides what the character dwells on |
 
+##### 7.7.0a Surface registry
+
+A coupling row names story state or one of the surfaces below. The property table
+above classifies story state; this registry classifies every surface a coupling
+row may name that is not a property group, and every property group whose
+lifecycle departs from the uniform default. A coupling-row token that resolves to
+neither table is a spec defect. The four rows marked `property-group exception`
+repeat their archetype from the property table on purpose: they exist to carry a
+lifecycle that differs from the default.
+
+| Surface | Kind | Archetypes | Lifecycle |
+|---|---|---|---|
+| Content sources (ruleset, supplementary ruleset, adventure module) | content source | `[content source]` | none |
+| Subjective Memory | property-group exception | Narrative-memory | clone, archive, export |
+| World | property-group exception | Spatial | clone, archive, export |
+| GM Context | property-group exception | Session | clone, archive, export |
+| Pending Workflow | property-group exception | Decision | clone, archive, export |
+| Combat state | sub-surface of entity | Entity-bearing | clone, archive, export |
+| NPC Mind | sub-surface of NPC | Entity-bearing | clone, archive, export |
+| Vehicle | sub-surface of World | Spatial | clone, archive, export |
+| Undo/redo stacks | tool state | Session | clone, archive |
+| Badge state | Novel state | Session | clone, archive, export |
+| Host base capabilities | state surface | — | clone, archive, export |
+| Character identity | state surface, two tiers | — | clone, checkpoint, archive, export |
+| Social cast | state surface | — | clone, archive, export |
+| Player character (Roster) | roster reference | Entity-bearing | reference |
+| Pacing Window | config | Temporal | none |
+| NPC Autonomy | config | Entity-bearing | none |
+| Constraint Overrides | artifact component | Decision | none |
+| Player Signal | tool action | Session | none |
+| run_command (action: suggest) | tool action | Ruleset Wisdom | none |
+| run_command (action: resolve) | tool action | Decision | none |
+| Semantic index | derived | — | rebuilt |
+| Knowledge graph | derived | — | rebuilt |
+| Briefing consistency | derived | — | rebuilt |
+
 #### 7.7.1 Cross-property coupling
 
 The Novel property groups interact through coupling contracts. The coupling table
@@ -572,8 +601,7 @@ from the bound ruleset's own text during Discovery (REQ-377).
 | run_command (action: suggest) → run_command (action: resolve) | P10 | Spatial domain results in `run_command (action: suggest)` delegate to `run_command (action: resolve)` for exit, constraint, and thing context — same resolution pipeline | The computer consults its library — spatial intent resolution shares the pipeline | GM-only (run_command (action: resolve)); Player-visible (run_command (action: suggest) results) | Navigational | REQ-343, REQ-323 |
 | Faction → Autonomous Countdown | P4 | Faction clocks advance an autonomous tick per `TTRPG_FACTION_AUTONOMY_INTERVAL` transitions; pending-fire countdowns surface as workflow decisions | The clock runs while the story plays — factions advance autonomously | — | Mechanical | REQ-338 |
 | Autonomous Countdown → NPC Goal Pursuit | P29 | When a faction autonomous tick represents an outcome overlapping an NPC's goal, that NPC's goal pursuit suggestion is suppressed for this transition | Faction momentum coordinates with character purpose — overlapping goals suppress NPC pursuit | — | Mechanical | REQ-338, REQ-339, REQ-348 |
-| NPC → World in Motion | P30 | NPC goal-pursuit suggestions surface in `badge_briefing` World in Motion for GM accept/defer/dismiss | Character purpose drives the story forward — NPC goals surface as narrative suggestions | — | Narrative | REQ-339, REQ-233a |
-| NPC Mind → World in Motion | P30 | NPCs carrying a populated `mind.directive` (REQ-075f) surface an `auto-apply` option alongside accept/defer/dismiss when `TTRPG_NPC_MIND=on` | Character purpose drives the story forward — NPC directives enable auto-applied goal pursuit | — | Mechanical | REQ-339d, REQ-075f |
+| NPC → World in Motion | P30 | NPC goal-pursuit suggestions surface in `badge_briefing` World in Motion for GM accept/defer/dismiss; when `TTRPG_NPC_MIND=on` and the NPC carries a populated `mind.directive`, the suggestion also offers an `auto-apply` option | Character purpose drives the story forward — NPC goals surface as narrative suggestions | — | Narrative | REQ-339, REQ-233a, REQ-339d, REQ-075f |
 | NPC Goal Pursuit → World in Motion | P30 | A session boundary surfaces one goal-pursuit suggestion per eligible NPC when `TTRPG_NPC_AUTONOMY` and `TTRPG_NPC_PROACTIVE_BOUNDARY` are on | Proactive NPCs carry the story between sessions | — | Narrative | REQ-339e |
 | Countdown → Story Journal | P31 | Countdowns that fire while the player's entity is absent produce `[discovered]` consequence entries | What happens becomes what's remembered — absent-player countdown fire produces discovered consequences | GM-only (fire); Player-visible (discovered consequences via knowledge_state) | Mechanical | REQ-340, REQ-246 |
 | Countdown → Lore | P28 | `[discovered]` consequences populate the discovering entity's `knowledge_state` with the countdown name, consequence text, and `source: discovered_consequence` | The clock's consequences become known facts — discovered events populate knowledge state | GM-only (write); Player-visible (read own-entity) | Mechanical | REQ-340, REQ-349, REQ-286 |

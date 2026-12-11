@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-11 — §7.7.0a surface registry and membership predicate (SR-5…SR-7, SR-11)
+
+§7.7 gains one classification table: §7.7.0a declares, once per surface, its kind, archetypes, and lifecycle. The nine class paragraphs stop restating lifecycle duties, the duplicate NPC-mind coupling folds into the NPC row, and REQ-370c defines surface membership. The registry is a real heading, so the TOC and section index carry it (SR-11).
+
+- Adds the §7.7.0a Surface registry and the REQ-370c membership predicate (SR-6).
+- Removes the "same footing" lifecycle sentences from the class paragraphs (SR-2, SR-9, SR-13).
+- Folds `NPC Mind → World in Motion` into the `NPC → World in Motion` P30 row (SR-7).
+- Registers REQ-370c in Appendix E, the §9(3) index, and the §6.6 Pattern Buffer map.
+
 ## 2026-12-11 — Holodeck taxonomy repairs (SR-1, SR-4, SR-10, SR-12, SR-14)
 
 The §7.7 taxonomy's enabling requirement regains its subject, and four text defects are repaired before the structural work: the archetype-example column names only surfaces that exist, T420 stops promising group-level coverage the curated table does not require, T421 asserts behaviour instead of the state of spec prose, and *Holodeck archetype* is defined. CalVer advances to 2026.12.11.

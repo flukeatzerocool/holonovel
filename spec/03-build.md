@@ -1596,6 +1596,7 @@ sub-workflow. Gaps detected by validation are errors — they block assembly.
 | REQ-368 | S32 | Countdown-world effect coupling |
 | REQ-369 | S32, S33 | Holodeck archetype taxonomy |
 | REQ-370 | — (validated by `npm run validate`) | Coupling derivation |
+| REQ-370c | — (validated by npm run validate) | Coupling derivation membership predicate |
 | REQ-371 | S33 | Ruleset Wisdom as rendered reality |
 | REQ-374 | — (convergence Phase 1 metric) | Archetype coverage |
 | REQ-375 | — (convergence Phase 1 metric) | Wisdom mechanical coupling rate |

@@ -1061,6 +1061,7 @@ date-stamps matching CHANGELOG entries.
 | REQ-369b | Holodeck archetype taxonomy (Part b) | 2026-08-11 |
 | REQ-370a | Coupling derivation (Part a) | 2026-08-11 |
 | REQ-370b | Coupling derivation (Part b) | 2026-08-11 |
+| REQ-370c | Coupling derivation (Part c) | 2026-12-11 |
 | REQ-371a | Ruleset Wisdom as rendered reality (Part a) | 2026-08-11 |
 | REQ-371b | Ruleset Wisdom as rendered reality (Part b) | 2026-08-11 |
 | REQ-374a | Archetype coverage (Part a) | 2026-08-11 |

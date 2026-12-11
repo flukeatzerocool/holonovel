@@ -4051,7 +4051,7 @@ specification cites nothing. This index reports the specification's citations, n
 record's evidence inventory. Checked by `npm run check-req-index` against T29's row and
 test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is H6's scope.
 
-1346 requirements; 735 name a test id, 4 name a non-test surface, 607 name nothing.
+1347 requirements; 736 name a test id, 4 name a non-test surface, 607 name nothing.
 
 | REQ | Title | Appendix E date | Evidence |
 | --- | --- | --- | --- |
@@ -5016,6 +5016,7 @@ test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is 
 | REQ-369b | Holodeck archetype taxonomy (Part b) | 2026-08-11 | T420, T436, T437, T438 |
 | REQ-370a | Coupling derivation (Part a) | 2026-08-11 | — |
 | REQ-370b | Coupling derivation (Part b) | 2026-08-11 | T421 (amended), T434, T435 |
+| REQ-370c | Coupling derivation (Part c) | 2026-12-11 | T420 |
 | REQ-371a | Ruleset Wisdom as rendered reality (Part a) | 2026-08-11 | — |
 | REQ-371b | Ruleset Wisdom as rendered reality (Part b) | 2026-08-11 | T422, T428, T496 |
 | REQ-374a | Archetype coverage (Part a) | 2026-08-11 | — |
