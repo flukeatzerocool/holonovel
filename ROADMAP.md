@@ -12,16 +12,6 @@
   this rule; `## Non-goals` is exempt.
 -->
 
-## Extended verb execution (P2)
-
-- Give an admitted package verb an execution contract per effect kind: `navigate` reuses the
-  movement writer, `transfer` the put/take writer, `mutate` a property write, with target
-  resolution from the declaration's `args`.
-- Add the dispatch-time state-claim guard (REQ-196h) and flip the extended tier's `available` to
-  true for verbs that execute; add W.5.2 agreement rows and retire the W.5.3 `exception` rows.
-
-**Trigger:** a package needs its declared verbs to run rather than answer `NOT_EXECUTABLE`.
-
 ## Social-graph relationship coupling (P2)
 
 - Implement REQ-236b's relationship-change marker and the P48 disposition coupling for the

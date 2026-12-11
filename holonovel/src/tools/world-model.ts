@@ -15,7 +15,7 @@ import { dedupeRelationships, isRelationshipInvolving, relationshipEndpoints, re
 import { presentEntityIds } from "../core/scene-ledger.js";
 import { getBadge, requireGM, requireNovel } from "../core/server.js";
 import type { Countdown, NovelEntity, NovelState } from "../core/state.js";
-import { Direction, PARSER_CATALOG, READONLY_VERBS, ROOM_DIRECTIONS, WorldModel, WorldThing, verbCatalog, type PackageParserVerb, type ParserCategory } from "../world/model.js";
+import { Direction, PARSER_CATALOG, READONLY_VERBS, ROOM_DIRECTIONS, WorldModel, WorldThing, packageClaimViolation, packageEffectLabel, verbCatalog, type PackageParserVerb, type ParserCategory } from "../world/model.js";
 import { bareName, dispatchCommand, isAudibleFrom, isVisibleFrom, roomIsLit, thingRoom, visibleHere } from "../world/parser.js";
 import type { ParserState, RegisterTool, ToolContext } from "./context.js";
 
@@ -628,13 +628,24 @@ register("run_command", {
     // REQ-309b — the Player badge never sees GM-only verb names, including in
     // nearest-verb hints.
     allowedVerbs: readOnlyBadge ? READONLY_VERBS : undefined,
-    // REQ-196i — only the active Novel's ruleset contribution is recognised.
-    declaredVerbs: novel.ruleset
-      ? new Set(rulesets.packageVerbAdmitted().filter((d) => d.slug === novel.ruleset).map((d) => d.verb.verb))
+    // REQ-196i — the active Novel's admitted declarations, keyed by verb, so the
+    // dispatcher resolves operands from the declaration rather than a bare name.
+    declarations: novel.ruleset
+      ? new Map(rulesets.packageVerbAdmitted()
+        .filter((d) => d.slug === novel.ruleset)
+        .map((d) => [d.verb.verb, d.verb] as const))
       : undefined,
   };
   const loreBefore = detailLevel() === "rich" ? activeLoreKeys(novel) : null;
   const result = dispatchCommand(command, ctx);
+  // REQ-196h — a package verb must honour the claim its declaration carries.
+  const declared = ctx.declarations?.get(command.trim().split(/\s+/)[0]?.toLowerCase() ?? "");
+  if (declared) {
+    const violation = packageClaimViolation(declared, result);
+    if (violation) {
+      return raw(`[ERROR] [${violation}] Declared verb '${declared.verb}' ${declared.stateClaiming ? "claimed state but wrote none" : "wrote state but claims none"}.`);
+    }
+  }
   // REQ-196e — a disambiguation prompt is informational: neither movement
   // nor the take/drop/open side effects run until the caller picks a match.
   const okAction = result.prefix === "OK" && !result.disambiguation;
@@ -941,7 +952,7 @@ function renderVerbCatalog(
     out.push(`\nextended (${tiers.extended.length}):`);
     for (const entry of tiers.extended) {
       const decl = declarations.find((d) => d.verb.verb === entry.verb)?.verb;
-      const detail = decl ? `${decl.effect.kind}, ${decl.stateClaiming ? "claims state" : "no claim"}` : "declared";
+      const detail = decl ? `${packageEffectLabel(decl)}, ${decl.stateClaiming ? "claims state" : "no claim"}` : "declared";
       out.push(`    ${entry.verb} — ${detail}${entry.available ? "" : " (unavailable)"}`);
     }
   }

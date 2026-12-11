@@ -356,13 +356,23 @@ export const PACKAGE_EFFECT_KINDS: readonly PackageEffectKind[] = [
   "read", "navigate", "transfer", "mutate", "narrate",
 ];
 
+/** REQ-222d — the property a `mutate` declaration writes, with its boolean value. */
+export type PackageMutateProperty = "open" | "locked" | "lit" | "switched_on";
+
+export const PACKAGE_MUTATE_PROPERTIES: readonly PackageMutateProperty[] = [
+  "open", "locked", "lit", "switched_on",
+];
+
+/** REQ-196i/REQ-222g — every admitted kind has a writer in this build. */
+export const EXECUTABLE_EFFECT_KINDS: ReadonlySet<PackageEffectKind> = new Set(PACKAGE_EFFECT_KINDS);
+
 export type PackageVerbCategory = ParserCategory | "ruleset_custom";
 
 export interface PackageParserVerb {
   verb: string;
   category: PackageVerbCategory;
   args: string[];
-  effect: { kind: PackageEffectKind };
+  effect: { kind: PackageEffectKind; property?: PackageMutateProperty; value?: boolean };
   stateClaiming: boolean;
   source: string;
 }
@@ -433,13 +443,26 @@ export function validatePackageParserVerbs(
         : `effect '${kind}' requires stateClaiming: false`);
       continue;
     }
+    const effectObj = effect as { kind: string; property?: unknown; value?: unknown };
+    if (kind === "mutate") {
+      if (typeof effectObj.property !== "string" || !PACKAGE_MUTATE_PROPERTIES.includes(effectObj.property as PackageMutateProperty)) {
+        fail("effect.property", "a mutate declaration requires property: open, locked, lit, or switched_on");
+        continue;
+      }
+      if (typeof effectObj.value !== "boolean") {
+        fail("effect.value", "a mutate declaration requires a boolean value");
+        continue;
+      }
+    }
     if (seen.has(d.verb)) { fail("verb", "duplicate verb in this package"); continue; }
     seen.add(d.verb);
     admitted.push({
       verb: d.verb,
       category: d.category as PackageVerbCategory,
       args: [...(d.args as string[])],
-      effect: { kind: kind as PackageEffectKind },
+      effect: kind === "mutate"
+        ? { kind: kind as PackageEffectKind, property: effectObj.property as PackageMutateProperty, value: effectObj.value as boolean }
+        : { kind: kind as PackageEffectKind },
       stateClaiming: d.stateClaiming,
       source: d.source,
     });
@@ -1339,14 +1362,41 @@ export function verbCatalog(
     return { verb, available: things.some(check) };
   });
   // REQ-283d — for this tier `available` means executable in this build, not
-  // world support. A declaration is listed and marked unavailable until an
-  // execution contract lands.
-  const extended: TieredVerb[] = declarations
-    .map((entry) => entry.verb.verb)
-    .filter((verb, i, all) => all.indexOf(verb) === i)
-    .sort((a, b) => a.localeCompare(b))
-    .map((verb) => ({ verb, available: false }));
+  // world support. A declaration is listed and marked unavailable only when a
+  // future effect kind has no writer.
+  const unique: { slug: string; verb: PackageParserVerb }[] = [];
+  for (const entry of declarations) {
+    if (unique.some((seen) => seen.verb.verb === entry.verb.verb)) continue;
+    unique.push(entry);
+  }
+  const extended: TieredVerb[] = unique
+    .sort((a, b) => a.verb.verb.localeCompare(b.verb.verb))
+    .map(({ verb }) => ({ verb: verb.verb, available: EXECUTABLE_EFFECT_KINDS.has(verb.effect.kind) }));
   return { core, standard, extended };
+}
+
+/** REQ-283b — the one-line effect label a declaration renders in help. */
+export function packageEffectLabel(decl: PackageParserVerb): string {
+  if (decl.effect.kind === "mutate") {
+    return `mutate ${decl.effect.property}=${decl.effect.value}`;
+  }
+  return decl.effect.kind;
+}
+
+/**
+ * REQ-196h — the dispatch-time state-claim guard. A claiming declaration that
+ * succeeds without an effect, or a non-claiming declaration that carries one,
+ * has asserted a claim it did not honour.
+ */
+export function packageClaimViolation(
+  decl: Pick<PackageParserVerb, "stateClaiming">,
+  result: { prefix: string; effect?: unknown; disambiguation?: unknown },
+): string | null {
+  if (result.prefix !== "OK" || result.disambiguation) return null;
+  const wrote = Boolean(result.effect);
+  if (decl.stateClaiming && !wrote) return "STATE_CONFLICT";
+  if (!decl.stateClaiming && wrote) return "STATE_CONFLICT";
+  return null;
 }
 
 // REQ-196c — the `count` nearest catalog verbs by edit distance. `allowed`

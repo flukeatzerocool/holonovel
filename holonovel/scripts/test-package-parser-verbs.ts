@@ -19,13 +19,24 @@ import { installHarnessGuard, harnessComplete } from "./lib/harness-guard.js";
 installHarnessGuard();
 import {
   validatePackageParserVerbs,
+  packageClaimViolation,
   PARSER_RESERVED_TOKENS,
   DIRECTION_ALIASES,
   PARSER_CATALOG,
+  type PackageParserVerb,
 } from "../src/world/model.js";
 import { computeContentHash } from "../src/rulesets.js";
 import { PACKAGE_FORMAT } from "../src/generated/contract-fingerprints.js";
 import { bootServer, type McpClient } from "./lib/mcp-client.js";
+import { fencedBlockAfter } from "./lib/transcript-replay.js";
+import {
+  isCatalogVerbRow,
+  predicateHolds,
+  readNovelAt,
+  slugFor,
+  stateShape,
+  w5Rows,
+} from "./lib/agreement-rows.js";
 
 const ROOT = join(import.meta.dirname!, "..");
 const VERSION = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).version as string;
@@ -45,12 +56,18 @@ async function test(name: string, fn: () => void | Promise<void>): Promise<void>
   }
 }
 
-const MODEL_V = {
-  parser_verbs: [
-    { verb: "sneak", category: "navigation", args: ["direction"], effect: { kind: "navigate" }, stateClaiming: true, source: "fixture equipment §sneak" },
-    { verb: "study", category: "inspection", args: ["thing"], effect: { kind: "read" }, stateClaiming: false, source: "fixture equipment §study" },
-  ],
-};
+/** REQ-283d/REQ-222g — the W.5.3 fenced block is the fixture's single source. */
+function fixtureModel(): { parser_verbs: Array<Record<string, unknown>> } {
+  const start = SPEC.indexOf("#### W.5.3");
+  assert.ok(start >= 0, "W.5.3 exists");
+  const section = SPEC.slice(start, SPEC.indexOf("\n###", start));
+  const fence = section.match(/```json\n([\s\S]*?)```/);
+  assert.ok(fence, "W.5.3 carries a fenced json declaration");
+  return JSON.parse(fence![1]);
+}
+
+const MODEL_V = fixtureModel();
+const W51 = fencedBlockAfter(SPEC, "#### W.5.1", "spec/appendices-fixtures.md");
 
 const MODEL_X = {
   parser_verbs: [
@@ -104,7 +121,7 @@ async function main(): Promise<void> {
   // T803 — the declaration contract, exercised directly.
   await test("T803/REQ-222d: classification, duplicates, and the token rules", () => {
     const v = validatePackageParserVerbs(MODEL_V.parser_verbs);
-    assert.equal(v.admitted.length, 2, "Model V admits two verbs");
+    assert.equal(v.admitted.length, 6, "Model V admits six verbs");
     assert.equal(v.refusals.length, 0, "Model V refuses none");
 
     const x = validatePackageParserVerbs(MODEL_X.parser_verbs);
@@ -123,6 +140,18 @@ async function main(): Promise<void> {
 
     const unknown = validatePackageParserVerbs([{ ...MODEL_V.parser_verbs[0], effect: { kind: "teleport" } }]);
     assert.equal(unknown.refusals[0]?.field, "effect", "an unknown effect kind is refused");
+
+    // REQ-222d — an incomplete `mutate` is refused on its effect, and the claim
+    // rule still fires first for Model X's non-claiming mutate.
+    const bareMutate = validatePackageParserVerbs([
+      { ...MODEL_V.parser_verbs.find((decl) => decl.verb === "prise"), effect: { kind: "mutate" } },
+    ]);
+    assert.equal(bareMutate.admitted.length, 0, "a mutate without property is refused");
+    assert.equal(bareMutate.refusals[0]?.field, "effect.property", "the refusal names the property field");
+    const badValue = validatePackageParserVerbs([
+      { ...MODEL_V.parser_verbs.find((decl) => decl.verb === "prise"), effect: { kind: "mutate", property: "open", value: "yes" } },
+    ]);
+    assert.equal(badValue.refusals[0]?.field, "effect.value", "a non-boolean value is refused");
   });
 
   await test("T803/REQ-222d: single-token and parser-routed verbs are refused", () => {
@@ -200,21 +229,25 @@ async function main(): Promise<void> {
       assert.doesNotMatch(kinds, /vandalise/, "the refused verb is absent");
     });
 
-    await test("T806/REQ-196i: the extended tier is populated and marked unavailable", async () => {
+    await test("T806/REQ-196i: the extended tier is populated and available", async () => {
       const health = JSON.parse((await second.call("manage_diagnostics", { action: "health" })).text);
-      assert.equal(health.parser_verb_coverage.extended, 2, "two extended verbs");
+      assert.equal(health.parser_verb_coverage.extended, 6, "six extended verbs");
       const help = await second.call("run_command", { action: "execute", command: "help" });
-      assert.match(help.text, /extended \(2\)/, "help's tier count matches");
-      assert.match(help.text, /sneak — navigate, claims state \(unavailable\)/, "help lists the declaration and its marker");
+      assert.match(help.text, /extended \(6\)/, "help's tier count matches");
+      assert.match(help.text, /sneak — navigate, claims state/, "help lists the declaration");
+      assert.doesNotMatch(help.text, /sneak — navigate, claims state \(unavailable\)/, "an admitted verb is not marked unavailable");
       const kinds = await second.readResource("world://kinds");
-      assert.match(kinds, /- extended \(2\): sneak \(unavailable\), study \(unavailable\)/, "the kinds tier line carries the marker");
+      const extendedLine = kinds.split("\n").find((line) => line.startsWith("- extended ")) ?? "(no extended line)";
+      for (const verb of ["intone", "prise", "sneak", "snatch", "stow", "study"]) {
+        assert.ok(extendedLine.includes(verb), `the kinds tier line lists '${verb}': ${extendedLine}`);
+      }
+      assert.match(extendedLine, /^- extended \(6\):/, `the kinds tier count is six: ${extendedLine}`);
     });
 
-    await test("T806/REQ-196i: a declared verb answers NOT_EXECUTABLE, a typo answers Unknown verb", async () => {
+    await test("T806/REQ-196i: a declared verb dispatches, a typo answers Unknown verb", async () => {
       await second.call("manage_world", { action: "create_room", name: "verb-room", description: "V." });
-      const declared = await second.call("run_command", { action: "execute", command: "sneak" });
-      assert.match(declared.text, /\[NOT_EXECUTABLE\]/, `declared verb: ${declared.text}`);
-      assert.match(declared.text, /sneak/);
+      const declared = await second.call("run_command", { action: "execute", command: "sneak north" });
+      assert.doesNotMatch(declared.text, /Unknown verb/, `declared verb: ${declared.text}`);
       const typo = await second.call("run_command", { action: "execute", command: "zzz" });
       assert.match(typo.text, /Unknown verb 'zzz'/, `typo: ${typo.text}`);
     });
@@ -224,11 +257,11 @@ async function main(): Promise<void> {
     const bindX = await second.call("manage_ruleset", { action: "bind", slug: "x" });
     assert.ok(!bindX.isError, `binding X succeeds despite the skipped declaration: ${bindX.text}`);
 
-    await test("T805/REQ-222f: health reports two admitted, one refused, no duplicates", async () => {
+    await test("T805/REQ-222f: health reports six admitted, one refused, no duplicates", async () => {
       const parsed = JSON.parse((await second.call("manage_diagnostics", { action: "health" })).text);
       const reported = parsed?.package_parser_verbs;
       assert.ok(reported, "spec_health.package_parser_verbs is present");
-      assert.equal(reported.admitted, 2, "two declarations admitted");
+      assert.equal(reported.admitted, 6, "six declarations admitted");
       assert.equal(reported.refused, 1, "one declaration refused");
       assert.equal(reported.refusals?.[0]?.verb, "vandalise");
       assert.equal(reported.refusals?.[0]?.field, "stateClaiming");
@@ -258,6 +291,73 @@ async function main(): Promise<void> {
         .map((decl) => decl.verb)
         .sort();
       assert.deepEqual(fromFixture, fromSpec, "fixture and W.5.3 name the same set");
+      assert.equal(fromFixture.length, 4, "four claiming verbs");
+    });
+
+    // REQ-222g / T806 — the W.5.2 package rows replay against a V-bound Novel.
+    // The ruleset-free replay skips them, so this is their only execution proof.
+    const packageRows = w5Rows(SPEC).filter((row) => !isCatalogVerbRow(row.verb, PARSER_CATALOG.map((cmd) => cmd.verb)));
+    assert.equal(packageRows.length, 5, "five package rows in W.5.2");
+
+    for (let i = 0; i < packageRows.length; i++) {
+      const row = packageRows[i]!;
+      await test(`T806/REQ-222g: W.5.2 package row '${row.verb}' agrees with committed state`, async () => {
+        await second.call("set_badge", { badge: "game_master" });
+        const name = `pkg w5 ${String(i + 1).padStart(2, "0")} ${row.verb}`;
+        const slug = slugFor(name);
+        await second.call("manage_novel", { action: "create", name });
+        const conv = await second.call("manage_world", { action: "convert", source: W51 });
+        assert.ok(!conv.isError, `convert failed: ${conv.text.slice(0, 120)}`);
+        await second.call("manage_character", { action: "create", name: "W5 Hero" });
+        const bound = await second.call("manage_ruleset", { action: "bind", slug: "v" });
+        assert.ok(!bound.isError, `binding V fails: ${bound.text}`);
+        for (const setup of row.setup.split(";").map((s) => s.trim()).filter(Boolean)) {
+          const r = await second.call("run_command", { action: "execute", command: setup });
+          assert.match(r.text, /^\[OK\]/, `setup '${setup}' failed: ${r.text.slice(0, 120)}`);
+        }
+        const before = stateShape(readNovelAt(dataDir, slug));
+        const res = await second.call("run_command", { action: "execute", command: row.command });
+        const prefix = res.text.match(/^\[([A-Z_]+)\]/)?.[1] ?? "";
+        const [wantPrefix, ...preds] = row.expected.split(";").map((s) => s.trim()).filter(Boolean);
+        assert.equal(prefix, wantPrefix, `expected ${wantPrefix}, got ${prefix} — ${res.text.slice(0, 160)}`);
+        const after = readNovelAt(dataDir, slug);
+        if (wantPrefix === "OK") {
+          const audit = await second.readResource("audit://novel");
+          for (const p of preds) {
+            assert.ok(predicateHolds(p, after, audit, row.command), `predicate '${p}' failed — ${res.text.slice(0, 160)}`);
+          }
+        } else {
+          assert.equal(stateShape(after), before, `refusal changed state — ${res.text.slice(0, 160)}`);
+        }
+      });
+    }
+
+    // REQ-222g / T806 — the read and narrate kinds, plus the claim guard.
+    await test("T806/REQ-222g: read and narrate change no state", async () => {
+      await second.call("set_badge", { badge: "game_master" });
+      const name = "pkg read narrate";
+      const slug = slugFor(name);
+      await second.call("manage_novel", { action: "create", name });
+      await second.call("manage_world", { action: "convert", source: W51 });
+      await second.call("manage_character", { action: "create", name: "W5 Hero" });
+      const bound = await second.call("manage_ruleset", { action: "bind", slug: "v" });
+      assert.ok(!bound.isError, `binding V fails: ${bound.text}`);
+      await second.call("manage_world", { action: "create_thing", name: "brass plaque", location: "Room A", location_type: "room", readable: true, read_text: "Mind the step." });
+      const before = stateShape(readNovelAt(dataDir, slug));
+      const studied = await second.call("run_command", { action: "execute", command: "study plaque" });
+      assert.match(studied.text, /Mind the step\./, `study: ${studied.text}`);
+      const intoned = await second.call("run_command", { action: "execute", command: "intone the moon rises" });
+      assert.match(intoned.text, /^\[OK\]/, `intone: ${intoned.text}`);
+      assert.equal(stateShape(readNovelAt(dataDir, slug)), before, "read and narrate wrote no state");
+    });
+
+    await test("T806/REQ-196h: the claim guard refuses a claiming success with no effect", async () => {
+      const claiming = MODEL_V.parser_verbs.find((decl) => decl.verb === "sneak")!;
+      const nonClaiming = MODEL_V.parser_verbs.find((decl) => decl.verb === "study")!;
+      assert.equal(packageClaimViolation(claiming as unknown as PackageParserVerb, { prefix: "OK", text: "x" }), "STATE_CONFLICT", "a claiming success with no effect is refused");
+      assert.equal(packageClaimViolation(nonClaiming as unknown as PackageParserVerb, { prefix: "OK", text: "x", effect: { kind: "move", room: "B" } }), "STATE_CONFLICT", "a non-claiming effect is refused");
+      assert.equal(packageClaimViolation(claiming as unknown as PackageParserVerb, { prefix: "OK", text: "x", effect: { kind: "move", room: "B" } }), null, "a claiming effect passes");
+      assert.equal(packageClaimViolation(claiming as unknown as PackageParserVerb, { prefix: "ERROR", text: "x" }), null, "a refusal passes");
     });
   } finally {
     await second.close();

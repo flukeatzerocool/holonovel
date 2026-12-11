@@ -4051,7 +4051,7 @@ specification cites nothing. This index reports the specification's citations, n
 record's evidence inventory. Checked by `npm run check-req-index` against T29's row and
 test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is H6's scope.
 
-1348 requirements; 738 name a test id, 4 name a non-test surface, 606 name nothing.
+1349 requirements; 739 name a test id, 4 name a non-test surface, 606 name nothing.
 
 | REQ | Title | Appendix E date | Evidence |
 | --- | --- | --- | --- |
@@ -4895,6 +4895,7 @@ test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is 
 | REQ-222d | Parser command vocabulary extension (Part d) | 2026-11-30 | T803 |
 | REQ-222e | Parser command vocabulary extension (Part e) | 2026-11-30 | T804 |
 | REQ-222f | Parser command vocabulary extension (Part f) | 2026-11-30 | T805 |
+| REQ-222g | Parser command vocabulary extension (Part g) | 2026-12-11 | T806 |
 | REQ-309a | World and narrative surface prominence (Part a) | 2026-08-11 | — |
 | REQ-309b | World and narrative surface prominence (Part b) | 2026-08-11 | — |
 | REQ-309c | World and narrative surface prominence (Part c) | 2026-08-11 | — |

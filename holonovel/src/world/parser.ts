@@ -1,7 +1,7 @@
 // Parser command dispatch — REQ-196
 // Resolves natural-language commands against world-model current state.
 
-import { WorldModel, WorldRoom, WorldThing, Direction, ROOM_DIRECTIONS, DIRECTION_ALIASES, resolveThingName, resolveThingInInventory, nearestVerbs } from "./model.js";
+import { WorldModel, WorldRoom, WorldThing, Direction, ROOM_DIRECTIONS, DIRECTION_ALIASES, resolveThingName, resolveThingInInventory, nearestVerbs, EXECUTABLE_EFFECT_KINDS, type PackageParserVerb } from "./model.js";
 
 export interface ParserContext {
   world: WorldModel;
@@ -16,8 +16,8 @@ export interface ParserContext {
   seenRooms?: Set<string>;
   /** REQ-309b — verbs the caller may issue; filters nearest-verb hints. */
   allowedVerbs?: ReadonlySet<string>;
-  /** REQ-196i — verbs declared by the active Novel's ruleset and admitted by REQ-222. */
-  declaredVerbs?: ReadonlySet<string>;
+  /** REQ-196i — the active Novel's admitted package declarations, keyed by verb. */
+  declarations?: ReadonlyMap<string, PackageParserVerb>;
 }
 
 /** REQ-196g — the resolved persistent effect of a successful command. */
@@ -135,16 +135,20 @@ export function dispatchCommand(raw: string, ctx: ParserContext): ParserResult {
     case "touch":   return handleTouch(args.join(" "), ctx);
     case "insert":  return handleInsert(args.join(" "), ctx);
     default: {
-      // REQ-196i — a declared verb is recognised and answered distinctly from a
-      // typo. Single-token admission plus PARSER_RESERVED_TOKENS guarantees it
+      // REQ-196i / REQ-222g — a declared verb executes its declared effect.
+      // Single-token admission plus PARSER_RESERVED_TOKENS guarantees it
       // reached here rather than an earlier branch.
-      if (ctx.declaredVerbs?.has(verb)) {
-        return {
-          prefix: "ERROR",
-          code: "NOT_EXECUTABLE",
-          text: `Declared verb '${verb}' is not executable in this build (extended tier).`,
-          correctiveAction: "Use `help` to list executable commands.",
-        };
+      const decl = ctx.declarations?.get(verb);
+      if (decl) {
+        if (!EXECUTABLE_EFFECT_KINDS.has(decl.effect.kind)) {
+          return {
+            prefix: "ERROR",
+            code: "NOT_EXECUTABLE",
+            text: `Declared verb '${verb}' is not executable in this build (extended tier).`,
+            correctiveAction: "Use `help` to list executable commands.",
+          };
+        }
+        return dispatchDeclaredVerb(decl, args, ctx);
       }
       // REQ-196c — an unrecognized command is a not-implemented refusal that
       // names the three nearest valid verbs it may use (REQ-309b filters the
@@ -1079,4 +1083,64 @@ export function resolveGoMovement(
   // door here. The writer applies the same effect the response was built on.
   if (result.effect?.kind === "move") return { newRoom: result.effect.room, result };
   return { newRoom: null, result };
+}
+
+// REQ-222g — execute an admitted package declaration by reusing the base writer
+// for its effect kind. The caller applies the returned effect, so a package
+// verb commits and audits on the same path every base verb uses.
+function dispatchDeclaredVerb(decl: PackageParserVerb, args: string[], ctx: ParserContext): ParserResult {
+  const operand = args.join(" ");
+  switch (decl.effect.kind) {
+    case "navigate":
+      return handleGo(operand, ctx);
+    case "transfer":
+      // Declared arity: one operand takes, two operands put into or onto the target.
+      if (decl.args.length > 1) {
+        const words = operand.split(/\s+/).filter(Boolean);
+        const sep = words.findIndex((w) => ["in", "on", "into", "onto"].includes(w));
+        const thingName = sep > 0 ? words.slice(0, sep).join(" ") : (words[0] ?? "");
+        const targetName = sep > 0 ? words.slice(sep + 1).join(" ") : words.slice(1).join(" ");
+        if (!targetName) {
+          return { prefix: "ERROR", code: "INVALID_INPUT", text: `Put the ${thingName === "" ? "thing" : thingName} where?`, correctiveAction: `Try: ${decl.verb} <thing> in <target>.` };
+        }
+        return handlePut(thingName, targetName, ctx);
+      }
+      return handleTake(operand, ctx);
+    case "read":
+      return handleRead(operand, ctx);
+    case "narrate": {
+      const label = decl.verb[0]!.toUpperCase() + decl.verb.slice(1);
+      return { prefix: "OK", text: operand ? `${label}: ${operand}` : `${label}.` };
+    }
+    case "mutate":
+      return dispatchDeclaredMutate(decl, operand, ctx);
+    default:
+      return {
+        prefix: "ERROR",
+        code: "NOT_EXECUTABLE",
+        text: `Declared verb '${decl.verb}' has no execution contract in this build.`,
+      };
+  }
+}
+
+// REQ-222g — a `mutate` declaration names the property it writes; the writer
+// that owns that property is the only path, so save and audit stay in one place.
+function dispatchDeclaredMutate(decl: PackageParserVerb, operand: string, ctx: ParserContext): ParserResult {
+  const value = decl.effect.value === true;
+  switch (decl.effect.property) {
+    case "open":
+      return value ? handleOpen(operand, ctx) : handleClose(operand, ctx);
+    case "locked":
+      return value ? handleLock(operand, ctx) : handleUnlock(operand, ctx);
+    case "lit":
+      return handleLightExtinguish(value ? "light" : "extinguish", operand, ctx);
+    case "switched_on":
+      return handleSwitch(value ? "on" : "off", operand, ctx);
+    default:
+      return {
+        prefix: "ERROR",
+        code: "NOT_EXECUTABLE",
+        text: `Declared verb '${decl.verb}' names no writable property.`,
+      };
+  }
 }

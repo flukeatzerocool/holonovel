@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-11 — package parser verbs execute (REQ-222g)
+
+A ruleset package's declared parser verbs now execute through the base writers instead of answering `NOT_EXECUTABLE`, and the Appendix W fixtures assert every effect kind.
+
+- Adds REQ-222g and rewrites REQ-196i, REQ-222d/e, and REQ-283d for execution.
+- Extends the declaration model with the `mutate` property and value and the executable-kind set.
+- Carries the declaration map into the parser and adds the dispatch-time claim guard.
+- Shares the W.5 agreement reader between the ruleset-free and package harnesses.
+- Adds five W.5.2 package rows and a six-verb W.5.3 declaration with four `agreement` rows.
+- Retires the extended-verb-execution roadmap section.
+
 ## 2026-12-11 — README contribution policy, bug-report routing, license owner
 
 The README gains the Contributing section that the standard-readme specification

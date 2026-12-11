@@ -42,6 +42,16 @@ import {
 } from "./lib/transcript-replay.js";
 import { convertSource, createEmptyWorldModel } from "../src/world/index.js";
 import { PARSER_CATALOG } from "../src/world/model.js";
+import {
+  activeEntity,
+  isCatalogVerbRow,
+  predicateHolds,
+  readAgreementRows,
+  readNovelAt,
+  slugFor,
+  stateShape,
+  w5Rows,
+} from "./lib/agreement-rows.js";
 
 installHarnessGuard();
 
@@ -196,125 +206,18 @@ async function checkAdvertisedUris(c: Client): Promise<void> {
 
 // ── Command-outcome agreement (REQ-196g / T799) ────────────────────
 
-interface W5Row { verb: string; setup: string; command: string; expected: string; evidence: string; }
-
-/**
- * The shared agreement-row reader (REQ-196g/T799, REQ-196h/T802). Accepts the
- * W.5 five-cell shape (id | setup | action | expected | evidence) and the W.6
- * six-cell shape (id | setup | action | expected | state | audit).
- */
-export interface AgreementRow {
-  id: string;
-  setup: string;
-  action: string;
-  expected: string;
-  state: string;
-  audit: string;
-  evidence: string;
-}
-
-function agreementSection(heading: string): string {
-  const at = specText.indexOf(heading);
-  if (at < 0) fatal(`${heading} heading not found`);
-  // The section ends at the next heading of any level or a thematic break;
-  // W.6 sits between the W.5 table and the Appendix X rule.
-  const after = at + heading.length;
-  const ends = [
-    specText.indexOf("\n---\n", after),
-    specText.indexOf("\n### ", after),
-    specText.indexOf("\n#### ", after),
-  ].filter((i) => i >= 0);
-  const end = ends.length > 0 ? Math.min(...ends) : -1;
-  return specText.slice(at, end < 0 ? undefined : end);
-}
-
-function readAgreementRows(heading: string): AgreementRow[] {
-  const rows: AgreementRow[] = [];
-  for (const line of agreementSection(heading).split("\n")) {
-    const raw = line.trim();
-    if (!raw.startsWith("|")) continue;
-    const cells = raw.split("|").slice(1, -1).map((c) => c.trim().replace(/^`|`$/g, ""));
-    if (cells.length < 5) continue;
-    if (cells[0]!.toLowerCase() === "id" || cells[0]!.toLowerCase() === "verb" || cells[0]!.startsWith("---")) continue;
-    const six = cells.length >= 6;
-    rows.push({
-      id: cells[0]!,
-      setup: cells[1]!,
-      action: cells[2]!,
-      expected: cells[3]!,
-      state: six ? cells[4]! : "",
-      audit: six ? cells[5]! : "",
-      evidence: six ? "" : cells[4]!,
-    });
-  }
-  return rows;
-}
-
-function w5Rows(): W5Row[] {
-  return readAgreementRows("#### W.5.2").map((r) => ({
-    verb: r.id, setup: r.setup, command: r.action, expected: r.expected, evidence: r.evidence,
-  }));
-}
-
-function slugFor(name: string): string {
-  return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-}
-
-function activeEntity(novel: any): any {
-  return Object.values(novel?.entities ?? {})[0];
-}
-
-function stateShape(novel: any): string {
-  const e = activeEntity(novel);
-  return JSON.stringify({
-    inv: e?.inventory ?? [],
-    room: e?.current_room ?? null,
-    sitting: e?.sitting ?? null,
-    in_vehicle: e?.in_vehicle ?? null,
-    things: Object.fromEntries(Object.entries(novel?.world?.things ?? {}).map(([k, t]: [string, any]) => [k, { loc: t.location, open: t.open, locked: t.locked, lit: t.lit, on: t.switched_on, worn: t.worn_by }])),
-  });
-}
+// The row reader and the committed-state predicates are shared with the
+// package-verb replay (REQ-222g / REQ-283d); see scripts/lib/agreement-rows.ts.
 
 function readNovel(slug: string): any {
   return readNovelAt(DATA_DIR, slug);
 }
 
-function readNovelAt(dataDir: string, slug: string): any {
-  return JSON.parse(readFileSync(join(dataDir, "novels", `${slug}.json`), "utf8"));
-}
-
-function literal(v: string | undefined): any {
-  if (v === undefined) return true;
-  const s = v.trim();
-  if (s === "null") return null;
-  if (s === "true") return true;
-  if (s === "false") return false;
-  return s.replace(/^"|"$/g, "");
-}
-
-function predicateHolds(p: string, novel: any, audit: string, command: string): boolean {
-  const e = activeEntity(novel);
-  let m: RegExpMatchArray | null;
-  if (p === "audit") return audit.includes(command);
-  if ((m = p.match(/^not inventory\["(.*)"\]$/))) return !(e?.inventory ?? []).includes(m[1]!);
-  if ((m = p.match(/^inventory\["(.*)"\]$/))) return (e?.inventory ?? []).includes(m[1]!);
-  if ((m = p.match(/^thing\["(.*)"\]\.(\w+)(?:=(.*))?$/))) {
-    const t = novel?.world?.things?.[m[1]!];
-    if (!t) return false;
-    if (m[3] === undefined) return Boolean(t[m[2]!]);
-    return t[m[2]!] === literal(m[3]);
-  }
-  if ((m = p.match(/^entity\.(\w+)(?:=(.*))?$/))) {
-    if (m[2] === undefined) return Boolean(e?.[m[1]!]);
-    return (e?.[m[1]!] ?? null) === literal(m[2]);
-  }
-  if ((m = p.match(/^room\["(.*)"\]$/))) return String(e?.current_room ?? "").toLowerCase() === m[1]!.toLowerCase();
-  return false;
-}
-
 
 // REQ-283d / T807 — the W.5.3 disposition table and the fixture declaration it
-// describes must be the same set, and the table cannot be empty.
+// describes must be the same set, the table cannot be empty, an `agreement` row
+// must resolve to a W.5.2 row for its verb, and an `exception` row must carry a
+// reason.
 function checkW53Dispositions(): void {
   const start = specText.indexOf("#### W.5.3");
   assert(start >= 0, "W.5.3 section exists");
@@ -326,25 +229,35 @@ function checkW53Dispositions(): void {
     .filter((v: any) => v.stateClaiming === true)
     .map((v: any) => v.verb)
     .sort();
-  const rows: string[] = [];
+  const agreementVerbs = new Set(w5Rows(specText).map((row) => row.verb));
+  const rows: Array<{ verb: string; disposition: string; reason: string }> = [];
   for (const line of section.slice(section.indexOf("| Verb |")).split("\n")) {
     const cells = line.split("|").slice(1, -1).map((c) => c.trim());
     if (cells.length !== 3) continue;
     if (cells[0]!.toLowerCase() === "verb" || /^-+$/.test(cells[0]!)) continue;
-    rows.push(cells[0]!);
+    rows.push({ verb: cells[0]!, disposition: cells[1]!, reason: cells[2]! });
   }
   assert(rows.length >= 1, "W.5.3 has at least one disposition row");
-  const dispositioned = [...new Set(rows)].sort();
+  const dispositioned = [...new Set(rows.map((row) => row.verb))].sort();
   assert(
     JSON.stringify(dispositioned) === JSON.stringify(declared),
     `W.5.3 table ${JSON.stringify(dispositioned)} vs declaration ${JSON.stringify(declared)}`,
   );
+  for (const row of rows) {
+    if (row.disposition === "agreement") {
+      assert(agreementVerbs.has(row.verb), `W.5.3 agreement row '${row.verb}' has no W.5.2 row`);
+    } else if (row.disposition === "exception") {
+      assert(row.reason.length > 0, `W.5.3 exception row '${row.verb}' carries no reason`);
+    } else {
+      assert(false, `W.5.3 row '${row.verb}' has unknown disposition '${row.disposition}'`);
+    }
+  }
   console.log(`  W.5.3: ${rows.length} disposition row(s), ${declared.length} claiming verb(s)`);
 }
 
 async function checkCommandAgreement(c: Client): Promise<void> {
   const source = fencedBlockAfter(specText, "#### W.5.1", "spec/appendices-fixtures.md");
-  const rows = w5Rows();
+  const rows = w5Rows(specText).filter((row) => isCatalogVerbRow(row.verb, PARSER_CATALOG.map((cmd) => cmd.verb)));
   assert(rows.length >= 20, `W.5 parsed only ${rows.length} rows`);
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i]!;
@@ -477,7 +390,7 @@ async function runW6Step(c: Client, slug: string, step: string): Promise<{ clien
 }
 
 async function checkSceneTransitionAgreement(): Promise<void> {
-  const rows = readAgreementRows("#### W.6.1");
+  const rows = readAgreementRows(specText, "#### W.6.1");
   assert(rows.length === 14, `W.6 parsed ${rows.length} rows, expected 14`);
   let c = await bootAt(W6_DATA_DIR, "appendix-w6", W6_ENV);
   try {
@@ -545,7 +458,7 @@ function claimPredicateHolds(p: string, novel: any, reply: string): boolean {
 }
 
 async function checkClaimAgreement(c: Client): Promise<void> {
-  const rows = readAgreementRows("#### W.7.1");
+  const rows = readAgreementRows(specText, "#### W.7.1");
   assert(rows.length >= 8 && rows.length <= 10, `W.7 parsed ${rows.length} rows, expected 8–10`);
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i]!;
@@ -611,7 +524,7 @@ function packagePredicateHolds(p: string, novel: any, roster: any, reply: string
 }
 
 async function checkPackageClaimAgreement(c: Client, dataDir: string): Promise<void> {
-  const rows = readAgreementRows("#### W.8.1");
+  const rows = readAgreementRows(specText, "#### W.8.1");
   assert(rows.length === 3, `W.8 parsed ${rows.length} rows, expected 3`);
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i]!;

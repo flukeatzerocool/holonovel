@@ -1152,6 +1152,15 @@ commands in either cell.
 | climb no exit | `go south; go north` | `climb pole` | `WARNING; entity.current_room="The Pit"` | `entity` |
 | stand not sitting | `go south` | `stand` | `WARNING; entity.sitting=null` | `entity` |
 | exit not in vehicle | `go south` | `exit` | `WARNING; entity.in_vehicle=null` | `entity` |
+| sneak | | `sneak north` | `OK; entity.current_room="Room B"; audit` | `entity; room["room b"]` |
+| snatch | `go south` | `snatch lamp` | `OK; inventory["brass lamp"]; thing["brass lamp"].location=null; audit` | `inventory; thing["brass lamp"]` |
+| stow | `go south; take lamp` | `stow lamp in chest` | `OK; not inventory["brass lamp"]; thing["brass lamp"].location="Wooden Chest"; audit` | `inventory; thing["brass lamp"]` |
+| prise | `go south` | `prise crate` | `OK; thing["sealed crate"].open=true; audit` | `thing["sealed crate"]` |
+| prise lamp | `go south` | `prise lamp` | `ERROR` | `inventory; thing["brass lamp"]` |
+
+Rows whose Verb is a package declaration (W.5.3) are replayed by
+`test-package-parser-verbs` against a Novel bound to the fixture package; the
+ruleset-free replay skips them.
 
 #### W.5.3 Package-verb dispositions
 
@@ -1165,15 +1174,34 @@ and the declaration must be the same set.
 { "parser_verbs": [
   { "verb": "sneak", "category": "navigation", "args": ["direction"],
     "effect": { "kind": "navigate" }, "stateClaiming": true,
+    "source": "W.5.3 fixture" },
+  { "verb": "snatch", "category": "inventory", "args": ["thing"],
+    "effect": { "kind": "transfer" }, "stateClaiming": true,
+    "source": "W.5.3 fixture" },
+  { "verb": "stow", "category": "inventory", "args": ["thing", "target"],
+    "effect": { "kind": "transfer" }, "stateClaiming": true,
+    "source": "W.5.3 fixture" },
+  { "verb": "prise", "category": "object_interaction", "args": ["thing"],
+    "effect": { "kind": "mutate", "property": "open", "value": true },
+    "stateClaiming": true, "source": "W.5.3 fixture" },
+  { "verb": "study", "category": "inspection", "args": ["thing"],
+    "effect": { "kind": "read" }, "stateClaiming": false,
+    "source": "W.5.3 fixture" },
+  { "verb": "intone", "category": "narrative", "args": ["phrase"],
+    "effect": { "kind": "narrate" }, "stateClaiming": false,
     "source": "W.5.3 fixture" }
 ] }
 ```
 
 | Verb | Disposition | Reason |
 |---|---|---|
-| sneak | exception | no execution contract exists in this build; REQ-196i answers `NOT_EXECUTABLE` |
+| sneak | agreement | replayed by the W.5.2 `sneak` row |
+| snatch | agreement | replayed by the W.5.2 `snatch` row |
+| stow | agreement | replayed by the W.5.2 `stow` row |
+| prise | agreement | replayed by the W.5.2 `prise` row |
 
-`study` is declared non-claiming by the same fixture and therefore has no disposition row.
+`study` and `intone` are declared non-claiming by the same fixture and therefore have no
+disposition row.
 
 ### W.6 Narrative-transition agreement
 
