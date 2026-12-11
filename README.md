@@ -4,9 +4,9 @@ README DESIGN:
   Product principle.
     The README answers three questions for three readers, each in under
     60 seconds: an operator gets a running server, an evaluator
-    understands what it does and how it differs, a contributor finds how
-    to help. It is a design document, not an afterthought. Every section
-    earns its place.
+    understands what it does and how it differs, and a user with a bug
+    finds where to report it. It is a design document, not an
+    afterthought. Every section earns its place.
 
   Scannability.
     Engineers scan, don't read. Consistent heading hierarchy (ATX only,
@@ -27,17 +27,18 @@ README DESIGN:
 
   Structure.
     Orientation → Table of contents → Run a server (§1) → How it works
-    (§2) → How it compares (§3) → License. No other ordering. Section
-    headings use canonical numbering (§1–§3) matching the TOC and
-    cross-reference links. The TOC is a bulleted list of every h2 and h3
-    heading with Markdown anchor links, each h2 entry tagged by audience.
-    It does not link to itself or the Orientation.
+    (§2) → How it compares (§3) → Contributing → License. No other
+    ordering. Section headings use canonical numbering (§1–§3) matching
+    the TOC and cross-reference links. The TOC is a bulleted list of
+    every h2 and h3 heading with Markdown anchor links, each h2 entry
+    tagged by audience. It does not link to itself or the Orientation.
 
   Audience split.
     §1 is for operators who want a server now — one copy-paste
     quick-start sequence, plus installing rulesets. §2
     describes capabilities to an evaluator. §3 is the competitive
-    landscape — one row per competitor category.
+    landscape — one row per competitor category. Contributing is for a
+    user with a bug to report.
 
   Orientation.
     Exactly five elements: h1 heading, bold tagline on its own line, a
@@ -115,12 +116,13 @@ README DESIGN:
     uses are permissible where the metaphor drives meaning.
 
   License section.
-    A `## License` h2 after §3, listed in the TOC with a reference tag.
-    Opens with a canonical-origin line and an MIT statement, then a
-    bulleted attribution list (every row in Appendix U, one per bullet)
-    prefixed with "Built from:", then the RSS link and last-updated date.
-    Date matches package.json version date. Update both or neither.
-    Attribution bullets are exempt from the no-feature-list rule.
+    A `## License` h2 after Contributing, listed in the TOC with a
+    reference tag. Opens with a canonical-origin line and an MIT
+    statement naming the copyright holder, then a bulleted attribution
+    list (every row in Appendix U, one per bullet) prefixed with "Built
+    from:", then the RSS link and last-updated date. Date matches
+    package.json version date. Update both or neither. Attribution
+    bullets are exempt from the no-feature-list rule.
 
   Demo prompt maintenance.
     Every prompt in a demo blockquote SHALL be a valid natural-language
@@ -160,9 +162,11 @@ README DESIGN:
     wiki home once in the Orientation.
 
   Word budget.
-    Total prose ≤ 1,500 words (excludes code blocks, config JSON,
+    Total prose ≤ 1,600 words (excludes code blocks, config JSON,
     tables, blockquotes, TOC, and footer). Orientation ≤ 80 words. §3
-    closing prose ≤ 80 words. The validator enforces the 1,500-word cap.
+    closing prose ≤ 80 words. The validator enforces the 1,600-word cap.
+    The cap moved from 1,500 to 1,600 when the Contributing section was
+    added.
 
   Validator.
     All rules marked "The validator enforces" SHALL be checked by
@@ -204,6 +208,7 @@ Your Holodeck.
   - [Novel](#novel)
   - [Synthesis](#synthesis)
 - [How it compares](#how-it-compares) — evaluators
+- [Contributing](#contributing) — reference
 - [License](#license) — reference
 
 ## Run a server
@@ -432,6 +437,16 @@ reviewed server combined rulebook ingestion, spatial containment, and server-sid
 role enforcement — for D&D 5e, Starfinder, or your own book. Questions about a
 specific table's setup? See the [FAQ](https://git.gay/flukeatzerocool/Holonovel/wiki/FAQ).
 
+## Contributing
+
+Holonovel does not accept code contributions, so there is no pull-request process.
+A patch sent without prior arrangement will not be merged.
+
+Bug reports are welcome. Open an issue on either tracker —
+[git.gay](https://git.gay/flukeatzerocool/Holonovel/issues) or
+[GitHub](https://github.com/flukeatzerocool/holonovel/issues) — and state what you
+ran, what you expected, and what happened instead.
+
 ## License
 
 Canonical origin: [git.gay/flukeatzerocool/Holonovel](https://git.gay/flukeatzerocool/Holonovel).
@@ -439,7 +454,7 @@ Canonical origin: [git.gay/flukeatzerocool/Holonovel](https://git.gay/flukeatzer
 Licenses, upstream links, and modification status for every borrowed source:
 [`docs/licenses/ATTRIBUTION.md`](docs/licenses/ATTRIBUTION.md).
 
-Holonovel is MIT-licensed. Built from:
+Holonovel is MIT-licensed and copyright © 2026 Jose A. Troche. Built from:
 
 - D&D 5e SRD v5.2.1 (CC BY 4.0, Wizards of the Coast)
 - Graham Nelson's Inform (Artistic License 2.0, Graham Nelson)

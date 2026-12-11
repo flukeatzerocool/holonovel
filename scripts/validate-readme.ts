@@ -85,6 +85,7 @@ function checkHeadingOrder(text: string): Issue[] {
     { level: 2, title: "Run a server" },
     { level: 2, title: "How it works" },
     { level: 2, title: "How it compares" },
+    { level: 2, title: "Contributing" },
     { level: 2, title: "License" },
   ];
 
@@ -467,10 +468,10 @@ function checkWordBudget(text: string): Issue[] {
     words += trimmed.split(/\s+/).filter((w) => w.length > 0).length;
   }
 
-  if (words > 1500) {
+  if (words > 1600) {
     issues.push({
       error: true,
-      msg: `README prose is ${words} words — exceeds the 1,500-word budget (README DESIGN 'Word budget.')`,
+      msg: `README prose is ${words} words — exceeds the 1,600-word budget (README DESIGN 'Word budget.')`,
     });
   }
 

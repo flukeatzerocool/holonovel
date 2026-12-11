@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-11 — README contribution policy, bug-report routing, license owner
+
+The README gains the Contributing section that the standard-readme specification
+marks Required and that its own design comment promised a contributor reader.
+Contributions are declined; bug reports route to either tracker. The section, its
+TOC entry, and the heading-order gate land together, and the prose budget moves to
+1,600 to hold them.
+
+- Adds a Contributing section and its TOC entry, and rewrites the design comment's reader map to name the bug-report reader (README).
+- Names the copyright holder beside the MIT statement (README).
+- Accepts Contributing in the README heading-order gate and raises the prose cap to 1,600 (scripts/validate-readme.ts).
+
 ## 2026-12-11 — taxonomy gate hardening and closure (T814–T816)
 
 The §7.7 taxonomy now has three derived-chain checks: T814 resolves the archetype-example column, T815 resolves every coupling token against the registry, and T816 requires every registry lifecycle token to have a requirement consumer. The in-code alias map is gone, SR-1–SR-14 carry Resolved rows, and the delta §7.7 review returns the top score on every dimension.
