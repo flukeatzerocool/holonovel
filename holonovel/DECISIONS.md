@@ -4051,7 +4051,7 @@ specification cites nothing. This index reports the specification's citations, n
 record's evidence inventory. Checked by `npm run check-req-index` against T29's row and
 test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is H6's scope.
 
-1347 requirements; 736 name a test id, 4 name a non-test surface, 607 name nothing.
+1348 requirements; 737 name a test id, 4 name a non-test surface, 607 name nothing.
 
 | REQ | Title | Appendix E date | Evidence |
 | --- | --- | --- | --- |
@@ -5360,6 +5360,7 @@ test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is 
 | REQ-620 | Local artifact registry | 2026-10-29 | T738 |
 | REQ-621 | Artifact admission | 2026-10-29 | T739 |
 | REQ-096m | Novel sharing | 2026-10-29 | T740 |
+| REQ-096n | Novel interchange (Part n) | 2026-12-11 | T100 |
 | REQ-621a | Novel pack admission | 2026-10-29 | T739 |
 | REQ-621b | Artifact removal | 2026-10-31 | T739 |
 | REQ-621c | Artifact operation authorization and audit | 2026-10-31 | T739 |

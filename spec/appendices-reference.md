@@ -1405,6 +1405,7 @@ date-stamps matching CHANGELOG entries.
 | REQ-620 | Local artifact registry | 2026-10-29 |
 | REQ-621 | Artifact admission | 2026-10-29 |
 | REQ-096m | Novel sharing | 2026-10-29 |
+| REQ-096n | Novel interchange (Part n) | 2026-12-11 |
 | REQ-621a | Novel pack admission | 2026-10-29 |
 | REQ-621b | Artifact removal | 2026-10-31 |
 | REQ-621c | Artifact operation authorization and audit | 2026-10-31 |

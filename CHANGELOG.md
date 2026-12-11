@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-11 — lifecycle reconciliation for clone, checkpoint, archive, export (SR-2, SR-3, SR-9, SR-13)
+
+The four operation requirements now consume the §7.7.0a Lifecycle column instead of restating it. Clone and archive carry every registry surface that names them; checkpoint names the registry and its exclusions; a new export requirement gives the `export` token a consumer. The class paragraphs stop restating lifecycle duties.
+
+- Rewrites REQ-240a and REQ-334b to copy every §7.7.0a surface whose Lifecycle includes clone/archive (SR-2, SR-3, SR-9).
+- Rewrites REQ-241a to reference the registry and its checkpoint exclusions (SR-2, SR-9, SR-13).
+- Adds REQ-096n, giving `export` a consumer, registered in Appendix E and the §9(3) index.
+- Removes the restated lifecycle sentences from the character-identity and subjective-memory notes.
+
 ## 2026-12-11 — §7.7.0a surface registry and membership predicate (SR-5…SR-7, SR-11)
 
 §7.7 gains one classification table: §7.7.0a declares, once per surface, its kind, archetypes, and lifecycle. The nine class paragraphs stop restating lifecycle duties, the duplicate NPC-mind coupling folds into the NPC row, and REQ-370c defines surface membership. The registry is a real heading, so the TOC and section index carry it (SR-11).

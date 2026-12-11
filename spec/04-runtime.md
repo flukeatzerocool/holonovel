@@ -367,10 +367,10 @@ state. It mutates only through `manage_staging (action: cast|next_speaker)` and
 does not couple to any property group.
 
 **Subjective memory.** Subjective-memory state (REQ-623–REQ-648) is Novel-tier
-state. Checkpoint snapshots exclude the store so a restore
-cannot remove a record appended after capture (REQ-627); a consolidation fold in
-the compression ladder travels with clone, checkpoint, and archive and is
-preserved across undo and restore.
+state. Checkpoint snapshots exclude the store because a restore
+must not remove a record appended after capture (REQ-627); the compression
+ladder's consolidation fold travels with the Novel and survives undo and
+restore.
 
 **Character identity.** Character identity state (REQ-473–483, 636–643) — the
 staged candidates, accepted facets, and compiled kernel — is durable state in
@@ -386,8 +386,8 @@ taste, a start and an end date, and the facet keys of an owned contradiction.
 A tension exists while a contradiction facet's named ends are both current
 facets. Identity is self-contained: it mutates only through `manage_identity`,
 does not couple to any Novel property group, and is preserved with roster
-baselines and with the Novel for clone, checkpoint, and archive (REQ-240a,
-REQ-241a, REQ-334b). A Novel-tier identity shadows the roster baseline for the
+baselines and with the Novel wherever the registry's Lifecycle column includes
+the operation. A Novel-tier identity shadows the roster baseline for the
 same id; a Novel-tier mutation persists to the Novel and is undoable. A future
 identity surface that defines cross-property effects SHALL register as a
 property group with archetypes and coupling rows per REQ-370.

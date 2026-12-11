@@ -2841,7 +2841,7 @@ Compaction is irreversible — confirmation proceeds through a `[NEED_INPUT]` wo
 **REQ-239d — Audit log compaction (Part d).**
 Player badge attempts return `[ERROR] [FORBIDDEN]`. *Acceptance criterion:* With `TTRPG_AUDIT_RETENTION_SESSIONS=1`, after two sessions, `manage_diagnostics (action: compact)` archives session 1 — audit log shows only session 2 entries, `audit://novel/archive` returns session 1 summary, `manage_context (action: recap, session_id="s1")` returns the summary, session 2 entries remain live. A third call to `manage_diagnostics (action: compact, sessions=2)` retains both sessions 2 and 3. _Check:_ T277.
 **REQ-241a — Checkpoints (Part a).**
-`manage_archive (action: checkpoint_set, label)` saves a named snapshot. The snapshot includes all §7.7 property groups and Novel-tier identity state (REQ-473), except subjective memory (REQ-627), host base state, NPC mind (REQ-075f), world-model tier, combat state, pending workflows, gm_context, metadata, and undo stacks. `manage_archive (action: checkpoint_list)` returns labels, timestamps, capture ordinals, and state hashes. The `manage_archive (action: checkpoint_restore, label)` reverts the Novel to the checkpoint state — emits a `[NEED_INPUT]` decision with `yes` and `cancel` (`yes` restores the snapshot and records a `[checkpoint-restored]` audit entry; `cancel` leaves state unchanged). The `manage_archive (action: checkpoint_remove, label)` removes a checkpoint.
+`manage_archive (action: checkpoint_set, label)` saves a named snapshot. The snapshot includes every §7.7 property group and every §7.7.0a surface whose Lifecycle column includes checkpoint, except the property groups the registry excludes. Metadata remains outside the snapshot. `manage_archive (action: checkpoint_list)` returns labels, timestamps, capture ordinals, and state hashes. The `manage_archive (action: checkpoint_restore, label)` reverts the Novel to the checkpoint state — emits a `[NEED_INPUT]` decision with `yes` and `cancel` (`yes` restores the snapshot and records a `[checkpoint-restored]` audit entry; `cancel` leaves state unchanged). The `manage_archive (action: checkpoint_remove, label)` removes a checkpoint.
 
 **REQ-241b — Checkpoints (Part b).**
 Checkpoints survive server restarts, Novel switches, and undo/redo cycles — they are independent of undo stacks (REQ-041). The maximum number of checkpoints per Novel comes from `TTRPG_MAX_CHECKPOINTS`; when at capacity, `manage_archive (action: checkpoint_set)` discards the oldest. Checkpoints SHALL be stored in the Novel JSON under a `checkpoints` key (array of `{label, timestamp, ordinal, state_hash, state}` objects). Restore SHALL refuse a snapshot whose digest differs from its recorded `state_hash` (REQ-603). `manage_novel (action: end)` removes all checkpoints. Checkpoints are excluded from `manage_archive (action: export)` by default — an optional `include_checkpoints` parameter controls inclusion.
@@ -3770,6 +3770,8 @@ The `player` scope produces a player-safe JSON bundle without mutating the Novel
 On import, the server SHALL verify `integrity` before reference validation or mutation. A missing envelope is accepted with `[WARNING] [integrity-absent]` in both modes. A hash or signature mismatch surfaces `[WARNING] [integrity-mismatch]` by default and returns `[ERROR] [STATE_CONFLICT]` when `strict` is true, with no mutation; a signed bundle imported without a configured key warns `[signature-unverified]`. `dry-run` reports integrity failures with `isError: false`. Hashes are recomputed from the parsed payload, not the raw input string. *Acceptance criterion:* a clean bundle verifies, a legacy bundle warns, and a tampered bundle refuses under `strict` without changing state. _Check:_ T691, T692.
 **REQ-096m — Novel sharing (Part m).**
 `manage_archive (action: export, format: json, share: true)` SHALL emit a self-contained Novel bundle for transfer between installations. The request SHALL force `full` scope, SHALL embed loaded adventure content regardless of `TTRPG_EXPORT_EMBED_ADVENTURES` (REQ-096h), and SHALL set `manifest.adventures_embedded`. A `share` request with `format: markdown` or a non-`full` scope, including `player`, SHALL return `[ERROR] [INVALID_INPUT]`. A loaded module whose `license` is outside Appendix U SHALL refuse with `[ERROR] [STATE_CONFLICT]`; a module with no license SHALL share and record `[WARNING] [license-unattributed]` in the export audit. *Acceptance criterion:* `share` embeds the adventure with the env unset; `player` scope and a non-redistributable license are refused. _Check:_ T740.
+**REQ-096n — Novel interchange (Part n).**
+`manage_archive (action: export, format: json, scope: full)` SHALL carry every §7.7 property group and every §7.7.0a surface whose Lifecycle column includes export, together with the audit log. *Acceptance criterion:* a full export matches the Appendix Q schema and round-trips without loss. _Check:_ T100.
 **REQ-097a1 — Novel health (Part a1).**
 `spec_health` SHALL report the NPC count, lore entry count, audit log entry count, story journal entry count, story journal total characters (on-disk byte count), snapshot stack depth, on-disk file size in bytes, the `synthesis_gap_count`, and a `healthy` flag. A configured `TTRPG_MAX_NPCS` reached by the NPC count triggers a warning; likewise `TTRPG_MAX_LORE_ENTRIES`, `TTRPG_MAX_SNAPSHOT_DEPTH`, and a 4 MB file-size ceiling. The `synthesis_gap_count` counts activated Tier 1 keys that no longer resolve against the current build's extraction, surfaced as `[synthesis-gap]` entries per REQ-080. The `healthy` flag is false if any warning is active.
 
@@ -3795,7 +3797,7 @@ The server SHALL retain the last N backups of each Novel, configured via `TTRPG_
 **REQ-238b — Backup rotation (Part b).**
 If no backup is parseable, the server follows the existing recovery path (stderr + `[corrupted-novel]` in `spec_health`). `manage_novel (action: end)` moves all backup files to `.trash/` alongside the primary. Setting `TTRPG_NOVEL_BACKUP_COUNT=1` retains only the immediate previous backup. *Acceptance criterion:* After 10 mutations with `TTRPG_NOVEL_BACKUP_COUNT=3`, three rotated backup files exist; corrupting the primary and `.bak.1` triggers restore from `.bak.2`; `manage_novel (action: end)` removes all backups. _Check:_ T276.
 **REQ-240a — Clone Novel (Part a).**
-The server SHALL provide a `manage_archive (action: clone, source_slug, new_name, trim_audit_sessions?)` tool (callable with the Editor badge or Game Master badge). The tool creates an independent copy of the source Novel as a new Novel at `<DATA_DIR>/novels/<new_slug>.json`. All property groups defined in §7.7 plus host base-capability state (REQ-434–443) and NPC mind state (REQ-075f), the world-model tier, combat state, pending workflows, metadata, audit log, story journal, subjective memory (REQ-627), Novel-tier identity state (REQ-473), undo snapshots, and checkpoints (if present, REQ-241) SHALL be copied. Roster references are preserved — cloned entities point to the same roster IDs.
+The server SHALL provide a `manage_archive (action: clone, source_slug, new_name, trim_audit_sessions?)` tool (callable with the Editor badge or Game Master badge). The tool creates an independent copy of the source Novel as a new Novel in the Novel store. Every §7.7 property group, and every §7.7.0a surface whose Lifecycle column includes clone, SHALL be copied, together with the audit log, undo snapshots, checkpoints (if present, REQ-241), and metadata. Roster references are preserved — cloned entities point to the same roster IDs.
 
 **REQ-240b — Clone Novel (Part b).**
 The cloned Novel's `created_at` timestamp SHALL be the clone time; the clone is not activated — the process's active Novel is unchanged. Returns `[STATE_CONFLICT]` if the target slug already exists. The optional `trim_audit_sessions` parameter (configurable, default null = full copy) strips audit entries older than N sessions from the clone, keeping only the most recent N sessions' entries (session boundaries determined by `[session-boundary]` markers per REQ-237). A new `clone` audit entry SHALL be recorded in both the source and cloned Novel.
@@ -3806,7 +3808,7 @@ Player badge attempts return `[ERROR] [FORBIDDEN]`. *Acceptance criterion:* `man
 THE server SHALL provide an `manage_archive (action: archive, slug)` tool — Game Master only, and the Novel SHALL NOT be the process's active Novel. The tool marks the Novel as archived: the server moves the Novel file from `<DATA_DIR>/novels/<slug>.json` to `<DATA_DIR>/archive/<slug>.json`, along with its backup files. The active badge is deactivated; the Novel is no longer active. IF the Novel is the process's active Novel, THE system SHALL return `[STATE_CONFLICT]`. Archived Novels SHALL be read-only — all mutating tools SHALL return `[STATE_CONFLICT]` with corrective action directing the caller to `manage_archive (action: unarchive)`.
 
 **REQ-334b — Novel archive (Part b).**
-Archive is distinct from trash (REQ-117): archived Novels are long-term reference files, never auto-deleted. `manage_novel (action: list)` SHALL accept an optional `filter` parameter with values `active` (default, excludes archived and trashed), `archived` (archived-only), or `all`. The `manage_archive (action: unarchive, slug)` tool SHALL restore an archived Novel to active status at `<DATA_DIR>/novels/<slug>.json` with full state preserved. The restore covers all property groups, host base-capability state (REQ-434–443), NPC mind state (REQ-075f), subjective memory (REQ-627), Novel-tier identity state (REQ-473), and metadata. Player badge returns `[FORBIDDEN]`. Archived Novels SHALL surface in `spec_health` under an `archived_novels` key with slug and archive timestamp.
+Archive is distinct from trash (REQ-117): archived Novels are long-term reference files, never auto-deleted. `manage_novel (action: list)` SHALL accept an optional `filter` parameter with values `active` (default, excludes archived and trashed), `archived` (archived-only), or `all`. The `manage_archive (action: unarchive, slug)` tool SHALL restore an archived Novel to active status at `<DATA_DIR>/novels/<slug>.json` with full state preserved. The restore covers every §7.7 property group, and every §7.7.0a surface whose Lifecycle column includes archive, together with metadata. Player badge returns `[FORBIDDEN]`. Archived Novels SHALL surface in `spec_health` under an `archived_novels` key with slug and archive timestamp.
 
 **REQ-334c — Novel archive (Part c).**
 Codex entries captured from an archived Novel via `manage_codex (action: capture)` SHALL preserve their `source_novel` field — the archived Novel remains the provenance reference. *Acceptance criterion:* `manage_archive (action: archive, "my-novel")` moves the file to `<DATA_DIR>/archive/my-novel.json`; `manage_novel (action: list)` excludes it; `manage_novel (action: list, filter="archived")` includes it with archive timestamp; `manage_novel (action: resume, "my-novel")` returns `[STATE_CONFLICT]`; `manage_archive (action: unarchive, "my-novel")` restores the Novel to active state with all property groups intact. `spec_health.archived_novels` lists the archived slug.
@@ -7923,10 +7925,10 @@ state. It mutates only through `manage_staging (action: cast|next_speaker)` and
 does not couple to any property group.
 
 **Subjective memory.** Subjective-memory state (REQ-623–REQ-648) is Novel-tier
-state. Checkpoint snapshots exclude the store so a restore
-cannot remove a record appended after capture (REQ-627); a consolidation fold in
-the compression ladder travels with clone, checkpoint, and archive and is
-preserved across undo and restore.
+state. Checkpoint snapshots exclude the store because a restore
+must not remove a record appended after capture (REQ-627); the compression
+ladder's consolidation fold travels with the Novel and survives undo and
+restore.
 
 **Character identity.** Character identity state (REQ-473–483, 636–643) — the
 staged candidates, accepted facets, and compiled kernel — is durable state in
@@ -7942,8 +7944,8 @@ taste, a start and an end date, and the facet keys of an owned contradiction.
 A tension exists while a contradiction facet's named ends are both current
 facets. Identity is self-contained: it mutates only through `manage_identity`,
 does not couple to any Novel property group, and is preserved with roster
-baselines and with the Novel for clone, checkpoint, and archive (REQ-240a,
-REQ-241a, REQ-334b). A Novel-tier identity shadows the roster baseline for the
+baselines and with the Novel wherever the registry's Lifecycle column includes
+the operation. A Novel-tier identity shadows the roster baseline for the
 same id; a Novel-tier mutation persists to the Novel and is undoable. A future
 identity surface that defines cross-property effects SHALL register as a
 property group with archetypes and coupling rows per REQ-370.
@@ -11083,6 +11085,7 @@ date-stamps matching CHANGELOG entries.
 | REQ-620 | Local artifact registry | 2026-10-29 |
 | REQ-621 | Artifact admission | 2026-10-29 |
 | REQ-096m | Novel sharing | 2026-10-29 |
+| REQ-096n | Novel interchange (Part n) | 2026-12-11 |
 | REQ-621a | Novel pack admission | 2026-10-29 |
 | REQ-621b | Artifact removal | 2026-10-31 |
 | REQ-621c | Artifact operation authorization and audit | 2026-10-31 |
