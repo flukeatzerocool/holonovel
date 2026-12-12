@@ -328,7 +328,7 @@ test("towerSheet: the packaged starter's sheet is internally consistent", () => 
   const cd = novel.countdowns["The Candle"];
   const bundles = Object.values<any>(novel.world.things).filter((t) => t?.annotations?.bundle_of === "The Candle").length;
   eq(sheet.candle_budget, Number(cd.ticks) + bundles * Number(cd.survival.bundle_increment), "candle budget");
-  assert(sheet.repeated_stations.length > 0, "the repeated station structure is detected");
+  assert(sheet.repeated_stations.length === 0, "the new tower has no repeated station labels");
   assert(sheet.duplicate_annotations.length > 0, "byte-identical annotations are detected");
 });
 

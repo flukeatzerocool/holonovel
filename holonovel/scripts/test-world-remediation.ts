@@ -101,12 +101,12 @@ async function main(): Promise<void> {
     await engine.tools.call("run_command", { action: "execute", command: "normal" });
     // `normal` prints the full body on a room's first entry only; use a second
     // room because the first was already described above.
-    await engine.tools.call("manage_scene", { action: "set", description: "Landing", location: "fifth floor — entry landing" });
+    await engine.tools.call("manage_scene", { action: "set", description: "Gallery", location: "the hanging hall" });
     const first = textOf(await engine.tools.call("run_command", { action: "execute", command: "look" }));
-    assert(/fifth floor/i.test(first), `normal first entry omitted the room: ${first.slice(0, 200)}`);
+    assert(/hanging hall/i.test(first), `normal first entry omitted the room: ${first.slice(0, 200)}`);
     assert(first.length > 200, `normal first entry was compact: ${first.slice(0, 200)}`);
     const second = textOf(await engine.tools.call("run_command", { action: "execute", command: "look" }));
-    assert(/^\[OK\] Fifth Floor — Entry Landing\n\nExits:/i.test(second), `normal re-printed the description on a seen room: ${second.slice(0, 200)}`);
+    assert(/^\[OK\] The Hanging Hall\n\nExits:/i.test(second), `normal re-printed the description on a seen room: ${second.slice(0, 200)}`);
   });
 
   engine.close();
