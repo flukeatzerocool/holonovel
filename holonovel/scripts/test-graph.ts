@@ -134,6 +134,8 @@ async function main() {
     await call(p, "manage_relationship", { action: "set", entity_a: "Bob", entity_b: "Cora", type: "hostile" });
     const brief = await briefing(p);
     assert(brief.includes("Relationship changed: Bob and Cora are now hostile."), "hostile marker missing: " + brief.slice(0, 200));
+    // REQ-236a/P26 — a hostile flip also prompts the lore consideration.
+    assert(brief.includes("Consider recording a lore entry"), "hostile flip did not prompt a lore entry: " + brief.slice(0, 300));
     const bob = JSON.parse(await call(p, "manage_npc", { action: "get", npc_id: bobId }));
     assert(bob.disposition === "suspicious", `Bob should shift to suspicious, got ${bob.disposition}`);
     const cora = JSON.parse(await call(p, "manage_npc", { action: "get", npc_id: coraId }));

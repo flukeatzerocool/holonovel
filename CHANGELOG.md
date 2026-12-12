@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-11 — hostile relationship lore prompt and disclosed side effect (CR-7, CR-14, CR-17)
+
+A hostile flip now raises the lore consideration, the predicate table and decision record name the type, and the tool says what the disposition shift does.
+
+- Prompts the REQ-236a lore consideration on any flip to or from `hostile` (CR-17).
+- Names the one-step disposition shift in the tool description and the success line (CR-14).
+- Adds hostile to the Appendix T polarity row and rewrites DECISIONS D3/D4 (CR-7).
+
 ## 2026-12-11 — parser-verb safety and claim fidelity (CR-4, CR-9, CR-13, CR-16, CR-18)
 
 Package-declared commands now obey the combat and vehicle guards, the declared-verb dispatcher is exhaustive, and the claim guard is wired and tested.

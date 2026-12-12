@@ -6,7 +6,7 @@
 
 **Recorded description budget:** 1000 bytes (REQ-024c)
 
-**Recorded surface budgets:** full 30,625 tokens; standard 26,638; small 1,180; estimator UTF-8 bytes / 4, rounded up (REQ-571, Appendix T.3)
+**Recorded surface budgets:** full 30,658 tokens; standard 26,671; small 1,180; estimator UTF-8 bytes / 4, rounded up (REQ-571, Appendix T.3)
 
 **Roadmap rule:** `ROADMAP.md` holds scheduled work only — one section per item, 1–3 bullets, and a `**Trigger:**` line. Standing facts live here; `npm run check-roadmap` enforces the split and resolves the `## Non-goals` pointer.
 
@@ -638,13 +638,16 @@ that carries it.
   entirely (review-register F-S4); it now renders the section and the marker
   with the active-entity filter live, so a Player sees only markers naming the
   active entity. (REQ-236b, REQ-236a, REQ-281b)
-- **D3 — P48's reachable target is suspicious.** A flip to `rival` shifts each
-  involved NPC one step toward `suspicious`; a more-hostile NPC is not
-  softened. `hostile` is not a valid relationship type, so no path exists.
-  (P48, REQ-075)
+- **D3 — P48's reachable targets are suspicious and hostile.** A flip to
+  `rival` shifts each involved NPC one step toward `suspicious`; a flip to
+  `hostile` shifts one step toward `hostile`, so a neutral NPC reaches
+  suspicious and a suspicious NPC reaches hostile. A more-hostile NPC is not
+  softened, and a flip away does not shift. (P48, REQ-075, REQ-236)
 - **D4 — Marker transitions follow REQ-236b exactly.** ally↔rival,
-  ally↔suspicious, rival↔suspicious, and any change involving neutral; a new
-  row's previous type reads neutral. (REQ-236b)
+  ally↔suspicious, rival↔suspicious, any change to or from `hostile`, and any
+  change involving neutral; a new row's previous type reads neutral. A flip to
+  or from hostile also prompts the REQ-236a lore consideration. (REQ-236a,
+  REQ-236b)
 - **D5 — The set and any disposition shift are audited.** `relationship_set`
   and `relationship_disposition` entries. (REQ-040a)
 

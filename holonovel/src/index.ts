@@ -1171,10 +1171,10 @@ function recordRelationshipMarker(novel: NovelState, row: Relationship, type: st
   recordCampaignMemory(novel, "threads", `${b.name} now regards ${a.name} as ${type}.`, "game_master");
   enqueueWorldChange(novel, "relationship", `Relationship shift: ${a.name} and ${b.name} are now ${type}.`, [a.id, b.id]);
 
-  // REQ-236a — only a flip between ally and rival (either direction) prompts
-  // the lore consideration.
+  // REQ-236a — a flip involving hostile, or between ally and rival (either
+  // direction), prompts the lore consideration.
   const pair = [previousType ?? "neutral", type].sort().join("|");
-  if (pair === "ally|rival") {
+  if (pair === "ally|rival" || previousType === "hostile" || type === "hostile") {
     const promptText = `Consider recording a lore entry for the shift between ${a.name} and ${b.name}.`;
     const prompts = relationshipLorePrompts.get(novel.slug) ?? [];
     if (!prompts.some((p) => p.text === promptText)) {
@@ -7703,7 +7703,7 @@ server.registerTool("manage_faction", {
 // Relationship (REQ-236) — consolidated set/get surface.
 server.registerTool("manage_relationship", {
   title: "Relationship Management",
-  description: "Manage directed relationships between entities, NPCs, or factions. set is keyed by the ordered (entity_a, entity_b) pair and updates type, value, or description in place rather than duplicating; type is one of ally, rival, hostile, neutral, mentor, dependent, or suspicious, and value is an optional numeric strength. get returns outgoing and incoming edges separately. set requires the GM or Editor badge, persists to the Novel, and is undoable via manage_history (action: undo); get is read-only. Use when: setting or reading how two parties relate. Do NOT use when: tracking faction standing or progress — use manage_faction (action: update).",
+  description: "Manage directed relationships between entities, NPCs, or factions. set is keyed by the ordered (entity_a, entity_b) pair and updates type, value, or description in place rather than duplicating; type is one of ally, rival, hostile, neutral, mentor, dependent, or suspicious, and value is an optional numeric strength. A flip to rival or hostile also shifts each involved NPC's disposition one step toward the new type; a flip away does not soften it. get returns outgoing and incoming edges separately. set requires the GM or Editor badge, persists to the Novel, and is undoable via manage_history (action: undo); get is read-only. Use when: setting or reading how two parties relate. Do NOT use when: tracking faction standing or progress — use manage_faction (action: update).",
   inputSchema: {
     action: z.enum(["set", "get"]).describe("set or get."),
     entity_a: z.string().optional().describe("The source entity (set)."),
@@ -7736,7 +7736,8 @@ server.registerTool("manage_relationship", {
       if (shouldMarkRelationshipChange(previousType, effType)) {
         recordRelationshipMarker(novel, row, effType ?? "", previousType);
       }
-      if (previousType !== effType && (effType === "rival" || effType === "hostile")) {
+      const shifted = previousType !== effType && (effType === "rival" || effType === "hostile");
+      if (shifted) {
         shiftRelationshipDispositions(novel, row);
       }
       state.saveNovel(novel);
@@ -7746,7 +7747,8 @@ server.registerTool("manage_relationship", {
         type: effType,
         previous: previousType,
       });
-      return ok(`Relationship set: ${args.entity_a} -> ${args.entity_b} (${effType}).`);
+      // P48 — the disposition shift is a side effect of the set; say so.
+      return ok(`Relationship set: ${args.entity_a} -> ${args.entity_b} (${effType}).${shifted ? ` Both NPCs' dispositions shifted one step toward ${effType}.` : ""}`);
     }
     case "get": {
       requireGM();

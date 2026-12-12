@@ -3270,7 +3270,7 @@ mapping.
 
 | Contract | Value |
 |----------|-------|
-| Predicate family `relationship` | `relationships`; polarity positive for ally, mentor, dependent, neutral for neutral, negative for rival, suspicious |
+| Predicate family `relationship` | `relationships`; polarity positive for ally, mentor, dependent, neutral for neutral, negative for rival, hostile, suspicious |
 | Predicate family `disposition` | NPC record; polarity positive for friendly, loyal, neutral for neutral or unset, negative for hostile |
 | Predicate family `presence` | scene presence set; positive |
 | Predicate family `location` | entity location or current scene; positive |
