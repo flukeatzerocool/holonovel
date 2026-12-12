@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-12 — Torre Nosferatu I2: the top four floors gain their kit and two more clocks
+
+Floors 7–4 now carry the four-room kit and a second probe-named object, with a third in the six upper sample rooms. Ilona and Marta run wax and cache clocks, and the staged six-room sample answers 68% of probes.
+
+- Adds 80 kit fixtures, 20 second probe objects, and 6 third probe objects to floors 7–4.
+- Adds Ilona's and Marta's hostile wax reserves and cache clocks with key-room, key-take, and stair triggers.
+- Marks kit and carried objects so the manifest and the probe classifier count only room-owned answers.
+- Records a player-driven cache retreat at the fifth floor in the staged walk.
+- Reports the six-room sample at 41/60 distinct answers.
+
 ## 2026-12-12 — Torre Nosferatu I1: the thirty-six-room tower, the 21/42 candle, and Nadja's clocks
 
 The tower is now seven named places of five rooms each plus the threshold, with a 35-transition winning route, a tight 21/42 candle, seven key-bound doors, and the first survivor race clock. The 94-room corridor is gone.
@@ -5061,6 +5071,16 @@ schema, saved state, or fingerprint changed.
   AGENTS/§7.6/register documentation updated.
 
 # Changelog
+
+## 2026-12-12 — Torre Nosferatu I2: the top four floors gain their kit and two more clocks
+
+Floors 7–4 now carry the four-room kit and a second probe-named object, with a third in the six upper sample rooms. Ilona and Marta run wax and cache clocks, and the staged six-room sample answers 68% of probes.
+
+- Adds 80 kit fixtures, 20 second probe objects, and 6 third probe objects to floors 7–4.
+- Adds Ilona's and Marta's hostile wax reserves and cache clocks with key-room, key-take, and stair triggers.
+- Marks kit and carried objects so the manifest and the probe classifier count only room-owned answers.
+- Records a player-driven cache retreat at the fifth floor in the staged walk.
+- Reports the six-room sample at 41/60 distinct answers.
 
 ## 2026-12-12 — Torre Nosferatu I1: the thirty-six-room tower, the 21/42 candle, and Nadja's clocks
 
