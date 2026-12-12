@@ -316,6 +316,13 @@ export async function runNovel(opts: { serverDir: string; dataDir?: string; seed
     const carried: string[] = [];
     for (const floor of manifest.starter.floors) {
       const slug = floor.name.toLowerCase().replace(/\s+/g, "_");
+      let waxTaken = false;
+      if (at === floor.wax_room) {
+        step++;
+        const tookStartWax = await take(client, floor.wax);
+        record(`take_${slug}_start_wax`, tookStartWax.startsWith("[OK]"), tookStartWax.split("\n")[0] ?? "", step, ["REQ-565"], P_LOCK);
+        waxTaken = true;
+      }
 
       if (floor.matches && at !== floor.matches.room) {
         step++;
@@ -340,15 +347,17 @@ export async function runNovel(opts: { serverDir: string; dataDir?: string; seed
       record(`take_${slug}_key`, took.startsWith("[OK]"), took.split("\n")[0] ?? "", step, ["REQ-565"], P_LOCK);
       if (took.startsWith("[OK]")) carried.push(floor.key);
 
-      if (at !== floor.wax_room) {
+      if (!waxTaken) {
+        if (at !== floor.wax_room) {
+          step++;
+          const walkedWax = await walk(client, rooms, at, floor.wax_room);
+          record(`walk_${slug}_wax`, walkedWax.ok, walkedWax.detail, step, ["REQ-565"], P_LOCK);
+          at = walkedWax.at;
+        }
         step++;
-        const walkedWax = await walk(client, rooms, at, floor.wax_room);
-        record(`walk_${slug}_wax`, walkedWax.ok, walkedWax.detail, step, ["REQ-565"], P_LOCK);
-        at = walkedWax.at;
+        const tookWax = await take(client, floor.wax);
+        record(`take_${slug}_wax`, tookWax.startsWith("[OK]"), tookWax.split("\n")[0] ?? "", step, ["REQ-565"], P_LOCK);
       }
-      step++;
-      const tookWax = await take(client, floor.wax);
-      record(`take_${slug}_wax`, tookWax.startsWith("[OK]"), tookWax.split("\n")[0] ?? "", step, ["REQ-565"], P_LOCK);
 
       if (at !== floor.stair) {
         step++;
