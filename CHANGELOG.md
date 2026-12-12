@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-12 — Torre Nosferatu I0: the tower manifest and the de-pinned harnesses
+
+The tower's declared counts, economy, route, and probe sample now come from an emitted manifest rather than hardcoded harness literals, and the playtest instrument reports survivor changes and room-owned probe answers. The 94-room tower is unchanged and every gate is green.
+
+- Adds a stripped `starter` metadata block to the source and an emitted `torre-nosferatu.manifest.json` with derived counts, hazards, and per-room object counts.
+- Makes the starter build write both the artifact and the manifest, and the freshness gate compare both.
+- Rewrites the starter and Holosuite novel harnesses to read the manifest for counts, candle economy, route, doors, hazards, and balance.
+- Adds per-turn `dispositions_after`, the survivor change sheet, and the corrected room-owned probe metric, with synthetic self-tests for the echo and zero-change cases.
+- Excludes `*.manifest.json` from the playability scan and documents both metrics in the playtest README.
+
 ## 2026-12-12 — Torre Nosferatu baseline playtest: novel-only simulation and a counted tower
 
 The simulated-play harness can now drive a bundled Novel without an imported adventure, and the tower is measured rather than asserted. The baseline confirms the structural read: a 84-transition minimum against a 100-tick candle, and rooms that answer four percent of reasonable questions.
