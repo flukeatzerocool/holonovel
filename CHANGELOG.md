@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-12 — Torre Nosferatu I4: the re-authored tower measured and published
+
+The seven-place, 36-room tower is measured against its six targets, documented on the wiki, and published. The probe walk answers 68.9%, the 40-turn survivor walk records 1.25 player-driven changes per ten turns, and the cautious and greedy walks bracket the difficulty.
+
+- Records the route at 35 transitions, the 28 structural diagnostic, and a 2-wax balance after five spill.
+- Measures 62/90 distinct room-owned probe answers (68.9%) in the live nine-room walk.
+- Measures five player-driven survivor changes over 40 measured turns (1.25 per ten).
+- Records the cautious walk at 8 wax on The Tallow Landing and the greedy A/B losses at move 9 and the final floor.
+- Rewrites the wiki page to the seven places, 36 rooms, and 14 countdowns.
+- Retires the ROADMAP re-authoring bullet, leaving the human-session and parser-fallback follow-ups.
+- Runs the full gate and the 63-command server suite green.
+
 ## 2026-12-12 — Torre Nosferatu I3: the tower is content-complete at 291 things
 
 Floors 3–1 and the threshold now carry their kit and probe objects, Vlask and Petr run clocks, and Nadja's final key clock is live. The nine-room sample answers 68.9% and the 40-turn survivor walk escapes at 1.25 player-driven changes per ten turns.
@@ -5081,6 +5093,18 @@ schema, saved state, or fingerprint changed.
   AGENTS/§7.6/register documentation updated.
 
 # Changelog
+
+## 2026-12-12 — Torre Nosferatu I4: the re-authored tower measured and published
+
+The seven-place, 36-room tower is measured against its six targets, documented on the wiki, and published. The probe walk answers 68.9%, the 40-turn survivor walk records 1.25 player-driven changes per ten turns, and the cautious and greedy walks bracket the difficulty.
+
+- Records the route at 35 transitions, the 28 structural diagnostic, and a 2-wax balance after five spill.
+- Measures 62/90 distinct room-owned probe answers (68.9%) in the live nine-room walk.
+- Measures five player-driven survivor changes over 40 measured turns (1.25 per ten).
+- Records the cautious walk at 8 wax on The Tallow Landing and the greedy A/B losses at move 9 and the final floor.
+- Rewrites the wiki page to the seven places, 36 rooms, and 14 countdowns.
+- Retires the ROADMAP re-authoring bullet, leaving the human-session and parser-fallback follow-ups.
+- Runs the full gate and the 63-command server suite green.
 
 ## 2026-12-12 — Torre Nosferatu I3: the tower is content-complete at 291 things
 
