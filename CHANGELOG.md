@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-11 — Torre Nosferatu lore activation and clock hygiene
+
+The tutorial adopts the lore-activation fields added after it was last authored, so the opening GM briefing carries the premise and the win condition, and the source stops authoring a derived time of day.
+
+- Marks `the-tower` and `win-and-loss` constant and conditions `sin-wrath` on the antechamber, so core facts no longer wait for a keyword (REQ-083g/REQ-083h).
+- Drops the authored `scene_time_of_day`; the night clock derives it (REQ-665).
+- Extends the starter harness with the clock, `advance_time`, constant-lore, room-condition, and briefing assertions, and adds a cancel-path time-of-day check.
+
 ## 2026-12-11 — review findings remediation: lifecycle, parser safety, social graph, and tooling
 
 The 2026-12-11 review findings are closed across six increments: the checkpoint and export contracts match the registry, package verbs obey the navigation guards, the social graph is consistent, the tooling is reproducible, and the lint gate covers the whole server.
