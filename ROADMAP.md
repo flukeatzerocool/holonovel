@@ -19,6 +19,14 @@
 
 **Trigger:** the next coverage-register refresh that leaves a bucket-C REQ without a named assertion.
 
+## Torre Nosferatu re-authoring (P1)
+
+- Run the observed human sessions in `holonovel/scripts/playtest/observed.md` (five players, two sittings) and fold the failed-probe log into the authoring brief.
+- Re-author the tower: seven short floors, at least one authored object per room, and the five survivors simulated as wax-and-key competitors.
+- Fix the parser's substring fallback so an unknown noun stops answering with a carried object (`holonovel/src/world/parser.ts:751-753`; measured 2026-12-12).
+
+**Trigger:** the 2026-12-12 baseline increment is committed.
+
 ## Non-goals
 
 Authoritative list and rationale: `holonovel/DECISIONS.md` § Non-goals.

@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-12 — Torre Nosferatu baseline playtest: novel-only simulation and a counted tower
+
+The simulated-play harness can now drive a bundled Novel without an imported adventure, and the tower is measured rather than asserted. The baseline confirms the structural read: a 84-transition minimum against a 100-tick candle, and rooms that answer four percent of reasonable questions.
+
+- The simulator plays a packaged Novel on its own, and records each turn's countdown ticks so fuel spend is measurable.
+- A read-only metrics view prints a stable count sheet for a Novel or a recorded run, with no timestamps and fixed key order.
+- Four self-tests cover the configuration branches, the static sheet, endpoint refusal, and the run sheet.
+- A facilitator protocol for observed human sessions ships beside the harness.
+- Baseline: 94 rooms, 86 with two exits, 61 holding no object, 84 transitions minimum, 4% distinct probe answers, zero survivor state changes in 164 turns.
+- The roadmap carries the human sessions, the re-authoring, and a parser fallback fix demonstrated by the probe walk.
+
 ## 2026-12-11 — Torre Nosferatu lore activation and clock hygiene
 
 The tutorial adopts the lore-activation fields added after it was last authored, so the opening GM briefing carries the premise and the win condition, and the source stops authoring a derived time of day.
