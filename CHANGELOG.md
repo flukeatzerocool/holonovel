@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-12 — Torre Nosferatu I1: the thirty-six-room tower, the 21/42 candle, and Nadja's clocks
+
+The tower is now seven named places of five rooms each plus the threshold, with a 35-transition winning route, a tight 21/42 candle, seven key-bound doors, and the first survivor race clock. The 94-room corridor is gone.
+
+- Replaces the room graph with 36 named rooms across seven places and the threshold.
+- Sets the candle to 21 of 42 with seven 3-tick wax bundles, three match bundles, ten pages, and seven hazards; the winning path balances at 2 wax.
+- Authors the seven keys and seven doors, with the main-to-hazard shortcut dead-ending at the locked stair.
+- Adds Nadja's hostile wax reserve and cache clock, plus the GM-resolved transfer directive.
+- Supersedes the 2026-11-08 descriptive-race decision and records the clock model.
+
 ## 2026-12-12 — Torre Nosferatu I0: the tower manifest and the de-pinned harnesses
 
 The tower's declared counts, economy, route, and probe sample now come from an emitted manifest rather than hardcoded harness literals, and the playtest instrument reports survivor changes and room-owned probe answers. The 94-room tower is unchanged and every gate is green.
@@ -5051,6 +5061,16 @@ schema, saved state, or fingerprint changed.
   AGENTS/§7.6/register documentation updated.
 
 # Changelog
+
+## 2026-12-12 — Torre Nosferatu I1: the thirty-six-room tower, the 21/42 candle, and Nadja's clocks
+
+The tower is now seven named places of five rooms each plus the threshold, with a 35-transition winning route, a tight 21/42 candle, seven key-bound doors, and the first survivor race clock. The 94-room corridor is gone.
+
+- Replaces the room graph with 36 named rooms across seven places and the threshold.
+- Sets the candle to 21 of 42 with seven 3-tick wax bundles, three match bundles, ten pages, and seven hazards; the winning path balances at 2 wax.
+- Authors the seven keys and seven doors, with the main-to-hazard shortcut dead-ending at the locked stair.
+- Adds Nadja's hostile wax reserve and cache clock, plus the GM-resolved transfer directive.
+- Supersedes the 2026-11-08 descriptive-race decision and records the clock model.
 
 ## 2026-10-25 — Torre Nosferatu wax economy (start at 30, refill by finding wax)
 

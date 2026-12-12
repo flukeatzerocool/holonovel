@@ -626,6 +626,17 @@ that carries it.
   clock, status, goals, and resources are GM-only. `countdown://active` honors
   `badge_scope`, so the mirror is GM-only. (REQ-233b1, REQ-073)
 
+### Torre Nosferatu rival clocks — 2026-12-12
+
+- **Supersedes the 2026-11-08 survivor-race D1.** The starter's five survivors
+  now carry countdown state: a hostile wax reserve and a `tug_of_war` cache
+  clock per survivor, plus Nadja's final key clock. The race is mechanical; the
+  faction itself remains clockless. (REQ-233, REQ-233b2)
+- **The transfers are GM-resolved.** The engine's property effect has no
+  location guard and no conditional branch, so the cache and final-key transfers
+  are named in `mind.directive` and adjudicated, not written automatically. A
+  first-class lootable pack remains out of scope. (REQ-233b2)
+
 ### Relationship change marker and disposition coupling — 2026-11-08
 
 - **D1 — The marker is scene-scoped in memory.** `relationshipMarkers` is a
