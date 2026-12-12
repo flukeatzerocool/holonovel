@@ -190,6 +190,7 @@ function deriveRooms(source: Record<string, any>): ManifestRoom[] {
       const name = String(room?.name ?? "");
       const located = things.filter((thing) => {
         if (String(thing?.location ?? "") !== name) return false;
+        if (thing?.annotations?.kit || thing?.annotations?.carried) return false;
         const key = String(thing?.name ?? "").toLowerCase();
         return !carried.has(key);
       });

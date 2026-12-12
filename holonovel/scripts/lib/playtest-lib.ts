@@ -900,6 +900,7 @@ export function probeAnswers(
     const owned = things.filter((thing) => {
       const name = String(thing?.name ?? "").toLowerCase();
       if (!name || carried.has(name)) return false;
+      if (thing?.annotations?.carried) return false;
       if (String(thing?.location ?? "") !== room) return false;
       if (thing?.locationType && thing.locationType !== "room") return false;
       return name === noun || name.includes(noun) || noun.includes(name);
