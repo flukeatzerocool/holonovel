@@ -20,6 +20,8 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { StateManager } from "../src/core/state.js";
 import { roomIsLit } from "../src/world/parser.js";
+import { deriveClock } from "../src/world/model.js";
+import { evaluateLoreCondition } from "../src/core/lore-condition.js";
 import { relationshipPairKey, resolveRelationshipParty } from "../src/core/relationships.js";
 import { bootServer } from "./lib/mcp-client.js";
 import { installHarnessGuard, harnessComplete } from "./lib/harness-guard.js";
@@ -280,6 +282,81 @@ async function main(): Promise<void> {
     }
   });
 
+  await test("T658/REQ-565: the starter carries the clock and lore activation", () => {
+    const dir = freshDir();
+    const s = new StateManager(dir);
+    s.seedStarterNovel();
+    s.hydrateNovelsFromDisk();
+    const novel = s.novels.get(SLUG);
+    try {
+      assert(novel, "starter hydrated");
+      assert(novel!.clock.epoch === "2000-01-01", "clock epoch is the authored default");
+      assert(novel!.clock.minutes === 0, "the night clock starts at midnight");
+      assert(deriveClock(novel!.clock).period === "night", "the derived period is night");
+      assert(novel!.scene_time_of_day === "night", "the derived mirror matches after load");
+      assert(novel!.lore.get("the-tower")?.constant === true, "the tower premise is constant");
+      assert(novel!.lore.get("win-and-loss")?.constant === true, "the win condition is constant");
+      const antechamber = novel!.world.rooms.get("first floor — antechamber");
+      assert(antechamber?.name === "First Floor — Antechamber", "the final room resolves by map key");
+      const wrath = novel!.lore.get("sin-wrath");
+      assert(wrath?.condition === `world.room == "${antechamber!.name}"`, `sin-wrath condition: ${wrath?.condition}`);
+      assert(evaluateLoreCondition(wrath!.condition!, novel!).ok === false, "sin-wrath is inert at the Spire");
+      novel!.entities.get("character_01")!.current_room = antechamber!.name;
+      assert(evaluateLoreCondition(wrath!.condition!, novel!).ok === true, "sin-wrath activates in the antechamber");
+
+      const source = JSON.parse(readFileSync(join(SERVER_DIR, "content", "torre-nosferatu.source.json"), "utf-8"));
+      assert(!("scene_time_of_day" in source), "the source no longer authors a derived time of day");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  await test("T658/REQ-565: the starter clock advances and the final-room key renders", async () => {
+    const c = await bootServer({ serverDir: SERVER_DIR, env: { TTRPG_BADGE: "game_master" } });
+    try {
+      const resume = await c.call("manage_novel", { action: "resume", slug: SLUG });
+      assert(!resume.isError, `resume failed: ${resume.text}`);
+      const cancel = await c.call("respond_decision", { decision: "present_choices", option: "cancel" });
+      assert(!cancel.isError, `cancel failed: ${cancel.text}`);
+
+      const time = await c.call("manage_world", { action: "time" });
+      assert(time.text.includes("2000-01-01 00:00 night"), `time: ${time.text}`);
+      const advanced = await c.call("manage_world", { action: "advance_time", minutes: 120 });
+      assert(!advanced.isError && advanced.text.includes("02:00 night"), `advance: ${advanced.text}`);
+
+      let gm = await c.getPrompt("badge_briefing");
+      assert(gm.includes("There is a tower with no door"), "the tower premise is missing from the GM briefing");
+      assert(gm.includes("There are two ways out"), "the win condition is missing from the GM briefing");
+      assert(!gm.includes("scored walls"), "sin-wrath must not render at the Spire");
+
+      const moved = await c.call("manage_staging", {
+        action: "presence",
+        entity_ids: ["character_01"],
+        location: "First Floor — Antechamber",
+      });
+      assert(!moved.isError, `staging failed: ${moved.text}`);
+      const state = JSON.parse(readFileSync(join(c.dataDir, "novels", `${SLUG}.json`), "utf-8"));
+      assert(state.entities.character_01.current_room === "First Floor — Antechamber", "the active entity moved");
+      assert(state.scene_location === "First Floor — Antechamber", "the scene moved");
+
+      gm = await c.getPrompt("badge_briefing");
+      assert(gm.includes("scored walls"), "sin-wrath must render in the antechamber");
+
+      const health = healthJson((await c.call("manage_diagnostics", { action: "health" })).text);
+      assert(health.lore_constants?.count === 2, "both constant entries render");
+      assert((health.lore_constants?.tokens ?? 0) > 0, "the constant entries consume lore tokens");
+      assert(Array.isArray(health.lore_conditions_unresolved) && health.lore_conditions_unresolved.length === 0, "every lore condition path resolves");
+
+      await c.call("set_badge", { badge: "player" });
+      const player = await c.getPrompt("badge_briefing");
+      assert(!player.includes("There is a tower with no door"), "the tower premise is GM-only");
+      assert(!player.includes("There are two ways out"), "the win condition is GM-only");
+      await c.call("set_badge", { badge: "game_master" });
+    } finally {
+      await c.close();
+    }
+  });
+
   await test("T658/REQ-565: cancelling the opening choice preserves the world", async () => {
     const c = await bootServer({ serverDir: SERVER_DIR, env: { TTRPG_BADGE: "game_master" } });
     try {
@@ -291,6 +368,7 @@ async function main(): Promise<void> {
       assert(Object.keys(state.world?.rooms ?? {}).length === 94, "world survives cancel");
       assert(state.entities?.character_01, "active entity survives cancel");
       assert(state.pending_workflow === null, "pending workflow cleared");
+      assert(state.scene_time_of_day === "night", "derived time of day survives cancel");
     } finally {
       await c.close();
     }

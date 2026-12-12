@@ -360,7 +360,6 @@
   },
   "scene_description": "Cold stone under your back, and no memory of climbing. One candle burns low in your hand; its flame reaches a few feet and gives up. At the edge of the light something long and thin hangs motionless — a thread, a bat, a man who has learned not to breathe — and does not come closer. The walls are hung with portraits of the same man. The clothes change; the face does not. Every painted eye is turned toward the flame, and follows it a beat late. A stair spirals down.",
   "scene_location": "Seventh Floor — Spire",
-  "scene_time_of_day": "night",
   "scene_atmosphere": "Absolute black beyond a few feet of candlelight; cold stone; the whisper of a flame and, somewhere below, a patient silence.",
   "scene_beat": "setup",
   "scene_type": [
@@ -443,6 +442,7 @@
       "sticky": 0,
       "sticky_remaining": 0,
       "enabled": true,
+      "constant": true,
       "group": "The Tower"
     },
     "the-candle": {
@@ -627,6 +627,7 @@
       "sticky": 0,
       "sticky_remaining": 0,
       "enabled": true,
+      "constant": true,
       "group": "The Descent"
     },
     "sin-pride": {
@@ -747,6 +748,7 @@
         "finale",
         "first floor"
       ],
+      "condition": "world.room == \"First Floor — Antechamber\"",
       "badge_scope": "game_master",
       "priority": 0,
       "sticky": 0,

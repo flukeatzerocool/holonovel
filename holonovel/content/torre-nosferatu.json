@@ -534,6 +534,7 @@
     },
     "sin-wrath": {
       "badge_scope": "game_master",
+      "condition": "world.room == \"First Floor — Antechamber\"",
       "content": "PRIVATE DESIGN KEY — never state this label or its allegory in prose. Floor 1: scored walls, broken weapons, a locked exit, every creature gathered at the threshold. Render the old violence, the patience at the door, the last muster.",
       "enabled": true,
       "group": "The Seven Sins",
@@ -592,6 +593,7 @@
     },
     "the-tower": {
       "badge_scope": "game_master",
+      "constant": true,
       "content": "There is a tower with no door but the one at the bottom, and seven floors between. Men wake at its top with a candle and no memory. The stair goes down. The key to each flight is hidden on the floor it serves. The tower is not a maze; it is a patience.",
       "enabled": true,
       "group": "The Tower",
@@ -651,6 +653,7 @@
     },
     "win-and-loss": {
       "badge_scope": "game_master",
+      "constant": true,
       "content": "There are two ways out. The first is your own key and your own light at the bottom door. The second is a door left ajar by someone who reached it first — and a debt the outside will collect. The tower does not care which. It notes which you chose.",
       "enabled": true,
       "group": "The Descent",
@@ -1635,6 +1638,7 @@
           },
           "sin-wrath": {
             "badge_scope": "game_master",
+            "condition": "world.room == \"First Floor — Antechamber\"",
             "content": "PRIVATE DESIGN KEY — never state this label or its allegory in prose. Floor 1: scored walls, broken weapons, a locked exit, every creature gathered at the threshold. Render the old violence, the patience at the door, the last muster.",
             "enabled": true,
             "group": "The Seven Sins",
@@ -1693,6 +1697,7 @@
           },
           "the-tower": {
             "badge_scope": "game_master",
+            "constant": true,
             "content": "There is a tower with no door but the one at the bottom, and seven floors between. Men wake at its top with a candle and no memory. The stair goes down. The key to each flight is hidden on the floor it serves. The tower is not a maze; it is a patience.",
             "enabled": true,
             "group": "The Tower",
@@ -1752,6 +1757,7 @@
           },
           "win-and-loss": {
             "badge_scope": "game_master",
+            "constant": true,
             "content": "There are two ways out. The first is your own key and your own light at the bottom door. The second is a door left ajar by someone who reached it first — and a debt the outside will collect. The tower does not care which. It notes which you chose.",
             "enabled": true,
             "group": "The Descent",
@@ -2398,7 +2404,6 @@
         "scene_description": "Cold stone under your back, and no memory of climbing. One candle burns low in your hand; its flame reaches a few feet and gives up. At the edge of the light something long and thin hangs motionless — a thread, a bat, a man who has learned not to breathe — and does not come closer. The walls are hung with portraits of the same man. The clothes change; the face does not. Every painted eye is turned toward the flame, and follows it a beat late. A stair spirals down.",
         "scene_history": [],
         "scene_location": "Seventh Floor — Spire",
-        "scene_time_of_day": "night",
         "scene_type": [
           "exploration"
         ],
@@ -4971,7 +4976,6 @@
   "scene_description": "Cold stone under your back, and no memory of climbing. One candle burns low in your hand; its flame reaches a few feet and gives up. At the edge of the light something long and thin hangs motionless — a thread, a bat, a man who has learned not to breathe — and does not come closer. The walls are hung with portraits of the same man. The clothes change; the face does not. Every painted eye is turned toward the flame, and follows it a beat late. A stair spirals down.",
   "scene_history": [],
   "scene_location": "Seventh Floor — Spire",
-  "scene_time_of_day": "night",
   "scene_type": [
     "exploration"
   ],
