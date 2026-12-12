@@ -11,6 +11,33 @@ condition — not a gate's emitted message; a message alone is not evidence.
 
 ## Resolved
 
+### 2026-12-11 unpushed-delta review remediation
+
+Closed by `.holonovel-state/plans/2026-12-11-review-findings-remediation/`.
+Findings CR-1–CR-20 from the review of the 18 unpushed commits.
+
+- **CR-1 — checkpoint and export lifecycle drift. Resolved 2026-12-11.** `4f5918c`: every §7.7.0a story surface carries `checkpoint`; the snapshot drops undo/redo/metadata; restore preserves metadata for older snapshots; T279 asserts both sides.
+- **CR-2 — the pruner never created its trash directory. Resolved 2026-12-11.** `e423da8`: `mkdirSync` before the rename and an apply-path self-test.
+- **CR-3 — a full export shipped undo/redo stacks. Resolved 2026-12-11.** `4f5918c`: export drops both; T100 asserts the carried and excluded sets.
+- **CR-4 — a declared navigate verb bypassed the combat and vehicle guards. Resolved 2026-12-11.** `327d79f`: `isDeclaredNavigate`/`packageNavigationGate`, wired into both branches, with a live combat assertion.
+- **CR-5 — the lint include list skipped the largest file and every harness. Resolved 2026-12-11.** `8d2ba35`, `dcdef78`: `holonovel/src` and `holonovel/scripts` covered; 126 findings cleared; full diagnostic reporting.
+- **CR-6 — T816 verified a prose literal. Resolved 2026-12-11.** `4f5918c`: structure-only check; the consumer guarantee is behavioural (T279/T100/T278/T381); the default lifecycle is defined.
+- **CR-7 — hostile was missing from the predicate table and the decision record. Resolved 2026-12-11.** `3598267`: Appendix T polarity and DECISIONS D3/D4.
+- **CR-8 — the executable-kind set was a tautology. Resolved 2026-12-11.** `327d79f`: set and both refusals deleted; the effect switch is exhaustive.
+- **CR-9 — the claim guard had no call-site test. Resolved 2026-12-11.** `327d79f`: `guardDeclaredResult` extracted and tested.
+- **CR-10 — the Scheduled-roadmap cross-check was vacuous. Resolved 2026-12-11.** `e423da8`: a section title is required; the closed entry moved to Resolved and the backlog is scheduled.
+- **CR-11 — the committed loop audit was stale. Resolved 2026-12-11.** `e423da8`: `--check` compares the recorded open set; the report was regenerated.
+- **CR-12 — committed metrics counted the gitignored local store. Resolved 2026-12-11.** `e423da8`: archive-only metrics plus a separate local section.
+- **CR-13 — transfer arity was undocumented. Resolved 2026-12-11.** `327d79f`: REQ-222g states the rule (body 775 characters).
+- **CR-14 — the disposition side effect was undisclosed. Resolved 2026-12-11.** `3598267`: description and success line name it.
+- **CR-15 — `coverage --write --full` overwrote the sampled floors. Resolved 2026-12-11.** `e423da8`: refused, with a self-test.
+- **CR-16 — the W.5.2 skip set was never asserted. Resolved 2026-12-11.** `327d79f`: the skipped first tokens equal the W.5.3 claiming verbs.
+- **CR-17 — a hostile flip raised no lore prompt. Resolved 2026-12-11.** `3598267`: REQ-236a/P26 extended and asserted in `test-graph`.
+- **CR-18 — a refused package verb still pushed an undo snapshot. Resolved 2026-12-11.** `327d79f`: `undoDepthBefore`, popped on the guard refusal.
+- **CR-19 — the self-review scored 8/8 with CR-1/6/7 open. Resolved 2026-12-11.** Closed as a process finding: the review was re-run cold over three passes and the T816/REQ-241a contradictions were found by CR-1/CR-6. No further action.
+- **CR-20 — the local-only increment store changes the audit trail. Resolved 2026-12-11.** `dcdef78` plus this entry: `docs/plans/README.md` states that the durable trail is the CHANGELOG entry, the register row, and the commit.
+- **Loop artifact bound re-baselined. Resolved 2026-12-11.** `e423da8`: `since` moved to 2026-12-12 with the 44-increment 2026-11-16..2026-12-11 backlog recorded, so the weekly `--check` is meaningful again.
+
 ### 2026-11-17 index.ts split (P2) — the anchor window cannot follow a block move
 
 Stage 1 (`docs/plans/2026-11-17-index-split-1`) found that `refresh-predicates`

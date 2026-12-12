@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-11 — review findings remediation: lifecycle, parser safety, social graph, and tooling
+
+The 2026-12-11 review findings are closed across six increments: the checkpoint and export contracts match the registry, package verbs obey the navigation guards, the social graph is consistent, the tooling is reproducible, and the lint gate covers the whole server.
+
+- Reconciles the checkpoint/export lifecycle with §7.7.0a and the acceptance tests (CR-1, CR-3, CR-6).
+- Classifies declared `navigate` verbs like `go` and makes the effect dispatch exhaustive (CR-4, CR-8, CR-9, CR-18).
+- Extends the hostile lore prompt and the predicate/decision records (CR-7, CR-14, CR-17).
+- Fixes the pruner, register rule, loop-audit determinism and freshness, and the coverage write guard (CR-2, CR-10, CR-11, CR-12, CR-15).
+- Expands the lint gate to every server source file and harness; clears 126 findings (CR-5).
+- Records terminal dispositions for CR-1–CR-20 and the artifact-bound re-baseline.
+
 ## 2026-12-11 — lint phase 3: the server harnesses (CR-5)
 
 The lint gate now covers every server harness, so the test scripts are held to the same correctness rules as the source.

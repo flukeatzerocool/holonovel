@@ -13,6 +13,9 @@ fresh clone still validates the archive and the local store can be absent.
 
 ## Retention
 
+A local record is not committed, so the durable audit trail for a session is the
+CHANGELOG entry, the review-register row, and the commit itself.
+
 `npm run plan-prune` reports records older than 30 days. It is a dry run by
 default; `--apply` moves eligible records to a seven-day trash. A record is
 never removed when it is cited from `spec/`, `AGENTS.md`, or `README.md`, or when
