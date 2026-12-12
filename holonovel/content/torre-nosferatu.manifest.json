@@ -5,14 +5,14 @@
       "start": 21,
       "total": 42
     },
-    "countdowns": 9,
+    "countdowns": 14,
     "lore": 17,
     "npcs": 6,
     "pages": 10,
     "relationships": 30,
     "rooms": 36,
     "secrets": 3,
-    "things": 208
+    "things": 291
   },
   "hazards": {
     "encounter": 3,
@@ -23,18 +23,18 @@
   "rooms": [
     {
       "name": "Beyond the Threshold",
-      "probe_named": 1,
-      "things": 2
-    },
-    {
-      "name": "The Antechamber",
-      "probe_named": 1,
+      "probe_named": 2,
       "things": 3
     },
     {
-      "name": "The Bell Room",
-      "probe_named": 1,
+      "name": "The Antechamber",
+      "probe_named": 2,
       "things": 4
+    },
+    {
+      "name": "The Bell Room",
+      "probe_named": 2,
+      "things": 5
     },
     {
       "name": "The Boudoir",
@@ -63,8 +63,8 @@
     },
     {
       "name": "The Court",
-      "probe_named": 1,
-      "things": 3
+      "probe_named": 3,
+      "things": 5
     },
     {
       "name": "The Curtain Landing",
@@ -73,23 +73,23 @@
     },
     {
       "name": "The Dormitory",
-      "probe_named": 1,
-      "things": 2
-    },
-    {
-      "name": "The Dust Landing",
-      "probe_named": 1,
-      "things": 1
-    },
-    {
-      "name": "The Dust Passage",
-      "probe_named": 1,
+      "probe_named": 3,
       "things": 4
     },
     {
+      "name": "The Dust Landing",
+      "probe_named": 2,
+      "things": 2
+    },
+    {
+      "name": "The Dust Passage",
+      "probe_named": 2,
+      "things": 5
+    },
+    {
       "name": "The Feast Hall",
-      "probe_named": 1,
-      "things": 3
+      "probe_named": 3,
+      "things": 5
     },
     {
       "name": "The Gallery Stair",
@@ -98,8 +98,8 @@
     },
     {
       "name": "The Guard Room",
-      "probe_named": 1,
-      "things": 3
+      "probe_named": 2,
+      "things": 4
     },
     {
       "name": "The Hanging Hall",
@@ -113,8 +113,8 @@
     },
     {
       "name": "The Larder",
-      "probe_named": 1,
-      "things": 4
+      "probe_named": 2,
+      "things": 5
     },
     {
       "name": "The Mirror Room",
@@ -123,13 +123,13 @@
     },
     {
       "name": "The Muster Hall",
-      "probe_named": 1,
-      "things": 4
+      "probe_named": 2,
+      "things": 5
     },
     {
       "name": "The Muster Landing",
-      "probe_named": 1,
-      "things": 1
+      "probe_named": 2,
+      "things": 2
     },
     {
       "name": "The Salon",
@@ -143,13 +143,13 @@
     },
     {
       "name": "The Scullery",
-      "probe_named": 2,
-      "things": 5
+      "probe_named": 3,
+      "things": 6
     },
     {
       "name": "The Sleepers' Stair",
-      "probe_named": 2,
-      "things": 2
+      "probe_named": 3,
+      "things": 3
     },
     {
       "name": "The Specimen Landing",
@@ -173,13 +173,13 @@
     },
     {
       "name": "The Table Stair",
-      "probe_named": 2,
-      "things": 2
+      "probe_named": 3,
+      "things": 3
     },
     {
       "name": "The Tallow Landing",
-      "probe_named": 1,
-      "things": 1
+      "probe_named": 2,
+      "things": 2
     },
     {
       "name": "The Tally Landing",
