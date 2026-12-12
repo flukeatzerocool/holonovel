@@ -29,7 +29,7 @@ import {
   type IncrementSize,
   type Overage,
 } from "./lib/loop-bounds.js";
-import { listIncrements } from "./lib/loop-artifacts.js";
+import { listIncrementsAt, plansDirs } from "./lib/loop-artifacts.js";
 
 const ROOT = join(import.meta.dirname, "..");
 const REPORT_PATH = join(ROOT, "spec", "audit", "loop-audit.md");
@@ -96,6 +96,8 @@ interface Metrics {
   incrementsMissingLoopToken: number;
   incrementsOpen: number;
   incrementsOpenNames: string[];
+  incrementsLocal: number;
+  localOpenNames: string[];
   baselineStatus: "ok" | "absent" | "malformed";
   artifactOversize: Overage[];
   gateRows: Record<string, GateRow>;
@@ -181,9 +183,15 @@ function readIncrements(): {
   missingLoop: number;
   open: number;
   openNames: string[];
+  local: number;
+  localOpenNames: string[];
   sizes: IncrementSize[];
 } {
-  const increments = listIncrements(ROOT);
+  // Committed metrics are archive-only: the local store is git-ignored, so a
+  // report that counted it would differ on every fresh clone (CR-12).
+  const increments = listIncrementsAt(join(ROOT, "docs", "plans"));
+  const local = listIncrementsAt(plansDirs(ROOT)[0]!);
+  const localOpenNames = local.filter((increment) => increment.loopToken === "LOOP OPEN").map((increment) => increment.name);
   let missingAar = 0;
   let missingLoop = 0;
   const openNames: string[] = [];
@@ -207,6 +215,8 @@ function readIncrements(): {
     missingLoop,
     open: openNames.length,
     openNames,
+    local: local.length,
+    localOpenNames,
     sizes,
   };
 }
@@ -328,6 +338,8 @@ function computeMetrics(): Metrics {
     incrementsMissingLoopToken: increments.missingLoop,
     incrementsOpen: increments.open,
     incrementsOpenNames: increments.openNames,
+    incrementsLocal: increments.local,
+    localOpenNames: increments.localOpenNames,
     baselineStatus: baselineRead.status,
     artifactOversize,
     gateRows: readGateRows(),
@@ -365,6 +377,16 @@ function renderMarkdown(metrics: Metrics): string {
   lines.push(`| Increments LOOP OPEN | ${metrics.incrementsOpen} |`);
   if (metrics.incrementsOpenNames.length > 0) {
     lines.push(`| Open increment names | ${metrics.incrementsOpenNames.join(", ")} |`);
+  }
+  lines.push("");
+  lines.push("## Local working set");
+  lines.push("");
+  lines.push("| Metric | Value |");
+  lines.push("|---|---|");
+  lines.push(`| Local increments (not committed) | ${metrics.incrementsLocal} |`);
+  lines.push(`| Local LOOP OPEN | ${metrics.localOpenNames.length} |`);
+  if (metrics.localOpenNames.length > 0) {
+    lines.push(`| Local open names | ${metrics.localOpenNames.join(", ")} |`);
   }
   lines.push("");
   lines.push("## Publication loop");
@@ -417,6 +439,16 @@ function renderMarkdown(metrics: Metrics): string {
   return `${lines.join("\n")}\n`;
 }
 
+/** The open-increment rows recorded in the committed report. */
+function recordedOpen(): { count: number | null; names: string | null } {
+  const path = join(ROOT, "spec", "audit", "loop-audit.md");
+  if (!existsSync(path)) return { count: null, names: null };
+  const text = readFileSync(path, "utf-8");
+  const count = text.match(/^\| Increments LOOP OPEN \| (\d+) \|$/m)?.[1];
+  const names = text.match(/^\| Open increment names \| (.+) \|$/m)?.[1];
+  return { count: count === undefined ? null : Number(count), names: names ?? null };
+}
+
 function checkThresholds(metrics: Metrics): string[] {
   const problems: string[] = [];
   if (metrics.incrementsMissingAar > 0) {
@@ -453,6 +485,17 @@ function main(): void {
 
   const metrics = computeMetrics();
   const problems = checkThresholds(metrics);
+  if (check) {
+    // CR-11/CR-12 — the committed report must match the archive recomputation.
+    const recorded = recordedOpen();
+    if (recorded.count !== null && recorded.count !== metrics.incrementsOpen) {
+      problems.push(`loop-audit.md records ${recorded.count} open increment(s); the archive recomputes ${metrics.incrementsOpen} — run npm run loop-audit -- --write`);
+    }
+    const expectedNames = metrics.incrementsOpenNames.join(", ");
+    if (recorded.names !== null && recorded.names !== expectedNames) {
+      problems.push("loop-audit.md records a different open-increment list than the archive — run npm run loop-audit -- --write");
+    }
+  }
 
   if (json) {
     console.log(JSON.stringify({ metrics, problems }, null, 2));

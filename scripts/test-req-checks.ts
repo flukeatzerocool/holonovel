@@ -240,6 +240,19 @@ test("review findings: Scheduled-roadmap traces to ROADMAP.md", () => {
   }
 });
 
+test("review findings: a Scheduled-roadmap finding must name a roadmap section", () => {
+  const md = ["## Scheduled-roadmap", "", "- **Thing** (2026-09-26): no target named."].join("\n");
+  const issues = checkReviewFindings(parseFindings(md), "# Roadmap\n\n## Something else (P2)\n\n- x\n");
+  if (!issues.some((i) => i.includes("names no ROADMAP.md section title"))) {
+    throw new Error(`expected a missing-title flag; got ${JSON.stringify(issues)}`);
+  }
+  const named = ["## Scheduled-roadmap", "", "- **Thing** (2026-09-26): the queue item."].join("\n");
+  const ok = checkReviewFindings(parseFindings(named), "# Roadmap\n\n## Thing (P2)\n\n- x\n");
+  if (ok.some((i) => i.includes("names no ROADMAP.md section title"))) {
+    throw new Error(`a named section was flagged: ${JSON.stringify(ok)}`);
+  }
+});
+
 test("proofread dispositions: allowed tokens pass, others flag", () => {
   const ok = "| PR-1 | `spec/x.md:1` | Fix. | Fixed — done. |";
   const bad = "| PR-2 | `spec/x.md:2` | Fix. | Maybe later. |";

@@ -62,10 +62,19 @@ export function checkReviewFindings(findings: Finding[], roadmap: string): strin
       undated++;
     }
     if (f.section.startsWith("Scheduled-roadmap") && roadmap) {
-      for (const req of [...f.text.matchAll(/\bREQ-\d{3}[a-z0-9]*/g)].map((m) => m[0])) {
+      const headings = [...roadmap.matchAll(/^##\s+(.+)$/gm)]
+        .map((m) => m[1].replace(/\s*\([^)]*\)\s*$/, "").trim().toLowerCase())
+        .filter((heading) => heading.length > 0 && heading !== "non-goals");
+      const text = f.text.toLowerCase();
+      const named = headings.some((heading) => text.includes(heading));
+      const cited = [...f.text.matchAll(/\bREQ-\d{3}[a-z0-9]*/g)].map((m) => m[0]);
+      for (const req of cited) {
         if (!roadmap.includes(req)) {
           issues.push(`Scheduled-roadmap finding cites ${req} but ROADMAP.md has no matching entry`);
         }
+      }
+      if (!named && cited.length === 0) {
+        issues.push("Scheduled-roadmap finding names no ROADMAP.md section title");
       }
     }
   }

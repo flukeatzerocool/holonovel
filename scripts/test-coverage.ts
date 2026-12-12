@@ -8,7 +8,7 @@
  *
  * Exit codes: 0 = pass, 1 = assertion failure, 2 = fatal.
  */
-import { coverageDefects, floorsFrom, type CoverageMetrics } from "./lib/coverage.js";
+import { coverageDefects, coverageWriteRefusal, floorsFrom, type CoverageMetrics } from "./lib/coverage.js";
 
 let passed = 0;
 let failed = 0;
@@ -40,6 +40,10 @@ function main(): void {
     coverageDefects({ ...measured, statements: floors.statements - 1, lines: floors.lines - 1 }, floors).length === 2,
     "every breached metric is named",
   );
+
+  check(coverageWriteRefusal(true, true) !== null, "a full-suite write is refused");
+  check(coverageWriteRefusal(false, true) === null, "a full-suite check is allowed");
+  check(coverageWriteRefusal(true, false) === null, "a sampled write is allowed");
 
   console.log(`\ncoverage self-tests: ${passed} passed, ${failed} failed`);
   process.exit(failed > 0 ? 1 : 0);

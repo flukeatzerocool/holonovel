@@ -37,3 +37,10 @@ export function coverageDefects(measured: CoverageMetrics, floors: CoverageMetri
   }
   return defects;
 }
+
+/** CR-15 — a full-suite write would replace the sampled lane's floors. */
+export function coverageWriteRefusal(write: boolean, full: boolean): string | null {
+  return write && full
+    ? "refusing --write with --full: it would replace the sampled-lane floors with full-suite numbers"
+    : null;
+}

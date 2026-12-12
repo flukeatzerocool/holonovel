@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-11 — tooling correctness: pruner, registers, loop audit, coverage (CR-2, CR-10, CR-11, CR-12, CR-15)
+
+The pruner's apply path works on a fresh machine, a scheduled finding must name a roadmap section, the loop audit is reproducible and drift-checked, and a full-suite coverage write is refused.
+
+- Creates the dated trash directory before the move and rejects `--dry-run --apply`; the self-test now exercises the apply path (CR-2).
+- Requires every `Scheduled-roadmap` finding to name a ROADMAP section, moves the closed anchor-window item to Resolved, and schedules the evidence-linkage backlog (CR-10).
+- Computes committed loop metrics from the archive only, reports the local working set separately, and `--check` compares the recorded open set; re-baselines the artifact bound at 2026-12-12 with the 44-increment backlog recorded (CR-11, CR-12).
+- Refuses `coverage --write --full`; the self-test names the refusal (CR-15).
+
 ## 2026-12-11 — hostile relationship lore prompt and disclosed side effect (CR-7, CR-14, CR-17)
 
 A hostile flip now raises the lore consideration, the predicate table and decision record name the type, and the tool says what the disposition shift does.

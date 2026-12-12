@@ -12,6 +12,13 @@
   this rule; `## Non-goals` is exempt.
 -->
 
+## REQ evidence linkage (P2)
+
+- Admit a declared gate kind or give each uncovered REQ a T-named assertion, closing the citations that no script cites.
+- Extend the linkage predicate only where a real assertion exists, and keep the baseline dispositions reviewed.
+
+**Trigger:** the next coverage-register refresh that leaves a bucket-C REQ without a named assertion.
+
 ## Non-goals
 
 Authoritative list and rationale: `holonovel/DECISIONS.md` § Non-goals.

@@ -62,34 +62,40 @@ export function terminalToken(aar: string): { token: Increment["loopToken"]; sou
     : { token: null, source: "none" };
 }
 
+/** Read one increment store directory (the archive or the local store). */
+export function listIncrementsAt(base: string): Increment[] {
+  if (!existsSync(base)) return [];
+  const dirs = readdirSync(base, { withFileTypes: true }).filter((entry) => entry.isDirectory());
+  return dirs.map((dir) => {
+    const path = join(base, dir.name);
+    const planPath = join(path, "plan.md");
+    const tasksPath = join(path, "tasks.md");
+    const aarPath = join(path, "aar.md");
+    const hasPlan = existsSync(planPath);
+    const hasTasks = existsSync(tasksPath);
+    const hasAar = existsSync(aarPath);
+    const aar = hasAar ? readFileSync(aarPath, "utf-8") : "";
+    const plan = hasPlan ? readFileSync(planPath, "utf-8") : "";
+    const { token, source } = terminalToken(aar);
+    const doneBar = plan.match(/\*\*Done bar:?\*\*\s*(.+)/i);
+    return {
+      name: dir.name,
+      dir: path,
+      hasPlan,
+      hasTasks,
+      hasAar,
+      loopToken: token,
+      tokenSource: source,
+      doneBar: doneBar?.[1]?.trim() ?? null,
+    };
+  }).sort((a, b) => a.name.localeCompare(b.name));
+}
+
 export function listIncrements(root: string): Increment[] {
   const byName = new Map<string, Increment>();
   for (const base of plansDirs(root)) {
-    if (!existsSync(base)) continue;
-    const dirs = readdirSync(base, { withFileTypes: true }).filter((entry) => entry.isDirectory());
-    for (const dir of dirs) {
-      if (byName.has(dir.name)) continue;
-      const path = join(base, dir.name);
-      const planPath = join(path, "plan.md");
-      const tasksPath = join(path, "tasks.md");
-      const aarPath = join(path, "aar.md");
-      const hasPlan = existsSync(planPath);
-      const hasTasks = existsSync(tasksPath);
-      const hasAar = existsSync(aarPath);
-      const aar = hasAar ? readFileSync(aarPath, "utf-8") : "";
-      const plan = hasPlan ? readFileSync(planPath, "utf-8") : "";
-      const { token, source } = terminalToken(aar);
-      const doneBar = plan.match(/\*\*Done bar:?\*\*\s*(.+)/i);
-      byName.set(dir.name, {
-        name: dir.name,
-        dir: path,
-        hasPlan,
-        hasTasks,
-        hasAar,
-        loopToken: token,
-        tokenSource: source,
-        doneBar: doneBar?.[1]?.trim() ?? null,
-      });
+    for (const increment of listIncrementsAt(base)) {
+      if (!byName.has(increment.name)) byName.set(increment.name, increment);
     }
   }
   return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));

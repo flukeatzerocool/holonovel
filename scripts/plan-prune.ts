@@ -11,15 +11,15 @@
  * Usage: npx tsx scripts/plan-prune.ts [--dry-run] [--apply] [--days N] [--today YYYY-MM-DD] [--json] [--help]
  * Exit codes: 0 = report produced, 1 = usage error, 2 = fatal.
  */
-import { existsSync, readFileSync, readdirSync, renameSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { handleHelp, parseFlag, parseValueFlag, rejectUnknown } from "./lib/args.js";
 import { plansDirs } from "./lib/loop-artifacts.js";
 import { ageDays, incrementDate, pruneDecision, type PruneDecision } from "./lib/plan-prune.js";
 import { walkFiles } from "./lib/walk.js";
 
 const ROOT = join(import.meta.dirname, "..");
-const TRASH = join(ROOT, ".holonovel-state", "plans-trash");
+const TRASH = resolve(ROOT, process.env.HOLONOVEL_PLANS_TRASH?.trim() || join(".holonovel-state", "plans-trash"));
 const TRASH_DAYS = 7;
 
 const USAGE = `Usage: npx tsx scripts/plan-prune.ts [--dry-run] [--apply] [--days N] [--today YYYY-MM-DD] [--json]
@@ -52,6 +52,11 @@ function main(): void {
   handleHelp(argv, USAGE);
   rejectUnknown(argv, new Set(["--dry-run", "--apply", "--days", "--today", "--json", "--help", "-h"]), USAGE);
   const apply = parseFlag(argv, "--apply");
+  const dryRun = parseFlag(argv, "--dry-run");
+  if (apply && dryRun) {
+    console.error("plan-prune: --apply and --dry-run are mutually exclusive");
+    process.exit(1);
+  }
   const json = parseFlag(argv, "--json");
   const days = Number(parseValueFlag(argv, "--days") ?? "30");
   const today = parseValueFlag(argv, "--today") ?? localToday();
@@ -72,6 +77,7 @@ function main(): void {
       );
       if (apply && decisions.at(-1)!.eligible) {
         const target = join(TRASH, today, entry.name);
+        mkdirSync(dirname(target), { recursive: true });
         renameSync(join(local, entry.name), target);
       }
     }

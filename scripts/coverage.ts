@@ -15,7 +15,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { handleHelp, parseFlag, rejectUnknown } from "./lib/args.js";
-import { coverageDefects, floorsFrom, type CoverageMetrics } from "./lib/coverage.js";
+import { coverageDefects, coverageWriteRefusal, floorsFrom, type CoverageMetrics } from "./lib/coverage.js";
 
 const ROOT = join(import.meta.dirname, "..");
 const SERVER = join(ROOT, "holonovel");
@@ -92,6 +92,11 @@ function main(): void {
   const json = parseFlag(argv, "--json");
   const keep = parseFlag(argv, "--keep");
   const full = parseFlag(argv, "--full");
+  const refusal = coverageWriteRefusal(write, full);
+  if (refusal) {
+    console.error(`coverage: ${refusal}`);
+    process.exit(1);
+  }
 
   run();
   const measured = measure();
