@@ -1514,7 +1514,7 @@ async function main() {
     // still be written.
     await call(p, "manage_codex", { action: "capture",  kind: "npc", source_id: "Guard Captain" });
     const captured = JSON.parse(await call(p, "manage_codex", { action: "get",  id: "npc_guard_captain" }));
-    if (!Object.prototype.hasOwnProperty.call(captured, "ruleset")) throw new Error("REQ-321g captured entry omitted the ruleset field");
+    if (!Object.hasOwn(captured, "ruleset")) throw new Error("REQ-321g captured entry omitted the ruleset field");
     if (captured.ruleset !== null) throw new Error(`REQ-321g ruleset scope: ${JSON.stringify(captured.ruleset)}`);
     passed++;
     await kill(p);

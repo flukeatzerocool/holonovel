@@ -230,7 +230,7 @@ async function main() {
     await admit(p, { entity_id: "hero", subject: "sky", predicate: "is", object: "blue", polarity: "negative", weight: 1, source: "b" });
     const childAfter = await listBeliefs(p, "hero");
     assert(childAfter[0].stance === "unresolved", "child did not diverge");
-    const parent = await listBeliefs(p, "hero"); // active is still child; read parent via info? use switch
+    const _parent = await listBeliefs(p, "hero"); // active is still child; read parent via info? use switch
     await call(p, "manage_novel", { action: "switch", slug: "bel11" });
     const parentAfter = await listBeliefs(p, "hero");
     assert(parentAfter[0].stance === "positive", "parent was mutated by the child: " + JSON.stringify(parentAfter));
@@ -514,7 +514,7 @@ async function main() {
   await test("T750/REQ-631: truth view returns verdict, truth, and source; GM only", async () => {
     const p = await boot(); await newNovel(p, "div3");
     const hero = await present(p, "Hero");
-    const kael = await makeNpc(p, "Kael", "loyal");
+    const _kael = await makeNpc(p, "Kael", "loyal");
     await call(p, "manage_diagnostics", { action: "event", text: "Kael gave the chapel to Hero" });
     await memory(p, hero, "kael-loyal", { subject: "Kael", predicate: "disposition", object: "loyal", subjective_polarity: "positive" });
     await call(p, "manage_diagnostics", { action: "event", text: "The bell rang at dusk" });

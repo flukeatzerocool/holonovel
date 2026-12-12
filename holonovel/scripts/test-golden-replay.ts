@@ -27,7 +27,6 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { installHarnessGuard, harnessComplete } from "./lib/harness-guard.js";
 import {
-  assert,
   bootReplayClient,
   fencedBlockAfter,
   leadingRun,

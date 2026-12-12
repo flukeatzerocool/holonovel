@@ -67,9 +67,9 @@ async function main() {
     await call(p, "manage_relationship", { action: "set", entity_a: alice, entity_b: carol, type: "ally" });
     await call(p, "manage_world", { action: "create_room", name: "Hall" });
     const bobOut = await call(p, "manage_npc", { action: "create", name: "Bob", location: "Hall" });
-    const bobId = bobOut.match(/\(([^)]+)\)/)?.[1] ?? "npc_1";
+    const _bobId = bobOut.match(/\(([^)]+)\)/)?.[1] ?? "npc_1";
     const coraOut = await call(p, "manage_npc", { action: "create", name: "Cora", location: "hall" });
-    const coraId = coraOut.match(/\(([^)]+)\)/)?.[1] ?? "npc_2";
+    const _coraId = coraOut.match(/\(([^)]+)\)/)?.[1] ?? "npc_2";
     await call(p, "manage_faction", { action: "create", name: "Guild" });
     await call(p, "manage_relationship", { action: "set", entity_a: "Alice", entity_b: "Bob", type: "suspicious" });
     await call(p, "manage_relationship", { action: "set", entity_a: "Bob", entity_b: "Cora", type: "ally" });

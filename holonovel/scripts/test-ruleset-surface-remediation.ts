@@ -42,7 +42,7 @@ const TOOL = (slug: string) => ({
   inputSchema: { type: "object", properties: { key: { type: "string", description: "The entry name." } } },
 });
 
-function packageFiles(slug: string, corruptHash = false) {
+function packageFiles(slug: string, _corruptHash = false) {
   const attack = {
     name: "roll_weapon_attack",
     title: "Roll Weapon Attack",

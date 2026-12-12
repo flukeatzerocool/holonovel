@@ -31,7 +31,7 @@ const DATA_DIR = mkdtempSync(join(tmpdir(), "holonovel-fingerprint-"));
 
 // A deliberately-prior fingerprint value, distinct from the live constants.
 const PRIOR_PKG = "1111111111111111111111111111111111111111111111111111111111111111";
-const PRIOR_DATA = "0000000000000000000000000000000000000000000000000000000000000000";
+const _PRIOR_DATA = "0000000000000000000000000000000000000000000000000000000000000000";
 
 let passed = 0;
 let failed = 0;

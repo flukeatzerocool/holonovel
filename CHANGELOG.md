@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-11 — lint phase 3: the server harnesses (CR-5)
+
+The lint gate now covers every server harness, so the test scripts are held to the same correctness rules as the source.
+
+- Expands `lint:ts` to `holonovel/scripts` and clears the findings there (CR-5).
+- Updates the gate description and the generated `AGENTS.md` table.
+
 ## 2026-12-11 — lint phase 3: the server source (CR-5)
 
 The curated lint gate now covers every server source file, not just the core and tools, and the findings are cleared.

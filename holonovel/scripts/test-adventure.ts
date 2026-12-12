@@ -5,10 +5,9 @@
 // encounter batch generation with a single undo target.
 
 import { spawn, ChildProcess } from "node:child_process";
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { createHash, createHmac } from "node:crypto";
-import { computeContentHash, PACKAGE_FORMAT } from "../src/rulesets.js";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { installHarnessGuard, harnessComplete } from "./lib/harness-guard.js";

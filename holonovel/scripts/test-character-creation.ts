@@ -284,7 +284,7 @@ async function main(): Promise<void> {
       if ("equipment" in entity.stats) throw new Error(`equipment present: ${JSON.stringify(entity.stats.equipment)}`);
     });
 
-    const slugBad = await setup(bad, "T468 bad formula");
+    const _slugBad = await setup(bad, "T468 bad formula");
     await atest("T468/REQ-399b: a failing formula returns a named creation error in quick mode", async () => {
       const res = await client.call("manage_character", { action: "create", name: "Broken", species: "Human", classes: "Warrior 1" });
       assertContains(res.text, "[ERROR] [INVALID_INPUT]");

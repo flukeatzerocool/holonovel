@@ -4,6 +4,7 @@
     "includes": [
       "scripts/**/*.ts",
       "holonovel/src/**",
+      "holonovel/scripts/**",
       "!holonovel/src/generated/**",
       "!scripts/fixtures/lint/**"
     ]

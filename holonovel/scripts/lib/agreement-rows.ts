@@ -10,6 +10,7 @@
  *
  * Exit codes: none — pure library; the harnesses own the exit contract.
  */
+// biome-ignore-all lint/suspicious/noAssignInExpressions: the predicate dispatch uses the `(m = p.match(...))` idiom deliberately; each branch returns before the next match.
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

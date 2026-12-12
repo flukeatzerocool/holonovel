@@ -216,7 +216,7 @@ function buildRegister(): PBSubworkflow[] {
     ({ s_id, name, objective, blocking, mode: "skip", reason: "skipped — ruleset hash unchanged (§6.6 convergence-loop scoping)" });
   const stub = (s_id: string, name: string, blocking: boolean, original: string): PBSubworkflow =>
     ({ s_id, name, objective: `Merged into ${original}.`, blocking, mode: "stub", reason: `merged into ${original}` });
-  const blocked = (s_id: string, name: string, blocking: boolean, reason: string): PBSubworkflow =>
+  const _blocked = (s_id: string, name: string, blocking: boolean, reason: string): PBSubworkflow =>
     ({ s_id, name, objective: `Blocked — ${reason}`, blocking, mode: "blocked", reason });
 
   return [

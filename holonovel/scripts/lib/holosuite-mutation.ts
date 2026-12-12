@@ -15,8 +15,7 @@
 import {
   fingerprintStable, fingerprintChanged, envelopeRecognized, inventoryNames,
 } from "./eval-oracle.js";
-import {
-  LENSES, computeLenses, classifyResult, stateDelta, prefix, errorClass, asArray,
+import {computeLenses, classifyResult, stateDelta, prefix, errorClass, asArray,
   roomSet, stateFingerprint, pcVitals, reachableRooms, isReachable, partyRooms,
   entityCounts, validateFinding, anchorPresent,
 } from "./playtest-lib.js";

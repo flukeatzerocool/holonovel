@@ -99,7 +99,7 @@ function collectCorrupt(dataDir: string, days: number): Deletable[] {
     const m = e.match(/^(.+?)\.corrupt.*\.bak$/);
     if (!m) continue;
     const p = join(novelsDir, e);
-    let st;
+    let st: ReturnType<typeof statSync>;
     try {
       st = statSync(p);
     } catch {

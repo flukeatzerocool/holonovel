@@ -13,7 +13,6 @@ import { tmpdir } from "node:os";
 import { PACKAGE_FORMAT } from "../src/generated/contract-fingerprints.js";
 import { initServer, withForbiddenAudit } from "../src/core/server.js";
 import {
-  MUTATING_READ_ACTIONS,
   OBSERVER_DENY_ACTIONS,
   RESOURCE_GATE,
   badgeRefusalFor,

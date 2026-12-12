@@ -37,7 +37,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statS
 import { createHash } from "node:crypto";
 import { join, basename } from "node:path";
 import { tmpdir } from "node:os";
-import { DEFECT_PREFIXES, DENIAL_PREFIXES, prefix, errorClass, classifyResult, roomSet, stateFingerprint, pcVitals, pcAlive, anchorPresent, runPhase, reachableRooms, authoredAdventureHash, partyRooms, entityCounts, stateDelta, LENSES, GM_LANES, JUDGMENT_LENSES, toEvalEvents, computeLenses, unrecoveredDefects, fingerprintBreaks, roomDrift as roomDriftTurns, type LensFinding } from "./lib/playtest-lib.js";
+import { DEFECT_PREFIXES, DENIAL_PREFIXES, classifyResult, roomSet, stateFingerprint, pcVitals, pcAlive, anchorPresent, runPhase, reachableRooms, authoredAdventureHash, partyRooms, entityCounts, stateDelta, LENSES, GM_LANES, JUDGMENT_LENSES, toEvalEvents, computeLenses, unrecoveredDefects, fingerprintBreaks, roomDrift as roomDriftTurns, type LensFinding } from "./lib/playtest-lib.js";
 import { canonicalJson, type EvalProvenance } from "./lib/eval-schema.js";
 import { gitSha } from "./lib/eval-provenance.js";
 
@@ -78,7 +78,7 @@ function die(msg: string, code = 1): never {
   process.stderr.write(`[playtest] ${msg}\n`);
   process.exit(code);
 }
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const _sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 interface Provenance {
   server_git_sha: string | null;
@@ -495,7 +495,7 @@ async function cmdFinalize(run: string): Promise<void> {
   console.log(JSON.stringify({ ok: true, authoring_turns: cfg.authoring_turns, validity: authoring.validity, catalog_size: catalog.length, authoring }, null, 2));
 }
 
-function missionTelemetry(run: string, cfg: RunConfig, novel: any, tx: any[]): any {
+function missionTelemetry(run: string, _cfg: RunConfig, _novel: any, tx: any[]): any {
   const catalogPath = join(run, "tools.json");
   const catalog: string[] | null = existsSync(catalogPath) ? JSON.parse(readFileSync(catalogPath, "utf-8")) : null;
   const usedTools = [...new Set(tx.map((r) => r.tool))].sort();

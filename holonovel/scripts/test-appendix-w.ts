@@ -26,6 +26,7 @@
  * REQ-001/REQ-032/REQ-041/REQ-042/REQ-055/REQ-072/REQ-073/REQ-092 (the remaining
  * W.4 contracts), REQ-022b (resources).
  */
+// biome-ignore-all lint/suspicious/noAssignInExpressions: the claim predicate uses the `(m = p.match(...))` idiom deliberately; each branch returns before the next match.
 
 import { readFileSync, existsSync, mkdtempSync, rmSync, cpSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -34,7 +35,6 @@ import { installHarnessGuard, harnessComplete } from "./lib/harness-guard.js";
 import {
   assert,
   assertContains,
-  assertNotContains,
   bootReplayClient,
   fencedBlockAfter,
   parseTranscript,
@@ -509,7 +509,7 @@ function rosterEntry(roster: any, name: string): any {
   return Object.values(roster ?? {}).find((entry: any) => entry && entry.name === name);
 }
 
-function packagePredicateHolds(p: string, novel: any, roster: any, reply: string): boolean {
+function packagePredicateHolds(p: string, _novel: any, roster: any, reply: string): boolean {
   let m: RegExpMatchArray | null;
   if ((m = p.match(/^reply=(.*)$/))) return reply.toLowerCase().includes(m[1]!.toLowerCase());
   if ((m = p.match(/^roster\["(.*)"\]=absent$/))) return !rosterEntry(roster, m[1]!);
