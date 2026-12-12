@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-12 — Torre Nosferatu I3: the tower is content-complete at 291 things
+
+Floors 3–1 and the threshold now carry their kit and probe objects, Vlask and Petr run clocks, and Nadja's final key clock is live. The nine-room sample answers 68.9% and the 40-turn survivor walk escapes at 1.25 player-driven changes per ten turns.
+
+- Adds 64 kit fixtures, 16 second probe objects, and 3 third probe objects to floors 3–1 and the threshold.
+- Adds Vlask's and Petr's hostility pairs and Nadja's 35-tick final key clock, for 14 countdowns.
+- Reports the nine-room, 90-probe sample at 62 distinct room-owned answers.
+- Records a 35-transition escape in the 40-turn survivor walk, ending at 2 wax and six matches.
+- Confirms every room carries a probe-named object and no room is a paragraph and an exit.
+
 ## 2026-12-12 — Torre Nosferatu I2: the top four floors gain their kit and two more clocks
 
 Floors 7–4 now carry the four-room kit and a second probe-named object, with a third in the six upper sample rooms. Ilona and Marta run wax and cache clocks, and the staged six-room sample answers 68% of probes.
@@ -5071,6 +5081,16 @@ schema, saved state, or fingerprint changed.
   AGENTS/§7.6/register documentation updated.
 
 # Changelog
+
+## 2026-12-12 — Torre Nosferatu I3: the tower is content-complete at 291 things
+
+Floors 3–1 and the threshold now carry their kit and probe objects, Vlask and Petr run clocks, and Nadja's final key clock is live. The nine-room sample answers 68.9% and the 40-turn survivor walk escapes at 1.25 player-driven changes per ten turns.
+
+- Adds 64 kit fixtures, 16 second probe objects, and 3 third probe objects to floors 3–1 and the threshold.
+- Adds Vlask's and Petr's hostility pairs and Nadja's 35-tick final key clock, for 14 countdowns.
+- Reports the nine-room, 90-probe sample at 62 distinct room-owned answers.
+- Records a 35-transition escape in the 40-turn survivor walk, ending at 2 wax and six matches.
+- Confirms every room carries a probe-named object and no room is a paragraph and an exit.
 
 ## 2026-12-12 — Torre Nosferatu I2: the top four floors gain their kit and two more clocks
 
