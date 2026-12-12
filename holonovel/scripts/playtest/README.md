@@ -44,6 +44,28 @@ npx tsx scripts/playtest.ts report
 `$TMPDIR/holonovel-playtest/runs`). `init` copies the campaign save and ruleset
 package into an isolated data dir; the source state dir is never modified.
 
+Without `--module`, the run plays the packaged Novel itself: `--novel` names it,
+the central vow falls back to the Novel's first active vow, and no adventure is
+loaded and no scene is moved. Use that form for a bundled Novel such as
+`torre-nosferatu`.
+
+## Metrics
+
+`metrics` derives a stable JSON sheet. It writes nothing, carries no timestamps,
+and keeps key order fixed, so two invocations diff clean.
+
+- `metrics --novel <path> --from <room> --to <room>` — room and exit-degree
+  counts, rooms with no object, the floor/station structure, repeated stations,
+  byte-identical annotations, the countdown budget, and the shortest path by BFS.
+- `metrics --run <id>` — transitions, rooms visited, probe attempts by result
+  prefix, wax burned and gained from the per-turn `countdowns_after` record,
+  social turns that moved state, and defect turns.
+
+A **probe** is a `run_command` whose command starts with `examine `. The parser
+resolves an unknown noun against carried inventory when the room holds a single
+object — `examine floor` can return the key you are carrying — so a probe "hit"
+is not proof of room detail. Read the result text, not only the prefix.
+
 ## Oracle
 
 Composite success = the central vow is resolved **and** a terminal beat

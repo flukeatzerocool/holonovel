@@ -5,7 +5,9 @@
 // fingerprint stability, Mothership Health/Wounds reading).
 
 import { installHarnessGuard, harnessComplete } from "./lib/harness-guard.js";
-import { prefix, errorClass, classifyResult, roomSet, stateFingerprint, pcVitals, pcAlive, anchorPresent, runPhase, reachableRooms, isReachable, authoredAdventureHash, partyRooms, entityCounts, stateDelta, validateFinding, REGISTER_DISPOSITIONS, LENSES, GM_LANES, toEvalEvents, computeLenses, observedSurface } from "./lib/playtest-lib.js";
+import { prefix, errorClass, classifyResult, roomSet, stateFingerprint, pcVitals, pcAlive, anchorPresent, runPhase, reachableRooms, isReachable, authoredAdventureHash, partyRooms, entityCounts, stateDelta, validateFinding, REGISTER_DISPOSITIONS, LENSES, GM_LANES, toEvalEvents, computeLenses, observedSurface, resolveInitConfig, towerSheet, runSheet } from "./lib/playtest-lib.js";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 installHarnessGuard();
 
@@ -289,6 +291,67 @@ test("observedSurface: unique sorted tools/actions, prefix histogram, defect cou
   eq(surface.actions, ["manage_artifact:install", "manage_diagnostics:verify", "manage_novel:resume", "run_command:execute"], "actions");
   eq(surface.prefixes, { "[OK]": 4, "[ERROR]": 1, "[FORBIDDEN]": 1 }, "prefix histogram");
   eq(surface.defect_count, 1, "defect count");
+});
+
+// --- tower and run sheets ----------------------------------------------------
+test("resolveInitConfig: module branch keeps its slug, novel-only derives the vow", () => {
+  const novel = { vows: [{ name: "Escape Torre Nosferatu", state: "active" }] };
+  const mod = resolveInitConfig({ module: "/tmp/fixture-adventure.md", novel });
+  assert(mod.ok, "module branch resolves");
+  if (!mod.ok) return;
+  eq(mod.value.branch, "module", "module branch");
+  eq(mod.value.adventure_slug, "fixture-adventure", "adventure slug from the file name");
+  eq(mod.value.central_vow, "Complete the adventure and get the party out alive", "module default vow");
+
+  const solo = resolveInitConfig({ novel });
+  assert(solo.ok, "novel-only branch resolves");
+  if (!solo.ok) return;
+  eq(solo.value.branch, "novel-only", "novel-only branch");
+  eq(solo.value.adventure_slug, null, "no adventure slug");
+  eq(solo.value.central_vow, "Escape Torre Nosferatu", "vow from the Novel");
+
+  const empty = resolveInitConfig({ novel: { vows: [] } });
+  assert(!empty.ok, "an unresolvable vow is refused");
+});
+
+test("towerSheet: the packaged starter's sheet is internally consistent", () => {
+  const novel = JSON.parse(readFileSync(join(import.meta.dirname, "..", "content", "torre-nosferatu.json"), "utf-8"));
+  const rooms = Object.keys(novel.world.rooms);
+  const sheet = towerSheet(novel, "Seventh Floor — Spire", "Beyond the Threshold");
+  eq(sheet.rooms, rooms.length, "every room is counted");
+  eq(Object.values(sheet.exit_degree).reduce((a, b) => a + b, 0), rooms.length, "exit degree covers every room");
+  assert(sheet.things === Object.keys(novel.world.things).length, "every thing is counted");
+  assert(sheet.shortest_path !== null && sheet.shortest_path <= sheet.rooms, "shortest path is bounded by the room count");
+  // Budget arithmetic, recomputed here as the oracle: start ticks plus one
+  // bundle increment per bundle-of-candle thing.
+  const cd = novel.countdowns["The Candle"];
+  const bundles = Object.values<any>(novel.world.things).filter((t) => t?.annotations?.bundle_of === "The Candle").length;
+  eq(sheet.candle_budget, Number(cd.ticks) + bundles * Number(cd.survival.bundle_increment), "candle budget");
+  assert(sheet.repeated_stations.length > 0, "the repeated station structure is detected");
+  assert(sheet.duplicate_annotations.length > 0, "byte-identical annotations are detected");
+});
+
+test("towerSheet: an unknown endpoint is refused", () => {
+  const novel = { world: { rooms: { "a — b": { name: "A — B", exits: {} } }, things: {} }, countdowns: {} };
+  let threw = false;
+  try { towerSheet(novel, "A — B", "Nowhere"); } catch { threw = true; }
+  assert(threw, "a missing --to refuses");
+});
+
+test("runSheet: transitions, probes, wax, and defects from a transcript", () => {
+  const tx = [
+    { t: 1, tool: "run_command", args: { command: "look" }, prefix: "[OK]", error_class: "ok", active_room: "Spire", countdowns_after: { "The Candle": 30 } },
+    { t: 2, tool: "run_command", args: { command: "examine portrait" }, prefix: "[OK]", error_class: "ok", active_room: "Spire", countdowns_after: { "The Candle": 30 } },
+    { t: 3, tool: "run_command", args: { command: "go south" }, prefix: "[OK]", error_class: "ok", active_room: "Connector 1", countdowns_after: { "The Candle": 29 } },
+  ];
+  const sheet = runSheet(tx, ["spire", "connector 1", "other"]);
+  eq(sheet.turns, 3, "turns");
+  eq(sheet.transitions, 1, "transitions");
+  eq(sheet.rooms_visited, 2, "rooms visited");
+  eq(sheet.rooms_unvisited, 1, "rooms unvisited");
+  eq(sheet.probes, { attempted: 1, answered: 1, missed: 0, by_prefix: { "[OK]": 1 } }, "probes");
+  eq(sheet.wax, { start: 30, end: 29, min: 29, gained: 0, burned: 1 }, "wax");
+  eq(sheet.defects, 0, "defects");
 });
 
 harnessComplete();

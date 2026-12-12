@@ -534,3 +534,251 @@ export function computeLenses(tx: any[], oracle: any): Record<string, LensFindin
   }
   return out;
 }
+
+// --- tower and run sheets ----------------------------------------------------
+// The baseline instrument: a static count sheet for a Novel's graph, and a run
+// sheet for a recorded transcript. Pure and synchronous, so the self-tests can
+// assert them without spawning a server. Nothing here mutates or writes.
+
+const nameKey = (s: unknown): string => String(s ?? "").trim().toLowerCase();
+
+export interface InitInput {
+  module?: string | null;
+  adventure?: string | null;
+  vow?: string | null;
+  escapeRoom?: string | null;
+  novel: any;
+}
+
+export interface InitResolution {
+  branch: "module" | "novel-only";
+  adventure_slug: string | null;
+  central_vow: string;
+  escape_room: string;
+}
+
+/**
+ * Decide which init branch a run takes. A supplied module keeps the legacy
+ * behavior; without one the packaged Novel is played as-is, and the oracle's
+ * central vow comes from the flag or the Novel's first active vow.
+ */
+export function resolveInitConfig(input: InitInput): { ok: true; value: InitResolution } | { ok: false; error: string } {
+  const escape_room = String(input.escapeRoom ?? "").trim();
+  const vowFlag = String(input.vow ?? "").trim();
+  if (input.module) {
+    const file = String(input.module);
+    const slug = String(input.adventure ?? file.split(/[\\/]/).pop()!.replace(/\.md$/i, "")).trim();
+    return {
+      ok: true,
+      value: {
+        branch: "module",
+        adventure_slug: slug,
+        central_vow: vowFlag || "Complete the adventure and get the party out alive",
+        escape_room,
+      },
+    };
+  }
+  const vows = asArray<any>(input.novel?.vows);
+  const first = vows.find((v) => v?.state === "active") ?? vows[0];
+  const vow = vowFlag || (typeof first?.name === "string" ? first.name : "");
+  if (!vow) {
+    return { ok: false, error: "no --module and no vow to score: pass --vow or initialize from a Novel with an active vow" };
+  }
+  return { ok: true, value: { branch: "novel-only", adventure_slug: null, central_vow: vow, escape_room } };
+}
+
+export interface TowerSheet {
+  from: string;
+  to: string;
+  rooms: number;
+  exit_degree: Record<string, number>;
+  rooms_without_things: number;
+  things: number;
+  floors: Record<string, string[]>;
+  repeated_stations: Array<{ station: string; floors: string[] }>;
+  duplicate_annotations: Array<{ annotation: string; rooms: string[] }>;
+  candle_budget: number | null;
+  candle_total: number | null;
+  shortest_path: number | null;
+}
+
+/** Station name = the substring after the first " — "; a name without one is its own station. */
+function stationOf(name: string): { floor: string; station: string } {
+  const at = name.indexOf(" — ");
+  if (at < 0) return { floor: "(unfloored)", station: name };
+  return { floor: name.slice(0, at), station: name.slice(at + 3) };
+}
+
+/** Count sheet over a Novel's room graph, candle budget, and repeated structures. */
+export function towerSheet(novel: any, from: string, to: string): TowerSheet {
+  const rooms = Object.values(novel?.world?.rooms ?? {}) as any[];
+  const things = Object.values(novel?.world?.things ?? {}) as any[];
+  const byName = new Map<string, any>();
+  for (const r of rooms) byName.set(nameKey(r?.name), r);
+  const fromRoom = byName.get(nameKey(from));
+  const toRoom = byName.get(nameKey(to));
+  if (!fromRoom) throw new Error(`no room named '${from}'`);
+  if (!toRoom) throw new Error(`no room named '${to}'`);
+
+  const degrees: Record<string, number> = {};
+  for (const r of rooms) {
+    const n = String(Object.keys(r?.exits ?? {}).length);
+    degrees[n] = (degrees[n] ?? 0) + 1;
+  }
+  const exit_degree = Object.fromEntries(Object.entries(degrees).sort(([a], [b]) => Number(a) - Number(b)));
+
+  const thingRooms = new Set(things.map((t) => nameKey(t?.location)).filter(Boolean));
+  const rooms_without_things = rooms.filter((r) => !thingRooms.has(nameKey(r?.name))).length;
+
+  const floors: Record<string, string[]> = {};
+  const stationFloors = new Map<string, Set<string>>();
+  for (const r of rooms) {
+    const name = String(r?.name ?? "");
+    const { floor, station } = stationOf(name);
+    const stations = floors[floor] ?? [];
+    stations.push(station);
+    floors[floor] = stations;
+    const stationSet = stationFloors.get(station) ?? new Set<string>();
+    stationSet.add(floor);
+    stationFloors.set(station, stationSet);
+  }
+  const sortedFloors: Record<string, string[]> = {};
+  for (const k of Object.keys(floors).sort()) sortedFloors[k] = [...floors[k]!].sort();
+  const repeated_stations = [...stationFloors.entries()]
+    .filter(([, set]) => set.size >= 3)
+    .map(([station, set]) => ({ station, floors: [...set].sort() }))
+    .sort((a, b) => a.station.localeCompare(b.station));
+
+  const annotationGroups = new Map<string, string[]>();
+  for (const r of rooms) {
+    const a = r?.annotations;
+    if (!a || Object.keys(a).length === 0) continue;
+    const key = JSON.stringify(a);
+    const names = annotationGroups.get(key) ?? [];
+    names.push(String(r?.name ?? ""));
+    annotationGroups.set(key, names);
+  }
+  const duplicate_annotations = [...annotationGroups.entries()]
+    .filter(([, names]) => names.length >= 2)
+    .map(([annotation, names]) => ({ annotation, rooms: [...names].sort() }))
+    .sort((a, b) => a.rooms[0]!.localeCompare(b.rooms[0]!));
+
+  const cds = novel?.countdowns ?? {};
+  const candleEntry = Object.entries(cds).find(([k, v]: [string, any]) => k === "The Candle" || v?.name === "The Candle");
+  let candle_budget: number | null = null;
+  let candle_total: number | null = null;
+  if (candleEntry) {
+    const cd: any = candleEntry[1];
+    const ticks = Number(cd?.ticks ?? cd?.remaining ?? 0);
+    const increment = Number(cd?.survival?.bundle_increment ?? 0);
+    const bundles = things.filter((t) => t?.annotations?.bundle_of === "The Candle").length;
+    candle_budget = ticks + bundles * increment;
+    candle_total = cd?.total != null ? Number(cd.total) : null;
+  }
+
+  let shortest_path: number | null = null;
+  const startKey = nameKey(fromRoom.name);
+  const targetKey = nameKey(toRoom.name);
+  const seen = new Set([startKey]);
+  const queue: Array<[string, number]> = [[startKey, 0]];
+  while (queue.length) {
+    const [cur, d] = queue.shift()!;
+    if (cur === targetKey) { shortest_path = d; break; }
+    const room = byName.get(cur);
+    for (const target of Object.values(room?.exits ?? {}) as string[]) {
+      const key = nameKey(target);
+      if (!byName.has(key) || seen.has(key)) continue;
+      seen.add(key);
+      queue.push([key, d + 1]);
+    }
+  }
+
+  return {
+    from: String(fromRoom.name),
+    to: String(toRoom.name),
+    rooms: rooms.length,
+    exit_degree,
+    rooms_without_things,
+    things: things.length,
+    floors: sortedFloors,
+    repeated_stations,
+    duplicate_annotations,
+    candle_budget,
+    candle_total,
+    shortest_path,
+  };
+}
+
+export interface RunSheet {
+  turns: number;
+  transitions: number;
+  rooms_visited: number;
+  rooms_total: number;
+  rooms_unvisited: number;
+  probes: { attempted: number; answered: number; missed: number; by_prefix: Record<string, number> };
+  wax: { start: number | null; end: number | null; min: number | null; gained: number; burned: number };
+  social: { turns: number; with_state_delta: number };
+  defects: number;
+}
+
+const PROBE_COMMAND = /^examine\b/i;
+const SOCIAL_COMMAND = /^(ask|tell|give|show|trade|bargain|share|threaten|steal)\b/i;
+
+/** Run sheet over a recorded transcript: movement, probes, wax, social acts, defects. */
+export function runSheet(transcript: any[], initRooms: string[]): RunSheet {
+  let transitions = 0;
+  let prevRoom: string | null = null;
+  const visited = new Set<string>();
+  for (const r of transcript) {
+    const room = typeof r?.active_room === "string" && r.active_room ? nameKey(r.active_room) : null;
+    if (!room) continue;
+    visited.add(room);
+    if (prevRoom !== null && room !== prevRoom) transitions += 1;
+    prevRoom = room;
+  }
+
+  const total = new Set(initRooms.map(nameKey));
+  const rooms_total = total.size;
+
+  const probeTurns = transcript.filter((r) => r?.tool === "run_command" && PROBE_COMMAND.test(String(r?.args?.command ?? "")));
+  const byPrefixRaw: Record<string, number> = {};
+  for (const r of probeTurns) byPrefixRaw[String(r?.prefix)] = (byPrefixRaw[String(r?.prefix)] ?? 0) + 1;
+  const by_prefix = Object.fromEntries(Object.entries(byPrefixRaw).sort(([a], [b]) => a.localeCompare(b)));
+  const missed = probeTurns.filter((r) => r?.prefix === "[NOT_FOUND]").length;
+  const answered = probeTurns.filter((r) => r?.prefix !== "[NOT_FOUND]" && String(r?.error_class ?? "ok") !== "defect").length;
+
+  const waxValues = transcript
+    .map((r) => r?.countdowns_after?.["The Candle"])
+    .filter((v: unknown): v is number => typeof v === "number");
+  let gained = 0;
+  let burned = 0;
+  for (let i = 1; i < waxValues.length; i++) {
+    const d = waxValues[i]! - waxValues[i - 1]!;
+    if (d > 0) gained += d;
+    else burned += -d;
+  }
+
+  const socialTurns = transcript.filter((r) => r?.tool === "run_command" && SOCIAL_COMMAND.test(String(r?.args?.command ?? "")));
+  const withDelta = socialTurns.filter((r) => {
+    const d = r?.state_delta;
+    return !!d && Boolean(d.rooms || d.things || d.exits || d.pcs || d.npcs || d.beats || d.inventory_changed);
+  }).length;
+
+  return {
+    turns: transcript.length,
+    transitions,
+    rooms_visited: visited.size,
+    rooms_total,
+    rooms_unvisited: Math.max(0, rooms_total - visited.size),
+    probes: { attempted: probeTurns.length, answered, missed, by_prefix },
+    wax: {
+      start: waxValues[0] ?? null,
+      end: waxValues[waxValues.length - 1] ?? null,
+      min: waxValues.length ? Math.min(...waxValues) : null,
+      gained,
+      burned,
+    },
+    social: { turns: socialTurns.length, with_state_delta: withDelta },
+    defects: transcript.filter((r) => r?.error_class === "defect").length,
+  };
+}

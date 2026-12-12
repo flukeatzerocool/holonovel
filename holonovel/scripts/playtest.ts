@@ -21,15 +21,19 @@
  *
  * Commands:
  *   init     --run <id> --state-dir <dir> --novel <slug>
- *            (--module <file.md> [--adventure <slug>] | --from-scratch)
+ *            [--module <file.md> [--adventure <slug>]]
  *            [--vow <text>] [--escape-room <room>]
  *            [--persona <name>] [--gm <name>] [--seed <n>] [--server-dir <dir>]
+ *            (without --module the run plays the packaged Novel itself; the
+ *            central vow defaults to the Novel's first active vow)
  *   finalize --run <id> --vow <text> --escape-room <room>
  *            (from-scratch only: set the target read from the authored module)
  *   turn     --run <id> --agent <gm|player> --tool <name> --args '<json>' [--intent <text>]
  *   briefing --run <id> --agent <gm|player>
  *   oracle   --run <id>
  *   status   --run <id>
+ *   metrics  --novel <path> --from <room> --to <room>   (static tower sheet)
+ *            | --run <id>                               (recorded run sheet)
  *   report
  */
 import { spawn, type ChildProcess } from "node:child_process";
@@ -37,7 +41,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statS
 import { createHash } from "node:crypto";
 import { join, basename } from "node:path";
 import { tmpdir } from "node:os";
-import { DEFECT_PREFIXES, DENIAL_PREFIXES, classifyResult, roomSet, stateFingerprint, pcVitals, pcAlive, anchorPresent, runPhase, reachableRooms, authoredAdventureHash, partyRooms, entityCounts, stateDelta, LENSES, GM_LANES, JUDGMENT_LENSES, toEvalEvents, computeLenses, unrecoveredDefects, fingerprintBreaks, roomDrift as roomDriftTurns, type LensFinding } from "./lib/playtest-lib.js";
+import { DEFECT_PREFIXES, DENIAL_PREFIXES, classifyResult, roomSet, stateFingerprint, pcVitals, pcAlive, anchorPresent, runPhase, reachableRooms, authoredAdventureHash, partyRooms, entityCounts, stateDelta, LENSES, GM_LANES, JUDGMENT_LENSES, toEvalEvents, computeLenses, unrecoveredDefects, fingerprintBreaks, roomDrift as roomDriftTurns, resolveInitConfig, towerSheet, runSheet, type LensFinding } from "./lib/playtest-lib.js";
 import { canonicalJson, type EvalProvenance } from "./lib/eval-schema.js";
 import { gitSha } from "./lib/eval-provenance.js";
 
@@ -51,7 +55,7 @@ function help(): void {
 
 Commands:
   init     --run <id> --state-dir <dir> --novel <slug>
-           (--module <file.md> [--adventure <slug>] | --from-scratch)
+           [--module <file.md> [--adventure <slug>]]
            [--vow <text>] [--escape-room <room>]
            [--persona <name>] [--gm <name>] [--seed <n>] [--server-dir <dir>]
   finalize --run <id> --vow <text> --escape-room <room>
@@ -59,6 +63,7 @@ Commands:
   briefing --run <id> --agent <gm|player>
   oracle   --run <id>
   status   --run <id>
+  metrics  --novel <path> --from <room> --to <room> | --run <id>
   report
 `);
 }
@@ -320,14 +325,23 @@ async function cmdInit(run: string): Promise<void> {
     return;
   }
 
-  const modulePath = requireFlag("--module");
-  if (!existsSync(modulePath)) die(`module not found: ${modulePath}`, 2);
+  const modulePath = flag("--module");
+  if (modulePath && !existsSync(modulePath)) die(`module not found: ${modulePath}`, 2);
   if (!existsSync(join(stateDir, "novels"))) die(`state-dir has no novels/: ${stateDir}`, 2);
-  const adventureSlug = flag("--adventure", basename(modulePath).replace(/\.md$/, ""))!;
-  const centralVow = flag("--vow", "Complete the adventure and get the party out alive")!;
-  const escapeRoom = flag("--escape-room", "")!;
-  cpSync(join(stateDir, "novels", `${novelSlug}.json`), join(run, "data", "novels", `${novelSlug}.json`));
-  cpSync(modulePath, join(run, "data", "adventures", `${adventureSlug}.md`));
+  const novelSrc = join(stateDir, "novels", `${novelSlug}.json`);
+  if (!existsSync(novelSrc)) die(`novel not found in state-dir: ${novelSrc}`, 2);
+  const sourceNovel = JSON.parse(readFileSync(novelSrc, "utf-8"));
+  const init = resolveInitConfig({
+    module: modulePath,
+    adventure: flag("--adventure"),
+    vow: flag("--vow"),
+    escapeRoom: flag("--escape-room"),
+    novel: sourceNovel,
+  });
+  if (!init.ok) die(init.error, 1);
+  const { branch, adventure_slug: adventureSlug, central_vow: centralVow, escape_room: escapeRoom } = init.value;
+  cpSync(novelSrc, join(run, "data", "novels", `${novelSlug}.json`));
+  if (branch === "module" && modulePath) cpSync(modulePath, join(run, "data", "adventures", `${adventureSlug}.md`));
 
   const cfg: RunConfig = {
     run_id: basename(run), server_dir: serverDir, novel_slug: novelSlug, adventure_slug: adventureSlug,
@@ -339,15 +353,19 @@ async function cmdInit(run: string): Promise<void> {
   const out: string[] = [];
   out.push(await call(proc, "set_badge", { badge: "game_master" }));
   const health = await call(proc, "manage_diagnostics", { action: "health" });
-  out.push(await call(proc, "manage_adventure", { action: "load", slug: adventureSlug }));
-  out.push(await call(proc, "manage_vow", { action: "set", name: centralVow, difficulty: "extreme", scope: "party" }));
-  if (escapeRoom) out.push(await call(proc, "manage_scene", { action: "set", location: escapeRoom, beat: "setup" }));
+  // A packaged Novel already owns its vow, scene, and adventure index; loading a
+  // module or re-setting the vow would duplicate state the novel-only run scores.
+  if (branch === "module" && adventureSlug) {
+    out.push(await call(proc, "manage_adventure", { action: "load", slug: adventureSlug }));
+    out.push(await call(proc, "manage_vow", { action: "set", name: centralVow, difficulty: "extreme", scope: "party" }));
+    if (escapeRoom) out.push(await call(proc, "manage_scene", { action: "set", location: escapeRoom, beat: "setup" }));
+  }
   const catalog = await listTools(proc);
   await kill(proc);
 
   const novel = JSON.parse(readFileSync(join(run, "data", "novels", `${novelSlug}.json`), "utf-8"));
   const ruleset = novel.ruleset ?? null;
-  cfg.provenance = provenance(serverDir, hashFile(modulePath), hashFile(join(stateDir, "novels", `${novelSlug}.json`)));
+  cfg.provenance = provenance(serverDir, modulePath ? hashFile(modulePath) : null, hashFile(novelSrc));
   cfg.provenance.ruleset_sha1 = ruleset ? hashDir(join(run, "data", "rulesets", ruleset)) : null;
   cfg.catalog_size = catalog.length;
   writeFileSync(join(run, "tools.json"), JSON.stringify(catalog, null, 2));
@@ -363,6 +381,14 @@ async function cmdInit(run: string): Promise<void> {
   };
   writeFileSync(join(run, "run.json"), JSON.stringify(manifest, null, 2));
   console.log(JSON.stringify({ ok: true, init: out, world: manifest.world, spec_version: manifest.spec_version, catalog_size: catalog.length, gm, persona, seed }, null, 2));
+}
+
+/** Remaining ticks per countdown after a turn — the record's wax signal. */
+function countdownTicks(novel: any): Record<string, number> | null {
+  if (!novel?.countdowns) return null;
+  return Object.fromEntries(
+    Object.entries(novel.countdowns).map(([name, cd]: [string, any]) => [name, Number(cd?.ticks ?? cd?.remaining ?? 0)]),
+  );
 }
 
 async function cmdTurn(run: string): Promise<void> {
@@ -411,6 +437,7 @@ async function cmdTurn(run: string): Promise<void> {
     party_rooms: partyRooms(after), entity_counts: after ? entityCounts(after) : null,
     state_delta: (before || after) ? stateDelta(before, after) : null,
     vitals_after: vitalsAfter, combat,
+    countdowns_after: countdownTicks(after),
     lookup: isLookup ? { intent: flag("--intent"), tool, anchor_present: anchorPresent(result) } : null,
     ms, brief_bytes: gmBrief.length + playerBrief.length,
     need_input: /\[NEED_INPUT\]/.test(result),
@@ -654,6 +681,23 @@ function cmdStatus(run: string): void {
   console.log(JSON.stringify({ run: basename(run), turns: tx.length, prefixes: byPrefix }, null, 2));
 }
 
+/**
+ * Informational metric view. Static mode reads a Novel and prints the tower
+ * sheet; run mode reads a recorded transcript and prints the run sheet. No
+ * timestamps, stable key order, so two invocations diff clean.
+ */
+function cmdMetrics(run: string): void {
+  const novelArg = flag("--novel");
+  if (novelArg) {
+    const novel = JSON.parse(readFileSync(novelArg, "utf-8"));
+    console.log(JSON.stringify(towerSheet(novel, requireFlag("--from"), requireFlag("--to")), null, 2));
+    return;
+  }
+  const cfg = readConfig(run);
+  const initRooms = (cfg as unknown as { init_rooms?: string[] }).init_rooms ?? roomSet(readNovel(run, cfg));
+  console.log(JSON.stringify(runSheet(readTx(run), initRooms), null, 2));
+}
+
 function cmdReport(): void {
   if (!existsSync(RUNDIR)) die("no runs", 1);
   const runs = readdirSync(RUNDIR).map((d) => join(RUNDIR, d)).filter((d) => existsSync(join(d, "run.json")));
@@ -675,6 +719,7 @@ function cmdReport(): void {
     case "briefing": await cmdBriefing(run); break;
     case "oracle": console.log(JSON.stringify(computeOracle(run), null, 2)); break;
     case "status": cmdStatus(run); break;
+    case "metrics": cmdMetrics(run); break;
     case "report": cmdReport(); break;
     default: die(`unknown command '${CMD}'`, 1);
   }
