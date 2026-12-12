@@ -5,7 +5,7 @@
 // fingerprint stability, Mothership Health/Wounds reading).
 
 import { installHarnessGuard, harnessComplete } from "./lib/harness-guard.js";
-import { prefix, errorClass, classifyResult, roomSet, stateFingerprint, pcVitals, pcAlive, anchorPresent, runPhase, reachableRooms, isReachable, authoredAdventureHash, partyRooms, entityCounts, stateDelta, validateFinding, REGISTER_DISPOSITIONS, LENSES, GM_LANES, toEvalEvents, computeLenses, observedSurface, resolveInitConfig, towerSheet, runSheet } from "./lib/playtest-lib.js";
+import { prefix, errorClass, classifyResult, roomSet, stateFingerprint, pcVitals, pcAlive, anchorPresent, runPhase, reachableRooms, isReachable, authoredAdventureHash, partyRooms, entityCounts, stateDelta, validateFinding, REGISTER_DISPOSITIONS, LENSES, GM_LANES, toEvalEvents, computeLenses, observedSurface, resolveInitConfig, towerSheet, runSheet, survivorSheet, probeAnswers } from "./lib/playtest-lib.js";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -316,8 +316,9 @@ test("resolveInitConfig: module branch keeps its slug, novel-only derives the vo
 
 test("towerSheet: the packaged starter's sheet is internally consistent", () => {
   const novel = JSON.parse(readFileSync(join(import.meta.dirname, "..", "content", "torre-nosferatu.json"), "utf-8"));
+  const manifest = JSON.parse(readFileSync(join(import.meta.dirname, "..", "content", "torre-nosferatu.manifest.json"), "utf-8"));
   const rooms = Object.keys(novel.world.rooms);
-  const sheet = towerSheet(novel, "Seventh Floor — Spire", "Beyond the Threshold");
+  const sheet = towerSheet(novel, manifest.starter.start, manifest.starter.goal);
   eq(sheet.rooms, rooms.length, "every room is counted");
   eq(Object.values(sheet.exit_degree).reduce((a, b) => a + b, 0), rooms.length, "exit degree covers every room");
   assert(sheet.things === Object.keys(novel.world.things).length, "every thing is counted");
@@ -349,9 +350,65 @@ test("runSheet: transitions, probes, wax, and defects from a transcript", () => 
   eq(sheet.transitions, 1, "transitions");
   eq(sheet.rooms_visited, 2, "rooms visited");
   eq(sheet.rooms_unvisited, 1, "rooms unvisited");
-  eq(sheet.probes, { attempted: 1, answered: 1, missed: 0, by_prefix: { "[OK]": 1 } }, "probes");
+  eq(sheet.probes, { attempted: 1, answered: 1, missed: 0, distinct_answers: null, answer_rate: null, by_prefix: { "[OK]": 1 } }, "probes");
   eq(sheet.wax, { start: 30, end: 29, min: 29, gained: 0, burned: 1 }, "wax");
+  eq(sheet.survivors, { changes: 0, player_driven_changes: 0, reserve_fires: 0, by_survivor: {}, per_ten_measured_turns: 0 }, "survivors");
   eq(sheet.defects, 0, "defects");
+});
+
+// --- corrected probes and survivor metric -----------------------------------
+const probeNovel = () => ({
+  world: {
+    things: {
+      key: { name: "Seventh Floor Key", location: "Spire", locationType: "room" },
+      candle: { name: "Your Candle", location: "Spire", locationType: "room" },
+      door: { name: "Seventh Floor Stair Door", location: "Grand Stair", locationType: "room" },
+      carried: { name: "Tower Key", location: "Nowhere", locationType: "room" },
+    },
+  },
+  entities: { c1: { inventory: [] } },
+});
+
+test("probeAnswers: an inventory echo counts zero and one object counts once", () => {
+  const tx = [
+    { tool: "run_command", args: { command: "examine floor" }, prefix: "[OK]", error_class: "ok", active_room: "Spire" },
+    { tool: "run_command", args: { command: "examine key" }, prefix: "[OK]", error_class: "ok", active_room: "Spire" },
+    { tool: "run_command", args: { command: "examine portrait" }, prefix: "[NOT_FOUND]", error_class: "ok", active_room: "Spire" },
+    { tool: "run_command", args: { command: "examine stair" }, prefix: "[OK]", error_class: "ok", active_room: "Grand Stair" },
+    { tool: "run_command", args: { command: "examine wall" }, prefix: "[OK]", error_class: "ok", active_room: "Empty Room" },
+  ];
+  const p = probeAnswers(tx, probeNovel());
+  eq(p.attempted, 5, "five probes attempted");
+  eq(p.answered, 3, "floor and key resolve the one room-owned key; stair resolves the door; the wall echo does not count");
+  eq(p.missed, 1, "one NOT_FOUND");
+  eq(p.distinct_answers, 2, "the key answers two nouns but counts once");
+  eq(p.answer_rate, 0.4, "two distinct answers over five probes");
+  eq(p.by_prefix, { "[NOT_FOUND]": 1, "[OK]": 4 }, "raw prefix window preserved");
+});
+
+test("survivorSheet: 0 visible changes on a transcript whose only event is a reserve fire", () => {
+  const tx = [
+    { tool: "run_command", args: { command: "go north" }, prefix: "[OK]", error_class: "ok", active_room: "A", countdowns_after: { "Rival: Nadja — wax": 8 }, dispositions_after: { Nadja: "wary", Ilona: "wary" } },
+    { tool: "run_command", args: { command: "go south" }, prefix: "[OK]", error_class: "ok", active_room: "B", countdowns_after: { "Rival: Nadja — wax": 0 }, dispositions_after: { Nadja: "wary", Ilona: "wary" } },
+  ];
+  const s = survivorSheet(tx);
+  eq(s.changes, 0, "a clock fire alone is not a visible change");
+  eq(s.player_driven_changes, 0, "no player-driven change");
+  eq(s.reserve_fires, 1, "the reserve fire is reported separately");
+  eq(s.by_survivor.Nadja, { changes: 0, player_driven: 0, reserve_fires: 1 }, "attributed to Nadja");
+  eq(s.per_ten_measured_turns, 0, "no measured-turn rate");
+});
+
+test("survivorSheet: a social retreat after a social command is player-driven", () => {
+  const tx = [
+    { t: 1, tool: "run_command", args: { command: "tell Nadja I will take the key" }, prefix: "[OK]", error_class: "ok", active_room: "A", dispositions_after: { Nadja: "wary" } },
+    { t: 2, tool: "manage_countdown", args: { action: "advance", name: "Rival: Nadja — cache", retreat_countdown: 2 }, prefix: "[OK]", error_class: "ok", active_room: "A", dispositions_after: { Nadja: "wary" } },
+  ];
+  const s = survivorSheet(tx);
+  eq(s.changes, 1, "one visible change");
+  eq(s.player_driven_changes, 1, "the retreat is player-driven");
+  eq(s.by_survivor.Nadja, { changes: 1, player_driven: 1, reserve_fires: 0 }, "attributed to Nadja");
+  eq(s.per_ten_measured_turns, 10, "one player-driven change in one measured turn");
 });
 
 harnessComplete();

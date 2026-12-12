@@ -1,0 +1,680 @@
+{
+  "counts": {
+    "candle": {
+      "bundle_increment": 10,
+      "start": 30,
+      "total": 100
+    },
+    "countdowns": 3,
+    "lore": 17,
+    "npcs": 6,
+    "pages": 10,
+    "relationships": 30,
+    "rooms": 94,
+    "secrets": 3,
+    "things": 35
+  },
+  "hazards": {
+    "encounter": 6,
+    "faces": 8,
+    "total": 12,
+    "trap": 6
+  },
+  "rooms": [
+    {
+      "name": "Beyond the Threshold",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Fifth Floor — Beast Warren",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Fifth Floor — Connector 1",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Fifth Floor — Connector 2",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Fifth Floor — Connector 3",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Fifth Floor — Connector 4",
+      "probe_named": 0,
+      "things": 1
+    },
+    {
+      "name": "Fifth Floor — Connector 5",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Fifth Floor — Entry Landing",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Fifth Floor — Grand Stair",
+      "probe_named": 1,
+      "things": 1
+    },
+    {
+      "name": "Fifth Floor — Key Room",
+      "probe_named": 1,
+      "things": 1
+    },
+    {
+      "name": "Fifth Floor — Social Hall",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Fifth Floor — Trap Hall",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Fifth Floor — Wax Refill",
+      "probe_named": 0,
+      "things": 2
+    },
+    {
+      "name": "First Floor — Antechamber",
+      "probe_named": 0,
+      "things": 1
+    },
+    {
+      "name": "First Floor — Beast Warren",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "First Floor — Connector 1",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "First Floor — Connector 2",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "First Floor — Connector 3",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "First Floor — Connector 4",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "First Floor — Connector 5",
+      "probe_named": 0,
+      "things": 1
+    },
+    {
+      "name": "First Floor — Connector 6",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "First Floor — Entry Landing",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "First Floor — Key Room",
+      "probe_named": 1,
+      "things": 1
+    },
+    {
+      "name": "First Floor — Trap Hall",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "First Floor — Wax Refill",
+      "probe_named": 0,
+      "things": 1
+    },
+    {
+      "name": "Fourth Floor — Beast Warren",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Fourth Floor — Bone Passage",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Fourth Floor — Cold Turn",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Fourth Floor — Connector 1",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Fourth Floor — Connector 2",
+      "probe_named": 0,
+      "things": 1
+    },
+    {
+      "name": "Fourth Floor — Connector 3",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Fourth Floor — Connector 4",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Fourth Floor — Connector 5",
+      "probe_named": 0,
+      "things": 1
+    },
+    {
+      "name": "Fourth Floor — Entry Landing",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Fourth Floor — Fallen Landing",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Fourth Floor — Grand Stair",
+      "probe_named": 1,
+      "things": 1
+    },
+    {
+      "name": "Fourth Floor — Key Room",
+      "probe_named": 1,
+      "things": 1
+    },
+    {
+      "name": "Fourth Floor — Social Hall",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Fourth Floor — Trap Hall",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Fourth Floor — Wax Refill",
+      "probe_named": 0,
+      "things": 1
+    },
+    {
+      "name": "Second Floor — Beast Warren",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Second Floor — Connector 1",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Second Floor — Connector 2",
+      "probe_named": 0,
+      "things": 1
+    },
+    {
+      "name": "Second Floor — Connector 3",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Second Floor — Connector 4",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Second Floor — Connector 5",
+      "probe_named": 0,
+      "things": 1
+    },
+    {
+      "name": "Second Floor — Dust Passage",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Second Floor — Entry Landing",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Second Floor — Grand Stair",
+      "probe_named": 1,
+      "things": 1
+    },
+    {
+      "name": "Second Floor — Key Room",
+      "probe_named": 1,
+      "things": 1
+    },
+    {
+      "name": "Second Floor — Quiet Turn",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Second Floor — Social Hall",
+      "probe_named": 0,
+      "things": 1
+    },
+    {
+      "name": "Second Floor — Sunken Landing",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Second Floor — Trap Hall",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Second Floor — Wax Refill",
+      "probe_named": 0,
+      "things": 1
+    },
+    {
+      "name": "Seventh Floor — Connector 1",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Seventh Floor — Connector 2",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Seventh Floor — Connector 3",
+      "probe_named": 0,
+      "things": 1
+    },
+    {
+      "name": "Seventh Floor — Connector 4",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Seventh Floor — Connector 5",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Seventh Floor — Connector 6",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Seventh Floor — Connector 7",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Seventh Floor — Connector 8",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Seventh Floor — Grand Stair",
+      "probe_named": 1,
+      "things": 1
+    },
+    {
+      "name": "Seventh Floor — Spire",
+      "probe_named": 2,
+      "things": 2
+    },
+    {
+      "name": "Seventh Floor — Teaching Nest",
+      "probe_named": 0,
+      "things": 1
+    },
+    {
+      "name": "Seventh Floor — Wax Cache",
+      "probe_named": 0,
+      "things": 1
+    },
+    {
+      "name": "Sixth Floor — Beast Warren",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Sixth Floor — Collapsed Landing",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Sixth Floor — Connector 1",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Sixth Floor — Connector 2",
+      "probe_named": 0,
+      "things": 1
+    },
+    {
+      "name": "Sixth Floor — Connector 3",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Sixth Floor — Connector 4",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Sixth Floor — Connector 5",
+      "probe_named": 0,
+      "things": 1
+    },
+    {
+      "name": "Sixth Floor — Dust Passage",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Sixth Floor — Entry Landing",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Sixth Floor — Grand Stair",
+      "probe_named": 1,
+      "things": 1
+    },
+    {
+      "name": "Sixth Floor — Key Room",
+      "probe_named": 1,
+      "things": 1
+    },
+    {
+      "name": "Sixth Floor — Narrow Turn",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Sixth Floor — Social Hall",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Sixth Floor — Trap Hall",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Sixth Floor — Wax Refill",
+      "probe_named": 0,
+      "things": 1
+    },
+    {
+      "name": "Third Floor — Beast Warren",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Third Floor — Connector 1",
+      "probe_named": 1,
+      "things": 1
+    },
+    {
+      "name": "Third Floor — Connector 2",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Third Floor — Connector 3",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Third Floor — Connector 4",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Third Floor — Connector 5",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Third Floor — Entry Landing",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Third Floor — Grand Stair",
+      "probe_named": 1,
+      "things": 1
+    },
+    {
+      "name": "Third Floor — Key Room",
+      "probe_named": 1,
+      "things": 1
+    },
+    {
+      "name": "Third Floor — Social Hall",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Third Floor — Trap Hall",
+      "probe_named": 0,
+      "things": 0
+    },
+    {
+      "name": "Third Floor — Wax Refill",
+      "probe_named": 0,
+      "things": 1
+    }
+  ],
+  "schema": 1,
+  "slug": "torre-nosferatu",
+  "starter": {
+    "antechamber": "First Floor — Antechamber",
+    "balance": {
+      "maxMatches": 4,
+      "maxWax": 8,
+      "minMatches": 0,
+      "minWax": 2
+    },
+    "extra_pages": [
+      "Seventh Floor — Teaching Nest",
+      "Second Floor — Social Hall",
+      "Fifth Floor — Wax Refill"
+    ],
+    "floors": [
+      {
+        "door": "Seventh Floor Stair Door",
+        "door_direction": "down",
+        "hazard": null,
+        "key": "Seventh Floor Key",
+        "key_room": "Seventh Floor — Spire",
+        "landing": "Seventh Floor — Spire",
+        "main": "Seventh Floor — Spire",
+        "name": "Seventh Floor",
+        "page_room": "Seventh Floor — Connector 3",
+        "stair": "Seventh Floor — Grand Stair",
+        "wax": "Wax Stub",
+        "wax_room": "Seventh Floor — Wax Cache"
+      },
+      {
+        "door": "Sixth Floor Stair Door",
+        "door_direction": "down",
+        "hazard": "Sixth Floor — Trap Hall",
+        "key": "Sixth Floor Key",
+        "key_room": "Sixth Floor — Key Room",
+        "landing": "Sixth Floor — Entry Landing",
+        "main": "Sixth Floor — Social Hall",
+        "matches": {
+          "room": "Sixth Floor — Connector 2",
+          "thing": "Matches (Sixth)"
+        },
+        "name": "Sixth Floor",
+        "page_room": "Sixth Floor — Connector 5",
+        "stair": "Sixth Floor — Grand Stair",
+        "wax": "Sixth Floor Wax",
+        "wax_room": "Sixth Floor — Wax Refill"
+      },
+      {
+        "door": "Fifth Floor Stair Door",
+        "door_direction": "down",
+        "hazard": "Fifth Floor — Trap Hall",
+        "key": "Fifth Floor Key",
+        "key_room": "Fifth Floor — Key Room",
+        "landing": "Fifth Floor — Entry Landing",
+        "main": "Fifth Floor — Social Hall",
+        "name": "Fifth Floor",
+        "page_room": "Fifth Floor — Connector 4",
+        "stair": "Fifth Floor — Grand Stair",
+        "wax": "Fifth Floor Wax",
+        "wax_room": "Fifth Floor — Wax Refill"
+      },
+      {
+        "door": "Fourth Floor Stair Door",
+        "door_direction": "down",
+        "hazard": "Fourth Floor — Trap Hall",
+        "key": "Fourth Floor Key",
+        "key_room": "Fourth Floor — Key Room",
+        "landing": "Fourth Floor — Entry Landing",
+        "main": "Fourth Floor — Social Hall",
+        "matches": {
+          "room": "Fourth Floor — Connector 2",
+          "thing": "Matches (Fourth)"
+        },
+        "name": "Fourth Floor",
+        "page_room": "Fourth Floor — Connector 5",
+        "stair": "Fourth Floor — Grand Stair",
+        "wax": "Fourth Floor Wax",
+        "wax_room": "Fourth Floor — Wax Refill"
+      },
+      {
+        "door": "Third Floor Stair Door",
+        "door_direction": "down",
+        "hazard": "Third Floor — Trap Hall",
+        "key": "Third Floor Key",
+        "key_room": "Third Floor — Key Room",
+        "landing": "Third Floor — Entry Landing",
+        "main": "Third Floor — Social Hall",
+        "name": "Third Floor",
+        "page_room": "Third Floor — Connector 1",
+        "stair": "Third Floor — Grand Stair",
+        "wax": "Third Floor Wax",
+        "wax_room": "Third Floor — Wax Refill"
+      },
+      {
+        "door": "Second Floor Stair Door",
+        "door_direction": "down",
+        "hazard": "Second Floor — Trap Hall",
+        "key": "Second Floor Key",
+        "key_room": "Second Floor — Key Room",
+        "landing": "Second Floor — Entry Landing",
+        "main": "Second Floor — Social Hall",
+        "matches": {
+          "room": "Second Floor — Connector 2",
+          "thing": "Matches (Second)"
+        },
+        "name": "Second Floor",
+        "page_room": "Second Floor — Connector 5",
+        "stair": "Second Floor — Grand Stair",
+        "wax": "Second Floor Wax",
+        "wax_room": "Second Floor — Wax Refill"
+      },
+      {
+        "door": "The Exit Door",
+        "door_direction": "out",
+        "hazard": "First Floor — Trap Hall",
+        "key": "First Floor Key",
+        "key_room": "First Floor — Key Room",
+        "landing": "First Floor — Entry Landing",
+        "main": "First Floor — Antechamber",
+        "name": "First Floor",
+        "page_room": "First Floor — Connector 5",
+        "stair": "First Floor — Antechamber",
+        "wax": "First Floor Wax",
+        "wax_room": "First Floor — Wax Refill"
+      }
+    ],
+    "goal": "Beyond the Threshold",
+    "match_rooms": [
+      {
+        "floor": "Sixth Floor",
+        "room": "Sixth Floor — Connector 2",
+        "thing": "Matches (Sixth)"
+      },
+      {
+        "floor": "Fourth Floor",
+        "room": "Fourth Floor — Connector 2",
+        "thing": "Matches (Fourth)"
+      },
+      {
+        "floor": "Second Floor",
+        "room": "Second Floor — Connector 2",
+        "thing": "Matches (Second)"
+      }
+    ],
+    "match_things": [
+      "Matches (Sixth)",
+      "Matches (Fourth)",
+      "Matches (Second)"
+    ],
+    "opening_option": "takestair",
+    "places": [
+      "Seventh Floor",
+      "Sixth Floor",
+      "Fifth Floor",
+      "Fourth Floor",
+      "Third Floor",
+      "Second Floor",
+      "First Floor"
+    ],
+    "probe_nouns": [
+      "portrait",
+      "mirror",
+      "floor",
+      "wall",
+      "door",
+      "candle",
+      "dust",
+      "table",
+      "stair",
+      "key"
+    ],
+    "probe_sample": [
+      "Seventh Floor — Spire",
+      "Seventh Floor — Connector 1",
+      "Seventh Floor — Wax Cache",
+      "Seventh Floor — Connector 2",
+      "Seventh Floor — Teaching Nest",
+      "Seventh Floor — Grand Stair",
+      "Sixth Floor — Entry Landing",
+      "Sixth Floor — Connector 1",
+      "Sixth Floor — Grand Stair"
+    ],
+    "start": "Seventh Floor — Spire"
+  }
+}

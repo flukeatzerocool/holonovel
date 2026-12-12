@@ -12,7 +12,7 @@
 // REQ-542 (knowledge query), REQ-096j (bundle integrity),
 // REQ-622/REQ-622a (hazard/match balance).
 
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { bootServer, type McpClient } from "./mcp-client.js";
@@ -25,7 +25,7 @@ import type { TierResult } from "./eval-schema.js";
 
 // Predicate anchors: line numbers are advisory; refresh them whenever the
 // cited file shifts, or cite a nearby stable symbol instead.
-const P_STRUCTURE = anchor("holonovel/scripts/lib/starter-novel.ts", 54, "buildStarterArtifact");
+const P_STRUCTURE = anchor("holonovel/scripts/lib/starter-novel.ts", 134, "buildStarterArtifact");
 const P_LOCK = anchor("holonovel/src/world/parser.ts", 421, "door");
 const P_HASH = anchor("holonovel/src/core/state-hash.ts", 64, "stateHash");
 const P_CONTEXT = anchor("holonovel/src/index.ts", 9467, "context_report");
@@ -47,6 +47,44 @@ const PROSE_FORBIDDEN = [
 ];
 const COUNTER_RATIO = /\b\d+\s*\/\s*\d+\b/;
 const SLUG = "torre-nosferatu";
+const MANIFEST_REL = join("content", `${SLUG}.manifest.json`);
+
+interface StarterFloor {
+  name: string;
+  key: string;
+  door: string;
+  door_direction: "down" | "out";
+  stair: string;
+  key_room: string;
+  wax_room: string;
+  wax: string;
+  matches?: { room: string; thing: string };
+}
+
+interface StarterManifest {
+  counts: {
+    rooms: number;
+    things: number;
+    npcs: number;
+    lore: number;
+    secrets: number;
+    countdowns: number;
+    pages: number;
+    relationships: number;
+    candle: { start: number; total: number; bundle_increment: number };
+  };
+  hazards: { total: number; encounter: number; trap: number; faces: number };
+  starter: {
+    floors: StarterFloor[];
+    start: string;
+    goal: string;
+    balance: { minWax: number; maxWax: number; minMatches: number; maxMatches: number };
+  };
+}
+
+function loadManifest(serverDir: string): StarterManifest {
+  return JSON.parse(readFileSync(join(serverDir, MANIFEST_REL), "utf-8")) as StarterManifest;
+}
 const OPPOSITE: Record<string, string> = {
   north: "south", south: "north", east: "west", west: "east",
   up: "down", down: "up", in: "out", out: "in",
@@ -154,6 +192,7 @@ async function take(client: McpClient, thing: string): Promise<string> {
 export async function runNovel(opts: { serverDir: string; dataDir?: string; seed?: number }): Promise<TierResult> {
   const ctx: AssertionContext = { findings: [], events: [], passed: 0, failed: 0 };
   const record = assertionRecorder(ctx, "novel");
+  const manifest = loadManifest(opts.serverDir);
   const ownsDataDir = opts.dataDir === undefined;
   const dataDir = opts.dataDir ?? mkdtempSync(join(tmpdir(), "holosuite-novel-"));
   let step = 0;
@@ -181,12 +220,12 @@ export async function runNovel(opts: { serverDir: string; dataDir?: string; seed
 
     // --- Structure ----------------------------------------------------------
     const counts: Array<[string, number, number, string]> = [
-      ["rooms", Object.keys(novel.world?.rooms ?? {}).length, 94, "REQ-565"],
-      ["things", Object.keys(novel.world?.things ?? {}).length, 35, "REQ-565"],
-      ["npcs", Object.keys(novel.npcs ?? {}).length, 6, "REQ-565"],
-      ["lore", Object.keys(novel.lore ?? {}).length, 17, "REQ-565"],
-      ["secrets", (novel.secrets ?? []).length, 3, "REQ-565"],
-      ["countdowns", Object.keys(novel.countdowns ?? {}).length, 3, "REQ-565"],
+      ["rooms", Object.keys(novel.world?.rooms ?? {}).length, manifest.counts.rooms, "REQ-565"],
+      ["things", Object.keys(novel.world?.things ?? {}).length, manifest.counts.things, "REQ-565"],
+      ["npcs", Object.keys(novel.npcs ?? {}).length, manifest.counts.npcs, "REQ-565"],
+      ["lore", Object.keys(novel.lore ?? {}).length, manifest.counts.lore, "REQ-565"],
+      ["secrets", (novel.secrets ?? []).length, manifest.counts.secrets, "REQ-565"],
+      ["countdowns", Object.keys(novel.countdowns ?? {}).length, manifest.counts.countdowns, "REQ-565"],
     ];
     for (const [label, actual, expected, req] of counts) {
       step++;
@@ -204,20 +243,24 @@ export async function runNovel(opts: { serverDir: string; dataDir?: string; seed
     const candleClock = Object.values(novel.countdowns ?? {}).find((cd) => cd.name === "The Candle") as any;
     // REQ-622c — bundles are annotation-bound things, not take triggers.
     const refills = Object.values(novel.world?.things ?? {}).filter((t: any) => t.annotations?.bundle_of === "The Candle").length;
-    record("candle_starts_partial", candleClock?.ticks === 30 && candleClock?.total === 100 && refills === 7, `Candle ${candleClock?.ticks}/${candleClock?.total}, ${refills} annotated bundles`, step, ["REQ-565"], P_STRUCTURE);
+    const candle = manifest.counts.candle;
+    record("candle_starts_partial", candleClock?.ticks === candle.start && candleClock?.total === candle.total && refills === manifest.starter.floors.length, `Candle ${candleClock?.ticks}/${candleClock?.total}, ${refills} annotated bundles`, step, ["REQ-565"], P_STRUCTURE);
 
     step++;
     const hazardRooms = Object.values(novel.world?.rooms ?? {}).filter((r) => r.annotations?.trap || r.annotations?.encounter);
-    record("hazard_annotations", hazardRooms.length === 12, `${hazardRooms.length} hazard rooms annotated`, step, ["REQ-622"], P_STRUCTURE);
+    const trapRooms = hazardRooms.filter((r) => r.annotations?.trap);
+    const encounterRooms = hazardRooms.filter((r) => r.annotations?.encounter);
+    record("hazard_annotations", hazardRooms.length === manifest.hazards.total && trapRooms.length === manifest.hazards.trap && encounterRooms.length === manifest.hazards.encounter && trapRooms.every((r) => r.annotations?.trap?.faces === manifest.hazards.faces), `${hazardRooms.length} hazard rooms annotated (${trapRooms.length} trap, ${encounterRooms.length} encounter, ${manifest.hazards.faces} faces)`, step, ["REQ-622"], P_STRUCTURE);
 
     step++;
     const balanceModel = buildWorldModel(loadNovel(novel));
     const winning = findWinningPath(balanceModel);
     const balance = winning ? balanceReport(balanceModel, winning) : null;
+    const band = manifest.starter.balance;
     record(
       "balance_band",
-      !!balance && balance.remainingWax >= 2 && balance.remainingWax <= 8 && balance.remainingMatches >= 0 && balance.remainingMatches <= 4,
-      balance ? `wax ${balance.remainingWax} (low ${balance.lowWater}), matches ${balance.remainingMatches.toFixed(2)}` : "no winning path",
+      !!balance && balance.remainingWax >= band.minWax && balance.remainingWax <= band.maxWax && balance.remainingMatches >= band.minMatches && balance.remainingMatches <= band.maxMatches,
+      balance ? `wax ${balance.remainingWax} (low ${balance.lowWater}), matches ${balance.remainingMatches.toFixed(2)}; band ${band.minWax}-${band.maxWax} wax / ${band.minMatches}-${band.maxMatches} matches` : "no winning path",
       step,
       ["REQ-622", "REQ-622a"],
       P_STRUCTURE,
@@ -266,96 +309,79 @@ export async function runNovel(opts: { serverDir: string; dataDir?: string; seed
         return problems;
       }),
     );
-    record("door_bindings", bindings.length === 0 && doorRefCount === 7, bindings.length === 0 ? `${doorRefCount}/7 doorRefs bind an existing door and key` : bindings.slice(0, 3).join("; "), step, ["REQ-565"], P_STRUCTURE);
+    record("door_bindings", bindings.length === 0 && doorRefCount === manifest.starter.floors.length, bindings.length === 0 ? `${doorRefCount}/${manifest.starter.floors.length} doorRefs bind an existing door and key` : bindings.slice(0, 3).join("; "), step, ["REQ-565"], P_STRUCTURE);
 
     // --- Escape walkthrough -------------------------------------------------
-    const floors = ["Seventh", "Sixth", "Fifth", "Fourth", "Third", "Second", "First"] as const;
-    let at = "Seventh Floor — Spire";
+    let at = manifest.starter.start;
     const carried: string[] = [];
-    for (const floor of floors) {
-      const prefix = `${floor} Floor`;
-      const keyName = `${prefix} Key`;
-      const doorName = floor === "First" ? "The Exit Door" : `${prefix} Stair Door`;
-      const stairName = floor === "First" ? "First Floor — Antechamber" : `${prefix} — Grand Stair`;
-      const keyRoom = `${prefix} — Key Room`;
+    for (const floor of manifest.starter.floors) {
+      const slug = floor.name.toLowerCase().replace(/\s+/g, "_");
 
-      if (floor !== "Seventh") {
-        if (floor === "Sixth" || floor === "Fourth" || floor === "Second") {
-          step++;
-          const matchRoom = `${prefix} — Connector 2`;
-          const walkedMatch = await walk(client, rooms, at, matchRoom);
-          record(`walk_${floor.toLowerCase()}_matches`, walkedMatch.ok, walkedMatch.detail, step, ["REQ-565", "REQ-622a"], P_LOCK);
-          at = walkedMatch.at;
-          step++;
-          const tookMatch = await take(client, `Matches (${floor})`);
-          record(`take_${floor.toLowerCase()}_matches`, tookMatch.startsWith("[OK]"), tookMatch.split("\n")[0] ?? "", step, ["REQ-565", "REQ-622a"], P_LOCK);
-        }
+      if (floor.matches && at !== floor.matches.room) {
         step++;
-        const walked = await walk(client, rooms, at, keyRoom);
-        record(`walk_${floor.toLowerCase()}_key_room`, walked.ok, walked.detail, step, ["REQ-565"], P_LOCK);
+        const walkedMatch = await walk(client, rooms, at, floor.matches.room);
+        record(`walk_${slug}_matches`, walkedMatch.ok, walkedMatch.detail, step, ["REQ-565", "REQ-622a"], P_LOCK);
+        at = walkedMatch.at;
+      }
+      if (floor.matches) {
+        step++;
+        const tookMatch = await take(client, floor.matches.thing);
+        record(`take_${slug}_matches`, tookMatch.startsWith("[OK]"), tookMatch.split("\n")[0] ?? "", step, ["REQ-565", "REQ-622a"], P_LOCK);
+      }
+
+      if (at !== floor.key_room) {
+        step++;
+        const walked = await walk(client, rooms, at, floor.key_room);
+        record(`walk_${slug}_key_room`, walked.ok, walked.detail, step, ["REQ-565"], P_LOCK);
+        at = walked.at;
+      }
+      step++;
+      const took = await take(client, floor.key);
+      record(`take_${slug}_key`, took.startsWith("[OK]"), took.split("\n")[0] ?? "", step, ["REQ-565"], P_LOCK);
+      if (took.startsWith("[OK]")) carried.push(floor.key);
+
+      if (at !== floor.wax_room) {
+        step++;
+        const walkedWax = await walk(client, rooms, at, floor.wax_room);
+        record(`walk_${slug}_wax`, walkedWax.ok, walkedWax.detail, step, ["REQ-565"], P_LOCK);
+        at = walkedWax.at;
+      }
+      step++;
+      const tookWax = await take(client, floor.wax);
+      record(`take_${slug}_wax`, tookWax.startsWith("[OK]"), tookWax.split("\n")[0] ?? "", step, ["REQ-565"], P_LOCK);
+
+      if (at !== floor.stair) {
+        step++;
+        const walked = await walk(client, rooms, at, floor.stair);
+        record(`walk_${slug}_stair`, walked.ok, walked.detail, step, ["REQ-565"], P_LOCK);
         at = walked.at;
       }
 
       step++;
-      const took = await take(client, keyName);
-      record(`take_${floor.toLowerCase()}_key`, took.startsWith("[OK]"), took.split("\n")[0] ?? "", step, ["REQ-565"], P_LOCK);
-      if (took.startsWith("[OK]")) carried.push(keyName);
+      const blocked = await go(client, floor.door_direction);
+      record(`locked_${slug}_${floor.door_direction}_blocks`, blocked.startsWith("[WARNING]") && blocked.includes("locked"), blocked.split("\n")[0] ?? "", step, ["REQ-565", "REQ-284"], P_LOCK);
 
       step++;
-      const waxRoom = floor === "Seventh" ? `${prefix} — Wax Cache` : `${prefix} — Wax Refill`;
-      const walkedWax = await walk(client, rooms, at, waxRoom);
-      record(`walk_${floor.toLowerCase()}_wax`, walkedWax.ok, walkedWax.detail, step, ["REQ-565"], P_LOCK);
-      at = walkedWax.at;
+      const unlocked = await client.call("run_command", { action: "execute", command: `unlock ${floor.door} with ${floor.key}` });
+      record(`unlock_${slug}_door`, unlocked.text.startsWith("[OK]"), unlocked.text.split("\n")[0] ?? "", step, ["REQ-565", "REQ-284"], P_LOCK);
       step++;
-      const waxName = floor === "Seventh" ? "Wax Stub" : `${prefix} Wax`;
-      const tookWax = await take(client, waxName);
-      record(`take_${floor.toLowerCase()}_wax`, tookWax.startsWith("[OK]"), tookWax.split("\n")[0] ?? "", step, ["REQ-565"], P_LOCK);
-
-      if (floor !== "First") {
-        step++;
-        const walked = await walk(client, rooms, at, stairName);
-        record(`walk_${floor.toLowerCase()}_stair`, walked.ok, walked.detail, step, ["REQ-565"], P_LOCK);
-        at = walked.at;
-
-        step++;
-        const blocked = await go(client, "down");
-        record(`locked_${floor.toLowerCase()}_stair_blocks`, blocked.startsWith("[WARNING]") && blocked.includes("locked"), blocked.split("\n")[0] ?? "", step, ["REQ-565", "REQ-284"], P_LOCK);
-
-        step++;
-        const unlocked = await client.call("run_command", { action: "execute", command: `unlock ${doorName} with ${keyName}` });
-        record(`unlock_${floor.toLowerCase()}_stair`, unlocked.text.startsWith("[OK]"), unlocked.text.split("\n")[0] ?? "", step, ["REQ-565", "REQ-284"], P_LOCK);
-        step++;
-        const opened = await client.call("run_command", { action: "execute", command: `open ${doorName}` });
-        record(`open_${floor.toLowerCase()}_stair`, opened.text.startsWith("[OK]"), opened.text.split("\n")[0] ?? "", step, ["REQ-565", "REQ-284"], P_LOCK);
-        step++;
-        const descended = await go(client, "down");
-        at = movedTo(descended);
-        record(`descend_${floor.toLowerCase()}`, descended.startsWith("[OK]"), descended.split("\n")[0] ?? "", step, ["REQ-565"], P_LOCK);
+      const opened = await client.call("run_command", { action: "execute", command: `open ${floor.door}` });
+      record(`open_${slug}_door`, opened.text.startsWith("[OK]"), opened.text.split("\n")[0] ?? "", step, ["REQ-565", "REQ-284"], P_LOCK);
+      step++;
+      const passed = await go(client, floor.door_direction);
+      at = movedTo(passed);
+      if (floor.door_direction === "out") {
+        record("escape_reaches_threshold", movedTo(passed) === manifest.starter.goal, passed.split("\n")[0] ?? "", step, ["REQ-565"], P_LOCK);
+      } else {
+        record(`descend_${slug}`, passed.startsWith("[OK]"), passed.split("\n")[0] ?? "", step, ["REQ-565"], P_LOCK);
       }
     }
-
-    step++;
-    const toExit = await walk(client, rooms, at, "First Floor — Antechamber");
-    record("walk_antechamber", toExit.ok, toExit.detail, step, ["REQ-565"], P_LOCK);
-    at = toExit.at;
-    step++;
-    const exitBlocked = await go(client, "out");
-    record("locked_exit_blocks", exitBlocked.startsWith("[WARNING]") && exitBlocked.includes("locked"), exitBlocked.split("\n")[0] ?? "", step, ["REQ-565", "REQ-284"], P_LOCK);
-    step++;
-    const exitUnlocked = await client.call("run_command", { action: "execute", command: `unlock The Exit Door with First Floor Key` });
-    record("unlock_exit", exitUnlocked.text.startsWith("[OK]"), exitUnlocked.text.split("\n")[0] ?? "", step, ["REQ-565", "REQ-284"], P_LOCK);
-    step++;
-    const exitOpened = await client.call("run_command", { action: "execute", command: "open The Exit Door" });
-    record("open_exit", exitOpened.text.startsWith("[OK]"), exitOpened.text.split("\n")[0] ?? "", step, ["REQ-565", "REQ-284"], P_LOCK);
-    step++;
-    const escaped = await go(client, "out");
-    record("escape_reaches_threshold", movedTo(escaped) === "Beyond the Threshold", escaped.split("\n")[0] ?? "", step, ["REQ-565"], P_LOCK);
 
     step++;
     novel = asNovel(readPersistedNovel(dataDir, NOVEL_NAME));
     const inventory = (novel.entities?.[novel.active_entity_id ?? ""]?.inventory ?? []).map((i) => typeof i === "string" ? i : String(i.name ?? ""));
     const missingKeys = carried.filter((key) => !inventory.some((item) => item.toLowerCase() === key.toLowerCase()));
-    record("all_keys_carried", carried.length === 7 && missingKeys.length === 0, `${inventory.length} carried; missing ${missingKeys.join(", ") || "none"}`, step, ["REQ-565"], P_LOCK);
+    record("all_keys_carried", carried.length === manifest.starter.floors.length && missingKeys.length === 0, `${inventory.length} carried; missing ${missingKeys.join(", ") || "none"}`, step, ["REQ-565"], P_LOCK);
 
     // --- Diagnostics --------------------------------------------------------
     step++;

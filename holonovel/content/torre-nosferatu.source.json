@@ -1183,6 +1183,189 @@
   "genre": "gothic_horror",
   "adventure_index": null,
   "adventure_scene_waypoint": null,
+  "starter": {
+    "places": [
+      "Seventh Floor",
+      "Sixth Floor",
+      "Fifth Floor",
+      "Fourth Floor",
+      "Third Floor",
+      "Second Floor",
+      "First Floor"
+    ],
+    "floors": [
+      {
+        "name": "Seventh Floor",
+        "key": "Seventh Floor Key",
+        "door": "Seventh Floor Stair Door",
+        "door_direction": "down",
+        "stair": "Seventh Floor — Grand Stair",
+        "landing": "Seventh Floor — Spire",
+        "main": "Seventh Floor — Spire",
+        "hazard": null,
+        "key_room": "Seventh Floor — Spire",
+        "wax_room": "Seventh Floor — Wax Cache",
+        "wax": "Wax Stub",
+        "page_room": "Seventh Floor — Connector 3"
+      },
+      {
+        "name": "Sixth Floor",
+        "key": "Sixth Floor Key",
+        "door": "Sixth Floor Stair Door",
+        "door_direction": "down",
+        "stair": "Sixth Floor — Grand Stair",
+        "landing": "Sixth Floor — Entry Landing",
+        "main": "Sixth Floor — Social Hall",
+        "hazard": "Sixth Floor — Trap Hall",
+        "key_room": "Sixth Floor — Key Room",
+        "wax_room": "Sixth Floor — Wax Refill",
+        "wax": "Sixth Floor Wax",
+        "page_room": "Sixth Floor — Connector 5",
+        "matches": {
+          "room": "Sixth Floor — Connector 2",
+          "thing": "Matches (Sixth)"
+        }
+      },
+      {
+        "name": "Fifth Floor",
+        "key": "Fifth Floor Key",
+        "door": "Fifth Floor Stair Door",
+        "door_direction": "down",
+        "stair": "Fifth Floor — Grand Stair",
+        "landing": "Fifth Floor — Entry Landing",
+        "main": "Fifth Floor — Social Hall",
+        "hazard": "Fifth Floor — Trap Hall",
+        "key_room": "Fifth Floor — Key Room",
+        "wax_room": "Fifth Floor — Wax Refill",
+        "wax": "Fifth Floor Wax",
+        "page_room": "Fifth Floor — Connector 4"
+      },
+      {
+        "name": "Fourth Floor",
+        "key": "Fourth Floor Key",
+        "door": "Fourth Floor Stair Door",
+        "door_direction": "down",
+        "stair": "Fourth Floor — Grand Stair",
+        "landing": "Fourth Floor — Entry Landing",
+        "main": "Fourth Floor — Social Hall",
+        "hazard": "Fourth Floor — Trap Hall",
+        "key_room": "Fourth Floor — Key Room",
+        "wax_room": "Fourth Floor — Wax Refill",
+        "wax": "Fourth Floor Wax",
+        "page_room": "Fourth Floor — Connector 5",
+        "matches": {
+          "room": "Fourth Floor — Connector 2",
+          "thing": "Matches (Fourth)"
+        }
+      },
+      {
+        "name": "Third Floor",
+        "key": "Third Floor Key",
+        "door": "Third Floor Stair Door",
+        "door_direction": "down",
+        "stair": "Third Floor — Grand Stair",
+        "landing": "Third Floor — Entry Landing",
+        "main": "Third Floor — Social Hall",
+        "hazard": "Third Floor — Trap Hall",
+        "key_room": "Third Floor — Key Room",
+        "wax_room": "Third Floor — Wax Refill",
+        "wax": "Third Floor Wax",
+        "page_room": "Third Floor — Connector 1"
+      },
+      {
+        "name": "Second Floor",
+        "key": "Second Floor Key",
+        "door": "Second Floor Stair Door",
+        "door_direction": "down",
+        "stair": "Second Floor — Grand Stair",
+        "landing": "Second Floor — Entry Landing",
+        "main": "Second Floor — Social Hall",
+        "hazard": "Second Floor — Trap Hall",
+        "key_room": "Second Floor — Key Room",
+        "wax_room": "Second Floor — Wax Refill",
+        "wax": "Second Floor Wax",
+        "page_room": "Second Floor — Connector 5",
+        "matches": {
+          "room": "Second Floor — Connector 2",
+          "thing": "Matches (Second)"
+        }
+      },
+      {
+        "name": "First Floor",
+        "key": "First Floor Key",
+        "door": "The Exit Door",
+        "door_direction": "out",
+        "stair": "First Floor — Antechamber",
+        "landing": "First Floor — Entry Landing",
+        "main": "First Floor — Antechamber",
+        "hazard": "First Floor — Trap Hall",
+        "key_room": "First Floor — Key Room",
+        "wax_room": "First Floor — Wax Refill",
+        "wax": "First Floor Wax",
+        "page_room": "First Floor — Connector 5"
+      }
+    ],
+    "start": "Seventh Floor — Spire",
+    "goal": "Beyond the Threshold",
+    "antechamber": "First Floor — Antechamber",
+    "balance": {
+      "minWax": 2,
+      "maxWax": 8,
+      "minMatches": 0,
+      "maxMatches": 4
+    },
+    "probe_nouns": [
+      "portrait",
+      "mirror",
+      "floor",
+      "wall",
+      "door",
+      "candle",
+      "dust",
+      "table",
+      "stair",
+      "key"
+    ],
+    "probe_sample": [
+      "Seventh Floor — Spire",
+      "Seventh Floor — Connector 1",
+      "Seventh Floor — Wax Cache",
+      "Seventh Floor — Connector 2",
+      "Seventh Floor — Teaching Nest",
+      "Seventh Floor — Grand Stair",
+      "Sixth Floor — Entry Landing",
+      "Sixth Floor — Connector 1",
+      "Sixth Floor — Grand Stair"
+    ],
+    "opening_option": "takestair",
+    "match_rooms": [
+      {
+        "floor": "Sixth Floor",
+        "room": "Sixth Floor — Connector 2",
+        "thing": "Matches (Sixth)"
+      },
+      {
+        "floor": "Fourth Floor",
+        "room": "Fourth Floor — Connector 2",
+        "thing": "Matches (Fourth)"
+      },
+      {
+        "floor": "Second Floor",
+        "room": "Second Floor — Connector 2",
+        "thing": "Matches (Second)"
+      }
+    ],
+    "match_things": [
+      "Matches (Sixth)",
+      "Matches (Fourth)",
+      "Matches (Second)"
+    ],
+    "extra_pages": [
+      "Seventh Floor — Teaching Nest",
+      "Second Floor — Social Hall",
+      "Fifth Floor — Wax Refill"
+    ]
+  },
   "world": {
     "rooms": {
       "seventh floor — spire": {

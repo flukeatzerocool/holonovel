@@ -391,6 +391,14 @@ function countdownTicks(novel: any): Record<string, number> | null {
   );
 }
 
+/** NPC name → disposition after a turn — the survivor-change signal. */
+function dispositions(novel: any): Record<string, string> | null {
+  if (!novel?.npcs) return null;
+  return Object.fromEntries(
+    Object.values(novel.npcs).map((npc: any) => [String(npc?.name ?? ""), String(npc?.disposition ?? "")]),
+  );
+}
+
 async function cmdTurn(run: string): Promise<void> {
   const cfg = readConfig(run);
   const tool = requireFlag("--tool");
@@ -438,6 +446,7 @@ async function cmdTurn(run: string): Promise<void> {
     state_delta: (before || after) ? stateDelta(before, after) : null,
     vitals_after: vitalsAfter, combat,
     countdowns_after: countdownTicks(after),
+    dispositions_after: dispositions(after),
     lookup: isLookup ? { intent: flag("--intent"), tool, anchor_present: anchorPresent(result) } : null,
     ms, brief_bytes: gmBrief.length + playerBrief.length,
     need_input: /\[NEED_INPUT\]/.test(result),
@@ -695,7 +704,7 @@ function cmdMetrics(run: string): void {
   }
   const cfg = readConfig(run);
   const initRooms = (cfg as unknown as { init_rooms?: string[] }).init_rooms ?? roomSet(readNovel(run, cfg));
-  console.log(JSON.stringify(runSheet(readTx(run), initRooms), null, 2));
+  console.log(JSON.stringify(runSheet(readTx(run), initRooms, readNovel(run, cfg)), null, 2));
 }
 
 function cmdReport(): void {

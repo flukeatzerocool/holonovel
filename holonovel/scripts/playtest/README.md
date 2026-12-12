@@ -59,12 +59,31 @@ and keeps key order fixed, so two invocations diff clean.
   byte-identical annotations, the countdown budget, and the shortest path by BFS.
 - `metrics --run <id>` — transitions, rooms visited, probe attempts by result
   prefix, wax burned and gained from the per-turn `countdowns_after` record,
-  social turns that moved state, and defect turns.
+  social turns that moved state, the survivor sheet, and defect turns.
 
 A **probe** is a `run_command` whose command starts with `examine `. The parser
 resolves an unknown noun against carried inventory when the room holds a single
 object — `examine floor` can return the key you are carrying — so a probe "hit"
 is not proof of room detail. Read the result text, not only the prefix.
+
+The corrected probe metric (`probes.distinct_answers`, `probes.answer_rate`) is
+computed when `metrics` runs against a recorded transcript with its Novel:
+a probe counts only when the matched object is **room-owned** (its location is
+the active room), not a carried-inventory echo. A distinct answer is the first
+time a given room-owned object answers a probe; one object answering two nouns
+counts once. The raw `by_prefix` window and `attempted`/`missed` counts are
+reported unchanged beside it, so the old and corrected readings can be compared.
+Without the Novel, `distinct_answers` and `answer_rate` are `null`.
+
+The **survivor sheet** (`survivors`) counts visible survivor changes from the
+per-turn `dispositions_after` record. A visible change is a disposition change,
+a social retreat (a `manage_countdown` `retreat_countdown` call in the turn
+after a social command), a key theft, or a GM `manage_world (action:
+update_thing)` transfer naming a survivor. A wax-reserve fire alone is reported
+as `reserve_fires`, not as a visible change; a cache fire that resolves as "the
+player won" is a no-op. `per_ten_measured_turns` divides player-driven changes
+by the measured turns (moves and social commands — item, key, unlock, open, and
+probe commands are not in the denominator) and scales to ten.
 
 ## Oracle
 

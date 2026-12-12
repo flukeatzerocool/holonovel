@@ -5023,7 +5023,7 @@
   ],
   "session_zero_completed": false,
   "slug": "torre-nosferatu",
-  "spec_version": "2026.12.11",
+  "spec_version": "2026.12.12",
   "story_beats": [
     {
       "beat": "setup",

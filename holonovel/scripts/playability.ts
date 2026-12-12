@@ -70,7 +70,7 @@ interface RunResult {
 
 function shippedNovels(): Target[] {
   return readdirSync(CONTENT_DIR)
-    .filter((name) => name.endsWith(".json") && !name.endsWith(".source.json"))
+    .filter((name) => name.endsWith(".json") && !name.endsWith(".source.json") && !name.endsWith(".manifest.json"))
     .sort()
     .map((name) => ({ path: join(CONTENT_DIR, name), expect: [] as FindingClass[] }));
 }

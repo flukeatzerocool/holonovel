@@ -35,8 +35,34 @@ if (process.argv.includes("--help") || process.argv.includes("-h")) {
 
 const SERVER_DIR = join(import.meta.dirname, "..");
 const SLUG = "torre-nosferatu";
+const MANIFEST = JSON.parse(
+  readFileSync(join(SERVER_DIR, "content", `${SLUG}.manifest.json`), "utf-8"),
+) as Record<string, any>;
+const STARTER = MANIFEST.starter as Record<string, any>;
 let passed = 0;
 let failed = 0;
+
+/** The exit direction from one authored room to another, read from the world graph. */
+function directionTo(world: any, from: string, to: string): string {
+  const room = [...world.rooms.values()].find((r: any) => r.name === from);
+  const exits = room?.exits instanceof Map ? [...room.exits.entries()] : Object.entries(room?.exits ?? {});
+  const exit = exits.find(([, target]) => target === to);
+  if (!exit) throw new Error(`no exit ${from} -> ${to}`);
+  return exit[0] as string;
+}
+
+function opposite(dir: string): string {
+  return ({ north: "south", south: "north", east: "west", west: "east", up: "down", down: "up" } as Record<string, string>)[dir] ?? dir;
+}
+
+/** The floor's hazard room of one annotation kind, read from the world graph. */
+function hazardRoomOn(world: any, floor: string, kind: "trap" | "encounter"): string {
+  const room = [...world.rooms.values()].find(
+    (r: any) => String(r.name).startsWith(`${floor} Floor`) && r.annotations?.[kind],
+  );
+  if (!room) throw new Error(`no ${kind} room on ${floor} Floor`);
+  return String((room as any).name);
+}
 
 async function test(name: string, fn: () => void | Promise<void>): Promise<void> {
   try { await fn(); passed++; console.log(`  PASS ${name}`); }
@@ -156,10 +182,13 @@ async function main(): Promise<void> {
     try {
       assert(novel, "starter hydrated");
       assert(novel!.characters_present_ids.includes("character_01"), "active entity marked present");
+      const artifact = JSON.parse(readFileSync(join(SERVER_DIR, "content", `${SLUG}.json`), "utf-8"));
+      assert(!("starter" in artifact), "the emitted artifact carries no declared starter block");
+      assert(!("starter" in (artifact.pending_workflow?.snapshot?.state ?? {})), "the opening snapshot carries no declared starter block");
 
       const snapshot = novel!.pending_workflow?.snapshot?.state;
       assert(snapshot, "opening workflow snapshot exists");
-      assert(Object.keys(snapshot.world?.rooms ?? {}).length === 94, "opening snapshot carries the world");
+      assert(Object.keys(snapshot.world?.rooms ?? {}).length === MANIFEST.counts.rooms, "opening snapshot carries the world");
       assert(snapshot.entities?.character_01, "opening snapshot carries the active entity");
       assert(snapshot.pending_workflow === null, "opening snapshot is not recursive");
 
@@ -176,10 +205,15 @@ async function main(): Promise<void> {
       assert(candle?.wearable === false, "the candle is held, not worn");
       assert([...world.things.values()].every((t) => !t.wearable), "no authored thing is wearable");
       const pages = [...world.things.values()].filter((t) => /^Page — /.test(t.name));
-      assert(pages.length === 10, "ten readable pages are authored");
+      assert(pages.length === MANIFEST.counts.pages, `the manifest counts ${MANIFEST.counts.pages} pages`);
       assert(pages.every((p) => p.readable && (p.read_text ?? "").trim().length > 0), "every page is readable and carries text");
       assert(pages.every((p) => [...world.rooms.values()].some((r) => r.name === p.location)), "every page is placed in an existing room");
-      assert(new Set(pages.map((p) => (p.location ?? "").split(" — ")[0])).size === 7, "all seven floors carry a page");
+      const pageRooms = new Set<string>([
+        ...STARTER.floors.map((f: any) => f.page_room),
+        ...STARTER.extra_pages,
+      ]);
+      assert(pages.every((p) => pageRooms.has(p.location)), "every page sits in a manifest-declared page room");
+      assert(new Set(STARTER.floors.map((f: any) => f.page_room)).size === STARTER.floors.length, "all seven floors carry a page");
       assert(novel!.story_beats.length === 4, "the starter carries four authored beats");
       assert(
         novel!.story_beats.every((b) => /^[^.!?]*[.!?]$/.test(b.scene_preview)),
@@ -187,27 +221,27 @@ async function main(): Promise<void> {
       );
       assert(roomIsLit(world, "Seventh Floor — Spire"), "the Spire is lit");
       const candleClock = novel!.countdowns.get("The Candle");
-      assert(candleClock?.ticks === 30, "the Candle starts at 30 wax");
-      assert(candleClock?.total === 100, "the Candle capacity is 100");
-      assert(candleClock?.survival?.bundle_increment === 10, "the Candle declares a ten-tick bundle increment");
+      assert(candleClock?.ticks === MANIFEST.counts.candle.start, "the Candle starts at the manifest's start wax");
+      assert(candleClock?.total === MANIFEST.counts.candle.total, "the Candle capacity matches the manifest");
+      assert(candleClock?.survival?.bundle_increment === MANIFEST.counts.candle.bundle_increment, "the Candle declares the manifest's bundle increment");
       assert(candleClock?.survival?.per_use_decrement === 1, "the Candle declares a one-tick per-use decrement");
       assert(candleClock?.survival?.last_light_ticks === 3, "the Candle declares a three-tick last light");
       assert(candleClock?.survival?.light_thing === "your candle", "the Candle binds its light thing");
       assert(candleClock?.survival?.unit_countdown === "Matches", "the Candle binds its relight units");
       const waxBundles = [...world.things.values()].filter((t) => t.annotations?.bundle_of === "The Candle");
-      assert(waxBundles.length === 7, "seven wax bundles are annotation-bound");
+      assert(waxBundles.length === STARTER.floors.length, "one wax bundle per floor is annotation-bound");
       const matchesClock = novel!.countdowns.get("Matches");
       assert(matchesClock?.ticks === 0 && matchesClock?.direction === "increment", "matches start at zero");
       assert(matchesClock?.survival?.bundle_increment === 2, "a match bundle adds two");
       const matchBundles = [...world.things.values()].filter((t) => t.annotations?.bundle_of === "Matches");
-      assert(matchBundles.length === 3, "three match bundles are annotation-bound");
-      const bundles = [...world.things.values()].filter((t) => /^Matches \(/.test(t.name));
-      assert(bundles.length === 3 && bundles.every((t) => /Two matches/.test(t.description ?? "")), "three bundles carry two matches");
+      assert(matchBundles.length === STARTER.match_rooms.length, "the manifest's match rooms carry the match bundles");
+      const bundles = [...world.things.values()].filter((t) => STARTER.match_things.includes(t.name));
+      assert(bundles.length === STARTER.match_things.length && bundles.every((t) => /Two matches/.test(t.description ?? "")), "every manifest match thing carries two matches");
       const hazardRooms = [...world.rooms.values()].filter((r) => r.annotations?.trap || r.annotations?.encounter);
-      assert(hazardRooms.length === 12, "twelve hazard rooms are annotated");
-      assert([...world.rooms.values()].filter((r) => r.annotations?.encounter).length === 6, "six encounter rooms spill wax");
-      assert([...world.rooms.values()].filter((r) => r.annotations?.trap).length === 6, "six trap rooms resolve snuff checks");
-      assert(hazardRooms.every((r) => (r.annotations.trap ? r.annotations.trap.resource === "The Candle" && r.annotations.trap.faces === 8 : true)), "trap annotations carry structured resource and faces");
+      assert(hazardRooms.length === MANIFEST.hazards.total, "the manifest's hazard total matches the world");
+      assert([...world.rooms.values()].filter((r) => r.annotations?.encounter).length === MANIFEST.hazards.encounter, "the manifest's encounter count matches the world");
+      assert([...world.rooms.values()].filter((r) => r.annotations?.trap).length === MANIFEST.hazards.trap, "the manifest's trap count matches the world");
+      assert(hazardRooms.every((r) => (r.annotations.trap ? r.annotations.trap.resource === "The Candle" && r.annotations.trap.faces === MANIFEST.hazards.faces : true)), "trap annotations carry the manifest's resource and faces");
       assert([...novel!.npcs.values()].filter((n) => n.disposition === "friendly").length === 1, "only Petr starts friendly");
       assert([...novel!.npcs.values()].filter((n) => n.disposition === "wary").length >= 3, "the survivors start cold");
       const sensory = [...world.things.values()].filter((t) => t.noise || t.scent);
@@ -218,7 +252,7 @@ async function main(): Promise<void> {
       assert(identity.length >= 2, "starter NPCs carry identity cores");
 
       const relationships = novel!.relationships;
-      assert(relationships.length === 30, `30 relationships, got ${relationships.length}`);
+      assert(relationships.length === MANIFEST.counts.relationships, `${MANIFEST.counts.relationships} relationships, got ${relationships.length}`);
       const pairKeys = new Set<string>();
       for (const rel of relationships) {
         assert(resolveRelationshipParty(novel!, rel.entity_a), `relationship source resolves: ${rel.entity_a}`);
@@ -365,7 +399,7 @@ async function main(): Promise<void> {
       const cancel = await c.call("respond_decision", { decision: "present_choices", option: "cancel" });
       assert(!cancel.isError, `cancel failed: ${cancel.text}`);
       const state = JSON.parse(readFileSync(join(c.dataDir, "novels", `${SLUG}.json`), "utf-8"));
-      assert(Object.keys(state.world?.rooms ?? {}).length === 94, "world survives cancel");
+      assert(Object.keys(state.world?.rooms ?? {}).length === MANIFEST.counts.rooms, "world survives cancel");
       assert(state.entities?.character_01, "active entity survives cancel");
       assert(state.pending_workflow === null, "pending workflow cleared");
       assert(state.scene_time_of_day === "night", "derived time of day survives cancel");
@@ -385,6 +419,10 @@ async function main(): Promise<void> {
     const main = seeded!.entities.get("character_01");
     assert(main, "active entity present");
     main!.current_room = "Sixth Floor — Connector 4";
+    const trapRoom = hazardRoomOn(seeded!.world, "Sixth", "trap");
+    const enterDir = directionTo(seeded!.world, "Sixth Floor — Connector 4", trapRoom);
+    const encounterRoom = hazardRoomOn(seeded!.world, "Sixth", "encounter");
+    const encounterDir = directionTo(seeded!.world, "Sixth Floor — Connector 4", encounterRoom);
     const candleCd = seeded!.countdowns.get("The Candle");
     const dreadCd = seeded!.countdowns.get("Dread");
     const matchCd = seeded!.countdowns.get("Matches");
@@ -396,8 +434,8 @@ async function main(): Promise<void> {
     try {
       const resume = await c.call("manage_novel", { action: "resume", slug: SLUG });
       assert(!resume.isError, `resume failed: ${resume.text}`);
-      const trap = await c.call("run_command", { action: "execute", command: "go north" });
-      assert(trap.text.startsWith("[OK]"), `go north failed: ${trap.text.split("\n")[0]}`);
+      const trap = await c.call("run_command", { action: "execute", command: `go ${enterDir}` });
+      assert(trap.text.startsWith("[OK]"), `go ${enterDir} failed: ${trap.text.split("\n")[0]}`);
       let state = JSON.parse(readFileSync(join(c.dataDir, "novels", `${SLUG}.json`), "utf-8"));
       assert(state.countdowns["The Candle"].ticks === 49, `candle should be 49, got ${state.countdowns["The Candle"].ticks}`);
       assert(state.countdowns["The Candle — last light"]?.ticks === 3, "a no-match snuff starts a three-tick last light");
@@ -413,11 +451,11 @@ async function main(): Promise<void> {
       state = JSON.parse(readFileSync(join(c.dataDir, "novels", `${SLUG}.json`), "utf-8"));
       assert(state.countdowns["The Candle"].ticks === 49 && state.countdowns["The Candle — last light"]?.ticks === 3, "hazard state survives restart");
 
-      const exit = await c.call("run_command", { action: "execute", command: "go south" });
+      const exit = await c.call("run_command", { action: "execute", command: `go ${opposite(enterDir)}` });
       assert(exit.text.startsWith("[OK]"), "leave the trap");
-      const warren = await c.call("run_command", { action: "execute", command: "go east" });
+      const warren = await c.call("run_command", { action: "execute", command: `go ${encounterDir}` });
       assert(warren.text.startsWith("[OK]"), `enter the warren: ${warren.text.split("\n")[0]}`);
-      const back = await c.call("run_command", { action: "execute", command: "go west" });
+      const back = await c.call("run_command", { action: "execute", command: `go ${opposite(encounterDir)}` });
       assert(back.text.startsWith("[OK]"), "return to the connector");
       state = JSON.parse(readFileSync(join(c.dataDir, "novels", `${SLUG}.json`), "utf-8"));
       assert(!state.countdowns["The Candle — last light"], "last light expires after three transitions");
@@ -435,10 +473,14 @@ async function main(): Promise<void> {
     s.hydrateNovelsFromDisk();
     const seeded = s.novels.get(SLUG);
     assert(seeded, "starter hydrated");
-    seeded!.scene_location = "Sixth Floor — Connector 2";
+    const sixthMatch = STARTER.match_rooms.find((m: any) => m.floor === "Sixth Floor");
+    assert(sixthMatch, "the manifest declares the Sixth Floor match");
+    const trapRoom = hazardRoomOn(seeded!.world, "Sixth", "trap");
+    const enterDir = directionTo(seeded!.world, "Sixth Floor — Connector 4", trapRoom);
+    seeded!.scene_location = sixthMatch.room;
     const main = seeded!.entities.get("character_01");
     assert(main, "active entity present");
-    main!.current_room = "Sixth Floor — Connector 2";
+    main!.current_room = sixthMatch.room;
     const candleCd = seeded!.countdowns.get("The Candle");
     const dreadCd = seeded!.countdowns.get("Dread");
     const matchCd = seeded!.countdowns.get("Matches");
@@ -450,15 +492,15 @@ async function main(): Promise<void> {
     try {
       const resume = await c.call("manage_novel", { action: "resume", slug: SLUG });
       assert(!resume.isError, `resume failed: ${resume.text}`);
-      const took = await c.call("run_command", { action: "execute", command: "take matches" });
-      assert(took.text.startsWith("[OK]"), `take matches failed: ${took.text.split("\n")[0]}`);
+      const took = await c.call("run_command", { action: "execute", command: `take ${sixthMatch.thing}` });
+      assert(took.text.startsWith("[OK]"), `take ${sixthMatch.thing} failed: ${took.text.split("\n")[0]}`);
       let state = JSON.parse(readFileSync(join(c.dataDir, "novels", `${SLUG}.json`), "utf-8"));
       assert(state.countdowns["Matches"].ticks === 2, `bundle should add two, got ${state.countdowns["Matches"].ticks}`);
 
       const moved = await c.call("manage_scene", { action: "set", location: "Sixth Floor — Connector 4", skip_transition_hook: true });
       assert(!moved.isError, `scene set failed: ${moved.text}`);
-      const trap = await c.call("run_command", { action: "execute", command: "go north" });
-      assert(trap.text.startsWith("[OK]"), `go north failed: ${trap.text.split("\n")[0]}`);
+      const trap = await c.call("run_command", { action: "execute", command: `go ${enterDir}` });
+      assert(trap.text.startsWith("[OK]"), `go ${enterDir} failed: ${trap.text.split("\n")[0]}`);
       state = JSON.parse(readFileSync(join(c.dataDir, "novels", `${SLUG}.json`), "utf-8"));
       assert(state.countdowns["Matches"].ticks === 1, "a relight spends one match");
       assert(state.world.things["your candle"].lit === true, "a match relights the candle");
@@ -508,7 +550,9 @@ async function main(): Promise<void> {
     const main = seeded!.entities.get("character_01");
     assert(main, "active entity present");
     main!.current_room = "Sixth Floor — Connector 4";
-    const warren = seeded!.world.rooms.get("sixth floor — beast warren");
+    const encounterRoom = hazardRoomOn(seeded!.world, "Sixth", "encounter");
+    const encounterDir = directionTo(seeded!.world, "Sixth Floor — Connector 4", encounterRoom);
+    const warren = [...seeded!.world.rooms.values()].find((r) => r.name === encounterRoom);
     assert(warren, "warren present");
     (warren as any).annotations = { trap: { snuff: 5 } };
     seeded!.countdowns.get("The Candle")!.ticks = 50;
@@ -519,9 +563,9 @@ async function main(): Promise<void> {
     try {
       const resume = await c.call("manage_novel", { action: "resume", slug: SLUG });
       assert(!resume.isError, `resume failed: ${resume.text}`);
-      const entered = await c.call("run_command", { action: "execute", command: "go east" });
+      const entered = await c.call("run_command", { action: "execute", command: `go ${encounterDir}` });
       assert(entered.text.startsWith("[OK]"), `entry must not be blocked: ${entered.text.split("\n")[0]}`);
-      assert(/\[WARNING\] room 'Sixth Floor — Beast Warren': trap annotation/.test(entered.text), `warning expected: ${entered.text}`);
+      assert(new RegExp(`\\[WARNING\\] room '${encounterRoom}': trap annotation`).test(entered.text), `warning expected: ${entered.text}`);
       const state = JSON.parse(readFileSync(join(c.dataDir, "novels", `${SLUG}.json`), "utf-8"));
       assert(state.entities.character_01.current_room?.toLowerCase() === "sixth floor — beast warren", "the move landed");
     } finally {
@@ -541,6 +585,10 @@ async function main(): Promise<void> {
     const main = seeded!.entities.get("character_01");
     assert(main, "active entity present");
     main!.current_room = "Sixth Floor — Connector 4";
+    const encounterRoom = hazardRoomOn(seeded!.world, "Sixth", "encounter");
+    const encounterDir = directionTo(seeded!.world, "Sixth Floor — Connector 4", encounterRoom);
+    const encounter = [...seeded!.world.rooms.values()].find((r) => r.name === encounterRoom) as any;
+    const spillAmount = Number(encounter.annotations.encounter.spill);
     seeded!.countdowns.get("The Candle")!.ticks = 50;
     seeded!.countdowns.get("Dread")!.ticks = 0;
     s.saveNovel(seeded!);
@@ -549,15 +597,15 @@ async function main(): Promise<void> {
     try {
       const resume = await c.call("manage_novel", { action: "resume", slug: SLUG });
       assert(!resume.isError, `resume failed: ${resume.text}`);
-      const entered = await c.call("run_command", { action: "execute", command: "go east" });
+      const entered = await c.call("run_command", { action: "execute", command: `go ${encounterDir}` });
       assert(entered.text.startsWith("[OK]"), `entry failed: ${entered.text.split("\n")[0]}`);
       const state = JSON.parse(readFileSync(join(c.dataDir, "novels", `${SLUG}.json`), "utf-8"));
-      // One scene-transition tick (REQ-353) plus the declared spill of 1.
-      assert(state.countdowns["The Candle"].ticks === 48, `wax should be 48, got ${state.countdowns["The Candle"].ticks}`);
+      // One scene-transition tick (REQ-353) plus the declared spill.
+      assert(state.countdowns["The Candle"].ticks === 50 - 1 - spillAmount, `wax should be ${50 - 1 - spillAmount}, got ${state.countdowns["The Candle"].ticks}`);
       const spill = (state.audit_log ?? []).find((e: any) => e.tool === "hazard_spill");
       assert(spill, "the spill is audited");
       const args = JSON.parse(spill.args);
-      assert(args.resource === "The Candle" && args.spill === 1, `spill names the resource: ${spill.args}`);
+      assert(args.resource === "The Candle" && args.spill === spillAmount, `spill names the resource: ${spill.args}`);
     } finally {
       await c.close();
       rmSync(dir, { recursive: true, force: true });
@@ -607,7 +655,7 @@ async function main(): Promise<void> {
       wearable: false, worn_by: null, readable: false, read_text: null, edible: false,
       drinkable: false, climbable: true, transparent: false, noise: null, scent: null, annotations: {},
     } as any);
-    seeded!.world.rooms.get("sixth floor — connector 4")!.exits.set("up", "Sixth Floor — Trap Hall");
+    seeded!.world.rooms.get("sixth floor — connector 4")!.exits.set("up", hazardRoomOn(seeded!.world, "Sixth", "trap"));
     s.saveNovel(seeded!);
 
     const c = await bootServer({ serverDir: SERVER_DIR, dataDir: dir, env: { TTRPG_BADGE: "game_master", TTRPG_STARTER_NOVEL: "off", TTRPG_SEED: "1" } });

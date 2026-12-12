@@ -715,17 +715,212 @@ export interface RunSheet {
   rooms_visited: number;
   rooms_total: number;
   rooms_unvisited: number;
-  probes: { attempted: number; answered: number; missed: number; by_prefix: Record<string, number> };
+  probes: {
+    attempted: number;
+    answered: number;
+    missed: number;
+    distinct_answers: number | null;
+    answer_rate: number | null;
+    by_prefix: Record<string, number>;
+  };
   wax: { start: number | null; end: number | null; min: number | null; gained: number; burned: number };
   social: { turns: number; with_state_delta: number };
+  survivors: SurvivorSheet;
   defects: number;
 }
 
-const PROBE_COMMAND = /^examine\b/i;
-const SOCIAL_COMMAND = /^(ask|tell|give|show|trade|bargain|share|threaten|steal)\b/i;
+export interface SurvivorTally {
+  changes: number;
+  player_driven: number;
+  reserve_fires: number;
+}
 
-/** Run sheet over a recorded transcript: movement, probes, wax, social acts, defects. */
-export function runSheet(transcript: any[], initRooms: string[]): RunSheet {
+export interface SurvivorSheet {
+  changes: number;
+  player_driven_changes: number;
+  reserve_fires: number;
+  by_survivor: Record<string, SurvivorTally>;
+  per_ten_measured_turns: number;
+}
+
+const PROBE_COMMAND = /^examine\b/i;
+const MOVE_COMMAND = /^go\b/i;
+const SOCIAL_COMMAND = /^(ask|tell|give|show|trade|bargain|share|threaten|steal)\b/i;
+const RIVAL_COUNTDOWN = /^Rival: (.+?) — (wax|cache|final)$/;
+
+function recordRoom(record: any): string {
+  return String(record?.active_room ?? "").trim();
+}
+
+function dispositionsOf(record: any): Record<string, string> {
+  const raw = record?.dispositions_after;
+  if (!raw || typeof raw !== "object") return {};
+  return Object.fromEntries(Object.entries(raw).map(([name, value]) => [name, String(value)]));
+}
+
+function countdownValues(record: any): Record<string, number> {
+  const raw = record?.countdowns_after;
+  if (!raw || typeof raw !== "object") return {};
+  return Object.fromEntries(
+    Object.entries(raw).filter(([, value]) => typeof value === "number").map(([name, value]) => [name, value as number]),
+  );
+}
+
+function tally(by: Record<string, SurvivorTally>, name: string): SurvivorTally {
+  const existing = by[name] ?? { changes: 0, player_driven: 0, reserve_fires: 0 };
+  by[name] = existing;
+  return existing;
+}
+
+/** The survivor whose name prefixes a `Rival: <name> — …` countdown, if any. */
+function rivalName(countdown: string): string | null {
+  return RIVAL_COUNTDOWN.exec(countdown)?.[1] ?? null;
+}
+
+/**
+ * Survivor metric over a recorded transcript. A visible change is a disposition
+ * change between consecutive turn records, a social retreat (a `retreat_countdown`
+ * call in the turn after a social command), a key theft, or a GM
+ * `manage_world (action: update_thing)` transfer naming a survivor. A wax-reserve
+ * fire alone is reported separately and is not a visible change; a cache fire
+ * that resolves as "the player won" is a recorded no-op. Measured turns are moves
+ * and social commands; item/key/unlock/open/probe commands are not in the
+ * denominator.
+ */
+export function survivorSheet(transcript: any[]): SurvivorSheet {
+  const by: Record<string, SurvivorTally> = {};
+  let measured = 0;
+
+  for (let i = 0; i < transcript.length; i++) {
+    const record = transcript[i];
+    const command = String(record?.args?.command ?? "");
+    const isMove = record?.tool === "run_command" && MOVE_COMMAND.test(command);
+    const isSocial = record?.tool === "run_command" && SOCIAL_COMMAND.test(command);
+    if (isMove || isSocial) measured += 1;
+
+    for (const [name, disposition] of Object.entries(dispositionsOf(record))) {
+      tally(by, name);
+      const prior = i > 0 ? dispositionsOf(transcript[i - 1]) : {};
+      if (prior[name] !== undefined && prior[name] !== disposition) {
+        tally(by, name).changes += 1;
+      }
+    }
+
+    // A social retreat counts only in the turn after a social command.
+    const retreat = Number(record?.args?.retreat_countdown ?? 0);
+    if (record?.tool === "manage_countdown" && record?.args?.action === "advance" && retreat > 0) {
+      const previousSocial = i > 0 && transcript[i - 1]?.tool === "run_command"
+        && SOCIAL_COMMAND.test(String(transcript[i - 1]?.args?.command ?? ""));
+      const name = rivalName(String(record?.args?.name ?? ""));
+      if (previousSocial && name) {
+        tally(by, name);
+        tally(by, name).changes += 1;
+        tally(by, name).player_driven += 1;
+      }
+    }
+
+    // A GM update_thing transfer that names a survivor is a player-driven theft.
+    if (record?.tool === "manage_world" && record?.args?.action === "update_thing") {
+      const text = JSON.stringify(record?.args ?? {});
+      for (const name of Object.keys(dispositionsOf(record))) {
+        if (text.includes(name)) {
+          tally(by, name);
+          tally(by, name).changes += 1;
+          tally(by, name).player_driven += 1;
+        }
+      }
+    }
+
+    // A reserve fire is the disappearance (or zeroing) of a rival wax clock.
+    if (i > 0) {
+      const prior = countdownValues(transcript[i - 1]);
+      const current = countdownValues(record);
+      for (const [name, value] of Object.entries(prior)) {
+        const rival = rivalName(name);
+        if (!rival || !name.endsWith(" — wax")) continue;
+        const now = current[name];
+        if ((now === undefined || now <= 0) && value > 0) {
+          tally(by, rival).reserve_fires += 1;
+        }
+      }
+    }
+  }
+
+  const names = Object.keys(by).sort((a, b) => a.localeCompare(b));
+  const ordered = Object.fromEntries(names.map((name) => [name, by[name]!]));
+  const changes = names.reduce((n, name) => n + by[name]!.changes, 0);
+  const playerDriven = names.reduce((n, name) => n + by[name]!.player_driven, 0);
+  const reserveFires = names.reduce((n, name) => n + by[name]!.reserve_fires, 0);
+  return {
+    changes,
+    player_driven_changes: playerDriven,
+    reserve_fires: reserveFires,
+    by_survivor: ordered,
+    per_ten_measured_turns: measured > 0 ? Math.round((playerDriven / measured) * 1000) / 100 : 0,
+  };
+}
+
+/**
+ * Corrected probe metric. A probe counts only when the matched object is
+ * room-owned (located in the active room), not a carried-inventory echo. A
+ * distinct answer is the first time a given room-owned object answers a probe;
+ * one object answering two nouns counts once. Without the packaged Novel the
+ * distinct count and rate are null and the raw prefix window stands.
+ */
+export function probeAnswers(
+  transcript: any[],
+  initNovel?: any,
+): { attempted: number; answered: number; missed: number; distinct_answers: number | null; answer_rate: number | null; by_prefix: Record<string, number> } {
+  const probeTurns = transcript.filter((r) => r?.tool === "run_command" && PROBE_COMMAND.test(String(r?.args?.command ?? "")));
+  const byPrefixRaw: Record<string, number> = {};
+  for (const r of probeTurns) byPrefixRaw[String(r?.prefix)] = (byPrefixRaw[String(r?.prefix)] ?? 0) + 1;
+  const by_prefix = Object.fromEntries(Object.entries(byPrefixRaw).sort(([a], [b]) => a.localeCompare(b)));
+  const missed = probeTurns.filter((r) => r?.prefix === "[NOT_FOUND]").length;
+
+  if (!initNovel) {
+    const answered = probeTurns.filter((r) => r?.prefix !== "[NOT_FOUND]" && String(r?.error_class ?? "ok") !== "defect").length;
+    return { attempted: probeTurns.length, answered, missed, distinct_answers: null, answer_rate: null, by_prefix };
+  }
+
+  const things = Object.values(initNovel?.world?.things ?? {}) as any[];
+  const carried = new Set<string>();
+  for (const entity of Object.values(initNovel?.entities ?? {}) as any[]) {
+    for (const item of entity?.inventory ?? []) {
+      const name = typeof item === "string" ? item : String(item?.name ?? "");
+      if (name) carried.add(name.toLowerCase());
+    }
+  }
+  const distinct = new Set<string>();
+  let answered = 0;
+  for (const probe of probeTurns) {
+    const command = String(probe?.args?.command ?? "");
+    const noun = command.replace(PROBE_COMMAND, "").trim().toLowerCase().replace(/^the\s+/, "").replace(/^an?\s+/, "");
+    if (!noun) continue;
+    const room = recordRoom(probe);
+    const owned = things.filter((thing) => {
+      const name = String(thing?.name ?? "").toLowerCase();
+      if (!name || carried.has(name)) return false;
+      if (String(thing?.location ?? "") !== room) return false;
+      if (thing?.locationType && thing.locationType !== "room") return false;
+      return name === noun || name.includes(noun) || noun.includes(name);
+    });
+    // An ambiguous room answers nothing (the parser resolves only a single match).
+    if (owned.length !== 1) continue;
+    answered += 1;
+    distinct.add(String(owned[0].name));
+  }
+  return {
+    attempted: probeTurns.length,
+    answered,
+    missed,
+    distinct_answers: distinct.size,
+    answer_rate: probeTurns.length > 0 ? Math.round((distinct.size / probeTurns.length) * 1000) / 1000 : null,
+    by_prefix,
+  };
+}
+
+/** Run sheet over a recorded transcript: movement, probes, wax, social acts, survivors, defects. */
+export function runSheet(transcript: any[], initRooms: string[], initNovel?: any): RunSheet {
   let transitions = 0;
   let prevRoom: string | null = null;
   const visited = new Set<string>();
@@ -740,12 +935,7 @@ export function runSheet(transcript: any[], initRooms: string[]): RunSheet {
   const total = new Set(initRooms.map(nameKey));
   const rooms_total = total.size;
 
-  const probeTurns = transcript.filter((r) => r?.tool === "run_command" && PROBE_COMMAND.test(String(r?.args?.command ?? "")));
-  const byPrefixRaw: Record<string, number> = {};
-  for (const r of probeTurns) byPrefixRaw[String(r?.prefix)] = (byPrefixRaw[String(r?.prefix)] ?? 0) + 1;
-  const by_prefix = Object.fromEntries(Object.entries(byPrefixRaw).sort(([a], [b]) => a.localeCompare(b)));
-  const missed = probeTurns.filter((r) => r?.prefix === "[NOT_FOUND]").length;
-  const answered = probeTurns.filter((r) => r?.prefix !== "[NOT_FOUND]" && String(r?.error_class ?? "ok") !== "defect").length;
+  const probes = probeAnswers(transcript, initNovel);
 
   const waxValues = transcript
     .map((r) => r?.countdowns_after?.["The Candle"])
@@ -770,7 +960,7 @@ export function runSheet(transcript: any[], initRooms: string[]): RunSheet {
     rooms_visited: visited.size,
     rooms_total,
     rooms_unvisited: Math.max(0, rooms_total - visited.size),
-    probes: { attempted: probeTurns.length, answered, missed, by_prefix },
+    probes,
     wax: {
       start: waxValues[0] ?? null,
       end: waxValues[waxValues.length - 1] ?? null,
@@ -779,6 +969,7 @@ export function runSheet(transcript: any[], initRooms: string[]): RunSheet {
       burned,
     },
     social: { turns: socialTurns.length, with_state_delta: withDelta },
+    survivors: survivorSheet(transcript),
     defects: transcript.filter((r) => r?.error_class === "defect").length,
   };
 }
