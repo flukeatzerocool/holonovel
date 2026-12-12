@@ -70,7 +70,7 @@ const RAW_GATES: Gate[] = [
   },
   {
     name: "lint:ts",
-    description: "Biome correctness and suspicious lint over scripts, server core, and tools",
+    description: "Biome correctness and suspicious lint over scripts and the server source",
     fast: npm("lint:ts"),
     full: npm("lint:ts"),
   },

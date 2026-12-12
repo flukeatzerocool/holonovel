@@ -9,7 +9,7 @@
 
 import { McpServer, ResourceTemplate } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { CallToolRequestSchema, McpError, ErrorCode } from "@modelcontextprotocol/sdk/types.js";
+import { CallToolRequestSchema, McpError, } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import * as fs from "fs";
 import * as path from "path";
@@ -36,66 +36,53 @@ import {
 import { AUDIT_APPEND_HEADROOM, AUDIT_CAP_EXEMPT_ACTIONS, appendsAuditEntry, capacityRefusal } from "./core/audit-gate.js";
 import { validateParams } from "./core/param-contract.js";
 import { configBool, configInt } from "./core/config.js";
-import { StateManager, AUDIT_CAP_CORRECTIVE, Badge, NovelState, NovelEntity, NpcState, LoreEntry, Countdown, Relationship, WorldChange, DIFFICULTY_TRACKS, migrateNovelData, normalizeAutonomy, applyNovelState, exportNovelJSON, worldToJSON, importNovelJSON, FATE_REFRESH, IRONSWORN_MOMENTUM_DEFAULT, IRONSWORN_MOMENTUM_MIN, IRONSWORN_MOMENTUM_MAX, IRONSWORN_TRACK_BOXES, FORGED_STRESS_MAX, autoRecordDefaultFromEnv, synthesisStaleCutoff, isStaleItem, resolveDataDir, locateStateDir, reconcileUserData, NOVEL_FORMAT_VERSION, appendStoryMoment, autoMigrateEnabled } from "./core/state.js";
+import { StateManager, AUDIT_CAP_CORRECTIVE, Badge, NovelState, NovelEntity, NpcState, LoreEntry, Countdown, Relationship, WorldChange, DIFFICULTY_TRACKS, applyNovelState, exportNovelJSON, importNovelJSON, FATE_REFRESH, IRONSWORN_MOMENTUM_DEFAULT, IRONSWORN_MOMENTUM_MIN, IRONSWORN_MOMENTUM_MAX, IRONSWORN_TRACK_BOXES, FORGED_STRESS_MAX, resolveDataDir, locateStateDir, reconcileUserData, NOVEL_FORMAT_VERSION, appendStoryMoment, autoMigrateEnabled } from "./core/state.js";
 import { personalityFieldsFor, hasPersonalityData, voiceExamplesFor, renderPersonalityBlock, renderVoiceExample, normalizeVoiceExamples, npcRole, avoidLine } from "./core/personality.js";
 import { renderRecapLonelog, renderCompressLonelog } from "./core/lonelog.js";
 import { presentEntityIds, isPresent, presentIdsForLedger as presentIdsForLedgerDerivation, sessionsSince, loreContradictionWarning } from "./core/scene-ledger.js";
 import { buildSceneTransitionPlan, applySceneTransition, renderSceneTransition } from "./core/scene-transition.js";
 import { appendEvent, supersedeEvent, sliceThrough, describeEntry, evictToCap, type EventSource } from "./core/event-log.js";
 import { stateHash, canonicalJson, STATE_HASH_PROJECTION_VERSION } from "./core/state-hash.js";
-import { hazardRoll as hazardDraw, parseRoomHazard } from "./core/hazard.js";
 import { EventHub } from "./core/event-hub.js";
 import { deriveRecentTier, deriveSessionTier, deriveArcTier, deriveCampaignTier, assembleByBudget, traverse, type TierCandidate } from "./core/memory.js";
-import { reconcileEntity, questionKey, normalizeToken, type EvidenceRecord, type BeliefRecord, type Polarity, type EvidenceStatus } from "./core/belief.js";
-import { emptyIdentity, candidatesFromCard, compileKernel, nextCandidateId, applyFacet, revertFacet, normalizeIdentityState, playerIdentityProjection, renderWhoTheyAre, STABILITY_CLASSES, PERSPECTIVES, FACET_KINDS, FACET_AWARENESSES, VALENCE_MIN, VALENCE_MAX, type IdentityState, type IdentityCandidate, type StabilityClass, type IdentityPerspective, type FacetKind, type FacetAwareness } from "./core/identity.js";
-import { evaluate, applySlot, findSlot, nextProposalId, CAUSAL_DOMAINS, type TransitionProposal, type TransitionRecord, type CausalSlot, type CausalDomain, type OriginSource } from "./core/causal.js";
-import { canAccess, deixisOf, excerptOf, nextDocumentId, nextConsumptionId, CONSUMPTION_MODES, type CorpusDocument, type CorpusAccess, type CorpusConsumption, type ConsumptionMode } from "./core/corpus.js";
+import { compileKernel, playerIdentityProjection, renderWhoTheyAre, } from "./core/identity.js";
 import { fmtCofMetadata, parseCof, stripCofConsent } from "./core/cof.js";
-import { buildIndex, rank, fingerprintItems, allowedScopesFor, type IndexSourceItem, type SemanticIndex, type SemanticRelation } from "./core/semantic.js";
-import { projectGraph, visibleGraph, fingerprintGraph, type GraphSourceSet, type KnowledgeGraph, type GraphScope } from "./core/graph.js";
+import { fingerprintItems, } from "./core/semantic.js";
+import { fingerprintGraph, } from "./core/graph.js";
 import { dedupeRelationships, isRelationshipInvolving, relationshipEdgesFor, relationshipEndpoints, relationshipLines, relationshipPairKey, relationshipTokenPairKey, resolveRelationshipParty, secretRelationshipRecommendations } from "./core/relationships.js";
-import { transition as agentTransition, recordAction, nextTaskId, isTerminal, isMutable, AUTONOMY_LEVELS, type AgentTask, type AgentAutonomy, type AgentTaskStatus } from "./core/agent.js";
-import { nextPerceptionId, PERCEPTION_KINDS, type PerceptionRecord, type PerceptionKind, type WitnessKind, type PerceptionSense } from "./core/perception.js";
+import { nextPerceptionId, type PerceptionRecord, type PerceptionKind, type WitnessKind, type PerceptionSense } from "./core/perception.js";
 // REQ-623–REQ-628 — subjective memory: what an entity remembers, GM-only.
-import { nextSubjectiveId, nextReinforcementId, MEMORY_ORIGINS, MEMORY_DISCLOSURES, selectForBriefing, assembleMemorySection, selectForEviction, foldIntoSummary, eventState, playerProjection, disclosureScanTargets, normalizeSubjectiveRecord, deriveValidityWindows, claimChainKey, scoreMemoryParts, type SubjectiveMemoryRecord, type MemoryOrigin, type MemoryDisclosure, type ReinforcementEntry, type ValidityWindow } from "./core/subjective.js";
+import { nextSubjectiveId, selectForBriefing, assembleMemorySection, eventState, playerProjection, disclosureScanTargets, normalizeSubjectiveRecord, deriveValidityWindows, claimChainKey, type SubjectiveMemoryRecord, type ReinforcementEntry, type ValidityWindow } from "./core/subjective.js";
 // REQ-196h — declared state-claim class per host action, reported in health.
 import { claimClassHealth } from "./core/claim-classes.js";
 // REQ-629–REQ-633 — divergence: what the Novel recorded, checked against a memory.
 import { projectTruthFacts, checkRecord, buildAliases, type DivergenceResult } from "./core/divergence.js";
 import {
   initServer, getBadge, requireGM, requirePlayer, requireNotObserver, requireNovel, novelSnapshot,
-  withForbiddenAudit, ToolCtx, ToolHandler,
+  withForbiddenAudit, 
 } from "./core/server.js";
 // REQ-661 — context resolution: pure precedence, the audit descriptor, and the
 // raw-safe response carrier.
 import { resolveContext, withContext } from "./core/context.js";
 import type { ContextRequest, ResolvedContext } from "./core/context.js";
 import { descriptorFor } from "./core/context-audit.js";
-import { DEFAULT_WISDOM, verifyCitation, withWisdomKeys } from "./core/wisdom.js";
+import { DEFAULT_WISDOM, withWisdomKeys } from "./core/wisdom.js";
 import {
   SYNTHESIS_MODULES,
-  isSynthesisModule,
-  isInternalSynthesisItem,
-  persistedSynthesis,
-  revertedSynthesisStore,
-  synthesizeFromNovel,
   synthesisCapStatus,
 } from "./core/synthesis.js";
 import {
-  WorldModel, WorldRoom, WorldThing, WorldKind, Direction, ROOM_DIRECTIONS,
-  WORLD_MODEL_KINDS,
-  createEmptyWorldModel, convertSource, linkAnnotations, annotationName, worldMap, worldKinds, containmentChain, verbCatalog,
-  BASE_PARSER_COMMANDS, oppositeDirection, PARSER_CATALOG, READONLY_VERBS, type ParserCategory, type AnnotationDirective, deriveClock, formatClock,
+  WorldModel, WorldRoom, WorldThing, WorldKind, Direction, ROOM_DIRECTIONS,convertSource, linkAnnotations, annotationName, worldMap, worldKinds, containmentChain, verbCatalog,oppositeDirection, type AnnotationDirective, deriveClock, formatClock,
 } from "./world/model.js";
-import { createParserState, type ParserState, type RegisterTool, type ToolContext } from "./tools/context.js";
+import { createParserState, type ParserState, type ToolContext } from "./tools/context.js";
 import { registerWorldCrudTools } from "./tools/world-crud.js";
 import { registerWorldModelTools, type WorldModelPorts } from "./tools/world-model.js";
 import { registerSynthesisTools, type SynthesisPorts } from "./tools/synthesis.js";
 import { createTransportSurface, type TransportPorts } from "./tools/transport.js";
-import { createRulesetSurface, renderDeclaredCreateReply, type RulesetSurfacePorts } from "./tools/ruleset-surface.js";
+import { createRulesetSurface, renderDeclaredCreateReply, } from "./tools/ruleset-surface.js";
 import { registerRulesetPackageTool } from "./tools/ruleset-packages.js";
 import type { WorldGenRole, GeneratedSecret, GeneratedWitness, WorldGenTable, WorldGenRoll } from "./world/generation-types.js";
-import { dispatchCommand, resolveGoMovement, ParserResult, roomIsLit, isVisibleFrom, visibleHere, isAudibleFrom, thingRoom, bareName } from "./world/parser.js";
+import { roomIsLit, isAudibleFrom, thingRoom, bareName } from "./world/parser.js";
 import {
   RulesetManager, rollDice, computeContentHash, APPENDIX_U_LICENSES,
   RulesetToolSchema, RulesetPrompt, RulesetCreationDeclaration, RulesetCreationWorkflowState,
@@ -103,8 +90,7 @@ import {
 import { conformanceReport, type ToolDefinition } from "./core/tdqs.js";
 import { ToolRegistry, bindMcp, type RegisteredTool, type ToolAnnotations } from "./tool-registry.js";
 import { registerKnowledgeTools } from "./tools/knowledge.js";
-import {
-  ABILITY_NAMES, AbilityName, StatMethod, ClassLevel, CharacterBuildInput,
+import {StatMethod, ClassLevel, CharacterBuildInput,
   CharacterRules, EquipmentItem,
   generateAbilityScores, getClassData, abilityNames,
   computeDerived, startingEquipmentFor, creationSteps, CreationWorkflowState,
@@ -114,7 +100,7 @@ import { createRng, sessionRoll, rollNotationWithRng, seedConflictWarning, type 
 import { deriveAnchor } from "./core/anchors.js";
 import { extractAdventureStructure, isSpatialPremise, adventureWorldSection, adventureKey, type AdventureStructure } from "./core/adventure.js";
 import { groupCaps, capRefusal } from "./core/limits.js";
-import { buildArtifactRegistry, registryCounts, codexPackHash, type ArtifactEntry, type ArtifactKind } from "./core/artifact-registry.js";
+import { buildArtifactRegistry, registryCounts, codexPackHash, type ArtifactKind } from "./core/artifact-registry.js";
 import { parseAdventureProvenance, verifyAdventureProvenance, provenanceSummary, ADVENTURE_PROVENANCE_KEYS, type AdventureProvenance } from "./core/adventure-provenance.js";
 import { resolveInboxDir, resolveWithin, isSafeSlug } from "./core/data-dir.js";
 import { deriveSlug, fitSlug, isReservedSlugStem, SLUG_PATH_CEILING } from "./core/slug.js";
@@ -830,7 +816,7 @@ function boundaryBeatFiredThisSession(novel: NovelState): boolean {
 
 // REQ-355 through REQ-365 — navigational coupling advisories surfaced in
 // narrative_threads. Each is advisory: the server suggests; the GM decides.
-function collectCouplingAdvisories(novel: NovelState, entity: any): string[] {
+function collectCouplingAdvisories(novel: NovelState, _entity: any): string[] {
   const out: string[] = [];
   const sceneLoc = (novel.scene_location ?? "").toLowerCase();
 
@@ -849,7 +835,7 @@ function collectCouplingAdvisories(novel: NovelState, entity: any): string[] {
   for (const v of novel.vows) {
     if (v.state !== "active") continue;
     for (const [, entry] of novel.lore) {
-      const hay = `${entry.triggers.join(" ")} ${entry.key}`.toLowerCase();
+      const _hay = `${entry.triggers.join(" ")} ${entry.key}`.toLowerCase();
       const vowText = `${v.name} ${v.description}`.toLowerCase();
       if (entry.triggers.some((t) => vowText.includes(t.toLowerCase())) || vowText.includes(entry.key.toLowerCase())) {
         out.push(`[vow-relevant] ${entry.key}`);
@@ -1041,7 +1027,7 @@ function activeLoreKeys(novel: NovelState): Set<string> {
 
 // REQ-286 — knowledge_state section: revealed secrets, participant relationships,
 // presence-scoped lore, background knowledge, discovered consequences. Badge-filtered.
-function composeKnowledgeState(novel: NovelState, entity: any, badge: Badge): string {
+function composeKnowledgeState(novel: NovelState, entity: any, _badge: Badge): string {
   let section = "";
   if (!entity) {
     section += `\n\n### Knowledge state\n[No active entity — knowledge state unavailable.]`;
@@ -2211,7 +2197,7 @@ const parserState: ParserState = createParserState();
 function terseMode(terse?: boolean): boolean {
   return terse === true || detailLevel === "terse";
 }
-function terseOutput(tool: string, args: any, normal: string, terse: string): any {
+function _terseOutput(_tool: string, args: any, normal: string, terse: string): any {
   return terseMode(args?.terse) ? raw(terse) : ok(normal);
 }
 
@@ -2220,7 +2206,7 @@ function terseOutput(tool: string, args: any, normal: string, terse: string): an
 // REQ-427 — every advertised input parameter carries a JSON Schema description
 // (verified by T509); REQ-024 — three-clause tool descriptions ("Use when" /
 // "Do NOT use when").
-const detailZod = { detail: z.boolean().optional().describe("When true, return full schema and description instead of a summary.") };
+const _detailZod = { detail: z.boolean().optional().describe("When true, return full schema and description instead of a summary.") };
 function wantsDetail(detail?: boolean): boolean {
   return detail === true;
 }
@@ -2826,7 +2812,7 @@ function readAdventureIndex(dir: string): Record<string, AdventureIndexEntry> | 
   }
 }
 
-function adventureIndexEntryFor(slug: string, dir: string): AdventureIndexEntry | null {
+function _adventureIndexEntryFor(slug: string, dir: string): AdventureIndexEntry | null {
   return readAdventureIndex(dir)?.[slug] ?? null;
 }
 
@@ -3005,8 +2991,8 @@ function adventureSynthesisMatches(structure: AdventureStructure): { voice: numb
   const adviceItems = (manifest.adventure_advice?.templates ?? []) as any[];
   const voiceMatched = voiceItems.filter((v) => hit(`${v.content ?? ""} ${v.context ?? ""} ${v.dialogue ?? ""} ${v.entity_name ?? ""} ${v.name ?? ""}`.toLowerCase(), npcTerms));
   const loreMatched = loreItems.filter((l) => hit(`${l.content ?? ""} ${l.keyword ?? ""} ${l.key ?? ""} ${l.category ?? ""}`.toLowerCase(), [...locationTerms, ...loreTerms]));
-  const actionMatched = actionItems.filter((a) => hit(`${a.content ?? ""} ${a.category ?? ""}`.toLowerCase(), patternTerms));
-  const adviceMatched = adviceItems.filter((a) => hit(`${a.content ?? ""} ${a.title ?? ""}`.toLowerCase(), [...premiseTerms, ...locationTerms]));
+  const _actionMatched = actionItems.filter((a) => hit(`${a.content ?? ""} ${a.category ?? ""}`.toLowerCase(), patternTerms));
+  const _adviceMatched = adviceItems.filter((a) => hit(`${a.content ?? ""} ${a.title ?? ""}`.toLowerCase(), [...premiseTerms, ...locationTerms]));
   // Community items stay inert (REQ-080/229c): every supplementary item is
   // reported for activation, whether or not this adventure matched it.
   const community = [...voiceItems, ...loreItems, ...actionItems, ...adviceItems]
@@ -3026,7 +3012,7 @@ function adventureAugmentation(structure: AdventureStructure): string {
   return parts.length > 0 ? `\n\n${parts.join(" ")}` : "";
 }
 
-function getActiveEntity() {
+function _getActiveEntity() {
   return state.getActiveEntity();
 }
 
@@ -3310,7 +3296,7 @@ function narrationValidationOn(): boolean { return configBool("TTRPG_NARRATION_V
 // REQ-388 / REQ-412a — guidance profile: `full` (default) or `lean`. `lean`
 // tightens briefing scaffolding for constrained narrators.
 function guidanceProfile(): "full" | "lean" { return (process.env.TTRPG_GUIDANCE_PROFILE ?? "full") === "lean" ? "lean" : "full"; }
-function validateNarration(claim: string, novel: NovelState): string | null {
+function _validateNarration(claim: string, novel: NovelState): string | null {
   if (!narrationValidationOn()) return null;
   const t = claim.toLowerCase();
   // REQ-312c — state conformance: a dead NPC speaking is rejected.
@@ -3790,7 +3776,7 @@ function fmtStats(stats: any): string {
   return lines.join("\n");
 }
 
-function formatNpcSheet(npc: any): string {
+function _formatNpcSheet(npc: any): string {
   let s = `## ${npc.name}\n`;
   if (npc.description) s += `*${npc.description}*\n`;
   if (npc.disposition) s += `**Disposition:** ${npc.disposition}\n`;
@@ -3817,7 +3803,7 @@ const INTERCHANGE_FORMATS = ["json", "markdown"] as const;
 // identifiers here at load time; they are surfaced in spec_health and in the
 // `[INVALID_INPUT]` enumeration of every surface.
 const declaredFormats = new Set<string>([]);
-function registerDeclaredFormat(name: string): void { declaredFormats.add(name); }
+function _registerDeclaredFormat(name: string): void { declaredFormats.add(name); }
 
 function supportedFormats(surface: readonly string[]): string[] {
   return [...new Set([...surface, ...declaredFormats])];
@@ -4687,7 +4673,7 @@ function buildCharacterStats(build: CharacterBuildInput, rules: CharacterRules, 
 // `npc.description` and `npc.personality.description` are the same property; the
 // reader prefers the personality copy (written by the newest path) and the
 // writer keeps both synchronized so Novels saved before this build stay coherent.
-function npcDescription(npc: NpcState): string | undefined {
+function _npcDescription(npc: NpcState): string | undefined {
   const value = npc.personality?.description ?? npc.description;
   return value === "" ? undefined : value;
 }
@@ -4702,7 +4688,8 @@ function setNpcDescription(npc: NpcState, value: string): void {
 // NPC and a later briefing render of the same scene count once.
 function recordNpcAppearance(novel: NovelState, npc: NpcState): boolean {
   const sceneKey = (novel.scene_description ?? "").trim().slice(0, 120) || "(no scene)";
-  const scenes = npc.appearance_scenes ?? (npc.appearance_scenes = []);
+  if (!npc.appearance_scenes) npc.appearance_scenes = [];
+  const scenes = npc.appearance_scenes;
   if (scenes.includes(sceneKey)) return false;
   scenes.push(sceneKey);
   if (scenes.length > 50) scenes.shift();
@@ -4711,7 +4698,8 @@ function recordNpcAppearance(novel: NovelState, npc: NpcState): boolean {
   npc.first_seen = npc.first_seen ?? now;
   npc.last_seen = now;
   const sessionId = novel.active_session_id ?? `session-${novel.metadata.session_count || 1}`;
-  const sessions = npc.appearance_sessions ?? (npc.appearance_sessions = []);
+  if (!npc.appearance_sessions) npc.appearance_sessions = [];
+  const sessions = npc.appearance_sessions;
   if (!sessions.includes(sessionId)) sessions.push(sessionId);
   if (sessions.length > 50) sessions.shift();
   return true;
@@ -5605,7 +5593,7 @@ server.registerTool("manage_combat", {
       requireGM();
       const novel = requireNovel();
       novelSnapshot();
-      const combat = state.addCombatParticipant(novel, args.participant_id);
+      const _combat = state.addCombatParticipant(novel, args.participant_id);
       state.saveNovel(novel);
       return ok(`'${args.participant_id}' added to combat.`);
     }
@@ -6744,7 +6732,7 @@ server.registerTool("manage_npc", {
       let bytes: Buffer;
       try { bytes = fs.readFileSync(cofPath); }
       catch { return err("NOT_FOUND", `Cannot read COF container '${cofPath}'.`); }
-      let parsed;
+      let parsed: ReturnType<typeof parseCof>;
       try { parsed = parseCof(bytes); }
       catch (e) { return err("INVALID_INPUT", `COF import failed: ${e instanceof Error ? e.message : String(e)}`); }
       novelSnapshot();
@@ -7931,7 +7919,7 @@ server.registerTool("resolve_fate", {
     consequence: z.enum(["mild", "moderate", "severe"]).optional().describe("Consequence to record or clear (stress)."),
   },
 }, async (args: any) => {
-  const isGM = () => { const b = getBadge(); return b === "game_master" || b === "none"; };
+  const _isGM = () => { const b = getBadge(); return b === "game_master" || b === "none"; };
   switch (args.action) {
     case "roll": {
       // REQ-434 — Fudge dice: dF notation, transparency, per-call seed.
@@ -7940,7 +7928,7 @@ server.registerTool("resolve_fate", {
       const extra = Number(args.modifier ?? 0);
       const difficulty = Number(args.difficulty ?? 0);
       const label = args.skill ? `${args.skill} check` : notation;
-      let r;
+      let r: ReturnType<typeof rollDice>;
       try {
         r = rollDice(notation, args.seed);
       } catch (e: any) {
@@ -8082,7 +8070,8 @@ server.registerTool("resolve_fate", {
         return err("INVALID_INPUT", "fate_stress mark requires a track (physical, mental) or a consequence (mild, moderate, severe).");
       }
       novelSnapshot();
-      const entry = novel.fate.stress[entity_id] ?? (novel.fate.stress[entity_id] = { physical: 0, mental: 0, consequences: [] });
+      if (!novel.fate.stress[entity_id]) novel.fate.stress[entity_id] = { physical: 0, mental: 0, consequences: [] };
+      const entry = novel.fate.stress[entity_id];
       if (op === "mark") {
         if (args.track === "physical") entry.physical += Number(args.shifts ?? 1);
         else if (args.track === "mental") entry.mental += Number(args.shifts ?? 1);
@@ -8131,7 +8120,7 @@ server.registerTool("resolve_ironsworn", {
 }, async (args: any) => {
   const rng = args.seed !== undefined ? createRng(args.seed) : null;
   const draw = (sides: number): number => (rng ? rng.roll(sides) : sessionRoll(sides));
-  const isGM = () => { const b = getBadge(); return b === "game_master" || b === "none"; };
+  const _isGM = () => { const b = getBadge(); return b === "game_master" || b === "none"; };
   const bandFor = (score: number, c1: number, c2: number): string => {
     const beats = (n: number) => score > n;
     const strong = beats(c1) && beats(c2);
@@ -8286,7 +8275,7 @@ server.registerTool("resolve_forged", {
 }, async (args: any) => {
   const rng = args.seed !== undefined ? createRng(args.seed) : null;
   const draw = (sides: number): number => (rng ? rng.roll(sides) : sessionRoll(sides));
-  const isGM = () => { const b = getBadge(); return b === "game_master" || b === "none"; };
+  const _isGM = () => { const b = getBadge(); return b === "game_master" || b === "none"; };
   switch (args.action) {
     case "action_roll": {
       // REQ-441 — action roll with position/effect.
@@ -8335,7 +8324,8 @@ server.registerTool("resolve_forged", {
         }
       }
       novelSnapshot();
-      const char = novel.forged.characters[entity_id] ?? (novel.forged.characters[entity_id] = { stress: 0, trauma: [], consequences: [] });
+      if (!novel.forged.characters[entity_id]) novel.forged.characters[entity_id] = { stress: 0, trauma: [], consequences: [] };
+      const char = novel.forged.characters[entity_id];
       if (!char.consequences) char.consequences = [];
       if (op === "mark") {
         const amount = Number(args.amount ?? 1);
@@ -8389,7 +8379,8 @@ server.registerTool("resolve_forged", {
         return err("INVALID_INPUT", `Unknown downtime op '${op}'. Valid ops: recover, indulge_vice, list.`);
       }
       novelSnapshot();
-      const char = novel.forged.characters[entity_id] ?? (novel.forged.characters[entity_id] = { stress: 0, trauma: [], consequences: [] });
+      if (!novel.forged.characters[entity_id]) novel.forged.characters[entity_id] = { stress: 0, trauma: [], consequences: [] };
+      const char = novel.forged.characters[entity_id];
       if (!char.consequences) char.consequences = [];
       if (op === "recover") {
         char.stress = Math.max(0, char.stress - Number(args.amount ?? 2));
@@ -10580,7 +10571,7 @@ Options: yes, cancel${driftWarn}`;
       const incomingRuleset = flat?.ruleset ?? manifest?.ruleset ?? null;
       if (incomingRuleset !== null) {
         const known = rulesets.prefixMap();
-        if (!Object.prototype.hasOwnProperty.call(known, incomingRuleset)) {
+        if (!Object.hasOwn(known, incomingRuleset)) {
           return err("INVALID_INPUT", `Imported Novel is bound to ruleset '${incomingRuleset}', which this host does not recognize. Valid rulesets: ${Object.keys(known).join(", ") || "(none)"}.`);
         }
       }
@@ -11591,7 +11582,8 @@ function buildRulesetHealthSections(): Record<string, any> {
       const c = String((e as any).confidence ?? "unknown").toUpperCase();
       totals[c] = (totals[c] ?? 0) + 1;
       const f = (e as any).source_file ?? "(unknown)";
-      (perFile[f] ??= {})[c] = (perFile[f][c] ?? 0) + 1;
+      perFile[f] ??= {};
+      perFile[f][c] = (perFile[f][c] ?? 0) + 1;
     }
     const n = entries.length;
     const high = totals.HIGH ?? 0;
@@ -13145,7 +13137,7 @@ server.registerResource("constraints-active", "constraints://active", { title: "
 // LOW-confidence theme item when the story journal is non-empty. Deterministic
 // (sorted ids), additive only, and never touches mechanics (REQ-080).
 // REQ-080g2/T288 — synthesis status appended to an adventure load response.
-function adventureSynthesisLines(): string {
+function _adventureSynthesisLines(): string {
   const manifest: any = state.wisdomManifest;
   if (!manifest) return "";
   const tier1 = (list: any[]): number => (list ?? []).filter((i: any) => ["vendor", "ruleset"].includes(String(i?.tag ?? ""))).length;
@@ -13214,12 +13206,12 @@ function moduleItemKeys(module: string): string[] {
     if (module === "briefing_order") keys.push("briefing-order");
     else if (module === "adventure_advice") {
       const adv = manifest.adventure_advice ?? {};
-      [...(adv.templates ?? []), ...(adv.scenario_starters ?? []), ...(adv.table_expansions ?? [])].forEach((i: any) => i?.key && keys.push(i.key));
+      [...(adv.templates ?? []), ...(adv.scenario_starters ?? []), ...(adv.table_expansions ?? [])].forEach((i: any) => { if (i?.key) keys.push(i.key); });
     } else {
-      (manifest[module] ?? []).forEach((i: any) => i?.key && keys.push(i.key));
+      (manifest[module] ?? []).forEach((i: any) => { if (i?.key) keys.push(i.key); });
     }
   }
-  (novel?.player_synthesis?.[module] ?? []).forEach((i: any) => i?.key && keys.push(i.key));
+  (novel?.player_synthesis?.[module] ?? []).forEach((i: any) => { if (i?.key) keys.push(i.key); });
   return keys;
 }
 
@@ -13233,17 +13225,17 @@ function synthesisCitationItems(): Array<{ module: string; key: string | number;
     out.push({ module, key: key ?? "", claim, item });
   };
   if (manifest) {
-    (manifest.voice_examples ?? []).forEach((i: any) => push("voice_examples", i.key, i.content ?? "", i));
-    (manifest.lore_templates ?? []).forEach((i: any) => push("lore_templates", i.key, i.content ?? "", i));
-    (manifest.action_patterns ?? []).forEach((i: any) => push("action_patterns", i.key, i.intent ?? "", i));
-    (manifest.supplementary_guidance ?? []).forEach((i: any) => push("supplementary_guidance", i.key, i.content ?? "", i));
-    (manifest.narrative_voices ?? []).forEach((i: any) => push("narrative_voices", i.key, i.description ?? "", i));
+    (manifest.voice_examples ?? []).forEach((i: any) => { push("voice_examples", i.key, i.content ?? "", i); });
+    (manifest.lore_templates ?? []).forEach((i: any) => { push("lore_templates", i.key, i.content ?? "", i); });
+    (manifest.action_patterns ?? []).forEach((i: any) => { push("action_patterns", i.key, i.intent ?? "", i); });
+    (manifest.supplementary_guidance ?? []).forEach((i: any) => { push("supplementary_guidance", i.key, i.content ?? "", i); });
+    (manifest.narrative_voices ?? []).forEach((i: any) => { push("narrative_voices", i.key, i.description ?? "", i); });
     if (manifest.briefing_order) {
       push("briefing_order", "briefing-order", manifest.briefing_order.reason ?? "", manifest.briefing_order);
     }
     const adv = manifest.adventure_advice ?? {};
     [...(adv.templates ?? []), ...(adv.scenario_starters ?? []), ...(adv.table_expansions ?? [])]
-      .forEach((i: any) => push("adventure_advice", i.key, i.content ?? "", i));
+      .forEach((i: any) => { push("adventure_advice", i.key, i.content ?? "", i); });
   }
   for (const s of state.activeNovel?.supplementary_rulesets ?? []) {
     for (const w of (s as any).wisdom ?? []) {
@@ -13418,7 +13410,8 @@ server.registerResource("lore-groups", "lore://groups", { title: "Lore Groups" }
   if (novel) {
     for (const entry of [...novel.lore.values()].filter((e) => e.group && loreVisible(e, getBadge()))) {
       const group = String(entry.group);
-      (groups[group] ??= []).push(entry.key);
+      groups[group] ??= [];
+      groups[group].push(entry.key);
     }
   }
   return { contents: [{ uri: "lore://groups", text: JSON.stringify(groups), mimeType: "application/json" }] };

@@ -467,7 +467,7 @@ export function validatePackageParserVerbs(
   return { admitted, refusals };
 }
 
-export function resolveThingName(input: string, thingsInRoom: WorldThing[], inventory: string[]): WorldThing[] {
+export function resolveThingName(input: string, thingsInRoom: WorldThing[], _inventory: string[]): WorldThing[] {
   // Normalize both sides (lowercase, strip a leading article) so `take the
   // pulse rifle` matches a thing named `A Pulse Rifle`. Prefer exact matches.
   const norm = (s: string) => s.toLowerCase().trim().replace(/^(?:the|an?)\s+/, "");
@@ -732,7 +732,7 @@ export function linkAnnotations(
   return { counts, warnings, directives };
 }
 
-export function convertSource(source: string, existingWorld: WorldModel): { world: WorldModel; result: ConvertResult } {
+export function convertSource(source: string, _existingWorld: WorldModel): { world: WorldModel; result: ConvertResult } {
   const warnings: { line: number; pattern: string; message: string }[] = [];
   const world = createEmptyWorldModel();
   const statements = splitStatements(source);

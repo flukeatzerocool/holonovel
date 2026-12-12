@@ -354,7 +354,7 @@ function handleLook(ctx: ParserContext): ParserResult {
 
   // Exits
   const exitList: string[] = [];
-  for (const [dir, target] of room.exits) {
+  for (const [dir, _target] of room.exits) {
     const door = room.doorRefs.get(dir);
     if (door) {
       const doorThing = getThing(door, ctx);
@@ -730,7 +730,7 @@ function handleExamine(target: string, ctx: ParserContext): ParserResult {
 
 // ── Extended parser commands (REQ-316 through REQ-320) ────────────
 
-function getReachable(ctx: ParserContext): WorldThing[] {
+function _getReachable(ctx: ParserContext): WorldThing[] {
   const reachable: WorldThing[] = [...getRoomThings(ctx.currentRoom || "", ctx)];
   for (const [, thing] of ctx.world.things) {
     if (!thing.location) continue;
@@ -862,7 +862,7 @@ function handleEnter(target: string, ctx: ParserContext): ParserResult {
   return { prefix: "OK", text: `You enter the ${bareName(thing.name)}.`, effect: { kind: "enter", thing: thing.name.toLowerCase() } };
 }
 
-function handleExit(ctx: ParserContext): ParserResult {
+function handleExit(_ctx: ParserContext): ParserResult {
   // REQ-196g — the pre-dispatch vehicle block handles a real exit and returns
   // before the parser runs, so reaching here means the actor is not aboard.
   return { prefix: "WARNING", text: "You are not in a vehicle." };
@@ -876,7 +876,7 @@ function handleSit(target: string, ctx: ParserContext): ParserResult {
   return { prefix: "OK", text: `You sit on the ${bareName(thing.name)}.`, effect: { kind: "sit", thing: thing.name.toLowerCase() } };
 }
 
-function handleStand(ctx: ParserContext): ParserResult {
+function handleStand(_ctx: ParserContext): ParserResult {
   return { prefix: "OK", text: "You stand up.", effect: { kind: "stand" } };
 }
 

@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "lint": "markdownlint holonovel.md README.md",
-    "lint:ts": "biome lint scripts holonovel/src/core holonovel/src/tools",
+    "lint:ts": "biome lint scripts holonovel/src --max-diagnostics=none",
     "validate": "npx tsx scripts/validate.ts",
     "validate:sdd": "npx tsx scripts/validate.ts --sdd-strict",
     "validate:traceability": "npx tsx scripts/validate.ts --traceability",

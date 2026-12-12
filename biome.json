@@ -3,12 +3,14 @@
   "files": {
     "includes": [
       "scripts/**/*.ts",
-      "holonovel/src/core/**/*.ts",
-      "holonovel/src/tools/**/*.ts",
+      "holonovel/src/**",
+      "!holonovel/src/generated/**",
       "!scripts/fixtures/lint/**"
     ]
   },
-  "formatter": { "enabled": false },
+  "formatter": {
+    "enabled": false
+  },
   "linter": {
     "enabled": true,
     "rules": {

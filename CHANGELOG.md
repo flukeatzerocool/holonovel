@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-11 — lint phase 3: the server source (CR-5)
+
+The curated lint gate now covers every server source file, not just the core and tools, and the findings are cleared.
+
+- Expands `lint:ts` to `holonovel/src` with an explicit generated-file exclusion and the full diagnostic report (CR-5).
+- Clears the unused imports, variables, parameters, assignment expressions, implicit `any`, and callback returns in the root scripts and server source.
+- Updates the gate description and the generated `AGENTS.md` table.
+
 ## 2026-12-11 — tooling correctness: pruner, registers, loop audit, coverage (CR-2, CR-10, CR-11, CR-12, CR-15)
 
 The pruner's apply path works on a fresh machine, a scheduled finding must name a roadmap section, the loop audit is reproducible and drift-checked, and a full-suite coverage write is refused.
