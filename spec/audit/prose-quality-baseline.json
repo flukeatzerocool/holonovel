@@ -11,98 +11,13 @@
   "findings": [
     {
       "code": "article-openings",
-      "message": "50.5% of sentences open with an article (limit 30%)",
+      "message": "58.4% of sentences open with an article (limit 30%)",
       "path": "prose"
-    },
-    {
-      "code": "boilerplate-share",
-      "message": "77.3% of object descriptions are shared by 3+ objects (limit 10%)",
-      "path": "world.things"
     },
     {
       "code": "negative-parallelism",
-      "message": "9 negative-parallel constructions (3.0/1k words, limit 1/1k)",
+      "message": "10 negative-parallel constructions (2.4/1k words, limit 1/1k)",
       "path": "prose"
-    },
-    {
-      "code": "promise-miss",
-      "message": "Room 'The Candle Scrape' promises 'warning' but no matching thing is present",
-      "path": "world.rooms.The Candle Scrape.description"
-    },
-    {
-      "code": "promise-miss",
-      "message": "Room 'The Court' promises 'terms' but no matching thing is present",
-      "path": "world.rooms.The Court.description"
-    },
-    {
-      "code": "promise-miss",
-      "message": "Room 'The Curtain Landing' promises 'a bell hangs' but no matching thing is present",
-      "path": "world.rooms.The Curtain Landing.description"
-    },
-    {
-      "code": "promise-miss",
-      "message": "Room 'The Curtain Landing' promises 'curtain' but no matching thing is present",
-      "path": "world.rooms.The Curtain Landing.description"
-    },
-    {
-      "code": "promise-miss",
-      "message": "Room 'The Dust Landing' promises 'bell rope' but no matching thing is present",
-      "path": "world.rooms.The Dust Landing.description"
-    },
-    {
-      "code": "promise-miss",
-      "message": "Room 'The Feast Hall' promises 'cache' but no matching thing is present",
-      "path": "world.rooms.The Feast Hall.description"
-    },
-    {
-      "code": "promise-miss",
-      "message": "Room 'The Laboratory' promises 'catalogue' but no matching thing is present",
-      "path": "world.rooms.The Laboratory.description"
-    },
-    {
-      "code": "promise-miss",
-      "message": "Room 'The Larder' promises 'shelves' but no matching thing is present",
-      "path": "world.rooms.The Larder.description"
-    },
-    {
-      "code": "promise-miss",
-      "message": "Room 'The Mirror Room' promises 'sill' but no matching thing is present",
-      "path": "world.rooms.The Mirror Room.description"
-    },
-    {
-      "code": "promise-miss",
-      "message": "Room 'The Muster Landing' promises 'muster board' but no matching thing is present",
-      "path": "world.rooms.The Muster Landing.description"
-    },
-    {
-      "code": "promise-miss",
-      "message": "Room 'The Salon' promises 'lamplight' but no matching thing is present",
-      "path": "world.rooms.The Salon.description"
-    },
-    {
-      "code": "promise-miss",
-      "message": "Room 'The Scullery' promises 'steam' but no matching thing is present",
-      "path": "world.rooms.The Scullery.description"
-    },
-    {
-      "code": "promise-miss",
-      "message": "Room 'The Specimen Landing' promises 'specimen shelf' but no matching thing is present",
-      "path": "world.rooms.The Specimen Landing.description"
-    },
-    {
-      "code": "promise-miss",
-      "message": "Room 'The Tally Landing' promises 'tally board' but no matching thing is present",
-      "path": "world.rooms.The Tally Landing.description"
-    },
-    {
-      "code": "promise-miss",
-      "message": "Room 'The Wolf Run' promises 'wolf' but no matching thing is present",
-      "path": "world.rooms.The Wolf Run.description"
-    },
-    {
-      "code": "promise-recall",
-      "message": "15 of 19 promised objects are unmodeled (recall 21.1%, target 95%)",
-      "path": "world.rooms"
     },
     {
       "code": "room-pov",
@@ -111,7 +26,7 @@
     },
     {
       "code": "triad-density",
-      "message": "15 three-item lists (4.9/1k words, limit 2/1k)",
+      "message": "16 three-item lists (3.8/1k words, limit 2/1k)",
       "path": "prose"
     }
   ]

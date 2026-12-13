@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-13 — Torre Nosferatu QC I3: the object surface is authored
+
+The probe-filler objects are gone, every room owns at least one authored object, the promised objects exist, and a 90-probe walk measures unique detail for the first time.
+
+- Cuts the object surface from 291 to 135: all kit filler, generic furniture, and 29 duplicate props removed.
+- Boilerplate falls from 77.3% to 0%; every retained object has its own sentence.
+- The nine sample rooms answer six distinct probes each; the 90-probe walk measures 55 unique answers (61.1%) with zero kit answers.
+- Promise recall rises from 21.1% to 100%: curtain, bell, rope, warning, terms, shelf, sill, board, lamp, kettle, tally, and wolf are modeled.
+- The prose gate reads a regenerated baseline; the remaining four findings are the I4 band.
+
 ## 2026-12-13 — Torre Nosferatu QC I2: the floor decisions become real
 
 Every advertised floor decision now has a state gate or names a mechanic that exists; the key jar holds the fourth-floor key behind its lid, the painted key costs wax and dread, and the cast data matches its voices.

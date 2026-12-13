@@ -12,7 +12,7 @@
     "relationships": 30,
     "rooms": 36,
     "secrets": 3,
-    "things": 290
+    "things": 135
   },
   "hazards": {
     "encounter": 3,
@@ -23,183 +23,183 @@
   "rooms": [
     {
       "name": "Beyond the Threshold",
-      "probe_named": 1,
-      "things": 2
+      "probe_named": 0,
+      "things": 1
     },
     {
       "name": "The Antechamber",
       "probe_named": 2,
-      "things": 4
+      "things": 3
     },
     {
       "name": "The Bell Room",
-      "probe_named": 2,
-      "things": 5
-    },
-    {
-      "name": "The Boudoir",
-      "probe_named": 2,
-      "things": 5
-    },
-    {
-      "name": "The Candle Scrape",
-      "probe_named": 2,
-      "things": 3
-    },
-    {
-      "name": "The Coin Passage",
-      "probe_named": 2,
-      "things": 5
-    },
-    {
-      "name": "The Counting Room",
-      "probe_named": 2,
-      "things": 6
-    },
-    {
-      "name": "The Counting Stair",
-      "probe_named": 3,
-      "things": 3
-    },
-    {
-      "name": "The Court",
-      "probe_named": 2,
+      "probe_named": 1,
       "things": 4
     },
     {
+      "name": "The Boudoir",
+      "probe_named": 1,
+      "things": 4
+    },
+    {
+      "name": "The Candle Scrape",
+      "probe_named": 0,
+      "things": 2
+    },
+    {
+      "name": "The Coin Passage",
+      "probe_named": 0,
+      "things": 3
+    },
+    {
+      "name": "The Counting Room",
+      "probe_named": 4,
+      "things": 9
+    },
+    {
+      "name": "The Counting Stair",
+      "probe_named": 1,
+      "things": 1
+    },
+    {
+      "name": "The Court",
+      "probe_named": 3,
+      "things": 7
+    },
+    {
       "name": "The Curtain Landing",
-      "probe_named": 2,
+      "probe_named": 0,
       "things": 2
     },
     {
       "name": "The Dormitory",
       "probe_named": 3,
-      "things": 4
+      "things": 6
     },
     {
       "name": "The Dust Landing",
-      "probe_named": 2,
-      "things": 2
+      "probe_named": 0,
+      "things": 1
     },
     {
       "name": "The Dust Passage",
-      "probe_named": 2,
-      "things": 5
+      "probe_named": 0,
+      "things": 3
     },
     {
       "name": "The Feast Hall",
       "probe_named": 3,
-      "things": 6
+      "things": 7
     },
     {
       "name": "The Gallery Stair",
-      "probe_named": 3,
-      "things": 3
+      "probe_named": 2,
+      "things": 2
     },
     {
       "name": "The Guard Room",
-      "probe_named": 2,
-      "things": 4
+      "probe_named": 1,
+      "things": 3
     },
     {
       "name": "The Hanging Hall",
-      "probe_named": 3,
-      "things": 6
+      "probe_named": 5,
+      "things": 8
     },
     {
       "name": "The Laboratory",
       "probe_named": 2,
-      "things": 4
+      "things": 7
     },
     {
       "name": "The Larder",
-      "probe_named": 2,
+      "probe_named": 1,
       "things": 5
     },
     {
       "name": "The Mirror Room",
-      "probe_named": 3,
-      "things": 5
+      "probe_named": 6,
+      "things": 10
     },
     {
       "name": "The Muster Hall",
-      "probe_named": 2,
-      "things": 5
-    },
-    {
-      "name": "The Muster Landing",
-      "probe_named": 2,
+      "probe_named": 0,
       "things": 2
     },
     {
+      "name": "The Muster Landing",
+      "probe_named": 0,
+      "things": 1
+    },
+    {
       "name": "The Salon",
-      "probe_named": 3,
-      "things": 6
+      "probe_named": 4,
+      "things": 8
     },
     {
       "name": "The Salon Stair",
-      "probe_named": 3,
-      "things": 3
+      "probe_named": 1,
+      "things": 1
     },
     {
       "name": "The Scullery",
-      "probe_named": 3,
+      "probe_named": 2,
       "things": 6
     },
     {
       "name": "The Sleepers' Stair",
-      "probe_named": 3,
-      "things": 3
+      "probe_named": 1,
+      "things": 1
     },
     {
       "name": "The Specimen Landing",
-      "probe_named": 2,
-      "things": 2
+      "probe_named": 0,
+      "things": 1
     },
     {
       "name": "The Specimen Room",
-      "probe_named": 2,
-      "things": 4
+      "probe_named": 1,
+      "things": 3
     },
     {
       "name": "The Spire",
-      "probe_named": 3,
-      "things": 6
+      "probe_named": 5,
+      "things": 9
     },
     {
       "name": "The Strongroom",
-      "probe_named": 2,
-      "things": 5
+      "probe_named": 1,
+      "things": 4
     },
     {
       "name": "The Table Stair",
-      "probe_named": 3,
-      "things": 3
+      "probe_named": 1,
+      "things": 1
     },
     {
       "name": "The Tallow Landing",
-      "probe_named": 2,
-      "things": 2
+      "probe_named": 0,
+      "things": 0
     },
     {
       "name": "The Tally Landing",
-      "probe_named": 2,
-      "things": 2
+      "probe_named": 0,
+      "things": 1
     },
     {
       "name": "The Vitrine Stair",
-      "probe_named": 3,
-      "things": 3
+      "probe_named": 1,
+      "things": 1
     },
     {
       "name": "The Web Passage",
-      "probe_named": 2,
-      "things": 5
+      "probe_named": 0,
+      "things": 3
     },
     {
       "name": "The Wolf Run",
-      "probe_named": 2,
-      "things": 4
+      "probe_named": 0,
+      "things": 3
     }
   ],
   "schema": 1,
