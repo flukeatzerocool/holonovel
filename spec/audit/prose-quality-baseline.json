@@ -8,26 +8,5 @@
     "secondPersonShare": 0.9,
     "promiseRecall": 0.95
   },
-  "findings": [
-    {
-      "code": "article-openings",
-      "message": "58.4% of sentences open with an article (limit 30%)",
-      "path": "prose"
-    },
-    {
-      "code": "negative-parallelism",
-      "message": "10 negative-parallel constructions (2.4/1k words, limit 1/1k)",
-      "path": "prose"
-    },
-    {
-      "code": "room-pov",
-      "message": "0/36 room descriptions are second person (target 90%)",
-      "path": "world.rooms"
-    },
-    {
-      "code": "triad-density",
-      "message": "16 three-item lists (3.8/1k words, limit 2/1k)",
-      "path": "prose"
-    }
-  ]
+  "findings": []
 }

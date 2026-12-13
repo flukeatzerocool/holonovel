@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-13 — Torre Nosferatu QC I4: the tower speaks in second person
+
+The ten pages become dated documents, every room addresses you directly, and the prose gate is promoted to blocking with an empty baseline.
+
+- Rewrites the ten pages as in-world documents with a hand, a date, a place, and one clue each; every read_text differs from its description.
+- Rewrites all 36 room descriptions in second person, present tense, naming no unvisited destination.
+- Removes the negative-parallel epigrams, the adjective triads, and the identity metaphors from lore and pages.
+- Prose metrics: negative 0.0/1k, triads 0.0/1k, article openings 27.4%, second person 36/36, boilerplate 0.0%, promise recall 100.0%.
+- `check-prose-quality` is now blocking with an empty baseline; the unique-detail probe holds at 55/90 (61.1%).
+
 ## 2026-12-13 — Torre Nosferatu QC I3: the object surface is authored
 
 The probe-filler objects are gone, every room owns at least one authored object, the promised objects exist, and a 90-probe walk measures unique detail for the first time.

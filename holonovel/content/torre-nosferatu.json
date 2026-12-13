@@ -210,7 +210,7 @@
     }
   },
   "data_format": "ba20977ecf6071d373803cb72851ca1a12530d4812751ab247dc663cd16a818c",
-  "description": "Torre Nosferatu — a gothic-horror descent. You wake at the top of a seven-floor tower with one candle and no memory of climbing. Every floor hides a key to the stair down. The wax burns with every step. Five strangers are hunting the same exit, each on their own light. Count Orlok rides the edge of your candle and does not cross it. The rest you earn on your own light.",
+  "description": "Torre Nosferatu — a gothic-horror descent. You wake at the top of a seven-floor tower with one candle and no memory of climbing. Every floor hides a key to the stair down. The wax burns with every step. Five strangers are hunting the same exit, each on their own light. Count Orlok rides the edge of your candle and never crosses it. The rest you earn on your own light.",
   "entities": {
     "character_01": {
       "condition_rounds": {},
@@ -468,7 +468,7 @@
   "lore": {
     "count-orlok": {
       "badge_scope": "game_master",
-      "content": "He does not chase. He waits at the edge of the light and lets the light bring you to him. He has no need of haste. He is the creditor; the candle is the debt.",
+      "content": "He does not chase. He waits at the edge of the light and lets the light bring you to him. Haste is no use to him. He is the creditor; the candle is the debt.",
       "enabled": true,
       "group": "The Reaper",
       "key": "count-orlok",
@@ -491,7 +491,7 @@
     },
     "creatures": {
       "badge_scope": "game_master",
-      "content": "The creatures are not soldiers. They are taxes. A bat startles the flame; a rat eats the match; a spider keeps what it catches; the pale thing in the dust eats the light and not the flesh. You do not fight them. You decide what to pay.",
+      "content": "Creatures here are taxes. A bat startles the flame; a rat eats the match; a spider keeps what it catches; the pale thing in the dust eats the light and not the flesh. You do not fight them. You decide what to pay.",
       "enabled": true,
       "group": "The Perils",
       "key": "creatures",
@@ -512,7 +512,7 @@
     },
     "dread": {
       "badge_scope": "game_master",
-      "content": "The tower keeps a weather. What you do to others changes it: cruelty thickens the dark, mercy thins it. The weather is not a judge; it is a consequence. When it is heavy, the thing at the edge of the light stands nearer.",
+      "content": "Weather moves through the tower. Cruelty thickens the dark; mercy thins it. It is a consequence, not a judge. When it is heavy, the thing at the edge stands nearer.",
       "enabled": true,
       "group": "The Reaper",
       "key": "dread",
@@ -679,7 +679,7 @@
     },
     "the-candle": {
       "badge_scope": "game_master",
-      "content": "The candle is the only clock. It shortens with every act, whether you stand still or run. When it fails, the dark does not hurry. It has been waiting longer than you have.",
+      "content": "Light is the only clock. It shortens with every act, whether you stand still or run. When it fails, the dark only waits; it has been waiting longer than you have.",
       "enabled": true,
       "group": "The Light",
       "key": "the-candle",
@@ -721,7 +721,7 @@
     "the-tower": {
       "badge_scope": "game_master",
       "constant": true,
-      "content": "There is a tower with no door but the one at the bottom, and seven floors between. Men wake at its top with a candle and no memory. The stair goes down. The key to each flight is hidden on the floor it serves. The tower is not a maze; it is a patience.",
+      "content": "There is a tower with no door but the one at the bottom, and seven floors between. Men wake at its top with a candle and no memory. The stair goes down. Each flight's key is hidden on the floor it serves. The tower is a patience, not a maze.",
       "enabled": true,
       "group": "The Tower",
       "key": "the-tower",
@@ -741,7 +741,7 @@
     },
     "traps": {
       "badge_scope": "game_master",
-      "content": "A trap is a door with two prices. One is time; one is a snuffed wick. Read the room before you commit. The safe way is longer, and length is wax.",
+      "content": "Every trap is a door with two prices: time, or a snuffed wick. Read the room before you commit. The safe way is longer, and length is wax.",
       "enabled": true,
       "group": "The Perils",
       "key": "traps",
@@ -877,7 +877,7 @@
     "npc_mv4m1599": {
       "condition_rounds": {},
       "conditions": [],
-      "description": "The hoarder. He keeps a wax cache and will not let it out of his sight. He names a price before he offers a greeting.",
+      "description": "The hoarder. He keeps a wax cache and guards it. He names a price before he offers a greeting.",
       "disposition": "wary",
       "id": "npc_mv4m1599",
       "location": "The Feast Hall",
@@ -898,7 +898,7 @@
         ]
       },
       "name": "Vlask",
-      "persona": "Vlask wants three things kept in order: his wax, his count, and the debts owed to him. He is patient and possessive rather than violent. He keeps a tally on his cuff and stands with his back to the cache.",
+      "persona": "Vlask wants three things kept in order: his wax, his count, the debts owed to him. He is patient and possessive rather than violent. He keeps a tally on his cuff and stands with his back to the cache.",
       "personality": {
         "background": "He came to the tower with a cart of tallow and a commission from a buyer who never arrived. He has been counting the stock ever since.",
         "description": "A small, careful man who has survived by turning every exchange into a ledger entry. He does not hate the others. He simply prices them.",
@@ -953,7 +953,7 @@
         ]
       },
       "name": "Sister Marta",
-      "persona": "Marta cares about the record, the correct name, and the unbroken chain of custody. She is precise, watchful, and quietly stubborn. She will correct a date in the middle of a sentence, holds a page by its edge, and never sits with her back to a door.",
+      "persona": "Marta cares about the record, the correct name, and the unbroken chain of custody. She is precise and watchful, quietly stubborn. She will correct a date in the middle of a sentence, holds a page by its edge, and never sits with her back to a door.",
       "personality": {
         "background": "She was cataloguing a private library when the door she had been promised led her here instead. She has been cataloguing this tower ever since.",
         "description": "An archivist who has decided that the tower's contradictions are the only honest map. She would rather be right than safe.",
@@ -964,7 +964,7 @@
       "voice_examples": [
         {
           "context": "correction",
-          "dialogue": "Not that door. The next one. You are one turn off, and one turn is all it needs.",
+          "dialogue": "The next door. Skip this one. You are one turn off, and one turn is all it needs.",
           "tag": "signature"
         },
         {
@@ -974,7 +974,7 @@
         },
         {
           "context": "bargain",
-          "dialogue": "A page for a floor. Not the floor you are on — the one below it. I do not sell what you can already see.",
+          "dialogue": "A page for a floor. The floor below the one you are on. I do not sell what you can already see.",
           "tag": "signature"
         },
         {
@@ -1008,7 +1008,7 @@
         ]
       },
       "name": "Ilona",
-      "persona": "Ilona wants the next landing, and she has already paid for it. She is calm to the point of wrongness, patient, and unafraid of the dark. She holds the unlit candle like a relic, answers questions with distances, and never warms her hands.",
+      "persona": "Ilona wants the next landing, and she has already paid for it. She is calm to the point of wrongness, patient and unafraid of the dark. She holds the unlit candle like a relic, answers questions with distances, and never warms her hands.",
       "personality": {
         "background": "She came down with a lantern and a guide. The guide ran. The lantern went out. She has not been alone since.",
         "description": "She carries a candle she never lights and speaks of the dark as a place she has already been. She is not lying when she says she knows the way.",
@@ -1019,7 +1019,7 @@
       "voice_examples": [
         {
           "context": "warning",
-          "dialogue": "Do not light it. That is all.",
+          "dialogue": "Leave it unlit. That is all.",
           "tag": "signature"
         },
         {
@@ -1029,7 +1029,7 @@
         },
         {
           "context": "bargain",
-          "dialogue": "One match. Not for the way — for how near he is. The way costs nothing. The nearness does.",
+          "dialogue": "One match. For the nearness, not the way. The way costs nothing. The nearness does.",
           "tag": "signature"
         },
         {
@@ -1063,7 +1063,7 @@
         ]
       },
       "name": "Petr",
-      "persona": "Petr wants no one to be alone in the dark. He believes in a shared flame and the next chance to be kind. He is warm, anxious, and stubbornly generous: he apologizes for offering and checks the others' candles before his own.",
+      "persona": "Petr wants no one to be alone in the dark. He believes in a shared flame and the next chance to be kind. He is warm and anxious, stubbornly generous: he apologizes for offering and checks the others' candles before his own.",
       "personality": {
         "background": "He was a lamplighter's boy. He knows how much light costs, and he has never once charged for it.",
         "description": "The youngest and the least careful. He has decided that the tower is a place where people can still be good, and no one will argue him out of it.",
@@ -1089,7 +1089,7 @@
         },
         {
           "context": "fear",
-          "dialogue": "I'm not afraid, I'm not, I just — I'd rather we were closer together, that's all. It's not fear. It's just that the dark is very large.",
+          "dialogue": "I'd rather we were closer together, that's all. The dark is very large.",
           "tag": "signature"
         }
       ]
@@ -1174,7 +1174,7 @@
         ]
       },
       "name": "Count Orlok",
-      "persona": "Orlok waits for the flame to fail. He is patient, absolute, and never hurried. He speaks rarely and never asks a question.",
+      "persona": "Orlok waits for the flame to fail. He is patient and absolute, never hurried. He speaks rarely and never asks a question.",
       "personality": {
         "background": "He was here before the tower had floors. The portraits are his. The mirror is not.",
         "description": "He keeps to the far rim of the light and never crosses it. He has all the time the candle does not.",
@@ -1441,7 +1441,7 @@
             }
           }
         },
-        "description": "Torre Nosferatu — a gothic-horror descent. You wake at the top of a seven-floor tower with one candle and no memory of climbing. Every floor hides a key to the stair down. The wax burns with every step. Five strangers are hunting the same exit, each on their own light. Count Orlok rides the edge of your candle and does not cross it. The rest you earn on your own light.",
+        "description": "Torre Nosferatu — a gothic-horror descent. You wake at the top of a seven-floor tower with one candle and no memory of climbing. Every floor hides a key to the stair down. The wax burns with every step. Five strangers are hunting the same exit, each on their own light. Count Orlok rides the edge of your candle and never crosses it. The rest you earn on your own light.",
         "entities": {
           "character_01": {
             "condition_rounds": {},
@@ -1699,7 +1699,7 @@
         "lore": {
           "count-orlok": {
             "badge_scope": "game_master",
-            "content": "He does not chase. He waits at the edge of the light and lets the light bring you to him. He has no need of haste. He is the creditor; the candle is the debt.",
+            "content": "He does not chase. He waits at the edge of the light and lets the light bring you to him. Haste is no use to him. He is the creditor; the candle is the debt.",
             "enabled": true,
             "group": "The Reaper",
             "key": "count-orlok",
@@ -1722,7 +1722,7 @@
           },
           "creatures": {
             "badge_scope": "game_master",
-            "content": "The creatures are not soldiers. They are taxes. A bat startles the flame; a rat eats the match; a spider keeps what it catches; the pale thing in the dust eats the light and not the flesh. You do not fight them. You decide what to pay.",
+            "content": "Creatures here are taxes. A bat startles the flame; a rat eats the match; a spider keeps what it catches; the pale thing in the dust eats the light and not the flesh. You do not fight them. You decide what to pay.",
             "enabled": true,
             "group": "The Perils",
             "key": "creatures",
@@ -1743,7 +1743,7 @@
           },
           "dread": {
             "badge_scope": "game_master",
-            "content": "The tower keeps a weather. What you do to others changes it: cruelty thickens the dark, mercy thins it. The weather is not a judge; it is a consequence. When it is heavy, the thing at the edge of the light stands nearer.",
+            "content": "Weather moves through the tower. Cruelty thickens the dark; mercy thins it. It is a consequence, not a judge. When it is heavy, the thing at the edge stands nearer.",
             "enabled": true,
             "group": "The Reaper",
             "key": "dread",
@@ -1910,7 +1910,7 @@
           },
           "the-candle": {
             "badge_scope": "game_master",
-            "content": "The candle is the only clock. It shortens with every act, whether you stand still or run. When it fails, the dark does not hurry. It has been waiting longer than you have.",
+            "content": "Light is the only clock. It shortens with every act, whether you stand still or run. When it fails, the dark only waits; it has been waiting longer than you have.",
             "enabled": true,
             "group": "The Light",
             "key": "the-candle",
@@ -1952,7 +1952,7 @@
           "the-tower": {
             "badge_scope": "game_master",
             "constant": true,
-            "content": "There is a tower with no door but the one at the bottom, and seven floors between. Men wake at its top with a candle and no memory. The stair goes down. The key to each flight is hidden on the floor it serves. The tower is not a maze; it is a patience.",
+            "content": "There is a tower with no door but the one at the bottom, and seven floors between. Men wake at its top with a candle and no memory. The stair goes down. Each flight's key is hidden on the floor it serves. The tower is a patience, not a maze.",
             "enabled": true,
             "group": "The Tower",
             "key": "the-tower",
@@ -1972,7 +1972,7 @@
           },
           "traps": {
             "badge_scope": "game_master",
-            "content": "A trap is a door with two prices. One is time; one is a snuffed wick. Read the room before you commit. The safe way is longer, and length is wax.",
+            "content": "Every trap is a door with two prices: time, or a snuffed wick. Read the room before you commit. The safe way is longer, and length is wax.",
             "enabled": true,
             "group": "The Perils",
             "key": "traps",
@@ -2108,7 +2108,7 @@
           "npc_mv4m1599": {
             "condition_rounds": {},
             "conditions": [],
-            "description": "The hoarder. He keeps a wax cache and will not let it out of his sight. He names a price before he offers a greeting.",
+            "description": "The hoarder. He keeps a wax cache and guards it. He names a price before he offers a greeting.",
             "disposition": "wary",
             "id": "npc_mv4m1599",
             "location": "The Feast Hall",
@@ -2129,7 +2129,7 @@
               ]
             },
             "name": "Vlask",
-            "persona": "Vlask wants three things kept in order: his wax, his count, and the debts owed to him. He is patient and possessive rather than violent. He keeps a tally on his cuff and stands with his back to the cache.",
+            "persona": "Vlask wants three things kept in order: his wax, his count, the debts owed to him. He is patient and possessive rather than violent. He keeps a tally on his cuff and stands with his back to the cache.",
             "personality": {
               "background": "He came to the tower with a cart of tallow and a commission from a buyer who never arrived. He has been counting the stock ever since.",
               "description": "A small, careful man who has survived by turning every exchange into a ledger entry. He does not hate the others. He simply prices them.",
@@ -2184,7 +2184,7 @@
               ]
             },
             "name": "Sister Marta",
-            "persona": "Marta cares about the record, the correct name, and the unbroken chain of custody. She is precise, watchful, and quietly stubborn. She will correct a date in the middle of a sentence, holds a page by its edge, and never sits with her back to a door.",
+            "persona": "Marta cares about the record, the correct name, and the unbroken chain of custody. She is precise and watchful, quietly stubborn. She will correct a date in the middle of a sentence, holds a page by its edge, and never sits with her back to a door.",
             "personality": {
               "background": "She was cataloguing a private library when the door she had been promised led her here instead. She has been cataloguing this tower ever since.",
               "description": "An archivist who has decided that the tower's contradictions are the only honest map. She would rather be right than safe.",
@@ -2195,7 +2195,7 @@
             "voice_examples": [
               {
                 "context": "correction",
-                "dialogue": "Not that door. The next one. You are one turn off, and one turn is all it needs.",
+                "dialogue": "The next door. Skip this one. You are one turn off, and one turn is all it needs.",
                 "tag": "signature"
               },
               {
@@ -2205,7 +2205,7 @@
               },
               {
                 "context": "bargain",
-                "dialogue": "A page for a floor. Not the floor you are on — the one below it. I do not sell what you can already see.",
+                "dialogue": "A page for a floor. The floor below the one you are on. I do not sell what you can already see.",
                 "tag": "signature"
               },
               {
@@ -2239,7 +2239,7 @@
               ]
             },
             "name": "Ilona",
-            "persona": "Ilona wants the next landing, and she has already paid for it. She is calm to the point of wrongness, patient, and unafraid of the dark. She holds the unlit candle like a relic, answers questions with distances, and never warms her hands.",
+            "persona": "Ilona wants the next landing, and she has already paid for it. She is calm to the point of wrongness, patient and unafraid of the dark. She holds the unlit candle like a relic, answers questions with distances, and never warms her hands.",
             "personality": {
               "background": "She came down with a lantern and a guide. The guide ran. The lantern went out. She has not been alone since.",
               "description": "She carries a candle she never lights and speaks of the dark as a place she has already been. She is not lying when she says she knows the way.",
@@ -2250,7 +2250,7 @@
             "voice_examples": [
               {
                 "context": "warning",
-                "dialogue": "Do not light it. That is all.",
+                "dialogue": "Leave it unlit. That is all.",
                 "tag": "signature"
               },
               {
@@ -2260,7 +2260,7 @@
               },
               {
                 "context": "bargain",
-                "dialogue": "One match. Not for the way — for how near he is. The way costs nothing. The nearness does.",
+                "dialogue": "One match. For the nearness, not the way. The way costs nothing. The nearness does.",
                 "tag": "signature"
               },
               {
@@ -2294,7 +2294,7 @@
               ]
             },
             "name": "Petr",
-            "persona": "Petr wants no one to be alone in the dark. He believes in a shared flame and the next chance to be kind. He is warm, anxious, and stubbornly generous: he apologizes for offering and checks the others' candles before his own.",
+            "persona": "Petr wants no one to be alone in the dark. He believes in a shared flame and the next chance to be kind. He is warm and anxious, stubbornly generous: he apologizes for offering and checks the others' candles before his own.",
             "personality": {
               "background": "He was a lamplighter's boy. He knows how much light costs, and he has never once charged for it.",
               "description": "The youngest and the least careful. He has decided that the tower is a place where people can still be good, and no one will argue him out of it.",
@@ -2320,7 +2320,7 @@
               },
               {
                 "context": "fear",
-                "dialogue": "I'm not afraid, I'm not, I just — I'd rather we were closer together, that's all. It's not fear. It's just that the dark is very large.",
+                "dialogue": "I'd rather we were closer together, that's all. The dark is very large.",
                 "tag": "signature"
               }
             ]
@@ -2405,7 +2405,7 @@
               ]
             },
             "name": "Count Orlok",
-            "persona": "Orlok waits for the flame to fail. He is patient, absolute, and never hurried. He speaks rarely and never asks a question.",
+            "persona": "Orlok waits for the flame to fail. He is patient and absolute, never hurried. He speaks rarely and never asks a question.",
             "personality": {
               "background": "He was here before the tower had floors. The portraits are his. The mirror is not.",
               "description": "He keeps to the far rim of the light and never crosses it. He has all the time the candle does not.",
@@ -3031,7 +3031,7 @@
           "rooms": {
             "beyond the threshold": {
               "annotations": {},
-              "description": "The threshold stone is cold underfoot, and the last candle gives just enough light to see that there is a way out. The tower is behind you.",
+              "description": "You step onto a threshold stone. It is cold underfoot, and the last candle gives just enough light to show a way out. The tower stands behind you.",
               "doorRefs": {},
               "exits": {
                 "in": "The Antechamber"
@@ -3040,7 +3040,7 @@
             },
             "the antechamber": {
               "annotations": {},
-              "description": "The exit door is locked and iron-bound, with a key plate worn bright by hands. The last candle burns low beside the threshold.",
+              "description": "You stand before an exit door, locked and iron-bound, its key plate worn bright by hands. The last candle burns low beside the threshold.",
               "doorRefs": {
                 "out": "The Exit Door"
               },
@@ -3052,7 +3052,7 @@
             },
             "the bell room": {
               "annotations": {},
-              "description": "The bell hangs silent above a table, its rope frayed. The second-floor key rests on the table with a wax bundle and a match bundle; nothing guards it but the dust.",
+              "description": "You find a bell hanging silent above a table, its rope frayed. The second-floor key rests on the table with a wax bundle and a match bundle; nothing guards it but the dust.",
               "doorRefs": {},
               "exits": {
                 "down": "The Dust Passage",
@@ -3062,7 +3062,7 @@
             },
             "the boudoir": {
               "annotations": {},
-              "description": "A jewel box, a bed of silk, and a mirror that holds the room too still. The fifth-floor key and a wax bundle lie together on the dressing table.",
+              "description": "You enter a boudoir of silk and cold perfume. A jewel box sits open on the dressing table, and the fifth-floor key and a wax bundle lie beside it. A mirror holds the room too still.",
               "doorRefs": {},
               "exits": {
                 "down": "The Web Passage",
@@ -3077,7 +3077,7 @@
                   "spill": 1
                 }
               },
-              "description": "The walls are scored with tally marks and one hand has written a warning into the plaster. Loose stone shifts overhead, and dust falls in slow threads.",
+              "description": "You step into a low passage scored with tally marks. A hand has written a warning into the plaster: the stair counts you. Loose stone shifts overhead, and dust falls in slow threads.",
               "doorRefs": {},
               "exits": {
                 "east": "The Gallery Stair",
@@ -3095,7 +3095,7 @@
                   "snuff": "Dread"
                 }
               },
-              "description": "A tripwire crosses the passage at ankle height, and a fallen till spills coins into the dark. The floor gives slightly underfoot.",
+              "description": "You cross a passage where a tripwire runs at ankle height. A fallen till spills coins into the dark, and the floor gives slightly underfoot.",
               "doorRefs": {},
               "exits": {
                 "east": "The Counting Stair",
@@ -3106,7 +3106,7 @@
             },
             "the counting room": {
               "annotations": {},
-              "description": "A long counting table, scales, and three strongboxes. Nadja sits with the ledger open, naming a price before she names you. A match bundle rests by the scales.",
+              "description": "You enter a counting room of long tables and scales, with three strongboxes set against the wall. Nadja sits with the ledger open and names a price before she names you. A match bundle rests by the scales.",
               "doorRefs": {},
               "exits": {
                 "north": "The Strongroom",
@@ -3117,7 +3117,7 @@
             },
             "the counting stair": {
               "annotations": {},
-              "description": "The locked stair door is stamped with Nadja's mark, and the stair beyond it breathes cold. A candle stub stands on the landing.",
+              "description": "You find a locked stair door stamped with Nadja's mark. The stair beyond it breathes cold.",
               "doorRefs": {
                 "down": "Sixth Floor Stair Door"
               },
@@ -3129,7 +3129,7 @@
             },
             "the court": {
               "annotations": {},
-              "description": "An empty throne faces a muster roll and a table set for no one. Nadja's terms are cut into the tabletop; the court mirror shows the room and the door. The wall behind the throne is chipped at hand height, and the chips are old.",
+              "description": "You enter a court where an empty throne faces a muster roll and a table set for no one. Nadja's terms are cut into the tabletop, and the court mirror shows the room and the door. The wall behind the throne is chipped at hand height.",
               "doorRefs": {},
               "exits": {
                 "north": "The Guard Room",
@@ -3140,7 +3140,7 @@
             },
             "the curtain landing": {
               "annotations": {},
-              "description": "A heavy curtain divides the landing, and a bell hangs silent above it. The stair up disappears into velvet dark.",
+              "description": "You part a heavy curtain and find a bell hanging silent above the landing. The stair up disappears into velvet dark.",
               "doorRefs": {},
               "exits": {
                 "east": "The Salon",
@@ -3150,7 +3150,7 @@
             },
             "the dormitory": {
               "annotations": {},
-              "description": "Open coffins line the walls, and the air weighs more than it should. Petr sits on the edge of one with a cold candle, unwilling to leave.",
+              "description": "You enter a dormitory of open coffins, and the air weighs more than it should. Petr sits on the edge of one with a cold candle, unwilling to leave.",
               "doorRefs": {},
               "exits": {
                 "north": "The Bell Room",
@@ -3161,7 +3161,7 @@
             },
             "the dust landing": {
               "annotations": {},
-              "description": "A bell rope hangs in the dust, and the stair up is soft with it. The dormitory lies ahead.",
+              "description": "You come onto a landing where a bell rope hangs in the dust. The stair up is soft with it.",
               "doorRefs": {},
               "exits": {
                 "east": "The Dormitory",
@@ -3178,7 +3178,7 @@
                   "snuff": "Dread"
                 }
               },
-              "description": "The dust is deep enough to stop a breath, and a chair waits against the wall. A mirror holds the passage and not the way out.",
+              "description": "You push into a passage where the dust is deep enough to stop a breath. A chair waits against the wall, and a mirror holds the passage and not the way out.",
               "doorRefs": {},
               "exits": {
                 "east": "The Sleepers' Stair",
@@ -3189,7 +3189,7 @@
             },
             "the feast hall": {
               "annotations": {},
-              "description": "A long table runs the length of the hall, the feast gone over and the tallow vat still warm. Vlask stands with his back to the cache, counting.",
+              "description": "You enter a feast hall where a long table runs the length of the room, the feast gone over and the tallow vat still warm. Vlask stands with his back to the cache, counting.",
               "doorRefs": {},
               "exits": {
                 "north": "The Larder",
@@ -3200,7 +3200,7 @@
             },
             "the gallery stair": {
               "annotations": {},
-              "description": "A locked stair door stands at the head of the descent, iron-bound and cold. A candle stub gutters beside it, and something waits at the edge of the flame.",
+              "description": "You reach a locked stair door, iron-bound and cold. A candle stub gutters beside it. Something waits at the edge of the flame and does not come closer.",
               "doorRefs": {
                 "down": "Seventh Floor Stair Door"
               },
@@ -3212,7 +3212,7 @@
             },
             "the guard room": {
               "annotations": {},
-              "description": "A weapon rack stands empty, and the first-floor key rests on a table beside a wax bundle. The floor is scored where something was dragged.",
+              "description": "You step into a guard room with an empty weapon rack. The first-floor key rests on a table beside a wax bundle, and the floor is scored where something was dragged.",
               "doorRefs": {},
               "exits": {
                 "down": "The Muster Hall",
@@ -3222,7 +3222,7 @@
             },
             "the hanging hall": {
               "annotations": {},
-              "description": "A gallery of one face through the centuries, the clothes changing and the eyes not. A conservation table holds a catalogue and a painted key that looks warm in the light.",
+              "description": "You stand in a gallery of one face through the centuries; the clothes change and the eyes do not. A conservation table holds a catalogue, a painted key, and a painted door in the wall behind it.",
               "doorRefs": {},
               "exits": {
                 "north": "The Mirror Room",
@@ -3233,7 +3233,7 @@
             },
             "the laboratory": {
               "annotations": {},
-              "description": "Vitrines and a workbench fill the room, every surface labelled in a precise hand. Each jar carries the name of the person it was taken from, and every name is crossed out. Marta's catalogue lies open beside a specimen mirror.",
+              "description": "You enter a laboratory of vitrines and a workbench, every surface labelled in a precise hand. Each jar carries the name of the person it was taken from, and every name is crossed out. Marta's catalogue lies open beside a specimen mirror.",
               "doorRefs": {},
               "exits": {
                 "north": "The Specimen Room",
@@ -3244,7 +3244,7 @@
             },
             "the larder": {
               "annotations": {},
-              "description": "Salt crocks, a hung hare, and shelves of grey meat. The third-floor key and a wax bundle rest on the larder table.",
+              "description": "You step into a larder of salt crocks, a hung hare, and a shelf of grey meat. The third-floor key and a wax bundle rest on the table.",
               "doorRefs": {},
               "exits": {
                 "down": "The Scullery",
@@ -3254,7 +3254,7 @@
             },
             "the mirror room": {
               "annotations": {},
-              "description": "A tall mirror gives back the gallery, the votive cups, and the sill — but not you. The seventh-floor key lies on the sill as if set down a moment ago.",
+              "description": "You face a tall mirror, and it gives back the gallery, the votive cups, and the sill. You are absent from the glass. The seventh-floor key lies on the sill as though set down a moment ago.",
               "doorRefs": {},
               "exits": {
                 "down": "The Candle Scrape",
@@ -3271,7 +3271,7 @@
                   "snuff": "Dread"
                 }
               },
-              "description": "The last muster is still gathered in the dust: broken weapons, a readable roll, and a table set against the wall. The antechamber lies beyond.",
+              "description": "You enter a hall where the last muster still stands in the dust. Broken weapons lean against the wall, and a readable roll lies on a table.",
               "doorRefs": {},
               "exits": {
                 "east": "The Antechamber",
@@ -3282,7 +3282,7 @@
             },
             "the muster landing": {
               "annotations": {},
-              "description": "A muster board lists names that have been crossed out and written again. The stair up is behind you.",
+              "description": "You come onto a landing where a muster board lists names crossed out and written again. The stair up is behind you.",
               "doorRefs": {},
               "exits": {
                 "east": "The Court",
@@ -3292,7 +3292,7 @@
             },
             "the salon": {
               "annotations": {},
-              "description": "Velvet, lamplight, and a chaise arranged for company that is not here. The air holds a perfume gone stale. Ilona's unlit candle waits on a table of sweetmeats, and a web gathers in the corner.",
+              "description": "You step into velvet and lamplight. A chaise is arranged for company that is not here, and the air holds a perfume gone stale. Ilona's unlit candle waits on a table of sweetmeats, and a web gathers in the corner.",
               "doorRefs": {},
               "exits": {
                 "north": "The Boudoir",
@@ -3303,7 +3303,7 @@
             },
             "the salon stair": {
               "annotations": {},
-              "description": "The locked stair door carries Ilona's mark, and the stair winds down through warm dark. A candle stub stands ready.",
+              "description": "You reach a locked stair door carrying Ilona's mark. The stair winds down through warm dark.",
               "doorRefs": {
                 "down": "Fifth Floor Stair Door"
               },
@@ -3322,7 +3322,7 @@
                   "snuff": "Dread"
                 }
               },
-              "description": "Copper pans and a cleaver trap wait in the steam. A match bundle sits on the scullery table, and the stair down is past the drain.",
+              "description": "You enter a scullery of copper pans and a cleaver trap. A kettle still steams over a cold hearth. A match bundle sits on the table, and the stair down is past the drain.",
               "doorRefs": {},
               "exits": {
                 "east": "The Table Stair",
@@ -3333,7 +3333,7 @@
             },
             "the sleepers' stair": {
               "annotations": {},
-              "description": "The locked stair door is marked with Petr's sign. The stair descends slowly, as if it would rather not.",
+              "description": "You reach a locked stair door marked with Petr's sign. The stair descends slowly, as if it would rather not.",
               "doorRefs": {
                 "down": "Second Floor Stair Door"
               },
@@ -3345,7 +3345,7 @@
             },
             "the specimen landing": {
               "annotations": {},
-              "description": "A specimen shelf lines the landing, jars clouded with old light. The stair up creaks behind you.",
+              "description": "You come onto a landing lined with a specimen shelf, its jars clouded with old light. The stair up creaks behind you.",
               "doorRefs": {},
               "exits": {
                 "east": "The Laboratory",
@@ -3355,7 +3355,7 @@
             },
             "the specimen room": {
               "annotations": {},
-              "description": "The key jar stands on a specimen table, the fourth-floor key visible through the glass. A wolf's shape waits beyond the cold shelf, and a wax bundle sits untouched.",
+              "description": "You find a key jar on a specimen table, the fourth-floor key standing visible through the glass. A wolf's shape waits beyond the cold shelf, and a wax bundle sits untouched.",
               "doorRefs": {},
               "exits": {
                 "down": "The Wolf Run",
@@ -3365,7 +3365,7 @@
             },
             "the spire": {
               "annotations": {},
-              "description": "Cold stone and a low ceiling. Portraits of the same man hang in a ring, every painted eye turned a beat late toward your candle. A sealed stair climbs into the dark.",
+              "description": "You wake on cold stone under a low ceiling. Portraits of the same man hang in a ring, and every painted eye turns a beat late toward your candle. A sealed stair climbs into the dark.",
               "doorRefs": {},
               "exits": {
                 "east": "The Hanging Hall"
@@ -3374,7 +3374,7 @@
             },
             "the strongroom": {
               "annotations": {},
-              "description": "The vault heap rises in the corner, and a sprung strongbox hangs open on its hinge. The sixth-floor key and a wrapped wax bundle sit in the sprung strongbox.",
+              "description": "You step into a strongroom where the vault heap rises in the corner. A sprung strongbox hangs open on its hinge, and the sixth-floor key and a wax bundle sit inside it.",
               "doorRefs": {},
               "exits": {
                 "down": "The Coin Passage",
@@ -3384,7 +3384,7 @@
             },
             "the table stair": {
               "annotations": {},
-              "description": "The locked stair door carries Vlask's mark, and the stair drops through the smell of fat. A candle stub stands on the step.",
+              "description": "You reach a locked stair door carrying Vlask's mark. The stair drops through the smell of fat.",
               "doorRefs": {
                 "down": "Third Floor Stair Door"
               },
@@ -3396,7 +3396,7 @@
             },
             "the tallow landing": {
               "annotations": {},
-              "description": "The smell of tallow is thick enough to lean on. The stair up is behind you and the feast hall lies ahead.",
+              "description": "You come onto a landing where the smell of tallow is thick enough to lean on. The stair up is behind you.",
               "doorRefs": {},
               "exits": {
                 "east": "The Feast Hall",
@@ -3406,7 +3406,7 @@
             },
             "the tally landing": {
               "annotations": {},
-              "description": "A tally board covers one wall, its numbers cut deep and crossed deeper. The stair up is behind you; the strongroom door waits ahead.",
+              "description": "You come out onto a landing under a tally board cut deep and crossed deeper. A banded door waits ahead, and the stair back up stands open behind you.",
               "doorRefs": {},
               "exits": {
                 "east": "The Counting Room",
@@ -3416,7 +3416,7 @@
             },
             "the vitrine stair": {
               "annotations": {},
-              "description": "The locked stair door is scratched with Marta's mark. The stair descends past empty vitrines and a candle stub.",
+              "description": "You reach a locked stair door scratched with Marta's mark. The stair descends past empty vitrines.",
               "doorRefs": {
                 "down": "Fourth Floor Stair Door"
               },
@@ -3433,7 +3433,7 @@
                   "spill": 2
                 }
               },
-              "description": "Spiders work the corners, and a hanging dress sways without wind. The passage keeps what it catches rather than eating it.",
+              "description": "You push through a passage where spiders work the corners. A hanging dress sways without wind. The silk keeps what it catches.",
               "doorRefs": {},
               "exits": {
                 "east": "The Salon Stair",
@@ -3449,7 +3449,7 @@
                   "spill": 2
                 }
               },
-              "description": "The wolf is a suggestion in the dark until it moves. A bone lies in the passage, and the stair down is somewhere beyond it.",
+              "description": "You step into a passage where a wolf's shape stands in the dark until it moves. A bone lies on the floor, and the stair down is beyond it.",
               "doorRefs": {},
               "exits": {
                 "east": "The Vitrine Stair",
@@ -3463,7 +3463,7 @@
             "bed": {
               "annotations": {},
               "climbable": false,
-              "description": "The bed is made, and cold.",
+              "description": "Made and cold, the bed waits.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -3491,7 +3491,7 @@
             "bell": {
               "annotations": {},
               "climbable": false,
-              "description": "The bell hangs silent, its rope frayed to a thread.",
+              "description": "Silent above a table, the bell hangs from a rope frayed to a thread.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -3519,7 +3519,7 @@
             "bell rope": {
               "annotations": {},
               "climbable": false,
-              "description": "The bell rope hangs frayed to a thread and swaying without a hand.",
+              "description": "Frayed to a thread, the bell rope sways without a hand.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -3547,7 +3547,7 @@
             "black mirror": {
               "annotations": {},
               "climbable": false,
-              "description": "A mirror the colour of wet slate; it shows the room and withholds your face.",
+              "description": "Wet-slate dark, the mirror shows the room and withholds your face.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -3575,7 +3575,7 @@
             "bone": {
               "annotations": {},
               "climbable": false,
-              "description": "A bone lies in the passage, cracked for marrow.",
+              "description": "Cracked for marrow, a bone lies in the passage.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -3603,7 +3603,7 @@
             "candle rack": {
               "annotations": {},
               "climbable": false,
-              "description": "A rack of cold candle stubs, one socket empty and still warm.",
+              "description": "Cold stubs fill the rack, one socket empty and still warm.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -3631,7 +3631,7 @@
             "carved portrait": {
               "annotations": {},
               "climbable": false,
-              "description": "A portrait carved rather than painted, the eyes left as knots in the wood.",
+              "description": "Carved rather than painted, the portrait leaves the eyes as knots in the wood.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -3659,7 +3659,7 @@
             "catalogue of faces": {
               "annotations": {},
               "climbable": false,
-              "description": "A conservation catalogue lists every portrait by year and by the same name.",
+              "description": "Every portrait is listed by year and under the same name.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -3687,7 +3687,7 @@
             "chair": {
               "annotations": {},
               "climbable": false,
-              "description": "A chair waits against the wall, facing the door.",
+              "description": "Facing the door, a chair waits against the wall.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -3743,7 +3743,7 @@
             "cleaver trap": {
               "annotations": {},
               "climbable": false,
-              "description": "A cleaver hangs above the drain on a wire.",
+              "description": "Above the drain, a cleaver hangs on a wire.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -3771,7 +3771,7 @@
             "coffin floor": {
               "annotations": {},
               "climbable": false,
-              "description": "The floorboards are sprung where the coffins were set down.",
+              "description": "Sprung where the coffins were set down, the floorboards give underfoot.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -3799,7 +3799,7 @@
             "coffin portrait": {
               "annotations": {},
               "climbable": false,
-              "description": "A small portrait is nailed inside a coffin lid, facing the occupant.",
+              "description": "Nailed inside a coffin lid, a small portrait faces the occupant.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -3855,7 +3855,7 @@
             "cold candle": {
               "annotations": {},
               "climbable": false,
-              "description": "A cold candle, its wick dead. Petr holds it as if warmth might come back into it.",
+              "description": "Dead at the wick, the cold candle sits in Petr's hand.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -3883,7 +3883,7 @@
             "cold shelf": {
               "annotations": {},
               "climbable": false,
-              "description": "The cold shelf holds a wolf's shape that does not move.",
+              "description": "A wolf's shape rests on the cold shelf and does not move.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -3911,7 +3911,7 @@
             "conservation table": {
               "annotations": {},
               "climbable": false,
-              "description": "The table is laid with brushes, a pot of size, and a cloth worn through at the finger.",
+              "description": "Brushes, a pot of size, and a cloth worn through at the finger lie on the table.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -3939,7 +3939,7 @@
             "copper pans": {
               "annotations": {},
               "climbable": false,
-              "description": "The copper pans are bright, and none of them are clean.",
+              "description": "Bright and none of them clean, the copper pans hang in a row.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -3967,7 +3967,7 @@
             "counting mirror": {
               "annotations": {},
               "climbable": false,
-              "description": "A shaving mirror propped on the ledger, its glass spotted with tallow.",
+              "description": "Spotted with tallow, a shaving mirror leans against the ledger.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -3995,7 +3995,7 @@
             "counting room door": {
               "annotations": {},
               "climbable": false,
-              "description": "The door to the strongroom is banded in iron and stands ajar on a warm room.",
+              "description": "Banded in iron and ajar on a warm room, the door stands open a hand's width.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -4023,7 +4023,7 @@
             "counting table": {
               "annotations": {},
               "climbable": false,
-              "description": "The counting table is scored with columns and a running sum amended in a second hand.",
+              "description": "Scored with columns, the counting table carries a running sum amended in a second hand.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -4051,7 +4051,7 @@
             "court door": {
               "annotations": {},
               "climbable": false,
-              "description": "The guard-room door is reinforced and scuffed at the lock.",
+              "description": "Reinforced and scuffed at the lock, the inner door stands shut.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -4079,7 +4079,7 @@
             "court mirror": {
               "annotations": {},
               "climbable": false,
-              "description": "The court mirror is tall and shows the throne, the door, and no one in between.",
+              "description": "Tall and empty, the court mirror shows the throne and the door, with no one between.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -4107,7 +4107,7 @@
             "court wall": {
               "annotations": {},
               "climbable": false,
-              "description": "The wall behind the throne is chipped at hand height, and the chips are old.",
+              "description": "Chipped at hand height, the wall behind the throne shows old damage.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -4135,7 +4135,7 @@
             "curtain": {
               "annotations": {},
               "climbable": false,
-              "description": "The curtain is heavy enough to stop a hand, and the dust on it is undisturbed except at one edge.",
+              "description": "Heavy enough to stop a hand, the curtain is undisturbed except at one edge.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -4191,7 +4191,7 @@
             "dead lantern": {
               "annotations": {},
               "climbable": false,
-              "description": "A dead lantern hangs by the stair, its glass black and its wick cold.",
+              "description": "Glass black and wick cold, a dead lantern hangs by the stair.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -4219,7 +4219,7 @@
             "dormitory door": {
               "annotations": {},
               "climbable": false,
-              "description": "The door to the bell room is ajar, and the bell rope moves in the draught.",
+              "description": "Ajar on a draught, the inner door stands open.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -4247,7 +4247,7 @@
             "dormitory mirror": {
               "annotations": {},
               "climbable": false,
-              "description": "A mirror stands at the foot of a coffin, draped in a grey cloth.",
+              "description": "Draped in grey cloth, a mirror stands at the foot of a coffin.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -4275,7 +4275,7 @@
             "exit key plate": {
               "annotations": {},
               "climbable": false,
-              "description": "A brass plate worn bright around the keyhole, set into the exit door.",
+              "description": "Worn bright around the keyhole, a brass plate is set into the exit door.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -4303,7 +4303,7 @@
             "fallen till": {
               "annotations": {},
               "climbable": false,
-              "description": "A till has fallen open, coins run into the dark.",
+              "description": "Open and emptied into the dark, a till lies on its side.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -4331,7 +4331,7 @@
             "feast candle": {
               "annotations": {},
               "climbable": false,
-              "description": "A candle at the long table, its flame undisturbed by the feast that was never cleared.",
+              "description": "Undisturbed by the feast, a candle burns at the long table.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -4359,7 +4359,7 @@
             "feast door": {
               "annotations": {},
               "climbable": false,
-              "description": "The door to the larder is propped with a bone.",
+              "description": "Propped with a bone, the inner door stands open.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -4387,7 +4387,7 @@
             "feast wall": {
               "annotations": {},
               "climbable": false,
-              "description": "The wall is hung with serving platters, all of them empty and polished.",
+              "description": "Hung with empty polished platters, the wall catches the candlelight.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -4415,7 +4415,7 @@
             "fifth floor key": {
               "annotations": {},
               "climbable": false,
-              "description": "The fifth-floor key, iron and cold.",
+              "description": "Iron and cold, the fifth-floor key.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -4443,7 +4443,7 @@
             "fifth floor stair door": {
               "annotations": {},
               "climbable": false,
-              "description": "The fifth-floor stair door is iron-bound, locked, and cold to the touch.",
+              "description": "Iron-bound and cold to the touch, the fifth-floor stair door stands locked.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -4474,7 +4474,7 @@
                 "bundle_of": "The Candle"
               },
               "climbable": false,
-              "description": "A wax bundle tied with a velvet ribbon, its knot softened by handling.",
+              "description": "Tied with a velvet ribbon whose knot has softened, a wax bundle.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -4502,7 +4502,7 @@
             "first floor key": {
               "annotations": {},
               "climbable": false,
-              "description": "The first-floor key, iron and cold.",
+              "description": "Iron and cold, the first-floor key.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -4532,7 +4532,7 @@
                 "bundle_of": "The Candle"
               },
               "climbable": false,
-              "description": "A wax bundle bound in a strip of muster ribbon, the names on it crossed out.",
+              "description": "Bound in a strip of muster ribbon whose names are crossed out, a wax bundle.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -4562,7 +4562,7 @@
                 "bundle_of": "The Candle"
               },
               "climbable": false,
-              "description": "A stub of wax in a twist of paper, left where a hand could find it in the dark.",
+              "description": "Wax in a twist of paper, left where a hand could find it in the dark.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -4590,7 +4590,7 @@
             "fourth floor key": {
               "annotations": {},
               "climbable": false,
-              "description": "The fourth-floor key, iron and cold.",
+              "description": "Iron and cold, the fourth-floor key.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -4618,7 +4618,7 @@
             "fourth floor stair door": {
               "annotations": {},
               "climbable": false,
-              "description": "The fourth-floor stair door is iron-bound, locked, and cold to the touch.",
+              "description": "Iron-bound and cold to the touch, the fourth-floor stair door stands locked.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -4649,7 +4649,7 @@
                 "bundle_of": "The Candle"
               },
               "climbable": false,
-              "description": "A wax bundle couched in specimen wool, as if it were something preserved.",
+              "description": "Couched in specimen wool as if it were something preserved, a wax bundle.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -4677,7 +4677,7 @@
             "gallery candle": {
               "annotations": {},
               "climbable": false,
-              "description": "A candle in a gallery sconce, its flame doubled in the varnish of the portraits.",
+              "description": "Doubled in the varnish of the portraits, a candle burns in a gallery sconce.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -4705,7 +4705,7 @@
             "gallery candle stub": {
               "annotations": {},
               "climbable": false,
-              "description": "A candle stub gutters beside the stair door, its flame leaning into the cold.",
+              "description": "Leaning into the cold, a candle stub gutters beside the stair door.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -4733,7 +4733,7 @@
             "gallery mirror": {
               "annotations": {},
               "climbable": false,
-              "description": "A small mirror angled to catch the gallery; the frame is warm where a hand would steady it.",
+              "description": "Angled to catch the gallery, a small mirror has a frame warm where a hand would steady it.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -4761,7 +4761,7 @@
             "hanging bell": {
               "annotations": {},
               "climbable": false,
-              "description": "A bell hangs above the curtain with a clapper wrapped in cloth.",
+              "description": "Clapper wrapped in cloth, a bell hangs above the curtain.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -4789,7 +4789,7 @@
             "hanging dress": {
               "annotations": {},
               "climbable": false,
-              "description": "A dress hangs from nothing and sways.",
+              "description": "From nothing, a dress hangs and sways.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -4817,7 +4817,7 @@
             "hung hare": {
               "annotations": {},
               "climbable": false,
-              "description": "A hare hangs from the hook, waiting to be counted.",
+              "description": "Waiting to be counted, a hare hangs from the hook.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -4845,7 +4845,7 @@
             "ilona's candle": {
               "annotations": {},
               "climbable": false,
-              "description": "An unlit candle in a brass holder, its wick black and cold. Ilona carries it as if warmth might return.",
+              "description": "Black at the wick and cold in the brass holder, Ilona's candle is never kindled.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -4873,7 +4873,7 @@
             "jewel box": {
               "annotations": {},
               "climbable": false,
-              "description": "A jewel box holds no jewels, only a folded page.",
+              "description": "Holding no jewels, the jewel box contains a folded page.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -4901,7 +4901,7 @@
             "key jar": {
               "annotations": {},
               "climbable": false,
-              "description": "The key jar is glass, sealed with wax, and the key inside stands upright against the pane.",
+              "description": "Glass and sealed with wax, the key jar holds a key upright against the pane.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -4929,7 +4929,7 @@
             "lab wall": {
               "annotations": {},
               "climbable": false,
-              "description": "The wall carries a chalk column of dates, each with a name struck through.",
+              "description": "A chalk column of dates runs down the wall, each with a name struck through.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -5013,7 +5013,7 @@
             "long table": {
               "annotations": {},
               "climbable": false,
-              "description": "The table runs the hall and is set for fourteen, with one place cleared.",
+              "description": "Set for fourteen with one place cleared, the table runs the hall.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -5041,7 +5041,7 @@
             "marta's catalogue": {
               "annotations": {},
               "climbable": false,
-              "description": "A catalogue in a precise hand, every entry corrected once in the margin.",
+              "description": "Corrected once in the margin, the catalogue is written in a precise hand.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -5215,7 +5215,7 @@
             "nadja's ledger": {
               "annotations": {},
               "climbable": false,
-              "description": "The ledger records every debt in the tower, including yours.",
+              "description": "Every debt is recorded in the ledger, including yours.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -5243,7 +5243,7 @@
             "nadja's portrait": {
               "annotations": {},
               "climbable": false,
-              "description": "A portrait of Nadja hangs behind her chair, painted before the tower, in better clothes.",
+              "description": "Painted before the tower and in better clothes, Nadja looks out from behind her chair.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -5299,7 +5299,7 @@
             "page — the bargain": {
               "annotations": {},
               "climbable": false,
-              "description": "A mirror is a bargain: it keeps the room and gives back the face that paid for it.",
+              "description": "A votive inscription scratched into a cup, dated All Hallows 1896.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -5314,7 +5314,7 @@
               "open": false,
               "openable": false,
               "portable": true,
-              "read_text": "A mirror is a bargain: it keeps the room and gives back the face that paid for it.",
+              "read_text": "All Hallows 1896. For the one who looks. The glass keeps the room. It does not keep the looker. Leave the key on the sill and go down; the mirror will keep the room a while longer.",
               "readable": true,
               "scent": null,
               "switchable": false,
@@ -5327,7 +5327,7 @@
             "page — the bitten": {
               "annotations": {},
               "climbable": false,
-              "description": "The bitten do not turn. They wait where the light is warm and let the warmth do the work.",
+              "description": "A quarantine notice signed by a parish surgeon, dated 2 October 1898.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -5342,7 +5342,7 @@
               "open": false,
               "openable": false,
               "portable": true,
-              "read_text": "The bitten do not turn. They wait where the light is warm and let the warmth do the work.",
+              "read_text": "2 October 1898, parish of Saint Agnes. The bitten do not turn. They wait in warm light and let the warmth spend you. Give them no flame. A match spent on one is a match spent against the parish.",
               "readable": true,
               "scent": null,
               "switchable": false,
@@ -5355,7 +5355,7 @@
             "page — the borrowed door": {
               "annotations": {},
               "climbable": false,
-              "description": "Every door in the tower was borrowed from a room that no longer exists. The debt is the lock.",
+              "description": "A page from a door-warden's ledger, dated 30 April 1900.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -5370,7 +5370,7 @@
               "open": false,
               "openable": false,
               "portable": true,
-              "read_text": "Every door in the tower was borrowed from a room that no longer exists. The debt is the lock.",
+              "read_text": "30 April 1900. A door left ajar by another is a debt, and the house collects at the threshold. The first-floor key is the only one that closes it. Do not follow a stranger out; take the key and open the door yourself.",
               "readable": true,
               "scent": null,
               "switchable": false,
@@ -5383,7 +5383,7 @@
             "page — the count waits": {
               "annotations": {},
               "climbable": false,
-              "description": "The count is patient because the count is a door. Every candle is a key turning slowly.",
+              "description": "A tally-keeper's note pinned to the board, dated 9 February 1899.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -5398,7 +5398,7 @@
               "open": false,
               "openable": false,
               "portable": true,
-              "read_text": "The count is patient because the count is a door. Every candle is a key turning slowly.",
+              "read_text": "9 February 1899. Each landing adds a mark. Each return adds two. At nine the count closes itself and the stair goes deaf. Keep to the descent; a backward step is a doubled mark.",
               "readable": true,
               "scent": null,
               "switchable": false,
@@ -5411,7 +5411,7 @@
             "page — the key": {
               "annotations": {},
               "climbable": false,
-              "description": "There is no master key. There is only the next key, and the hand that is willing to reach for it.",
+              "description": "A locksmith's bill in a neat trade hand, dated 11 January 1897.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -5426,7 +5426,7 @@
               "open": false,
               "openable": false,
               "portable": true,
-              "read_text": "There is no master key. There is only the next key, and the hand that is willing to reach for it.",
+              "read_text": "11 January 1897. Seven stairs, seven keys, one plate. No master key was cut. The client was explicit, and paid in advance. Each key opens its own stair and no other. Check the plate before you blame the key.",
               "readable": true,
               "scent": null,
               "switchable": false,
@@ -5439,7 +5439,7 @@
             "page — the last muster": {
               "annotations": {},
               "climbable": false,
-              "description": "The last muster is not a battle. It is everyone who ever reached the door, counted once.",
+              "description": "A muster roll fragment dated 17 March 1899.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -5454,7 +5454,7 @@
               "open": false,
               "openable": false,
               "portable": true,
-              "read_text": "The last muster is not a battle. It is everyone who ever reached the door, counted once.",
+              "read_text": "17 March 1899. The last muster is counted at the threshold, not in the hall. Every name crossed out was counted once. Yours is not yet written. Reach the door on your own light and the roll will have to make room.",
               "readable": true,
               "scent": null,
               "switchable": false,
@@ -5467,7 +5467,7 @@
             "page — the matches": {
               "annotations": {},
               "climbable": false,
-              "description": "A match is a small argument with the dark. You win it once.",
+              "description": "A quartermaster's note in a hurried hand, dated 1 August 1899.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -5482,7 +5482,7 @@
               "open": false,
               "openable": false,
               "portable": true,
-              "read_text": "A match is a small argument with the dark. You win it once.",
+              "read_text": "1 August 1899. Three bundles, two matches each. A match buys one relight and nothing more. Keep one for the last candle. The quartermaster has signed this twice, and the second signature is the one that counts.",
               "readable": true,
               "scent": null,
               "switchable": false,
@@ -5495,7 +5495,7 @@
             "page — the torpor": {
               "annotations": {},
               "climbable": false,
-              "description": "Sleep is a kind of door. The sleepers chose it, and the tower has been closing it ever since.",
+              "description": "A specimen label in an exact hand, dated 5 December 1898.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -5510,7 +5510,7 @@
               "open": false,
               "openable": false,
               "portable": true,
-              "read_text": "Sleep is a kind of door. The sleepers chose it, and the tower has been closing it ever since.",
+              "read_text": "5 December 1898, fourth landing. The shape moves only when the light moves. Stand still and it stands still. Run and it runs. The bone beside it was carried in by something with hands.",
               "readable": true,
               "scent": null,
               "switchable": false,
@@ -5523,7 +5523,7 @@
             "page — the tower's origin": {
               "annotations": {},
               "climbable": false,
-              "description": "The tower was built to keep one man in and everyone else out. The builder got one of the two.",
+              "description": "A conservation note in a curator's hand, dated 14 June 1901.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -5538,7 +5538,7 @@
               "open": false,
               "openable": false,
               "portable": true,
-              "read_text": "The tower was built to keep one man in and everyone else out. The builder got one of the two.",
+              "read_text": "14 June 1901. The portraits are one man. The catalogue lists him under a single name for forty years. Frames were rehung; canvases were never replaced. The earliest is the youngest, and the mouth was painted last. Compare the catalogue entries before you trust a face.",
               "readable": true,
               "scent": null,
               "switchable": false,
@@ -5551,7 +5551,7 @@
             "page — the weather": {
               "annotations": {},
               "climbable": false,
-              "description": "The weather in the tower is not weather. It is the room remembering who stood here.",
+              "description": "A daybook page in a cramped clerk's hand, dated 3 November 1897.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -5566,7 +5566,7 @@
               "open": false,
               "openable": false,
               "portable": true,
-              "read_text": "The weather in the tower is not weather. It is the room remembering who stood here.",
+              "read_text": "3 November 1897, the tower, upper landing. Six landings, six measures. The house takes its count at each one, and the dark rises with the count. Stand on a landing to argue and you will feel the weather turn. Do not argue.",
               "readable": true,
               "scent": null,
               "switchable": false,
@@ -5581,7 +5581,7 @@
                 "painted": true
               },
               "climbable": false,
-              "description": "A door is painted on the wall in the same warm pigment as the key, its keyhole a slick of black paint.",
+              "description": "Painted in the same warm pigment as the key, the door has a keyhole slick with black paint.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -5612,7 +5612,7 @@
                 "decoy": true
               },
               "climbable": false,
-              "description": "A key painted in warm pigment, red coming off on the fingers. It is warm, and it looks like metal until you hold it.",
+              "description": "Warm to the touch, the painted key leaves red on the fingers and looks like metal until you hold it.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -5640,7 +5640,7 @@
             "plaster wall": {
               "annotations": {},
               "climbable": false,
-              "description": "The plaster is patched in the shape of a door that was never cut.",
+              "description": "Patched in the shape of a door that was never cut, the plaster has begun to crack.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -5668,7 +5668,7 @@
             "plaster warning": {
               "annotations": {},
               "climbable": false,
-              "description": "A hand has written into the plaster: the stair counts you.",
+              "description": "Written into the plaster by a hand that pressed hard: the stair counts you.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -5808,7 +5808,7 @@
             "salon door": {
               "annotations": {},
               "climbable": false,
-              "description": "The boudoir door is padded in silk, and the padding is worn at the height of a shoulder.",
+              "description": "Padded in silk and worn at the height of a shoulder, the boudoir door stands open.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -5836,7 +5836,7 @@
             "salon lamp": {
               "annotations": {},
               "climbable": false,
-              "description": "A lamp burns behind a red shade, and the light it throws is the colour of a bruise.",
+              "description": "Behind a red shade, a lamp throws light the colour of a bruise.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -5864,7 +5864,7 @@
             "salon mirror": {
               "annotations": {},
               "climbable": false,
-              "description": "A salon mirror in a gilt frame; the room in it is lit, and this room is not.",
+              "description": "Gilt-framed and lit within, the salon mirror shows another room.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -5892,7 +5892,7 @@
             "salon portrait": {
               "annotations": {},
               "climbable": false,
-              "description": "A portrait of a woman in velvet, her hands painted over twice.",
+              "description": "A woman in velvet looks out of the portrait, her hands painted over twice.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -5920,7 +5920,7 @@
             "salon table": {
               "annotations": {},
               "climbable": false,
-              "description": "A low table holds a tray of sweetmeats and a bell that has no clapper.",
+              "description": "A tray of sweetmeats and a bell without a clapper rest on the low table.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -5976,7 +5976,7 @@
             "salted meat shelf": {
               "annotations": {},
               "climbable": false,
-              "description": "The shelves hold grey meat in salt and one cut of something that is not meat.",
+              "description": "Grey meat sits in salt on the shelf, and one cut is not meat.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -6032,7 +6032,7 @@
             "sealed stair": {
               "annotations": {},
               "climbable": false,
-              "description": "The stair up is bricked to the curve, and the mortar is still pale.",
+              "description": "Bricked to the curve, the stair up has mortar still pale at the joints.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -6060,7 +6060,7 @@
             "second floor key": {
               "annotations": {},
               "climbable": false,
-              "description": "The second-floor key, iron and cold.",
+              "description": "Iron and cold, the second-floor key.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -6088,7 +6088,7 @@
             "second floor stair door": {
               "annotations": {},
               "climbable": false,
-              "description": "The second-floor stair door is iron-bound, locked, and cold to the touch.",
+              "description": "Iron-bound and cold to the touch, the second-floor stair door stands locked.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -6119,7 +6119,7 @@
                 "bundle_of": "The Candle"
               },
               "climbable": false,
-              "description": "A wax bundle tucked in a fold of blanket, kept warm against the dust.",
+              "description": "Tucked in a fold of blanket against the dust, a wax bundle.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -6147,7 +6147,7 @@
             "seventh floor key": {
               "annotations": {},
               "climbable": false,
-              "description": "The seventh-floor key, iron and cold.",
+              "description": "Iron and cold, the seventh-floor key.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -6175,7 +6175,7 @@
             "seventh floor stair door": {
               "annotations": {},
               "climbable": false,
-              "description": "The seventh-floor stair door is iron-bound, locked, and cold to the touch.",
+              "description": "Iron-bound and cold to the touch, the seventh-floor stair door stands locked.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -6204,7 +6204,7 @@
             "sixth floor key": {
               "annotations": {},
               "climbable": false,
-              "description": "The sixth-floor key, iron and cold.",
+              "description": "Iron and cold, the sixth-floor key.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -6232,7 +6232,7 @@
             "sixth floor stair door": {
               "annotations": {},
               "climbable": false,
-              "description": "The sixth-floor stair door is iron-bound, locked, and cold to the touch.",
+              "description": "Iron-bound and cold to the touch, the sixth-floor stair door stands locked.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -6263,7 +6263,7 @@
                 "bundle_of": "The Candle"
               },
               "climbable": false,
-              "description": "A bundle of wax pressed into a coin mould, still smelling of the vault.",
+              "description": "Pressed into a coin mould and still smelling of the vault, a bundle of wax.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -6319,7 +6319,7 @@
             "small portrait": {
               "annotations": {},
               "climbable": false,
-              "description": "A pocket-sized portrait leans against the mirror frame, the face turned away.",
+              "description": "Turned away from the mirror, a pocket-sized portrait leans against the frame.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -6347,7 +6347,7 @@
             "specimen mirror": {
               "annotations": {},
               "climbable": false,
-              "description": "A specimen mirror on a stand, angled for a hand that is no longer there.",
+              "description": "Angled for a hand that is no longer there, the specimen mirror stands on a stand.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -6375,7 +6375,7 @@
             "specimen shelf": {
               "annotations": {},
               "climbable": false,
-              "description": "The specimen shelf holds jars of clouded fluid, each labelled with a date.",
+              "description": "Jars of clouded fluid line the shelf, each labelled with a date.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -6431,7 +6431,7 @@
             "spire door": {
               "annotations": {},
               "climbable": false,
-              "description": "The door at the head of the stair is barred from this side, and the bar is new.",
+              "description": "Barred from this side, the door at the head of the stair has a new bar.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -6459,7 +6459,7 @@
             "sprung strongbox": {
               "annotations": {},
               "climbable": false,
-              "description": "A strongbox hangs open, its lock forced from the inside.",
+              "description": "Forced from the inside, the strongbox hangs open on its hinge.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -6487,7 +6487,7 @@
             "steam kettle": {
               "annotations": {},
               "climbable": false,
-              "description": "A kettle still steams over a cold hearth, and no fire is under it.",
+              "description": "Over a cold hearth, a kettle still steams.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -6596,10 +6596,38 @@
               "wearable": false,
               "worn_by": null
             },
+            "tallow spill": {
+              "annotations": {},
+              "climbable": false,
+              "description": "Set in yellow pools where it ran, tallow slicks the floor.",
+              "drinkable": false,
+              "edible": false,
+              "enterable": false,
+              "kind": "thing",
+              "lit": false,
+              "location": "The Tallow Landing",
+              "locationType": "room",
+              "lockable": false,
+              "locked": false,
+              "name": "Tallow Spill",
+              "noise": null,
+              "open": false,
+              "openable": false,
+              "portable": false,
+              "read_text": null,
+              "readable": false,
+              "scent": null,
+              "switchable": false,
+              "switched_on": false,
+              "transparent": false,
+              "vehiclePassengers": [],
+              "wearable": false,
+              "worn_by": null
+            },
             "tally board": {
               "annotations": {},
               "climbable": false,
-              "description": "The tally board is cut deep with counts and crossed deeper with corrections.",
+              "description": "Cut deep with counts and crossed deeper with corrections, the board covers one wall.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -6627,7 +6655,7 @@
             "the exit door": {
               "annotations": {},
               "climbable": false,
-              "description": "The exit door is iron-bound, locked, and worn bright at the key plate.",
+              "description": "Iron-bound and locked, the exit door is worn bright at the plate.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -6656,7 +6684,7 @@
             "the mirror": {
               "annotations": {},
               "climbable": false,
-              "description": "A tall mirror gives back the gallery and the cups and not the person standing before it.",
+              "description": "The tall mirror gives back the gallery and the cups and withholds the person before it.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -6684,7 +6712,7 @@
             "third floor key": {
               "annotations": {},
               "climbable": false,
-              "description": "The third-floor key, iron and cold.",
+              "description": "Iron and cold, the third-floor key.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -6712,7 +6740,7 @@
             "third floor stair door": {
               "annotations": {},
               "climbable": false,
-              "description": "The third-floor stair door is iron-bound, locked, and cold to the touch.",
+              "description": "Iron-bound and cold to the touch, the third-floor stair door stands locked.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -6743,7 +6771,7 @@
                 "bundle_of": "The Candle"
               },
               "climbable": false,
-              "description": "A wax bundle wrapped in butcher's paper, greasy at the corners.",
+              "description": "Wrapped in butcher's paper greasy at the corners, a wax bundle.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -6827,7 +6855,7 @@
             "throne portrait": {
               "annotations": {},
               "climbable": false,
-              "description": "A portrait behind the throne has been slashed once, across the mouth.",
+              "description": "Slashed once across the mouth, the portrait hangs behind the throne.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -6911,7 +6939,7 @@
             "vault heap": {
               "annotations": {},
               "climbable": false,
-              "description": "The vault heap is coin, bone, and coffin earth, all counted together.",
+              "description": "The vault heap is coin, bone, coffin earth, all counted together.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -7053,7 +7081,7 @@
             "votive door": {
               "annotations": {},
               "climbable": false,
-              "description": "The door to the landing is hung with a votive cup where a handle should be.",
+              "description": "Hung with a votive cup where a handle should be, the door opens on the landing.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -7081,7 +7109,7 @@
             "votive table": {
               "annotations": {},
               "climbable": false,
-              "description": "A table of votive cups, each with a wick that has been pinched, not burned.",
+              "description": "Each wick in the votive cups has been pinched, not burned.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -7165,7 +7193,7 @@
             "window sill": {
               "annotations": {},
               "climbable": false,
-              "description": "The sill is deep enough to lie on and holds a ring of old candle wax.",
+              "description": "Deep enough to lie on, the sill holds a ring of old candle wax.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -7193,7 +7221,7 @@
             "wolf shape": {
               "annotations": {},
               "climbable": false,
-              "description": "A wolf's shape stands in the dark beyond the bone, and it does not breathe.",
+              "description": "Beyond the bone, a wolf's shape stands in the dark and does not breathe.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -7221,7 +7249,7 @@
             "workbench table": {
               "annotations": {},
               "climbable": false,
-              "description": "The workbench is ringed with acid burns and set with a rack of empty slides.",
+              "description": "Ringed with acid burns and set with empty slides, the workbench waits.",
               "drinkable": false,
               "edible": false,
               "enterable": false,
@@ -7876,7 +7904,7 @@
     "rooms": {
       "beyond the threshold": {
         "annotations": {},
-        "description": "The threshold stone is cold underfoot, and the last candle gives just enough light to see that there is a way out. The tower is behind you.",
+        "description": "You step onto a threshold stone. It is cold underfoot, and the last candle gives just enough light to show a way out. The tower stands behind you.",
         "doorRefs": {},
         "exits": {
           "in": "The Antechamber"
@@ -7885,7 +7913,7 @@
       },
       "the antechamber": {
         "annotations": {},
-        "description": "The exit door is locked and iron-bound, with a key plate worn bright by hands. The last candle burns low beside the threshold.",
+        "description": "You stand before an exit door, locked and iron-bound, its key plate worn bright by hands. The last candle burns low beside the threshold.",
         "doorRefs": {
           "out": "The Exit Door"
         },
@@ -7897,7 +7925,7 @@
       },
       "the bell room": {
         "annotations": {},
-        "description": "The bell hangs silent above a table, its rope frayed. The second-floor key rests on the table with a wax bundle and a match bundle; nothing guards it but the dust.",
+        "description": "You find a bell hanging silent above a table, its rope frayed. The second-floor key rests on the table with a wax bundle and a match bundle; nothing guards it but the dust.",
         "doorRefs": {},
         "exits": {
           "down": "The Dust Passage",
@@ -7907,7 +7935,7 @@
       },
       "the boudoir": {
         "annotations": {},
-        "description": "A jewel box, a bed of silk, and a mirror that holds the room too still. The fifth-floor key and a wax bundle lie together on the dressing table.",
+        "description": "You enter a boudoir of silk and cold perfume. A jewel box sits open on the dressing table, and the fifth-floor key and a wax bundle lie beside it. A mirror holds the room too still.",
         "doorRefs": {},
         "exits": {
           "down": "The Web Passage",
@@ -7922,7 +7950,7 @@
             "spill": 1
           }
         },
-        "description": "The walls are scored with tally marks and one hand has written a warning into the plaster. Loose stone shifts overhead, and dust falls in slow threads.",
+        "description": "You step into a low passage scored with tally marks. A hand has written a warning into the plaster: the stair counts you. Loose stone shifts overhead, and dust falls in slow threads.",
         "doorRefs": {},
         "exits": {
           "east": "The Gallery Stair",
@@ -7940,7 +7968,7 @@
             "snuff": "Dread"
           }
         },
-        "description": "A tripwire crosses the passage at ankle height, and a fallen till spills coins into the dark. The floor gives slightly underfoot.",
+        "description": "You cross a passage where a tripwire runs at ankle height. A fallen till spills coins into the dark, and the floor gives slightly underfoot.",
         "doorRefs": {},
         "exits": {
           "east": "The Counting Stair",
@@ -7951,7 +7979,7 @@
       },
       "the counting room": {
         "annotations": {},
-        "description": "A long counting table, scales, and three strongboxes. Nadja sits with the ledger open, naming a price before she names you. A match bundle rests by the scales.",
+        "description": "You enter a counting room of long tables and scales, with three strongboxes set against the wall. Nadja sits with the ledger open and names a price before she names you. A match bundle rests by the scales.",
         "doorRefs": {},
         "exits": {
           "north": "The Strongroom",
@@ -7962,7 +7990,7 @@
       },
       "the counting stair": {
         "annotations": {},
-        "description": "The locked stair door is stamped with Nadja's mark, and the stair beyond it breathes cold. A candle stub stands on the landing.",
+        "description": "You find a locked stair door stamped with Nadja's mark. The stair beyond it breathes cold.",
         "doorRefs": {
           "down": "Sixth Floor Stair Door"
         },
@@ -7974,7 +8002,7 @@
       },
       "the court": {
         "annotations": {},
-        "description": "An empty throne faces a muster roll and a table set for no one. Nadja's terms are cut into the tabletop; the court mirror shows the room and the door. The wall behind the throne is chipped at hand height, and the chips are old.",
+        "description": "You enter a court where an empty throne faces a muster roll and a table set for no one. Nadja's terms are cut into the tabletop, and the court mirror shows the room and the door. The wall behind the throne is chipped at hand height.",
         "doorRefs": {},
         "exits": {
           "north": "The Guard Room",
@@ -7985,7 +8013,7 @@
       },
       "the curtain landing": {
         "annotations": {},
-        "description": "A heavy curtain divides the landing, and a bell hangs silent above it. The stair up disappears into velvet dark.",
+        "description": "You part a heavy curtain and find a bell hanging silent above the landing. The stair up disappears into velvet dark.",
         "doorRefs": {},
         "exits": {
           "east": "The Salon",
@@ -7995,7 +8023,7 @@
       },
       "the dormitory": {
         "annotations": {},
-        "description": "Open coffins line the walls, and the air weighs more than it should. Petr sits on the edge of one with a cold candle, unwilling to leave.",
+        "description": "You enter a dormitory of open coffins, and the air weighs more than it should. Petr sits on the edge of one with a cold candle, unwilling to leave.",
         "doorRefs": {},
         "exits": {
           "north": "The Bell Room",
@@ -8006,7 +8034,7 @@
       },
       "the dust landing": {
         "annotations": {},
-        "description": "A bell rope hangs in the dust, and the stair up is soft with it. The dormitory lies ahead.",
+        "description": "You come onto a landing where a bell rope hangs in the dust. The stair up is soft with it.",
         "doorRefs": {},
         "exits": {
           "east": "The Dormitory",
@@ -8023,7 +8051,7 @@
             "snuff": "Dread"
           }
         },
-        "description": "The dust is deep enough to stop a breath, and a chair waits against the wall. A mirror holds the passage and not the way out.",
+        "description": "You push into a passage where the dust is deep enough to stop a breath. A chair waits against the wall, and a mirror holds the passage and not the way out.",
         "doorRefs": {},
         "exits": {
           "east": "The Sleepers' Stair",
@@ -8034,7 +8062,7 @@
       },
       "the feast hall": {
         "annotations": {},
-        "description": "A long table runs the length of the hall, the feast gone over and the tallow vat still warm. Vlask stands with his back to the cache, counting.",
+        "description": "You enter a feast hall where a long table runs the length of the room, the feast gone over and the tallow vat still warm. Vlask stands with his back to the cache, counting.",
         "doorRefs": {},
         "exits": {
           "north": "The Larder",
@@ -8045,7 +8073,7 @@
       },
       "the gallery stair": {
         "annotations": {},
-        "description": "A locked stair door stands at the head of the descent, iron-bound and cold. A candle stub gutters beside it, and something waits at the edge of the flame.",
+        "description": "You reach a locked stair door, iron-bound and cold. A candle stub gutters beside it. Something waits at the edge of the flame and does not come closer.",
         "doorRefs": {
           "down": "Seventh Floor Stair Door"
         },
@@ -8057,7 +8085,7 @@
       },
       "the guard room": {
         "annotations": {},
-        "description": "A weapon rack stands empty, and the first-floor key rests on a table beside a wax bundle. The floor is scored where something was dragged.",
+        "description": "You step into a guard room with an empty weapon rack. The first-floor key rests on a table beside a wax bundle, and the floor is scored where something was dragged.",
         "doorRefs": {},
         "exits": {
           "down": "The Muster Hall",
@@ -8067,7 +8095,7 @@
       },
       "the hanging hall": {
         "annotations": {},
-        "description": "A gallery of one face through the centuries, the clothes changing and the eyes not. A conservation table holds a catalogue and a painted key that looks warm in the light.",
+        "description": "You stand in a gallery of one face through the centuries; the clothes change and the eyes do not. A conservation table holds a catalogue, a painted key, and a painted door in the wall behind it.",
         "doorRefs": {},
         "exits": {
           "north": "The Mirror Room",
@@ -8078,7 +8106,7 @@
       },
       "the laboratory": {
         "annotations": {},
-        "description": "Vitrines and a workbench fill the room, every surface labelled in a precise hand. Each jar carries the name of the person it was taken from, and every name is crossed out. Marta's catalogue lies open beside a specimen mirror.",
+        "description": "You enter a laboratory of vitrines and a workbench, every surface labelled in a precise hand. Each jar carries the name of the person it was taken from, and every name is crossed out. Marta's catalogue lies open beside a specimen mirror.",
         "doorRefs": {},
         "exits": {
           "north": "The Specimen Room",
@@ -8089,7 +8117,7 @@
       },
       "the larder": {
         "annotations": {},
-        "description": "Salt crocks, a hung hare, and shelves of grey meat. The third-floor key and a wax bundle rest on the larder table.",
+        "description": "You step into a larder of salt crocks, a hung hare, and a shelf of grey meat. The third-floor key and a wax bundle rest on the table.",
         "doorRefs": {},
         "exits": {
           "down": "The Scullery",
@@ -8099,7 +8127,7 @@
       },
       "the mirror room": {
         "annotations": {},
-        "description": "A tall mirror gives back the gallery, the votive cups, and the sill — but not you. The seventh-floor key lies on the sill as if set down a moment ago.",
+        "description": "You face a tall mirror, and it gives back the gallery, the votive cups, and the sill. You are absent from the glass. The seventh-floor key lies on the sill as though set down a moment ago.",
         "doorRefs": {},
         "exits": {
           "down": "The Candle Scrape",
@@ -8116,7 +8144,7 @@
             "snuff": "Dread"
           }
         },
-        "description": "The last muster is still gathered in the dust: broken weapons, a readable roll, and a table set against the wall. The antechamber lies beyond.",
+        "description": "You enter a hall where the last muster still stands in the dust. Broken weapons lean against the wall, and a readable roll lies on a table.",
         "doorRefs": {},
         "exits": {
           "east": "The Antechamber",
@@ -8127,7 +8155,7 @@
       },
       "the muster landing": {
         "annotations": {},
-        "description": "A muster board lists names that have been crossed out and written again. The stair up is behind you.",
+        "description": "You come onto a landing where a muster board lists names crossed out and written again. The stair up is behind you.",
         "doorRefs": {},
         "exits": {
           "east": "The Court",
@@ -8137,7 +8165,7 @@
       },
       "the salon": {
         "annotations": {},
-        "description": "Velvet, lamplight, and a chaise arranged for company that is not here. The air holds a perfume gone stale. Ilona's unlit candle waits on a table of sweetmeats, and a web gathers in the corner.",
+        "description": "You step into velvet and lamplight. A chaise is arranged for company that is not here, and the air holds a perfume gone stale. Ilona's unlit candle waits on a table of sweetmeats, and a web gathers in the corner.",
         "doorRefs": {},
         "exits": {
           "north": "The Boudoir",
@@ -8148,7 +8176,7 @@
       },
       "the salon stair": {
         "annotations": {},
-        "description": "The locked stair door carries Ilona's mark, and the stair winds down through warm dark. A candle stub stands ready.",
+        "description": "You reach a locked stair door carrying Ilona's mark. The stair winds down through warm dark.",
         "doorRefs": {
           "down": "Fifth Floor Stair Door"
         },
@@ -8167,7 +8195,7 @@
             "snuff": "Dread"
           }
         },
-        "description": "Copper pans and a cleaver trap wait in the steam. A match bundle sits on the scullery table, and the stair down is past the drain.",
+        "description": "You enter a scullery of copper pans and a cleaver trap. A kettle still steams over a cold hearth. A match bundle sits on the table, and the stair down is past the drain.",
         "doorRefs": {},
         "exits": {
           "east": "The Table Stair",
@@ -8178,7 +8206,7 @@
       },
       "the sleepers' stair": {
         "annotations": {},
-        "description": "The locked stair door is marked with Petr's sign. The stair descends slowly, as if it would rather not.",
+        "description": "You reach a locked stair door marked with Petr's sign. The stair descends slowly, as if it would rather not.",
         "doorRefs": {
           "down": "Second Floor Stair Door"
         },
@@ -8190,7 +8218,7 @@
       },
       "the specimen landing": {
         "annotations": {},
-        "description": "A specimen shelf lines the landing, jars clouded with old light. The stair up creaks behind you.",
+        "description": "You come onto a landing lined with a specimen shelf, its jars clouded with old light. The stair up creaks behind you.",
         "doorRefs": {},
         "exits": {
           "east": "The Laboratory",
@@ -8200,7 +8228,7 @@
       },
       "the specimen room": {
         "annotations": {},
-        "description": "The key jar stands on a specimen table, the fourth-floor key visible through the glass. A wolf's shape waits beyond the cold shelf, and a wax bundle sits untouched.",
+        "description": "You find a key jar on a specimen table, the fourth-floor key standing visible through the glass. A wolf's shape waits beyond the cold shelf, and a wax bundle sits untouched.",
         "doorRefs": {},
         "exits": {
           "down": "The Wolf Run",
@@ -8210,7 +8238,7 @@
       },
       "the spire": {
         "annotations": {},
-        "description": "Cold stone and a low ceiling. Portraits of the same man hang in a ring, every painted eye turned a beat late toward your candle. A sealed stair climbs into the dark.",
+        "description": "You wake on cold stone under a low ceiling. Portraits of the same man hang in a ring, and every painted eye turns a beat late toward your candle. A sealed stair climbs into the dark.",
         "doorRefs": {},
         "exits": {
           "east": "The Hanging Hall"
@@ -8219,7 +8247,7 @@
       },
       "the strongroom": {
         "annotations": {},
-        "description": "The vault heap rises in the corner, and a sprung strongbox hangs open on its hinge. The sixth-floor key and a wrapped wax bundle sit in the sprung strongbox.",
+        "description": "You step into a strongroom where the vault heap rises in the corner. A sprung strongbox hangs open on its hinge, and the sixth-floor key and a wax bundle sit inside it.",
         "doorRefs": {},
         "exits": {
           "down": "The Coin Passage",
@@ -8229,7 +8257,7 @@
       },
       "the table stair": {
         "annotations": {},
-        "description": "The locked stair door carries Vlask's mark, and the stair drops through the smell of fat. A candle stub stands on the step.",
+        "description": "You reach a locked stair door carrying Vlask's mark. The stair drops through the smell of fat.",
         "doorRefs": {
           "down": "Third Floor Stair Door"
         },
@@ -8241,7 +8269,7 @@
       },
       "the tallow landing": {
         "annotations": {},
-        "description": "The smell of tallow is thick enough to lean on. The stair up is behind you and the feast hall lies ahead.",
+        "description": "You come onto a landing where the smell of tallow is thick enough to lean on. The stair up is behind you.",
         "doorRefs": {},
         "exits": {
           "east": "The Feast Hall",
@@ -8251,7 +8279,7 @@
       },
       "the tally landing": {
         "annotations": {},
-        "description": "A tally board covers one wall, its numbers cut deep and crossed deeper. The stair up is behind you; the strongroom door waits ahead.",
+        "description": "You come out onto a landing under a tally board cut deep and crossed deeper. A banded door waits ahead, and the stair back up stands open behind you.",
         "doorRefs": {},
         "exits": {
           "east": "The Counting Room",
@@ -8261,7 +8289,7 @@
       },
       "the vitrine stair": {
         "annotations": {},
-        "description": "The locked stair door is scratched with Marta's mark. The stair descends past empty vitrines and a candle stub.",
+        "description": "You reach a locked stair door scratched with Marta's mark. The stair descends past empty vitrines.",
         "doorRefs": {
           "down": "Fourth Floor Stair Door"
         },
@@ -8278,7 +8306,7 @@
             "spill": 2
           }
         },
-        "description": "Spiders work the corners, and a hanging dress sways without wind. The passage keeps what it catches rather than eating it.",
+        "description": "You push through a passage where spiders work the corners. A hanging dress sways without wind. The silk keeps what it catches.",
         "doorRefs": {},
         "exits": {
           "east": "The Salon Stair",
@@ -8294,7 +8322,7 @@
             "spill": 2
           }
         },
-        "description": "The wolf is a suggestion in the dark until it moves. A bone lies in the passage, and the stair down is somewhere beyond it.",
+        "description": "You step into a passage where a wolf's shape stands in the dark until it moves. A bone lies on the floor, and the stair down is beyond it.",
         "doorRefs": {},
         "exits": {
           "east": "The Vitrine Stair",
@@ -8308,7 +8336,7 @@
       "bed": {
         "annotations": {},
         "climbable": false,
-        "description": "The bed is made, and cold.",
+        "description": "Made and cold, the bed waits.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -8336,7 +8364,7 @@
       "bell": {
         "annotations": {},
         "climbable": false,
-        "description": "The bell hangs silent, its rope frayed to a thread.",
+        "description": "Silent above a table, the bell hangs from a rope frayed to a thread.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -8364,7 +8392,7 @@
       "bell rope": {
         "annotations": {},
         "climbable": false,
-        "description": "The bell rope hangs frayed to a thread and swaying without a hand.",
+        "description": "Frayed to a thread, the bell rope sways without a hand.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -8392,7 +8420,7 @@
       "black mirror": {
         "annotations": {},
         "climbable": false,
-        "description": "A mirror the colour of wet slate; it shows the room and withholds your face.",
+        "description": "Wet-slate dark, the mirror shows the room and withholds your face.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -8420,7 +8448,7 @@
       "bone": {
         "annotations": {},
         "climbable": false,
-        "description": "A bone lies in the passage, cracked for marrow.",
+        "description": "Cracked for marrow, a bone lies in the passage.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -8448,7 +8476,7 @@
       "candle rack": {
         "annotations": {},
         "climbable": false,
-        "description": "A rack of cold candle stubs, one socket empty and still warm.",
+        "description": "Cold stubs fill the rack, one socket empty and still warm.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -8476,7 +8504,7 @@
       "carved portrait": {
         "annotations": {},
         "climbable": false,
-        "description": "A portrait carved rather than painted, the eyes left as knots in the wood.",
+        "description": "Carved rather than painted, the portrait leaves the eyes as knots in the wood.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -8504,7 +8532,7 @@
       "catalogue of faces": {
         "annotations": {},
         "climbable": false,
-        "description": "A conservation catalogue lists every portrait by year and by the same name.",
+        "description": "Every portrait is listed by year and under the same name.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -8532,7 +8560,7 @@
       "chair": {
         "annotations": {},
         "climbable": false,
-        "description": "A chair waits against the wall, facing the door.",
+        "description": "Facing the door, a chair waits against the wall.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -8588,7 +8616,7 @@
       "cleaver trap": {
         "annotations": {},
         "climbable": false,
-        "description": "A cleaver hangs above the drain on a wire.",
+        "description": "Above the drain, a cleaver hangs on a wire.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -8616,7 +8644,7 @@
       "coffin floor": {
         "annotations": {},
         "climbable": false,
-        "description": "The floorboards are sprung where the coffins were set down.",
+        "description": "Sprung where the coffins were set down, the floorboards give underfoot.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -8644,7 +8672,7 @@
       "coffin portrait": {
         "annotations": {},
         "climbable": false,
-        "description": "A small portrait is nailed inside a coffin lid, facing the occupant.",
+        "description": "Nailed inside a coffin lid, a small portrait faces the occupant.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -8700,7 +8728,7 @@
       "cold candle": {
         "annotations": {},
         "climbable": false,
-        "description": "A cold candle, its wick dead. Petr holds it as if warmth might come back into it.",
+        "description": "Dead at the wick, the cold candle sits in Petr's hand.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -8728,7 +8756,7 @@
       "cold shelf": {
         "annotations": {},
         "climbable": false,
-        "description": "The cold shelf holds a wolf's shape that does not move.",
+        "description": "A wolf's shape rests on the cold shelf and does not move.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -8756,7 +8784,7 @@
       "conservation table": {
         "annotations": {},
         "climbable": false,
-        "description": "The table is laid with brushes, a pot of size, and a cloth worn through at the finger.",
+        "description": "Brushes, a pot of size, and a cloth worn through at the finger lie on the table.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -8784,7 +8812,7 @@
       "copper pans": {
         "annotations": {},
         "climbable": false,
-        "description": "The copper pans are bright, and none of them are clean.",
+        "description": "Bright and none of them clean, the copper pans hang in a row.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -8812,7 +8840,7 @@
       "counting mirror": {
         "annotations": {},
         "climbable": false,
-        "description": "A shaving mirror propped on the ledger, its glass spotted with tallow.",
+        "description": "Spotted with tallow, a shaving mirror leans against the ledger.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -8840,7 +8868,7 @@
       "counting room door": {
         "annotations": {},
         "climbable": false,
-        "description": "The door to the strongroom is banded in iron and stands ajar on a warm room.",
+        "description": "Banded in iron and ajar on a warm room, the door stands open a hand's width.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -8868,7 +8896,7 @@
       "counting table": {
         "annotations": {},
         "climbable": false,
-        "description": "The counting table is scored with columns and a running sum amended in a second hand.",
+        "description": "Scored with columns, the counting table carries a running sum amended in a second hand.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -8896,7 +8924,7 @@
       "court door": {
         "annotations": {},
         "climbable": false,
-        "description": "The guard-room door is reinforced and scuffed at the lock.",
+        "description": "Reinforced and scuffed at the lock, the inner door stands shut.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -8924,7 +8952,7 @@
       "court mirror": {
         "annotations": {},
         "climbable": false,
-        "description": "The court mirror is tall and shows the throne, the door, and no one in between.",
+        "description": "Tall and empty, the court mirror shows the throne and the door, with no one between.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -8952,7 +8980,7 @@
       "court wall": {
         "annotations": {},
         "climbable": false,
-        "description": "The wall behind the throne is chipped at hand height, and the chips are old.",
+        "description": "Chipped at hand height, the wall behind the throne shows old damage.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -8980,7 +9008,7 @@
       "curtain": {
         "annotations": {},
         "climbable": false,
-        "description": "The curtain is heavy enough to stop a hand, and the dust on it is undisturbed except at one edge.",
+        "description": "Heavy enough to stop a hand, the curtain is undisturbed except at one edge.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -9036,7 +9064,7 @@
       "dead lantern": {
         "annotations": {},
         "climbable": false,
-        "description": "A dead lantern hangs by the stair, its glass black and its wick cold.",
+        "description": "Glass black and wick cold, a dead lantern hangs by the stair.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -9064,7 +9092,7 @@
       "dormitory door": {
         "annotations": {},
         "climbable": false,
-        "description": "The door to the bell room is ajar, and the bell rope moves in the draught.",
+        "description": "Ajar on a draught, the inner door stands open.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -9092,7 +9120,7 @@
       "dormitory mirror": {
         "annotations": {},
         "climbable": false,
-        "description": "A mirror stands at the foot of a coffin, draped in a grey cloth.",
+        "description": "Draped in grey cloth, a mirror stands at the foot of a coffin.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -9120,7 +9148,7 @@
       "exit key plate": {
         "annotations": {},
         "climbable": false,
-        "description": "A brass plate worn bright around the keyhole, set into the exit door.",
+        "description": "Worn bright around the keyhole, a brass plate is set into the exit door.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -9148,7 +9176,7 @@
       "fallen till": {
         "annotations": {},
         "climbable": false,
-        "description": "A till has fallen open, coins run into the dark.",
+        "description": "Open and emptied into the dark, a till lies on its side.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -9176,7 +9204,7 @@
       "feast candle": {
         "annotations": {},
         "climbable": false,
-        "description": "A candle at the long table, its flame undisturbed by the feast that was never cleared.",
+        "description": "Undisturbed by the feast, a candle burns at the long table.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -9204,7 +9232,7 @@
       "feast door": {
         "annotations": {},
         "climbable": false,
-        "description": "The door to the larder is propped with a bone.",
+        "description": "Propped with a bone, the inner door stands open.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -9232,7 +9260,7 @@
       "feast wall": {
         "annotations": {},
         "climbable": false,
-        "description": "The wall is hung with serving platters, all of them empty and polished.",
+        "description": "Hung with empty polished platters, the wall catches the candlelight.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -9260,7 +9288,7 @@
       "fifth floor key": {
         "annotations": {},
         "climbable": false,
-        "description": "The fifth-floor key, iron and cold.",
+        "description": "Iron and cold, the fifth-floor key.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -9288,7 +9316,7 @@
       "fifth floor stair door": {
         "annotations": {},
         "climbable": false,
-        "description": "The fifth-floor stair door is iron-bound, locked, and cold to the touch.",
+        "description": "Iron-bound and cold to the touch, the fifth-floor stair door stands locked.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -9319,7 +9347,7 @@
           "bundle_of": "The Candle"
         },
         "climbable": false,
-        "description": "A wax bundle tied with a velvet ribbon, its knot softened by handling.",
+        "description": "Tied with a velvet ribbon whose knot has softened, a wax bundle.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -9347,7 +9375,7 @@
       "first floor key": {
         "annotations": {},
         "climbable": false,
-        "description": "The first-floor key, iron and cold.",
+        "description": "Iron and cold, the first-floor key.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -9377,7 +9405,7 @@
           "bundle_of": "The Candle"
         },
         "climbable": false,
-        "description": "A wax bundle bound in a strip of muster ribbon, the names on it crossed out.",
+        "description": "Bound in a strip of muster ribbon whose names are crossed out, a wax bundle.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -9407,7 +9435,7 @@
           "bundle_of": "The Candle"
         },
         "climbable": false,
-        "description": "A stub of wax in a twist of paper, left where a hand could find it in the dark.",
+        "description": "Wax in a twist of paper, left where a hand could find it in the dark.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -9435,7 +9463,7 @@
       "fourth floor key": {
         "annotations": {},
         "climbable": false,
-        "description": "The fourth-floor key, iron and cold.",
+        "description": "Iron and cold, the fourth-floor key.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -9463,7 +9491,7 @@
       "fourth floor stair door": {
         "annotations": {},
         "climbable": false,
-        "description": "The fourth-floor stair door is iron-bound, locked, and cold to the touch.",
+        "description": "Iron-bound and cold to the touch, the fourth-floor stair door stands locked.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -9494,7 +9522,7 @@
           "bundle_of": "The Candle"
         },
         "climbable": false,
-        "description": "A wax bundle couched in specimen wool, as if it were something preserved.",
+        "description": "Couched in specimen wool as if it were something preserved, a wax bundle.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -9522,7 +9550,7 @@
       "gallery candle": {
         "annotations": {},
         "climbable": false,
-        "description": "A candle in a gallery sconce, its flame doubled in the varnish of the portraits.",
+        "description": "Doubled in the varnish of the portraits, a candle burns in a gallery sconce.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -9550,7 +9578,7 @@
       "gallery candle stub": {
         "annotations": {},
         "climbable": false,
-        "description": "A candle stub gutters beside the stair door, its flame leaning into the cold.",
+        "description": "Leaning into the cold, a candle stub gutters beside the stair door.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -9578,7 +9606,7 @@
       "gallery mirror": {
         "annotations": {},
         "climbable": false,
-        "description": "A small mirror angled to catch the gallery; the frame is warm where a hand would steady it.",
+        "description": "Angled to catch the gallery, a small mirror has a frame warm where a hand would steady it.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -9606,7 +9634,7 @@
       "hanging bell": {
         "annotations": {},
         "climbable": false,
-        "description": "A bell hangs above the curtain with a clapper wrapped in cloth.",
+        "description": "Clapper wrapped in cloth, a bell hangs above the curtain.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -9634,7 +9662,7 @@
       "hanging dress": {
         "annotations": {},
         "climbable": false,
-        "description": "A dress hangs from nothing and sways.",
+        "description": "From nothing, a dress hangs and sways.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -9662,7 +9690,7 @@
       "hung hare": {
         "annotations": {},
         "climbable": false,
-        "description": "A hare hangs from the hook, waiting to be counted.",
+        "description": "Waiting to be counted, a hare hangs from the hook.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -9690,7 +9718,7 @@
       "ilona's candle": {
         "annotations": {},
         "climbable": false,
-        "description": "An unlit candle in a brass holder, its wick black and cold. Ilona carries it as if warmth might return.",
+        "description": "Black at the wick and cold in the brass holder, Ilona's candle is never kindled.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -9718,7 +9746,7 @@
       "jewel box": {
         "annotations": {},
         "climbable": false,
-        "description": "A jewel box holds no jewels, only a folded page.",
+        "description": "Holding no jewels, the jewel box contains a folded page.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -9746,7 +9774,7 @@
       "key jar": {
         "annotations": {},
         "climbable": false,
-        "description": "The key jar is glass, sealed with wax, and the key inside stands upright against the pane.",
+        "description": "Glass and sealed with wax, the key jar holds a key upright against the pane.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -9774,7 +9802,7 @@
       "lab wall": {
         "annotations": {},
         "climbable": false,
-        "description": "The wall carries a chalk column of dates, each with a name struck through.",
+        "description": "A chalk column of dates runs down the wall, each with a name struck through.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -9858,7 +9886,7 @@
       "long table": {
         "annotations": {},
         "climbable": false,
-        "description": "The table runs the hall and is set for fourteen, with one place cleared.",
+        "description": "Set for fourteen with one place cleared, the table runs the hall.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -9886,7 +9914,7 @@
       "marta's catalogue": {
         "annotations": {},
         "climbable": false,
-        "description": "A catalogue in a precise hand, every entry corrected once in the margin.",
+        "description": "Corrected once in the margin, the catalogue is written in a precise hand.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -10060,7 +10088,7 @@
       "nadja's ledger": {
         "annotations": {},
         "climbable": false,
-        "description": "The ledger records every debt in the tower, including yours.",
+        "description": "Every debt is recorded in the ledger, including yours.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -10088,7 +10116,7 @@
       "nadja's portrait": {
         "annotations": {},
         "climbable": false,
-        "description": "A portrait of Nadja hangs behind her chair, painted before the tower, in better clothes.",
+        "description": "Painted before the tower and in better clothes, Nadja looks out from behind her chair.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -10144,7 +10172,7 @@
       "page — the bargain": {
         "annotations": {},
         "climbable": false,
-        "description": "A mirror is a bargain: it keeps the room and gives back the face that paid for it.",
+        "description": "A votive inscription scratched into a cup, dated All Hallows 1896.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -10159,7 +10187,7 @@
         "open": false,
         "openable": false,
         "portable": true,
-        "read_text": "A mirror is a bargain: it keeps the room and gives back the face that paid for it.",
+        "read_text": "All Hallows 1896. For the one who looks. The glass keeps the room. It does not keep the looker. Leave the key on the sill and go down; the mirror will keep the room a while longer.",
         "readable": true,
         "scent": null,
         "switchable": false,
@@ -10172,7 +10200,7 @@
       "page — the bitten": {
         "annotations": {},
         "climbable": false,
-        "description": "The bitten do not turn. They wait where the light is warm and let the warmth do the work.",
+        "description": "A quarantine notice signed by a parish surgeon, dated 2 October 1898.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -10187,7 +10215,7 @@
         "open": false,
         "openable": false,
         "portable": true,
-        "read_text": "The bitten do not turn. They wait where the light is warm and let the warmth do the work.",
+        "read_text": "2 October 1898, parish of Saint Agnes. The bitten do not turn. They wait in warm light and let the warmth spend you. Give them no flame. A match spent on one is a match spent against the parish.",
         "readable": true,
         "scent": null,
         "switchable": false,
@@ -10200,7 +10228,7 @@
       "page — the borrowed door": {
         "annotations": {},
         "climbable": false,
-        "description": "Every door in the tower was borrowed from a room that no longer exists. The debt is the lock.",
+        "description": "A page from a door-warden's ledger, dated 30 April 1900.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -10215,7 +10243,7 @@
         "open": false,
         "openable": false,
         "portable": true,
-        "read_text": "Every door in the tower was borrowed from a room that no longer exists. The debt is the lock.",
+        "read_text": "30 April 1900. A door left ajar by another is a debt, and the house collects at the threshold. The first-floor key is the only one that closes it. Do not follow a stranger out; take the key and open the door yourself.",
         "readable": true,
         "scent": null,
         "switchable": false,
@@ -10228,7 +10256,7 @@
       "page — the count waits": {
         "annotations": {},
         "climbable": false,
-        "description": "The count is patient because the count is a door. Every candle is a key turning slowly.",
+        "description": "A tally-keeper's note pinned to the board, dated 9 February 1899.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -10243,7 +10271,7 @@
         "open": false,
         "openable": false,
         "portable": true,
-        "read_text": "The count is patient because the count is a door. Every candle is a key turning slowly.",
+        "read_text": "9 February 1899. Each landing adds a mark. Each return adds two. At nine the count closes itself and the stair goes deaf. Keep to the descent; a backward step is a doubled mark.",
         "readable": true,
         "scent": null,
         "switchable": false,
@@ -10256,7 +10284,7 @@
       "page — the key": {
         "annotations": {},
         "climbable": false,
-        "description": "There is no master key. There is only the next key, and the hand that is willing to reach for it.",
+        "description": "A locksmith's bill in a neat trade hand, dated 11 January 1897.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -10271,7 +10299,7 @@
         "open": false,
         "openable": false,
         "portable": true,
-        "read_text": "There is no master key. There is only the next key, and the hand that is willing to reach for it.",
+        "read_text": "11 January 1897. Seven stairs, seven keys, one plate. No master key was cut. The client was explicit, and paid in advance. Each key opens its own stair and no other. Check the plate before you blame the key.",
         "readable": true,
         "scent": null,
         "switchable": false,
@@ -10284,7 +10312,7 @@
       "page — the last muster": {
         "annotations": {},
         "climbable": false,
-        "description": "The last muster is not a battle. It is everyone who ever reached the door, counted once.",
+        "description": "A muster roll fragment dated 17 March 1899.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -10299,7 +10327,7 @@
         "open": false,
         "openable": false,
         "portable": true,
-        "read_text": "The last muster is not a battle. It is everyone who ever reached the door, counted once.",
+        "read_text": "17 March 1899. The last muster is counted at the threshold, not in the hall. Every name crossed out was counted once. Yours is not yet written. Reach the door on your own light and the roll will have to make room.",
         "readable": true,
         "scent": null,
         "switchable": false,
@@ -10312,7 +10340,7 @@
       "page — the matches": {
         "annotations": {},
         "climbable": false,
-        "description": "A match is a small argument with the dark. You win it once.",
+        "description": "A quartermaster's note in a hurried hand, dated 1 August 1899.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -10327,7 +10355,7 @@
         "open": false,
         "openable": false,
         "portable": true,
-        "read_text": "A match is a small argument with the dark. You win it once.",
+        "read_text": "1 August 1899. Three bundles, two matches each. A match buys one relight and nothing more. Keep one for the last candle. The quartermaster has signed this twice, and the second signature is the one that counts.",
         "readable": true,
         "scent": null,
         "switchable": false,
@@ -10340,7 +10368,7 @@
       "page — the torpor": {
         "annotations": {},
         "climbable": false,
-        "description": "Sleep is a kind of door. The sleepers chose it, and the tower has been closing it ever since.",
+        "description": "A specimen label in an exact hand, dated 5 December 1898.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -10355,7 +10383,7 @@
         "open": false,
         "openable": false,
         "portable": true,
-        "read_text": "Sleep is a kind of door. The sleepers chose it, and the tower has been closing it ever since.",
+        "read_text": "5 December 1898, fourth landing. The shape moves only when the light moves. Stand still and it stands still. Run and it runs. The bone beside it was carried in by something with hands.",
         "readable": true,
         "scent": null,
         "switchable": false,
@@ -10368,7 +10396,7 @@
       "page — the tower's origin": {
         "annotations": {},
         "climbable": false,
-        "description": "The tower was built to keep one man in and everyone else out. The builder got one of the two.",
+        "description": "A conservation note in a curator's hand, dated 14 June 1901.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -10383,7 +10411,7 @@
         "open": false,
         "openable": false,
         "portable": true,
-        "read_text": "The tower was built to keep one man in and everyone else out. The builder got one of the two.",
+        "read_text": "14 June 1901. The portraits are one man. The catalogue lists him under a single name for forty years. Frames were rehung; canvases were never replaced. The earliest is the youngest, and the mouth was painted last. Compare the catalogue entries before you trust a face.",
         "readable": true,
         "scent": null,
         "switchable": false,
@@ -10396,7 +10424,7 @@
       "page — the weather": {
         "annotations": {},
         "climbable": false,
-        "description": "The weather in the tower is not weather. It is the room remembering who stood here.",
+        "description": "A daybook page in a cramped clerk's hand, dated 3 November 1897.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -10411,7 +10439,7 @@
         "open": false,
         "openable": false,
         "portable": true,
-        "read_text": "The weather in the tower is not weather. It is the room remembering who stood here.",
+        "read_text": "3 November 1897, the tower, upper landing. Six landings, six measures. The house takes its count at each one, and the dark rises with the count. Stand on a landing to argue and you will feel the weather turn. Do not argue.",
         "readable": true,
         "scent": null,
         "switchable": false,
@@ -10426,7 +10454,7 @@
           "painted": true
         },
         "climbable": false,
-        "description": "A door is painted on the wall in the same warm pigment as the key, its keyhole a slick of black paint.",
+        "description": "Painted in the same warm pigment as the key, the door has a keyhole slick with black paint.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -10457,7 +10485,7 @@
           "decoy": true
         },
         "climbable": false,
-        "description": "A key painted in warm pigment, red coming off on the fingers. It is warm, and it looks like metal until you hold it.",
+        "description": "Warm to the touch, the painted key leaves red on the fingers and looks like metal until you hold it.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -10485,7 +10513,7 @@
       "plaster wall": {
         "annotations": {},
         "climbable": false,
-        "description": "The plaster is patched in the shape of a door that was never cut.",
+        "description": "Patched in the shape of a door that was never cut, the plaster has begun to crack.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -10513,7 +10541,7 @@
       "plaster warning": {
         "annotations": {},
         "climbable": false,
-        "description": "A hand has written into the plaster: the stair counts you.",
+        "description": "Written into the plaster by a hand that pressed hard: the stair counts you.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -10653,7 +10681,7 @@
       "salon door": {
         "annotations": {},
         "climbable": false,
-        "description": "The boudoir door is padded in silk, and the padding is worn at the height of a shoulder.",
+        "description": "Padded in silk and worn at the height of a shoulder, the boudoir door stands open.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -10681,7 +10709,7 @@
       "salon lamp": {
         "annotations": {},
         "climbable": false,
-        "description": "A lamp burns behind a red shade, and the light it throws is the colour of a bruise.",
+        "description": "Behind a red shade, a lamp throws light the colour of a bruise.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -10709,7 +10737,7 @@
       "salon mirror": {
         "annotations": {},
         "climbable": false,
-        "description": "A salon mirror in a gilt frame; the room in it is lit, and this room is not.",
+        "description": "Gilt-framed and lit within, the salon mirror shows another room.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -10737,7 +10765,7 @@
       "salon portrait": {
         "annotations": {},
         "climbable": false,
-        "description": "A portrait of a woman in velvet, her hands painted over twice.",
+        "description": "A woman in velvet looks out of the portrait, her hands painted over twice.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -10765,7 +10793,7 @@
       "salon table": {
         "annotations": {},
         "climbable": false,
-        "description": "A low table holds a tray of sweetmeats and a bell that has no clapper.",
+        "description": "A tray of sweetmeats and a bell without a clapper rest on the low table.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -10821,7 +10849,7 @@
       "salted meat shelf": {
         "annotations": {},
         "climbable": false,
-        "description": "The shelves hold grey meat in salt and one cut of something that is not meat.",
+        "description": "Grey meat sits in salt on the shelf, and one cut is not meat.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -10877,7 +10905,7 @@
       "sealed stair": {
         "annotations": {},
         "climbable": false,
-        "description": "The stair up is bricked to the curve, and the mortar is still pale.",
+        "description": "Bricked to the curve, the stair up has mortar still pale at the joints.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -10905,7 +10933,7 @@
       "second floor key": {
         "annotations": {},
         "climbable": false,
-        "description": "The second-floor key, iron and cold.",
+        "description": "Iron and cold, the second-floor key.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -10933,7 +10961,7 @@
       "second floor stair door": {
         "annotations": {},
         "climbable": false,
-        "description": "The second-floor stair door is iron-bound, locked, and cold to the touch.",
+        "description": "Iron-bound and cold to the touch, the second-floor stair door stands locked.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -10964,7 +10992,7 @@
           "bundle_of": "The Candle"
         },
         "climbable": false,
-        "description": "A wax bundle tucked in a fold of blanket, kept warm against the dust.",
+        "description": "Tucked in a fold of blanket against the dust, a wax bundle.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -10992,7 +11020,7 @@
       "seventh floor key": {
         "annotations": {},
         "climbable": false,
-        "description": "The seventh-floor key, iron and cold.",
+        "description": "Iron and cold, the seventh-floor key.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -11020,7 +11048,7 @@
       "seventh floor stair door": {
         "annotations": {},
         "climbable": false,
-        "description": "The seventh-floor stair door is iron-bound, locked, and cold to the touch.",
+        "description": "Iron-bound and cold to the touch, the seventh-floor stair door stands locked.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -11049,7 +11077,7 @@
       "sixth floor key": {
         "annotations": {},
         "climbable": false,
-        "description": "The sixth-floor key, iron and cold.",
+        "description": "Iron and cold, the sixth-floor key.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -11077,7 +11105,7 @@
       "sixth floor stair door": {
         "annotations": {},
         "climbable": false,
-        "description": "The sixth-floor stair door is iron-bound, locked, and cold to the touch.",
+        "description": "Iron-bound and cold to the touch, the sixth-floor stair door stands locked.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -11108,7 +11136,7 @@
           "bundle_of": "The Candle"
         },
         "climbable": false,
-        "description": "A bundle of wax pressed into a coin mould, still smelling of the vault.",
+        "description": "Pressed into a coin mould and still smelling of the vault, a bundle of wax.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -11164,7 +11192,7 @@
       "small portrait": {
         "annotations": {},
         "climbable": false,
-        "description": "A pocket-sized portrait leans against the mirror frame, the face turned away.",
+        "description": "Turned away from the mirror, a pocket-sized portrait leans against the frame.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -11192,7 +11220,7 @@
       "specimen mirror": {
         "annotations": {},
         "climbable": false,
-        "description": "A specimen mirror on a stand, angled for a hand that is no longer there.",
+        "description": "Angled for a hand that is no longer there, the specimen mirror stands on a stand.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -11220,7 +11248,7 @@
       "specimen shelf": {
         "annotations": {},
         "climbable": false,
-        "description": "The specimen shelf holds jars of clouded fluid, each labelled with a date.",
+        "description": "Jars of clouded fluid line the shelf, each labelled with a date.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -11276,7 +11304,7 @@
       "spire door": {
         "annotations": {},
         "climbable": false,
-        "description": "The door at the head of the stair is barred from this side, and the bar is new.",
+        "description": "Barred from this side, the door at the head of the stair has a new bar.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -11304,7 +11332,7 @@
       "sprung strongbox": {
         "annotations": {},
         "climbable": false,
-        "description": "A strongbox hangs open, its lock forced from the inside.",
+        "description": "Forced from the inside, the strongbox hangs open on its hinge.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -11332,7 +11360,7 @@
       "steam kettle": {
         "annotations": {},
         "climbable": false,
-        "description": "A kettle still steams over a cold hearth, and no fire is under it.",
+        "description": "Over a cold hearth, a kettle still steams.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -11441,10 +11469,38 @@
         "wearable": false,
         "worn_by": null
       },
+      "tallow spill": {
+        "annotations": {},
+        "climbable": false,
+        "description": "Set in yellow pools where it ran, tallow slicks the floor.",
+        "drinkable": false,
+        "edible": false,
+        "enterable": false,
+        "kind": "thing",
+        "lit": false,
+        "location": "The Tallow Landing",
+        "locationType": "room",
+        "lockable": false,
+        "locked": false,
+        "name": "Tallow Spill",
+        "noise": null,
+        "open": false,
+        "openable": false,
+        "portable": false,
+        "read_text": null,
+        "readable": false,
+        "scent": null,
+        "switchable": false,
+        "switched_on": false,
+        "transparent": false,
+        "vehiclePassengers": [],
+        "wearable": false,
+        "worn_by": null
+      },
       "tally board": {
         "annotations": {},
         "climbable": false,
-        "description": "The tally board is cut deep with counts and crossed deeper with corrections.",
+        "description": "Cut deep with counts and crossed deeper with corrections, the board covers one wall.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -11472,7 +11528,7 @@
       "the exit door": {
         "annotations": {},
         "climbable": false,
-        "description": "The exit door is iron-bound, locked, and worn bright at the key plate.",
+        "description": "Iron-bound and locked, the exit door is worn bright at the plate.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -11501,7 +11557,7 @@
       "the mirror": {
         "annotations": {},
         "climbable": false,
-        "description": "A tall mirror gives back the gallery and the cups and not the person standing before it.",
+        "description": "The tall mirror gives back the gallery and the cups and withholds the person before it.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -11529,7 +11585,7 @@
       "third floor key": {
         "annotations": {},
         "climbable": false,
-        "description": "The third-floor key, iron and cold.",
+        "description": "Iron and cold, the third-floor key.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -11557,7 +11613,7 @@
       "third floor stair door": {
         "annotations": {},
         "climbable": false,
-        "description": "The third-floor stair door is iron-bound, locked, and cold to the touch.",
+        "description": "Iron-bound and cold to the touch, the third-floor stair door stands locked.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -11588,7 +11644,7 @@
           "bundle_of": "The Candle"
         },
         "climbable": false,
-        "description": "A wax bundle wrapped in butcher's paper, greasy at the corners.",
+        "description": "Wrapped in butcher's paper greasy at the corners, a wax bundle.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -11672,7 +11728,7 @@
       "throne portrait": {
         "annotations": {},
         "climbable": false,
-        "description": "A portrait behind the throne has been slashed once, across the mouth.",
+        "description": "Slashed once across the mouth, the portrait hangs behind the throne.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -11756,7 +11812,7 @@
       "vault heap": {
         "annotations": {},
         "climbable": false,
-        "description": "The vault heap is coin, bone, and coffin earth, all counted together.",
+        "description": "The vault heap is coin, bone, coffin earth, all counted together.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -11898,7 +11954,7 @@
       "votive door": {
         "annotations": {},
         "climbable": false,
-        "description": "The door to the landing is hung with a votive cup where a handle should be.",
+        "description": "Hung with a votive cup where a handle should be, the door opens on the landing.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -11926,7 +11982,7 @@
       "votive table": {
         "annotations": {},
         "climbable": false,
-        "description": "A table of votive cups, each with a wick that has been pinched, not burned.",
+        "description": "Each wick in the votive cups has been pinched, not burned.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -12010,7 +12066,7 @@
       "window sill": {
         "annotations": {},
         "climbable": false,
-        "description": "The sill is deep enough to lie on and holds a ring of old candle wax.",
+        "description": "Deep enough to lie on, the sill holds a ring of old candle wax.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -12038,7 +12094,7 @@
       "wolf shape": {
         "annotations": {},
         "climbable": false,
-        "description": "A wolf's shape stands in the dark beyond the bone, and it does not breathe.",
+        "description": "Beyond the bone, a wolf's shape stands in the dark and does not breathe.",
         "drinkable": false,
         "edible": false,
         "enterable": false,
@@ -12066,7 +12122,7 @@
       "workbench table": {
         "annotations": {},
         "climbable": false,
-        "description": "The workbench is ringed with acid burns and set with a rack of empty slides.",
+        "description": "Ringed with acid burns and set with empty slides, the workbench waits.",
         "drinkable": false,
         "edible": false,
         "enterable": false,

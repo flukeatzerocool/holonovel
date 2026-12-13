@@ -12,7 +12,7 @@
     "relationships": 30,
     "rooms": 36,
     "secrets": 3,
-    "things": 135
+    "things": 136
   },
   "hazards": {
     "encounter": 3,
@@ -179,7 +179,7 @@
     {
       "name": "The Tallow Landing",
       "probe_named": 0,
-      "things": 0
+      "things": 1
     },
     {
       "name": "The Tally Landing",

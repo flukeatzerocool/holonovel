@@ -308,7 +308,6 @@ const RAW_GATES: Gate[] = [
     description: "Starter Novel prose metrics, promise recall, and room POV",
     fast: npm("check-prose-quality"),
     full: npm("check-prose-quality"),
-    advisory: true,
   },
   {
     name: "test:content-integrity",
