@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-13 — Torre Nosferatu QC I1: the tower stops contradicting itself
+
+The five wrong-fiction defect classes are fixed and the referential gate now blocks: Dread starts at zero, traps roll against it, candle state matches the prose, dead keys are gone or bound, and the stale places, beats, and claims point at the shipped tower.
+
+- Dread now starts at 0 of 9 and no longer rewrites The Antechamber's description; the four traps roll against the live clock.
+- All 24 candle contradictions are resolved; Ilona's candle and Petr's cold candle are unlit, the last candle and gallery stub burn.
+- Four dead keys removed; the Painted Key opens a painted door, and the Exit Key Plate is a plate.
+- Marta, the Survivors' territory, and three story beats name real rooms; the GM notes, wiki, and blurb describe the shipped mechanics.
+- `check-content-integrity` is now a blocking gate: 45 findings → 0.
+
 ## 2026-12-13 — Torre Nosferatu QC I0: the instruments and the red baseline
 
 The four QC instruments are wired and reproduce the artifact’s defects as a measured red baseline; content is unchanged and the fast gate is green.

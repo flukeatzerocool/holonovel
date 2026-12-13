@@ -371,7 +371,7 @@ This runs (the table is generated from the gate manifest):
 | `check-reference-server-cleanliness` | yes | yes | Reference server stays inside the content boundary |
 | `check-vendor-manifest` | yes | yes | Vendored content hashes match the manifest |
 | `check-starter-freshness` | yes | yes | Starter Novel artifacts are current |
-| `check-content-integrity` (advisory) | yes | yes | Starter Novel references, clocks, hazards, and state agree |
+| `check-content-integrity` | yes | yes | Starter Novel references, clocks, hazards, and state agree |
 | `check-prose-quality` (advisory) | yes | yes | Starter Novel prose metrics, promise recall, and room POV |
 | `test:content-integrity` | yes | yes | Self-tests for the content-integrity gate |
 | `test:prose-quality` | yes | yes | Self-tests for the prose-quality gate |
@@ -392,6 +392,7 @@ This runs (the table is generated from the gate manifest):
 | `check-anchors` | yes | yes | Evidence anchors resolve by identity; fix-anchors repaths a move declared by --offset |
 | `test:anchor-tooling` | yes | yes | Self-tests for the anchor resolver and refresh-predicates |
 | `typecheck` | yes | yes | TypeScript type checking |
+
 <!-- gate-manifest:end -->
 
 `test:all` is full-only: it runs the 60-command server harness suite (about three
