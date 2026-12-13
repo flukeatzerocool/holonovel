@@ -24,7 +24,7 @@
 - Run the observed human sessions in `holonovel/scripts/playtest/observed.md` (five players, two sittings) and fold the failed-probe log into the authoring brief.
 - Fix the parser's substring fallback so an unknown noun stops answering with a carried object (`holonovel/src/world/parser.ts:751-753`; measured 2026-12-12).
 
-**Trigger:** the re-authoring is published; the parser fallback and the human sessions remain.
+**Trigger:** the observed human sessions are run; the parser fallback remains after the 2026-12-13 re-authoring.
 
 ## Non-goals
 

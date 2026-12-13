@@ -626,6 +626,14 @@ that carries it.
   clock, status, goals, and resources are GM-only. `countdown://active` honors
   `badge_scope`, so the mirror is GM-only. (REQ-233b1, REQ-073)
 
+### Torre Nosferatu QC remediation — 2026-12-13
+
+- **Object surface cut before rewrite.** The shipped tower is 36 rooms, 136 things, and 10 pages; the 144 kit objects and the generic furniture families are gone, every retained object has its own sentence, and every promise the room prose makes is modeled (REQ-565, REQ-566).
+- **Rooms and pages are the Clinical Witness.** All 36 rooms address the player in second person, present tense; the ten pages are dated in-world documents whose `read_text` differs from their `description` (REQ-565).
+- **The unimplemented systems are cut, not claimed.** The borrowed-door ending, the Dread-scaled grace table, and the warm/cold social table were removed from lore, notes, secrets, memory, the wiki, and the blurb. The engine's 3-tick last light is the only grace (`last_light_ticks: 3`); Dread is a count that rises at six landings; Orlok keeps to the light's edge with no room placement (REQ-565, REQ-622c).
+- **Two content gates are blocking.** `check-content-integrity` guards references, clocks, hazards, and state agreement; `check-prose-quality` guards boilerplate, promise recall, the slop thresholds, and room POV, with an empty reviewed baseline (REQ-566).
+- **Save compatibility is warn-only.** `scripts/update.ts` → `migrate-user-data.ts` detects a `torre-nosferatu` save whose `spec_version` is older than the shipped artifact or whose room count differs, prints a warning and a checkpoint offer, and writes nothing; `T690/REQ-556` asserts the warning, the unchanged bytes, and a matching-tower control (REQ-424, REQ-556).
+
 ### Torre Nosferatu rival clocks — 2026-12-12
 
 - **Supersedes the 2026-11-08 survivor-race D1.** The starter's five survivors
@@ -1296,7 +1304,7 @@ that carries it.
 
 ### Bundled starter Novel (Torre Nosferatu) — 2026-10-12
 
-- **Decision.** A fresh install ships a ruleset-free tutorial Novel, `torre-nosferatu`, seeded once into `<DATA_DIR>/novels/` before hydration. The content is the operator's authored "Torre Nosferatu" world (85 rooms, 6 NPCs, 17 lore entries, countdowns `The Candle`/`Dread`, a design-note bible) with runtime history stripped and the narrative beats curated to one four-beat sequence. (REQ-565)
+- **Decision.** A fresh install ships a ruleset-free tutorial Novel, `torre-nosferatu`, seeded once into `<DATA_DIR>/novels/` before hydration. The content is the operator's authored "Torre Nosferatu" world (36 rooms, 136 things, 6 NPCs, 16 lore entries, 2 secrets, countdowns `The Candle`/`Dread`, a design-note bible) with runtime history stripped and the narrative beats curated to one four-beat sequence. (REQ-565)
 - **No new tool.** Seeding is a startup behavior; the tool budget (30) and description budget are unchanged. The seed outcome surfaces under `spec_health.starter`. (REQ-565, REQ-566)
 - **Artifact + seam.** Source `holonovel/content/torre-nosferatu.source.json`; emitted artifact `holonovel/content/torre-nosferatu.json`. `build:starter-novel` stamps the artifact with the server's `DATA_FORMAT` and package version and omits `_checksum` (absent is valid per REQ-092). A tombstone at `<DATA_DIR>/starter-seeded.json` makes deletion sticky; `TTRPG_STARTER_NOVEL=off` opts out; seeding is atomic and never-fatal.
 - **Freshness gate.** `check-starter-freshness` re-emits and compares canonically, ignoring `spec_version` (advances every CalVer release) and `_checksum`; `DATA_FORMAT` and content must match. Wired into `check` and `check:fast`.

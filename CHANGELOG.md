@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-13 — Torre Nosferatu QC I6: the tower is documented, the save is warned
+
+The wiki and decision records match the final artifact, an older Torre save is warned about and left byte-identical, and the full gate and 63-command server suite pass.
+
+- Syncs the wiki page to the final artifact and commits it in the wiki clone.
+- Updates ROADMAP, DECISIONS, and the server AGENTS with the re-authored tower, the cut systems, and the warn-only save path.
+- Adds a warn-only save predicate for `torre-nosferatu`: an older spec or a different room count prints a warning and a checkpoint offer and writes nothing.
+- Adds `T690/REQ-556` with an 85-room fixture (warning, unchanged bytes, checkpoint) and a matching-tower control.
+- Re-checks the 2026.12.13 version surface; `check` PASS and `test:all` 63/63.
+- Records the program's six targets: 61.1% unique detail, 0% boilerplate, 100% promise recall, 0 stale references, 36/36 second-person rooms, 7/7 hazards bound.
+
 ## 2026-12-13 — Torre Nosferatu QC I5: the unchained systems are cut
 
 The tower now ends one way, the only grace is the engine's three ticks of last light, and Orlok keeps to the edge with no room and no small talk.
