@@ -32,6 +32,9 @@ const WORK_STATE_DIR = mkdtempSync(join(tmpdir(), "update-workflow-state-"));
 // Novels, flat artifacts, and a stale package so the migration never touches
 // the live state dir.
 const RECONCILE_DIR = mkdtempSync(join(tmpdir(), "update-reconcile-data-"));
+// Temp data dir for the warn-only save predicate: an 85-room Torre campaign
+// from an older spec must be warned about and left byte-identical.
+const WARN_DIR = mkdtempSync(join(tmpdir(), "update-warn-data-"));
 
 function runScript(script: string, args: string[], env: Record<string, string> = {}): { stdout: string; stderr: string; status: number } {
   const r = spawnSync("npx", ["tsx", join(ROOT, "scripts", script), ...args], {
@@ -161,6 +164,55 @@ function main(): void {
       const dry = runScript("migrate-user-data.ts", [], { TTRPG_DATA_DIR: RECONCILE_DIR });
       if (dry.status !== 0) throw new Error(`dry run failed: ${dry.stdout} ${dry.stderr}`);
       assertContains(dry.stdout, "No stale artifacts");
+    });
+
+    // ── Warn-only save predicate (Torre Nosferatu QC I6) ──────────────────
+    // A Torre campaign from an older spec, or one whose room set does not
+    // match the shipped tower, is detected through update.ts → migrate-user-data
+    // → migrateNovelData. The player is told, no byte is written, and a
+    // checkpoint is offered. The local 85-room save is the model.
+    mkdirSync(join(WARN_DIR, "novels"), { recursive: true });
+    const oldRooms = Object.fromEntries(
+      Array.from({ length: 85 }, (_, i) => [`room ${i}`, { name: `Room ${i}`, description: "old stone", exits: {} }]),
+    );
+    const warnSave = {
+      slug: "torre-nosferatu",
+      spec_version: "2026.12.01",
+      data_format: "old",
+      world: { rooms: oldRooms, things: {} },
+    };
+    const warnPath = join(WARN_DIR, "novels", "torre-nosferatu.json");
+    writeFileSync(warnPath, JSON.stringify(warnSave, null, 2) + "\n");
+    const warnBefore = sha256(warnPath);
+    const warnBytesBefore = readFileSync(warnPath);
+    const warnRun = runScript("update.ts", ["--data-only", "--apply"], { TTRPG_DATA_DIR: WARN_DIR });
+
+    test("T690/REQ-556: a stale Torre save is warned, not written, and a checkpoint is offered", () => {
+      if (warnRun.status !== 0) throw new Error(`update --data-only failed: ${warnRun.stdout} ${warnRun.stderr}`);
+      assertContains(warnRun.stdout, "[WARNING] novel:torre-nosferatu");
+      assertContains(warnRun.stdout, "No file was written");
+      assertContains(warnRun.stdout, "Checkpoint offered");
+      const after = sha256(warnPath);
+      if (after !== warnBefore) throw new Error("a stale save was overwritten");
+      if (!readFileSync(warnPath).equals(warnBytesBefore)) throw new Error("stale save bytes changed");
+      const parsed = JSON.parse(readFileSync(warnPath, "utf-8"));
+      if (parsed.spec_version !== "2026.12.01") throw new Error("stale save spec_version was rewritten");
+    });
+
+    test("T690/REQ-556: the save predicate discriminates a matching tower", () => {
+      const shipped = JSON.parse(readFileSync(join(ROOT, "holonovel", "content", "torre-nosferatu.json"), "utf-8"));
+      const rooms = Object.fromEntries(
+        Object.keys(shipped.world.rooms).map((name) => [name, { name: shipped.world.rooms[name].name, description: "current", exits: {} }]),
+      );
+      writeFileSync(
+        warnPath,
+        JSON.stringify({ slug: "torre-nosferatu", spec_version: shipped.spec_version, data_format: "old", world: { rooms, things: {} } }, null, 2) + "\n",
+      );
+      const run = runScript("update.ts", ["--data-only", "--apply"], { TTRPG_DATA_DIR: WARN_DIR });
+      if (run.status !== 0) throw new Error(`update failed: ${run.stdout} ${run.stderr}`);
+      if (run.stdout.includes("[WARNING] novel:torre-nosferatu")) throw new Error("a matching save was warned about");
+      const migrated = JSON.parse(readFileSync(warnPath, "utf-8"));
+      if (migrated.data_format === "old") throw new Error("a matching stale-format save was not re-stamped");
     });
 
     test("T649/REQ-556: a stale package with no recorded source is reported, not omitted", () => {
