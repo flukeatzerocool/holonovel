@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-13 — Torre Nosferatu QC I5: the unchained systems are cut
+
+The tower now ends one way, the only grace is the engine's three ticks of last light, and Orlok keeps to the edge with no room and no small talk.
+
+- Removes the borrowed-door ending from lore, the secret register, subjective memory, the page, the wiki, and the GM briefing pin.
+- Replaces the Dread-scaled grace table with the shipped 3-tick last light, documented in a `last-light` note.
+- Removes the warm/cold claim from lore, notes, faction, cast memory, and the wiki; Dread is a count at six landings.
+- Orlok has no room and no talkativeness; the Muster Hall no longer hosts him.
+- Wiki updated: 16 lore entries, one way out, three ticks, the count not the weather.
+
 ## 2026-12-13 — Torre Nosferatu QC I4: the tower speaks in second person
 
 The ten pages become dated documents, every room addresses you directly, and the prose gate is promoted to blocking with an empty baseline.
