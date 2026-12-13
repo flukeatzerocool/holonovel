@@ -42,6 +42,35 @@ interface Artifact {
   data_format?: string;
 }
 
+// The packaged starter Novel is the compatibility reference for a player's
+// Torre save: a save built against an older spec or a different room count is
+// warned and left untouched. The local 85-room campaign is the model.
+const SHIPPED_ARTIFACT = join(root, "holonovel", "content", "torre-nosferatu.json");
+const STARTER_SLUG = "torre-nosferatu";
+
+function shippedNovelShape(): { version: string; rooms: number } | null {
+  try {
+    const data = JSON.parse(readFileSync(SHIPPED_ARTIFACT, "utf-8"));
+    return {
+      version: String(data.spec_version ?? ""),
+      rooms: Object.keys(data.world?.rooms ?? {}).length,
+    };
+  } catch {
+    // No packaged artifact (a deployed tree without content) means no predicate.
+    return null;
+  }
+}
+
+function novelCompatibilityWarning(data: any): string | null {
+  if (String(data?.slug ?? "") !== STARTER_SLUG) return null;
+  const shipped = shippedNovelShape();
+  if (!shipped) return null;
+  const version = String(data?.spec_version ?? "");
+  const rooms = Object.keys(data?.world?.rooms ?? {}).length;
+  if (version && version >= shipped.version && rooms === shipped.rooms) return null;
+  return `save spec ${version || "unknown"} with ${rooms} room(s); the shipped tower is spec ${shipped.version} with ${shipped.rooms} room(s)`;
+}
+
 function findArtifacts(): Artifact[] {
   const artifacts: Artifact[] = [];
   const novelsDir = join(dataDir, "novels");
@@ -97,14 +126,38 @@ function reStamp(artifact: Artifact): void {
 }
 
 const artifacts = findArtifacts();
-const stale = artifacts.filter((a) => a.data_format !== current);
+const incompatible: Array<{ artifact: Artifact; reason: string }> = [];
+const stale = artifacts.filter((a) => {
+  if (a.kind === "novel") {
+    try {
+      const data = JSON.parse(readFileSync(a.path, "utf-8"));
+      const reason = novelCompatibilityWarning(data);
+      if (reason) {
+        incompatible.push({ artifact: a, reason });
+        return false;
+      }
+    } catch {
+      // An unreadable Novel is left to the host's [STATE_CONFLICT] path.
+    }
+  }
+  return a.data_format !== current;
+});
 
 console.log(`migrate-user-data — ${apply ? "apply" : "dry run"} (REQ-424)`);
 console.log(`Current data-format fingerprint: ${current}`);
 console.log(`State directory: ${dataDir}`);
 console.log("");
-if (stale.length === 0) {
+for (const { artifact, reason } of incompatible) {
+  console.log(`  [WARNING] ${artifact.kind}:${artifact.name} — ${reason}. No file was written.`);
+  console.log(`    Checkpoint offered: open the Novel and run manage_archive (action: checkpoint_set) before any manual migration.`);
+}
+if (incompatible.length > 0) console.log("");
+if (stale.length === 0 && incompatible.length === 0) {
   console.log("No stale artifacts — all persisted state matches the current data-format fingerprint.");
+  process.exit(0);
+}
+if (stale.length === 0) {
+  console.log("No stale data-format artifacts; incompatible saves were left untouched.");
   process.exit(0);
 }
 

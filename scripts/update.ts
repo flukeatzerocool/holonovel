@@ -134,9 +134,11 @@ function main(): number {
   }
 
   // ── Data tier ───────────────────────────────────────────────────────
+  let dataOutput = "";
   if (!packagesOnly) {
     const args = [join(root, "scripts", "migrate-user-data.ts"), ...(apply ? ["--apply"] : [])];
     const r = run("npx", ["tsx", ...args], { TTRPG_DATA_DIR: dataDir });
+    dataOutput = r.out;
     if (r.status === 0) {
       outcomes.push({ tier: "data", name: "persisted artifacts", outcome: apply ? "updated" : "planned" });
     } else {
@@ -145,12 +147,17 @@ function main(): number {
   }
 
   // ── Report ──────────────────────────────────────────────────────────
+  const notices = dataOutput
+    .split("\n")
+    .filter((line) => /\[WARNING\]|Checkpoint offered|No file was written/.test(line));
   if (json) {
     console.log(JSON.stringify({ applied: apply, package_format: current, outcomes }, null, 2));
   } else {
     console.log(`update — ${apply ? "APPLY" : "dry run"} (package-format ${current.slice(0, 12)}…)`);
     console.log(`Install directory: ${installDir}`);
     console.log("");
+    for (const notice of notices) console.log(`  ${notice.trim()}`);
+    if (notices.length > 0) console.log("");
     for (const o of outcomes) {
       const suffix = o.reason ? ` — ${o.reason}` : "";
       console.log(`  ${o.tier.padEnd(7)} ${o.name}: ${o.outcome}${suffix}`);
