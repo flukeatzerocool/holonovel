@@ -6,12 +6,12 @@
       "total": 42
     },
     "countdowns": 14,
-    "lore": 17,
+    "lore": 16,
     "npcs": 6,
     "pages": 10,
     "relationships": 30,
     "rooms": 36,
-    "secrets": 3,
+    "secrets": 2,
     "things": 136
   },
   "hazards": {

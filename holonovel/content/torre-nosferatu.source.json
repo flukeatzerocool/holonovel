@@ -263,7 +263,7 @@
       "mind": {
         "private_journal": [
           "One landing ahead, as always. Let them follow my crumbs — it costs nothing and keeps them slow.",
-          "If I reach the door first I will leave it ajar. For a price, of course."
+          "If I reach the door first I will not wait for the others. That is the whole of my plan."
         ],
         "directive": "Stay in The Counting Room. The ledger is the answer you sell; the strongroom is the cache you race for. Your cache clock advances two on the strongroom, two on the key take, two at the counting stair. At six, if the sixth-floor wax bundle is still in The Strongroom, move its location to Nadja and add three ticks to your wax reserve; if the player holds it, record that the player won the cache race. Your final clock runs from 35 on the first move: at zero, if the first-floor key is still in The Guard Room, move it to Nadja; if the player holds it, they won. Sell the ledger answer for three wax; a threat retreats the cache clock two.",
         "auto_play": true,
@@ -273,7 +273,7 @@
         ],
         "shared_notes": [
           "Knows which floor keys are still in place",
-          "Will leave the door ajar only for a price"
+          "Sells what she learns, and never waits"
         ]
       },
       "location": "The Counting Room",
@@ -319,21 +319,21 @@
         "private_journal": [
           "It has brought a solicitor. They always bring paper and purpose into my dark. Let it descend.",
           "It saved the match. Good. The longer the flame, the longer the walk to me.",
-          "I am the weather now. When it is cruel I am closer; the tower knows my lungs."
+          "I am the count now. Each landing brings me nearer; the tower keeps my measure."
         ],
-        "directive": "You are not a competitor. You never hold a clock and never race. You wait at the edge of the light and collect what the tower spends.",
+        "directive": "You are not a competitor and not a room NPC. You never hold a clock and never race. You wait at the edge of the light and collect what the tower spends. You do not answer questions; you state what the flame is doing.",
         "auto_play": true,
         "identity_core": [
           "Does not cross the light",
           "Collects; never chases"
         ],
         "shared_notes": [
-          "Reads Dread as weather",
+          "Reads the count at every landing",
           "Closes only at wax-out or a no-match snuff"
         ]
       },
-      "location": "The Muster Hall",
-      "talkativeness": 5,
+      "location": "",
+      "talkativeness": 0,
       "voice_examples": [
         {
           "context": "command",
@@ -611,14 +611,13 @@
     },
     "dread": {
       "key": "dread",
-      "content": "Weather moves through the tower. Cruelty thickens the dark; mercy thins it. It is a consequence, not a judge. When it is heavy, the thing at the edge stands nearer.",
+      "content": "A count moves through the tower. It rises one mark at each of the six landings, and it decides how near a trap comes to snuffing your light. A backward step takes the mark again. At nine the count closes itself.",
       "triggers": [
         "dread",
         "calm",
         "watched",
         "marked",
         "hunted",
-        "weather",
         "Solomonari",
         "sky",
         "shadow"
@@ -674,26 +673,6 @@
       "enabled": true,
       "group": "The Survivors"
     },
-    "warm-and-cold": {
-      "key": "warm-and-cold",
-      "content": "Every kindness spends light now and may return it later. Every cruelty buys light now and spends the one who trusted you. The tower does not care which you choose. It keeps the account.",
-      "triggers": [
-        "warm",
-        "cold",
-        "share light",
-        "ally",
-        "bargain",
-        "trade",
-        "steal",
-        "threaten"
-      ],
-      "badge_scope": "game_master",
-      "priority": 6,
-      "sticky": 0,
-      "sticky_remaining": 0,
-      "enabled": true,
-      "group": "The Survivors"
-    },
     "creatures": {
       "key": "creatures",
       "content": "Creatures here are taxes. A bat startles the flame; a rat eats the match; a spider keeps what it catches; the pale thing in the dust eats the light and not the flesh. You do not fight them. You decide what to pay.",
@@ -736,7 +715,7 @@
     },
     "win-and-loss": {
       "key": "win-and-loss",
-      "content": "There are two ways out. The first is your own key and your own light at the bottom door. The second is a door left ajar by someone who reached it first — and a debt the outside will collect. The tower does not care which. It notes which you chose.",
+      "content": "There is one way out: your own key and your own light at the bottom door. The tower keeps no other door, and it notes how much of your own light you kept.",
       "triggers": [
         "win",
         "escape",
@@ -933,7 +912,7 @@
     {
       "id": "faction_mv4q1cba",
       "name": "The Survivors",
-      "description": "Five strangers trapped in Torre Nosferatu, each hunting the exit on their own candle. Not a company — a crowd with the same problem, and not the same answer. They trade, they hoard, they race; warmth and cruelty both count here.",
+      "description": "Five strangers trapped in Torre Nosferatu, each hunting the exit on their own candle. Not a company — a crowd with the same problem, and not the same answer. They trade, they hoard, they race; the tower counts what each of them spends.",
       "goals": [
         "Reach the ground-floor exit before the light runs out",
         "Keep their own candle lit",
@@ -978,18 +957,6 @@
       "known_by": [
         "faction_mv4q1cba"
       ]
-    },
-    {
-      "key": "secret-borrowed-door",
-      "content": "A survivor who reaches the exit first leaves it ajar only so long as they like you and the tower is calm. Warmth at low Dread holds it longer; a hostile one at high Dread shuts it in your face.",
-      "triggers": [
-        "ajar",
-        "borrowed",
-        "another reaches the door",
-        "slips out behind"
-      ],
-      "badge_scope": "game_master",
-      "known_by": []
     }
   ],
   "relationships": [
@@ -1245,7 +1212,7 @@
     },
     {
       "key": "secret-reveal-triggers",
-      "content": "Secret reveal triggers (pending; reveal via manage_lore action reveal to the protagonist entity): (1) secret-orlok-collects — revealed on the first sustained near-wax-out or when a found page names the mechanism; (2) secret-ilona-bitten — revealed when Ilona's unlit candle is pressed or she points toward Orlok; (3) secret-borrowed-door — revealed the first time a survivor reaches the exit before you (or a page describes an ajar door). Pages (found fragments) are authored as readable world things in item 8.",
+      "content": "Secret reveal triggers (pending; reveal via manage_lore action reveal to the protagonist entity): (1) secret-orlok-collects — revealed on the first sustained near-wax-out or when a found page names the mechanism; (2) secret-ilona-bitten — revealed when Ilona's unlit candle is pressed or she points toward Orlok. Pages (found fragments) are authored as readable world things.",
       "badge_scope": "game_master"
     },
     {
@@ -1254,8 +1221,8 @@
       "badge_scope": "game_master"
     },
     {
-      "key": "guttering-dark-grace",
-      "content": "Guttering-dark grace (the terminal path). On wax-out, or on a snuff with no match in hand, the flame gutters for N turns before Orlok takes you. N is set by Dread, INVERSELY: Dread 0-1 -> 5 turns; 2-3 -> 4; 4-5 -> 3; 6-7 -> 2; 8 -> 1. Low Dread buys a long last chance; high Dread lets him close almost at once. A snuff WITH a match is separate and fully recoverable (re-light, continue) and never enters the grace.",
+      "key": "last-light",
+      "content": "Last light (the engine's only grace). A candle-out with a match in hand buys three ticks of light, at any Dread; the flame gutters, then steadies. A snuff with no match is the end. Three ticks is the only grace, and the Candle's survival block ships it as last_light_ticks: 3.",
       "badge_scope": "game_master"
     },
     {
@@ -1280,7 +1247,7 @@
     },
     {
       "key": "voice-and-patterns",
-      "content": "VOICE & NARRATOR PATTERNS (GM-only — for the AI GM; never surface to the human player). Canonical voice = the NPC entry; this is a derived aid, synced on edit.\nNARRATOR — The Clinical Witness: second person, present tense. Stoker's documentary exactness (a witness recording what the eye can verify), Poe's accumulating obsession (short declaratives under fear, long sentences that will not let go), the 1922 silhouette (the shadow arrives before the body; no explanation), the 2024 body (tallow, wet earth, rats, the cold in the teeth). Dread through observed detail only: the flame's length, the temperature, the behaviour of animals and objects. Period nouns: tallow, wick, snuffer, salt, iron, quarantine, manifest, earth. Never declare an emotion the prose has not earned. Never explain.\nVOICE SYNTAX — Vlask: counting, self-interrupting, quantities, prices before greetings; no metaphor. Sister Marta: long, precise, archival; corrects names and dates; quotes what she has read. Ilona: flat, few words, no metaphor; states the dark's facts as if already written. Petr: run-on, apologetic, present tense; offers before he is asked. Nadja: terse, priced, ledger nouns; no aphorisms; every sentence is a term. Orlok: imperative, archaic, no contractions, no questions, few words; he commands, he does not converse.\nHARD BANS — no numeric counters or dials in prose; no \"Dread\", \"tick\", \"tier\", \"disposition\", \"HP\"; no \"Here:\", \"Visible:\", \"Exits:\", \"Within reach\"; no italic single-word emphasis for rhythm; no \"X does not Y. It Zs.\" epigrams; no \"as if\" as the default connective; no naming unvisited floors or rooms; no naming the sin or theme.\nPATTERNS — after every turn, a separate status line \"— wax N · matches M —\"; social actions follow the warm/cold table (Share light, Ally, Bargain, Trade, Steal, Threaten); creatures offer Run (spill wax) or Endure (snuff, needs a match); traps offer Avoid (burn turns/wax) or Spring (snuff, needs a match); Orlok never attacks and speaks only at weather-shifts.",
+      "content": "VOICE & NARRATOR PATTERNS (GM-only — for the AI GM; never surface to the human player). Canonical voice = the NPC entry; this is a derived aid, synced on edit.\nNARRATOR — The Clinical Witness: second person, present tense. Stoker's documentary exactness (a witness recording what the eye can verify), Poe's accumulating obsession (short declaratives under fear, long sentences that will not let go), the 1922 silhouette (the shadow arrives before the body; no explanation), the 2024 body (tallow, wet earth, rats, the cold in the teeth). Dread through observed detail only: the flame's length, the temperature, the behaviour of animals and objects. Period nouns: tallow, wick, snuffer, salt, iron, quarantine, manifest, earth. Never declare an emotion the prose has not earned. Never explain.\nVOICE SYNTAX — Vlask: counting, self-interrupting, quantities, prices before greetings; no metaphor. Sister Marta: long, precise, archival; corrects names and dates; quotes what she has read. Ilona: flat, few words, no metaphor; states the dark's facts as if already written. Petr: run-on, apologetic, present tense; offers before he is asked. Nadja: terse, priced, ledger nouns; no aphorisms; every sentence is a term. Orlok: imperative, archaic, no contractions, no questions, few words; he commands, he does not converse.\nHARD BANS — no numeric counters or dials in prose; no \"Dread\", \"tick\", \"tier\", \"disposition\", \"HP\"; no \"Here:\", \"Visible:\", \"Exits:\", \"Within reach\"; no italic single-word emphasis for rhythm; no \"X does not Y. It Zs.\" epigrams; no \"as if\" as the default connective; no naming unvisited floors or rooms; no naming the sin or theme.\nPATTERNS — after every turn, a separate status line \"— wax N · matches M —\"; social actions are narrated against the survivors' prices, and the engine has no social-action table; creatures offer Run (spill wax) or Endure (snuff, needs a match); traps offer Avoid (burn turns/wax) or Spring (snuff, needs a match); Orlok never attacks and speaks only when the count moves.",
       "badge_scope": "game_master"
     },
     {
@@ -1290,7 +1257,7 @@
     },
     {
       "key": "graph-limitations",
-      "content": "GRAPH LIMITATIONS (GM-only; updated 2026-11-08). (1) Relationship and location edges now derive in manage_knowledge graph_build; the graph is an INVENTORY plus one-hop edges, not a traversal engine. The five survivors link to The Survivors, and Count Orlok links to it as a rival. (2) Secrets reveal only to ENTITIES (characters); the sole entity is the protagonist (\"You\"), so revealing a secret would surface it to the human player — therefore none of the three is revealed to the player, to honor the narration policy (N1). The Survivors faction is the holder of record for secret-ilona-bitten — faction knowledge, never surfaced as player knowledge; the other two secrets have no holder. (3) The semantic index is bounded to lore / NPC / entity types (24 items); rooms, things, the faction, and countdowns are NOT indexed. (4) graph://novel projections (political/timeline/geography) do not read via the resource surface.",
+      "content": "GRAPH LIMITATIONS (GM-only; updated 2026-11-08). (1) Relationship and location edges now derive in manage_knowledge graph_build; the graph is an INVENTORY plus one-hop edges, not a traversal engine. The five survivors link to The Survivors, and Count Orlok links to it as a rival. (2) Secrets reveal only to ENTITIES (characters); the sole entity is the protagonist (\"You\"), so revealing a secret would surface it to the human player — therefore neither secret is revealed to the player, to honor the narration policy (N1). The Survivors faction is the holder of record for secret-ilona-bitten — faction knowledge, never surfaced as player knowledge; the other secret has no holder. (3) The semantic index is bounded to lore / NPC / entity types (23 items); rooms, things, the faction, and countdowns are NOT indexed. (4) graph://novel projections (political/timeline/geography) do not read via the resource surface.",
       "badge_scope": "game_master"
     }
   ],
@@ -2713,34 +2680,6 @@
         "noise": null,
         "scent": null
       },
-      "page — the borrowed door": {
-        "name": "Page — The Borrowed Door",
-        "description": "A page from a door-warden's ledger, dated 30 April 1900.",
-        "kind": "thing",
-        "location": "The Web Passage",
-        "locationType": "room",
-        "portable": true,
-        "openable": false,
-        "open": false,
-        "lockable": false,
-        "locked": false,
-        "lit": false,
-        "switchable": false,
-        "switched_on": false,
-        "enterable": false,
-        "vehiclePassengers": [],
-        "wearable": false,
-        "worn_by": null,
-        "readable": true,
-        "read_text": "30 April 1900. A door left ajar by another is a debt, and the house collects at the threshold. The first-floor key is the only one that closes it. Do not follow a stranger out; take the key and open the door yourself.",
-        "edible": false,
-        "drinkable": false,
-        "climbable": false,
-        "transparent": false,
-        "annotations": {},
-        "noise": null,
-        "scent": null
-      },
       "page — the torpor": {
         "name": "Page — The Torpor",
         "description": "A specimen label in an exact hand, dated 5 December 1898.",
@@ -2872,7 +2811,7 @@
         "wearable": false,
         "worn_by": null,
         "readable": true,
-        "read_text": "3 November 1897, the tower, upper landing. Six landings, six measures. The house takes its count at each one, and the dark rises with the count. Stand on a landing to argue and you will feel the weather turn. Do not argue.",
+        "read_text": "3 November 1897, the tower, upper landing. Six landings, six measures. The house takes its count at each one, and the dark rises with the count. Stand on a landing to argue and you will feel the count rise. Do not argue.",
         "edible": false,
         "drinkable": false,
         "climbable": false,
@@ -5771,6 +5710,34 @@
         "annotations": {},
         "noise": null,
         "scent": null
+      },
+      "page — the wardens' round": {
+        "name": "Page — The Wardens' Round",
+        "description": "A page from a door-warden's round book, dated 30 April 1900.",
+        "kind": "thing",
+        "location": "The Web Passage",
+        "locationType": "room",
+        "portable": true,
+        "openable": false,
+        "open": false,
+        "lockable": false,
+        "locked": false,
+        "lit": false,
+        "switchable": false,
+        "switched_on": false,
+        "enterable": false,
+        "vehiclePassengers": [],
+        "wearable": false,
+        "worn_by": null,
+        "readable": true,
+        "read_text": "30 April 1900. The round ends at the threshold. The first-floor key is the only key that closes the exit; no other key will turn it. A warden who leaves the door on the latch is docked a week. Do not follow a stranger out; take the key and open the door yourself.",
+        "edible": false,
+        "drinkable": false,
+        "climbable": false,
+        "transparent": false,
+        "annotations": {},
+        "noise": null,
+        "scent": null
       }
     }
   },
@@ -6032,11 +5999,11 @@
       "id": "sm-13",
       "entity_id": "npc_mv4m18a8",
       "event_ordinal": null,
-      "gist": "If I reach the door first, I will leave it ajar. For a price, of course.",
+      "gist": "If I reach the door first, I will not wait for the others.",
       "claim": {
         "subject": "the door",
-        "predicate": "can be left",
-        "object": "ajar for a price",
+        "predicate": "is reached",
+        "object": "first, alone",
         "polarity": "positive"
       },
       "felt_then": "calculating",

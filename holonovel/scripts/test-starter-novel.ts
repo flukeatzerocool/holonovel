@@ -377,7 +377,7 @@ async function main(): Promise<void> {
 
       let gm = await c.getPrompt("badge_briefing");
       assert(gm.includes("There is a tower with no door"), "the tower premise is missing from the GM briefing");
-      assert(gm.includes("There are two ways out"), "the win condition is missing from the GM briefing");
+      assert(gm.includes("There is one way out"), "the win condition is missing from the GM briefing");
       assert(!gm.includes("scored walls"), "sin-wrath must not render at the Spire");
 
       const moved = await c.call("manage_staging", {
@@ -401,7 +401,7 @@ async function main(): Promise<void> {
       await c.call("set_badge", { badge: "player" });
       const player = await c.getPrompt("badge_briefing");
       assert(!player.includes("There is a tower with no door"), "the tower premise is GM-only");
-      assert(!player.includes("There are two ways out"), "the win condition is GM-only");
+      assert(!player.includes("There is one way out"), "the win condition is GM-only");
       await c.call("set_badge", { badge: "game_master" });
     } finally {
       await c.close();
