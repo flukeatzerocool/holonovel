@@ -12,7 +12,7 @@
     "relationships": 30,
     "rooms": 36,
     "secrets": 3,
-    "things": 288
+    "things": 290
   },
   "hazards": {
     "encounter": 3,
@@ -89,7 +89,7 @@
     {
       "name": "The Feast Hall",
       "probe_named": 3,
-      "things": 5
+      "things": 6
     },
     {
       "name": "The Gallery Stair",
@@ -109,7 +109,7 @@
     {
       "name": "The Laboratory",
       "probe_named": 2,
-      "things": 3
+      "things": 4
     },
     {
       "name": "The Larder",
@@ -158,8 +158,8 @@
     },
     {
       "name": "The Specimen Room",
-      "probe_named": 3,
-      "things": 5
+      "probe_named": 2,
+      "things": 4
     },
     {
       "name": "The Spire",

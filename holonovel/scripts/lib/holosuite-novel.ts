@@ -186,6 +186,14 @@ async function walk(client: McpClient, rooms: Map<string, Room>, from: string, t
 
 async function take(client: McpClient, thing: string): Promise<string> {
   const res = await client.call("run_command", { action: "execute", command: `take ${thing}` });
+  // REQ-196c — a key inside a closed container is visible but not reachable.
+  // The walkthrough opens the named container once and retries the take.
+  const closed = res.text.match(/inside the (.+?), which is closed/);
+  if (closed) {
+    await client.call("run_command", { action: "execute", command: `open ${closed[1]}` });
+    const retry = await client.call("run_command", { action: "execute", command: `take ${thing}` });
+    return retry.text;
+  }
   return res.text;
 }
 

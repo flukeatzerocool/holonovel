@@ -59,6 +59,7 @@ export interface Thing {
   locked: boolean;
   key: string | null;
   bundle_of: string | null;
+  locationType: "room" | "container" | "supporter";
 }
 
 export interface Countdown {
@@ -196,6 +197,9 @@ export function buildWorldModel(novel: NovelShape, goalOverride?: string): World
       locked: thing.locked === true,
       key: thing.key == null ? null : lower(thing.key),
       bundle_of: lower(asRecord(thing.annotations).bundle_of) || null,
+      locationType: (["container", "supporter"].includes(String(thing.locationType))
+        ? String(thing.locationType)
+        : "room") as Thing["locationType"],
     });
   }
 
@@ -255,7 +259,9 @@ export function findWinningPath(model: WorldModel): WinningPath | null {
 
     for (const [key, index] of keyIndex) {
       const thing = things.get(key);
-      if (!thing || thing.location !== room) continue;
+      if (!thing) continue;
+      // A key inside an openable container is takeable from the container's room.
+      if (containingRoom(model, key) !== room) continue;
       if (mask & (1 << index)) continue;
       const nextMask = mask | (1 << index);
       const nextKey = stateKey(room, nextMask);
@@ -411,9 +417,11 @@ function refillsFor(model: WorldModel, countdown: Countdown): Map<string, { thin
     if (thing.bundle_of && thing.bundle_of === countdown.name.toLowerCase()) add(id, thing.location, increment);
   }
   // Legacy trigger-bound refills (a countdown without a survival annotation).
+  // A non-positive delta is a cost (the Painted Key's 2-wax charge), not a
+  // refill; the path model does not take decoy objects, so it is not charged.
   for (const trigger of countdown.triggers) {
     const parsed = triggerDelta(trigger);
-    if (!parsed || parsed.kind !== "thing_take" || parsed.delta === 0) continue;
+    if (!parsed || parsed.kind !== "thing_take" || parsed.delta <= 0) continue;
     const thing = model.things.get(parsed.target);
     if (!thing) continue;
     add(parsed.target, thing.location, parsed.delta);
@@ -594,8 +602,10 @@ function softLock(model: WorldModel): Finding | null {
     if (!door || !door.location) continue;
     const key = model.things.get(keyName);
     if (!key || !key.location) continue;
+    const keyRoom = containingRoom(model, keyName);
+    if (!keyRoom) continue;
     const reachable = reachableWithDoorClosed(model, doorName);
-    if (!reachable.has(key.location)) {
+    if (!reachable.has(keyRoom)) {
       return {
         class: "soft_lock",
         novel,
@@ -606,6 +616,17 @@ function softLock(model: WorldModel): Finding | null {
     }
   }
   return null;
+}
+
+/** The room a thing sits in, following container/supporter locations. A key in
+ *  an openable case is reachable from the case's room. */
+function containingRoom(model: WorldModel, name: string, seen = new Set<string>()): string | null {
+  const thing = model.things.get(name);
+  if (!thing || !thing.location) return null;
+  if (thing.locationType === "room") return thing.location;
+  if (seen.has(name)) return null;
+  seen.add(name);
+  return containingRoom(model, thing.location, seen);
 }
 
 function reachableWithDoorClosed(model: WorldModel, closedDoor: string): Set<string> {
@@ -686,6 +707,13 @@ export function deriveScript(model: WorldModel, path: WinningPath, encounters: E
       const thing = model.things.get(action.thing);
       if (!thing) continue;
       taken.add(action.thing);
+      if (thing.locationType !== "room" && thing.location) {
+        const container = model.things.get(thing.location);
+        if (container && !opened.has(thing.location)) {
+          push(`open ${container.name}`);
+          opened.add(thing.location);
+        }
+      }
       push(`take ${thing.name}`);
       continue;
     }

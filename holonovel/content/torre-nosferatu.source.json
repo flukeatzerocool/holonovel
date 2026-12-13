@@ -57,7 +57,7 @@
         ]
       },
       "location": "The Feast Hall",
-      "talkativeness": 80,
+      "talkativeness": 70,
       "voice_examples": [
         {
           "context": "greeting",
@@ -112,7 +112,7 @@
         ]
       },
       "location": "The Laboratory",
-      "talkativeness": 55,
+      "talkativeness": 80,
       "voice_examples": [
         {
           "context": "correction",
@@ -131,7 +131,7 @@
         },
         {
           "context": "fear",
-          "dialogue": "The fourth landing is wrong. I have written it down twice, and both times the ink moved. Do not take the glass stair.",
+          "dialogue": "The fourth landing is wrong. I have written it down twice, and both times the ink moved. Do not take the stair by the vitrines.",
           "tag": "signature"
         }
       ]
@@ -155,7 +155,7 @@
           "He is nearer tonight than the candle says. I could tell them how near. That is worth a match or two.",
           "I have not lit the candle since the bite. I carry it only so they think I am like them."
         ],
-        "directive": "Stay in The Salon. Your cache clock advances two in The Boudoir, two on the fifth-floor key take, two at The Salon Stair. At six, move the fifth-floor wax bundle to Ilona and add three to your reserve if the player has not taken it. Light your candle for one match and three wax of the player's flame; a bargain retreats the cache two. Your reserve fires at eleven moves and turns you hostile.",
+        "directive": "Stay in The Salon. Never light your candle; a match offered for it is refused. Your cache clock advances two in The Boudoir, two on the fifth-floor key take, two at The Salon Stair. At six, move the fifth-floor wax bundle to Ilona and add three to your reserve if the player has not taken it. Sell the distance to Orlok for a match; a bargain retreats the cache two. Your reserve fires at eleven moves and turns you hostile.",
         "auto_play": true,
         "identity_core": [
           "Will not light her candle",
@@ -167,7 +167,7 @@
         ]
       },
       "location": "The Salon",
-      "talkativeness": 65,
+      "talkativeness": 55,
       "voice_examples": [
         {
           "context": "warning",
@@ -210,7 +210,7 @@
           "I gave half my wax to a stranger on the fifth landing. They did not thank me. It was still right.",
           "If I die down here, I hope it is while someone else's candle is lit."
         ],
-        "directive": "Stay in The Dormitory. Wake him for the second-floor key and a match at the cost of three wax and one Dread; your cache clock advances two in The Bell Room, two on the second-floor key take, two at The Sleepers' Stair. At six, move the second-floor wax bundle to Petr and add three to your reserve if the player has not taken it. Your reserve fires at twenty-six moves and turns you friendly to hostile.",
+        "directive": "Stay in The Dormitory. Offer company and a match from your own reserve; taking it costs him three wax. The second-floor key waits in The Bell Room, not on you. Your cache clock advances two in The Bell Room, two on the second-floor key take, two at The Sleepers' Stair. At six, move the second-floor wax bundle to Petr and add three to your reserve if the player has not taken it. Your reserve fires at twenty-six moves and turns you friendly to hostile.",
         "auto_play": true,
         "identity_core": [
           "Will not leave anyone alone in the dark",
@@ -222,7 +222,7 @@
         ]
       },
       "location": "The Dormitory",
-      "talkativeness": 40,
+      "talkativeness": 85,
       "voice_examples": [
         {
           "context": "offer",
@@ -286,7 +286,7 @@
         },
         {
           "context": "assessment",
-          "dialogue": "I take from the dead. I don't add to them. You're carrying a seventh-floor key and a candle with two hours in it.",
+          "dialogue": "I take from the dead. I don't add to them. You came down with a key and a candle. I'd watch the candle.",
           "tag": "signature"
         },
         {
@@ -333,7 +333,7 @@
         ]
       },
       "location": "The Muster Hall",
-      "talkativeness": 90,
+      "talkativeness": 5,
       "voice_examples": [
         {
           "context": "command",
@@ -388,7 +388,10 @@
         "last_light_ticks": 3,
         "light_thing": "your candle",
         "unit_countdown": "Matches"
-      }
+      },
+      "triggers": [
+        "on_thing_take(painted key)-2"
+      ]
     },
     "Dread": {
       "name": "Dread",
@@ -403,7 +406,8 @@
         "on_room_enter(the specimen landing)",
         "on_room_enter(the tallow landing)",
         "on_room_enter(the dust landing)",
-        "on_room_enter(the muster landing)"
+        "on_room_enter(the muster landing)",
+        "on_thing_take(painted key)+1"
       ]
     },
     "Matches": {
@@ -1624,7 +1628,7 @@
       },
       "the salon": {
         "name": "The Salon",
-        "description": "Velvet, lamplight, and a chaise arranged for company that is not here. Ilona's unlit candle waits on a table of sweetmeats, and a web gathers in the corner.",
+        "description": "Velvet, lamplight, and a chaise arranged for company that is not here. The air holds a perfume gone stale. Ilona's unlit candle waits on a table of sweetmeats, and a web gathers in the corner.",
         "exits": {
           "west": "The Curtain Landing",
           "north": "The Boudoir",
@@ -1683,7 +1687,7 @@
       },
       "the laboratory": {
         "name": "The Laboratory",
-        "description": "Vitrines and a workbench fill the room, every surface labelled in a precise hand. Marta's catalogue lies open beside a specimen mirror.",
+        "description": "Vitrines and a workbench fill the room, every surface labelled in a precise hand. Each jar carries the name of the person it was taken from, and every name is crossed out. Marta's catalogue lies open beside a specimen mirror.",
         "exits": {
           "west": "The Specimen Landing",
           "north": "The Specimen Room",
@@ -1814,7 +1818,7 @@
       },
       "the bell room": {
         "name": "The Bell Room",
-        "description": "The bell hangs silent above a table, and the second-floor key rests beneath it with a wax bundle and a match bundle.",
+        "description": "The bell hangs silent above a table, its rope frayed. The second-floor key rests on the table with a wax bundle and a match bundle; nothing guards it but the dust.",
         "exits": {
           "south": "The Dormitory",
           "down": "The Dust Passage"
@@ -1864,7 +1868,7 @@
       },
       "the court": {
         "name": "The Court",
-        "description": "An empty throne faces a muster roll and a table set for no one. Nadja's terms are cut into the tabletop; the court mirror shows the room and the door.",
+        "description": "An empty throne faces a muster roll and a table set for no one. Nadja's terms are cut into the tabletop; the court mirror shows the room and the door. The wall behind the throne is chipped at hand height, and the chips are old.",
         "exits": {
           "west": "The Muster Landing",
           "north": "The Guard Room",
@@ -2305,8 +2309,8 @@
         "name": "Fourth Floor Key",
         "description": "The fourth-floor key, iron and cold.",
         "kind": "thing",
-        "location": "The Specimen Room",
-        "locationType": "room",
+        "location": "Key Jar",
+        "locationType": "container",
         "portable": true,
         "openable": false,
         "open": false,
@@ -4279,7 +4283,7 @@
       },
       "key jar": {
         "name": "Key Jar",
-        "description": "The key jar is glass, sealed with wax, and the key inside is visible.",
+        "description": "The key jar is glass, sealed with wax, and the key inside stands upright against the pane.",
         "kind": "thing",
         "location": "The Specimen Room",
         "locationType": "room",
@@ -4300,7 +4304,7 @@
         "edible": false,
         "drinkable": false,
         "climbable": false,
-        "transparent": false,
+        "transparent": true,
         "annotations": {},
         "noise": null,
         "scent": null
@@ -5163,7 +5167,7 @@
       },
       "painted key": {
         "name": "Painted Key",
-        "description": "A key painted in warm pigment, red coming off on the fingers. It looks like metal until you hold it.",
+        "description": "A key painted in warm pigment, red coming off on the fingers. It is warm, and it looks like metal until you hold it.",
         "kind": "thing",
         "location": "The Hanging Hall",
         "locationType": "room",
@@ -10307,6 +10311,64 @@
         "annotations": {
           "painted": true
         },
+        "noise": null,
+        "scent": null
+      },
+      "vlask's cache": {
+        "name": "Vlask's Cache",
+        "description": "A hoard of wax wrapped in cloth and stacked in neat rows behind the counting man.",
+        "kind": "thing",
+        "location": "The Feast Hall",
+        "locationType": "room",
+        "portable": false,
+        "openable": false,
+        "open": false,
+        "lockable": false,
+        "locked": false,
+        "lit": false,
+        "switchable": false,
+        "switched_on": false,
+        "enterable": false,
+        "vehiclePassengers": [],
+        "wearable": false,
+        "worn_by": null,
+        "readable": false,
+        "read_text": null,
+        "edible": false,
+        "drinkable": false,
+        "climbable": false,
+        "transparent": false,
+        "annotations": {
+          "cache": true
+        },
+        "noise": null,
+        "scent": "tallow"
+      },
+      "marta's catalogue": {
+        "name": "Marta's Catalogue",
+        "description": "A catalogue in a precise hand, every entry corrected once in the margin.",
+        "kind": "thing",
+        "location": "The Laboratory",
+        "locationType": "room",
+        "portable": true,
+        "openable": false,
+        "open": false,
+        "lockable": false,
+        "locked": false,
+        "lit": false,
+        "switchable": false,
+        "switched_on": false,
+        "enterable": false,
+        "vehiclePassengers": [],
+        "wearable": false,
+        "worn_by": null,
+        "readable": true,
+        "read_text": "Entry 4: a wolf's shape, taken at the fourth landing. Entry 7: a hand, owner unknown, refused the jar. The rest of the page is crossed out, and the crossings are dated after the tower closed.",
+        "edible": false,
+        "drinkable": false,
+        "climbable": false,
+        "transparent": false,
+        "annotations": {},
         "noise": null,
         "scent": null
       }
