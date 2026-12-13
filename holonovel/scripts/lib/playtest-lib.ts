@@ -744,6 +744,17 @@ export interface SurvivorSheet {
 }
 
 const PROBE_COMMAND = /^examine\b/i;
+export const PROBE_SAMPLE_ROOMS = [
+  "The Spire",
+  "The Hanging Hall",
+  "The Mirror Room",
+  "The Counting Room",
+  "The Salon",
+  "The Laboratory",
+  "The Feast Hall",
+  "The Dormitory",
+  "The Court",
+];
 const MOVE_COMMAND = /^go\b/i;
 const SOCIAL_COMMAND = /^(ask|tell|give|show|trade|bargain|share|threaten|steal)\b/i;
 const RIVAL_COUNTDOWN = /^Rival: (.+?) — (wax|cache|final)$/;
@@ -870,7 +881,17 @@ export function survivorSheet(transcript: any[]): SurvivorSheet {
 export function probeAnswers(
   transcript: any[],
   initNovel?: any,
-): { attempted: number; answered: number; missed: number; distinct_answers: number | null; answer_rate: number | null; by_prefix: Record<string, number> } {
+): {
+  attempted: number;
+  answered: number;
+  missed: number;
+  distinct_answers: number | null;
+  unique_answers: number | null;
+  kit_answers: number | null;
+  unique_rate: number | null;
+  answer_rate: number | null;
+  by_prefix: Record<string, number>;
+} {
   const probeTurns = transcript.filter((r) => r?.tool === "run_command" && PROBE_COMMAND.test(String(r?.args?.command ?? "")));
   const byPrefixRaw: Record<string, number> = {};
   for (const r of probeTurns) byPrefixRaw[String(r?.prefix)] = (byPrefixRaw[String(r?.prefix)] ?? 0) + 1;
@@ -879,7 +900,17 @@ export function probeAnswers(
 
   if (!initNovel) {
     const answered = probeTurns.filter((r) => r?.prefix !== "[NOT_FOUND]" && String(r?.error_class ?? "ok") !== "defect").length;
-    return { attempted: probeTurns.length, answered, missed, distinct_answers: null, answer_rate: null, by_prefix };
+    return {
+      attempted: probeTurns.length,
+      answered,
+      missed,
+      distinct_answers: null,
+      unique_answers: null,
+      kit_answers: null,
+      unique_rate: null,
+      answer_rate: null,
+      by_prefix,
+    };
   }
 
   const things = Object.values(initNovel?.world?.things ?? {}) as any[];
@@ -890,7 +921,15 @@ export function probeAnswers(
       if (name) carried.add(name.toLowerCase());
     }
   }
+  const descriptionCounts = new Map<string, number>();
+  for (const thing of things) {
+    const description = String(thing?.description ?? "");
+    descriptionCounts.set(description, (descriptionCounts.get(description) ?? 0) + 1);
+  }
+  const isKit = (thing: any): boolean => thing?.annotations?.kit === true;
   const distinct = new Set<string>();
+  const unique = new Set<string>();
+  const kit = new Set<string>();
   let answered = 0;
   for (const probe of probeTurns) {
     const command = String(probe?.args?.command ?? "");
@@ -908,16 +947,80 @@ export function probeAnswers(
     // An ambiguous room answers nothing (the parser resolves only a single match).
     if (owned.length !== 1) continue;
     answered += 1;
-    distinct.add(String(owned[0].name));
+    const name = String(owned[0].name);
+    distinct.add(name);
+    if (isKit(owned[0])) {
+      kit.add(name);
+    } else if ((descriptionCounts.get(String(owned[0].description ?? "")) ?? 0) === 1) {
+      unique.add(name);
+    }
   }
+  const attempted = probeTurns.length;
   return {
-    attempted: probeTurns.length,
+    attempted,
     answered,
     missed,
     distinct_answers: distinct.size,
-    answer_rate: probeTurns.length > 0 ? Math.round((distinct.size / probeTurns.length) * 1000) / 1000 : null,
+    unique_answers: unique.size,
+    kit_answers: kit.size,
+    unique_rate: attempted > 0 ? Math.round((unique.size / attempted) * 1000) / 1000 : null,
+    answer_rate: attempted > 0 ? Math.round((distinct.size / attempted) * 1000) / 1000 : null,
     by_prefix,
   };
+}
+
+/**
+ * The nine-room probe sample used by the QC and the rewritten tower. The
+ * denominator is ten probes per room, not the distinct-answer count.
+ */
+export function probeSample(
+  transcript: any[],
+  initNovel: any,
+  rooms: string[] = PROBE_SAMPLE_ROOMS,
+): { rooms: string[]; attempted: number; distinct_answers: number; unique_answers: number; kit_answers: number; unique_rate: number } {
+  const wanted = new Set(rooms.map((room) => room.toLowerCase()));
+  const filtered = transcript.filter((record) => wanted.has(recordRoom(record).toLowerCase()));
+  const probe = probeAnswers(filtered, initNovel);
+  return {
+    rooms,
+    attempted: probe.attempted,
+    distinct_answers: probe.distinct_answers ?? 0,
+    unique_answers: probe.unique_answers ?? 0,
+    kit_answers: probe.kit_answers ?? 0,
+    unique_rate: probe.unique_rate ?? 0,
+  };
+}
+
+/**
+ * Static hazard audit. Every encounter/trap must name an active resource; a
+ * trap's snuff clock must be active and must not start full (a full increment
+ * clock expires on the first trigger, leaving the trap inert).
+ */
+export function hazardAudit(novel: any): { hazards: number; findings: string[] } {
+  const findings: string[] = [];
+  const countdowns = (novel?.countdowns ?? {}) as Record<string, any>;
+  let hazards = 0;
+  for (const room of Object.values(novel?.world?.rooms ?? {}) as any[]) {
+    const annotations = (room?.annotations ?? {}) as any;
+    const hazard = annotations?.encounter ?? annotations?.trap;
+    if (!hazard) continue;
+    hazards++;
+    const kind = annotations?.encounter ? "encounter" : "trap";
+    const resource = String(hazard?.resource ?? "");
+    if (!countdowns[resource]) {
+      findings.push(`${room?.name}: ${kind} resource '${resource}' is not an active countdown`);
+    }
+    if (annotations?.trap) {
+      const snuff = String(annotations.trap?.snuff ?? "");
+      const clock = countdowns[snuff];
+      if (!clock) {
+        findings.push(`${room?.name}: trap snuff clock '${snuff}' is not active`);
+      } else if (clock?.direction === "increment" && Number(clock?.ticks) >= Number(clock?.total)) {
+        findings.push(`${room?.name}: trap snuff clock '${snuff}' starts full (${clock?.ticks}/${clock?.total})`);
+      }
+    }
+  }
+  return { hazards, findings };
 }
 
 /** Run sheet over a recorded transcript: movement, probes, wax, social acts, survivors, defects. */

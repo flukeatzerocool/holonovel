@@ -1,6 +1,6 @@
 {
   "name": "holonovel-spec",
-  "version": "2026.12.12",
+  "version": "2026.12.13",
   "description": "Build specification for TTRPG MCP game servers with convergence-loop quality enforcement and job-gated pre-build configuration.",
   "main": "index.js",
   "scripts": {
@@ -56,6 +56,10 @@
     "check-ruleset-model": "npx tsx scripts/check-ruleset-model.ts",
     "check-reference-server-cleanliness": "npx tsx scripts/check-reference-server-cleanliness.ts",
     "check-starter-freshness": "npx tsx holonovel/scripts/check-starter-freshness.ts",
+    "check-content-integrity": "npx tsx scripts/check-content-integrity.ts",
+    "check-prose-quality": "npx tsx scripts/check-prose-quality.ts",
+    "test:content-integrity": "npx tsx scripts/test-content-integrity.ts",
+    "test:prose-quality": "npx tsx scripts/test-prose-quality.ts",
     "check-fixture-emitter": "npx tsx scripts/check-fixture-emitter.ts",
     "build:covered-package": "node scripts/ruleset-builds/fixture/build-package.mjs",
     "check-playability": "npx tsx holonovel/scripts/playability.ts --all",

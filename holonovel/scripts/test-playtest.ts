@@ -5,7 +5,7 @@
 // fingerprint stability, Mothership Health/Wounds reading).
 
 import { installHarnessGuard, harnessComplete } from "./lib/harness-guard.js";
-import { prefix, errorClass, classifyResult, roomSet, stateFingerprint, pcVitals, pcAlive, anchorPresent, runPhase, reachableRooms, isReachable, authoredAdventureHash, partyRooms, entityCounts, stateDelta, validateFinding, REGISTER_DISPOSITIONS, LENSES, GM_LANES, toEvalEvents, computeLenses, observedSurface, resolveInitConfig, towerSheet, runSheet, survivorSheet, probeAnswers } from "./lib/playtest-lib.js";
+import { prefix, errorClass, classifyResult, roomSet, stateFingerprint, pcVitals, pcAlive, anchorPresent, runPhase, reachableRooms, isReachable, authoredAdventureHash, partyRooms, entityCounts, stateDelta, validateFinding, REGISTER_DISPOSITIONS, LENSES, GM_LANES, toEvalEvents, computeLenses, observedSurface, resolveInitConfig, towerSheet, runSheet, survivorSheet, probeAnswers, probeSample, hazardAudit } from "./lib/playtest-lib.js";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -350,7 +350,7 @@ test("runSheet: transitions, probes, wax, and defects from a transcript", () => 
   eq(sheet.transitions, 1, "transitions");
   eq(sheet.rooms_visited, 2, "rooms visited");
   eq(sheet.rooms_unvisited, 1, "rooms unvisited");
-  eq(sheet.probes, { attempted: 1, answered: 1, missed: 0, distinct_answers: null, answer_rate: null, by_prefix: { "[OK]": 1 } }, "probes");
+  eq(sheet.probes, { attempted: 1, answered: 1, missed: 0, distinct_answers: null, unique_answers: null, kit_answers: null, unique_rate: null, answer_rate: null, by_prefix: { "[OK]": 1 } }, "probes");
   eq(sheet.wax, { start: 30, end: 29, min: 29, gained: 0, burned: 1 }, "wax");
   eq(sheet.survivors, { changes: 0, player_driven_changes: 0, reserve_fires: 0, by_survivor: {}, per_ten_measured_turns: 0 }, "survivors");
   eq(sheet.defects, 0, "defects");
@@ -360,10 +360,10 @@ test("runSheet: transitions, probes, wax, and defects from a transcript", () => 
 const probeNovel = () => ({
   world: {
     things: {
-      key: { name: "Seventh Floor Key", location: "Spire", locationType: "room" },
-      candle: { name: "Your Candle", location: "Spire", locationType: "room" },
-      door: { name: "Seventh Floor Stair Door", location: "Grand Stair", locationType: "room" },
-      carried: { name: "Tower Key", location: "Nowhere", locationType: "room" },
+      key: { name: "Seventh Floor Key", location: "Spire", locationType: "room", description: "The seventh-floor key, iron and cold." },
+      candle: { name: "Your Candle", location: "Spire", locationType: "room", description: "A candle in a brass dish." },
+      door: { name: "Seventh Floor Stair Door", location: "Grand Stair", locationType: "room", description: "The seventh-floor stair door is iron-bound, locked, and cold to the touch." },
+      carried: { name: "Tower Key", location: "Nowhere", locationType: "room", description: "A key." },
     },
   },
   entities: { c1: { inventory: [] } },
@@ -382,8 +382,50 @@ test("probeAnswers: an inventory echo counts zero and one object counts once", (
   eq(p.answered, 3, "floor and key resolve the one room-owned key; stair resolves the door; the wall echo does not count");
   eq(p.missed, 1, "one NOT_FOUND");
   eq(p.distinct_answers, 2, "the key answers two nouns but counts once");
+  eq(p.unique_answers, 2, "the key and the door carry unique descriptions");
+  eq(p.kit_answers, 0, "neither answer is an annotated kit object");
+  eq(p.unique_rate, 0.4, "two unique answers over five probes");
   eq(p.answer_rate, 0.4, "two distinct answers over five probes");
   eq(p.by_prefix, { "[NOT_FOUND]": 1, "[OK]": 4 }, "raw prefix window preserved");
+});
+
+test("probeAnswers: an annotated kit object answers but is not unique detail", () => {
+  const novel = probeNovel();
+  novel.world.things.door.annotations = { kit: true } as any;
+  const tx = [
+    { tool: "run_command", args: { command: "examine stair" }, prefix: "[OK]", error_class: "ok", active_room: "Grand Stair" },
+  ];
+  const p = probeAnswers(tx, novel);
+  eq(p.distinct_answers, 1, "the kit door is a distinct answer");
+  eq(p.unique_answers, 0, "the kit door is not unique detail");
+  eq(p.kit_answers, 1, "the kit door is counted separately");
+});
+
+test("probeSample: filters the transcript to the named rooms", () => {
+  const tx = [
+    { tool: "run_command", args: { command: "examine key" }, prefix: "[OK]", error_class: "ok", active_room: "Spire" },
+    { tool: "run_command", args: { command: "examine key" }, prefix: "[OK]", error_class: "ok", active_room: "Other" },
+  ];
+  const sample = probeSample(tx, probeNovel(), ["Spire"]);
+  eq(sample.attempted, 1, "one probe is inside the sample");
+  eq(sample.unique_answers, 1, "the sample key is unique");
+});
+
+test("hazardAudit: a full increment snuff clock is reported", () => {
+  const novel = {
+    world: {
+      rooms: {
+        a: { name: "A", annotations: { trap: { resource: "The Candle", snuff: "Dread" } } },
+      },
+    },
+    countdowns: {
+      "The Candle": { ticks: 21, total: 42, direction: "decrement" },
+      Dread: { ticks: 8, total: 8, direction: "increment" },
+    },
+  };
+  const audit = hazardAudit(novel);
+  eq(audit.hazards, 1, "one hazard");
+  assert(audit.findings.some((finding) => finding.includes("starts full")), "the full snuff clock is reported");
 });
 
 test("survivorSheet: 0 visible changes on a transcript whose only event is a reserve fire", () => {

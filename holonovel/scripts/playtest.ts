@@ -41,7 +41,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statS
 import { createHash } from "node:crypto";
 import { join, basename } from "node:path";
 import { tmpdir } from "node:os";
-import { DEFECT_PREFIXES, DENIAL_PREFIXES, classifyResult, roomSet, stateFingerprint, pcVitals, pcAlive, anchorPresent, runPhase, reachableRooms, authoredAdventureHash, partyRooms, entityCounts, stateDelta, LENSES, GM_LANES, JUDGMENT_LENSES, toEvalEvents, computeLenses, unrecoveredDefects, fingerprintBreaks, roomDrift as roomDriftTurns, resolveInitConfig, towerSheet, runSheet, type LensFinding } from "./lib/playtest-lib.js";
+import { DEFECT_PREFIXES, DENIAL_PREFIXES, classifyResult, roomSet, stateFingerprint, pcVitals, pcAlive, anchorPresent, runPhase, reachableRooms, authoredAdventureHash, partyRooms, entityCounts, stateDelta, LENSES, GM_LANES, JUDGMENT_LENSES, toEvalEvents, computeLenses, unrecoveredDefects, fingerprintBreaks, roomDrift as roomDriftTurns, resolveInitConfig, towerSheet, runSheet, probeSample, hazardAudit, type LensFinding } from "./lib/playtest-lib.js";
 import { canonicalJson, type EvalProvenance } from "./lib/eval-schema.js";
 import { gitSha } from "./lib/eval-provenance.js";
 
@@ -63,7 +63,8 @@ Commands:
   briefing --run <id> --agent <gm|player>
   oracle   --run <id>
   status   --run <id>
-  metrics  --novel <path> --from <room> --to <room> | --run <id>
+  metrics  --novel <path> --from <room> --to <room> | --run <id> [--probe-sample]
+  hazards  --novel <path>
   report
 `);
 }
@@ -703,6 +704,10 @@ function cmdMetrics(run: string): void {
     return;
   }
   const cfg = readConfig(run);
+  if (process.argv.includes("--probe-sample")) {
+    console.log(JSON.stringify(probeSample(readTx(run), readNovel(run, cfg)), null, 2));
+    return;
+  }
   const initRooms = (cfg as unknown as { init_rooms?: string[] }).init_rooms ?? roomSet(readNovel(run, cfg));
   console.log(JSON.stringify(runSheet(readTx(run), initRooms, readNovel(run, cfg)), null, 2));
 }
@@ -729,6 +734,12 @@ function cmdReport(): void {
     case "oracle": console.log(JSON.stringify(computeOracle(run), null, 2)); break;
     case "status": cmdStatus(run); break;
     case "metrics": cmdMetrics(run); break;
+    case "hazards": {
+      const novelArg = flag("--novel");
+      if (!novelArg) die("--novel is required", 1);
+      console.log(JSON.stringify(hazardAudit(JSON.parse(readFileSync(novelArg, "utf-8"))), null, 2));
+      break;
+    }
     case "report": cmdReport(); break;
     default: die(`unknown command '${CMD}'`, 1);
   }

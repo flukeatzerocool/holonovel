@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-13 — Torre Nosferatu QC I0: the instruments and the red baseline
+
+The four QC instruments are wired and reproduce the artifact’s defects as a measured red baseline; content is unchanged and the fast gate is green.
+
+- Adds `check-content-integrity` (advisory) with 45 findings: 24 candle states, 5 dead keys, 4 full-clock traps, 3 stale beats, 3 misdescribed keys, 2 bad territories, 1 NPC place, 1 full Dread clock, 1 describe overwrite, 1 promise container.
+- Adds `check-prose-quality` with a reviewed baseline: 77.3% boilerplate, 3.0/1k negative parallelism, 4.9/1k triads, 50.5% article openings, 0/36 second-person rooms, 21.1% promise recall.
+- Adds `unique_answers`/`kit_answers` and `probeSample` to the playtest metric, and a static `hazards` audit.
+- Wires four gates and regenerates the AGENTS.md table; `check:fast` is 61 passed.
+- Records the I0 measurements and the `test:playtest` → `test:playtest-lib` correction.
+
 ## 2026-12-12 — Torre Nosferatu I4: the re-authored tower measured and published
 
 The seven-place, 36-room tower is measured against its six targets, documented on the wiki, and published. The probe walk answers 68.9%, the 40-turn survivor walk records 1.25 player-driven changes per ten turns, and the cautious and greedy walks bracket the difficulty.

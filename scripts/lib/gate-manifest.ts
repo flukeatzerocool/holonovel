@@ -298,6 +298,32 @@ const RAW_GATES: Gate[] = [
     full: npm("check-starter-freshness"),
   },
   {
+    name: "check-content-integrity",
+    description: "Starter Novel references, clocks, hazards, and state agree",
+    fast: npm("check-content-integrity"),
+    full: npm("check-content-integrity"),
+    advisory: true,
+  },
+  {
+    name: "check-prose-quality",
+    description: "Starter Novel prose metrics, promise recall, and room POV",
+    fast: npm("check-prose-quality"),
+    full: npm("check-prose-quality"),
+    advisory: true,
+  },
+  {
+    name: "test:content-integrity",
+    description: "Self-tests for the content-integrity gate",
+    fast: npm("test:content-integrity"),
+    full: npm("test:content-integrity"),
+  },
+  {
+    name: "test:prose-quality",
+    description: "Self-tests for the prose-quality gate",
+    fast: npm("test:prose-quality"),
+    full: npm("test:prose-quality"),
+  },
+  {
     name: "check-fixture-emitter",
     description: "Covered reference package re-emits byte-identically",
     fast: npm("check-fixture-emitter"),

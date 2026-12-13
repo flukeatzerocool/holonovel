@@ -371,6 +371,10 @@ This runs (the table is generated from the gate manifest):
 | `check-reference-server-cleanliness` | yes | yes | Reference server stays inside the content boundary |
 | `check-vendor-manifest` | yes | yes | Vendored content hashes match the manifest |
 | `check-starter-freshness` | yes | yes | Starter Novel artifacts are current |
+| `check-content-integrity` (advisory) | yes | yes | Starter Novel references, clocks, hazards, and state agree |
+| `check-prose-quality` (advisory) | yes | yes | Starter Novel prose metrics, promise recall, and room POV |
+| `test:content-integrity` | yes | yes | Self-tests for the content-integrity gate |
+| `test:prose-quality` | yes | yes | Self-tests for the prose-quality gate |
 | `check-fixture-emitter` | yes | yes | Covered reference package re-emits byte-identically |
 | `test:conformance` | yes | yes | G0b MCP conformance (Appendix D) against the Appendix W fixture |
 | `test:artifact-registry` | yes | yes | Artifact admission, registry, and the refusal corpus |
