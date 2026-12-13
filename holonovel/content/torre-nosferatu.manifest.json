@@ -12,7 +12,7 @@
     "relationships": 30,
     "rooms": 36,
     "secrets": 3,
-    "things": 291
+    "things": 288
   },
   "hazards": {
     "encounter": 3,
@@ -23,8 +23,8 @@
   "rooms": [
     {
       "name": "Beyond the Threshold",
-      "probe_named": 2,
-      "things": 3
+      "probe_named": 1,
+      "things": 2
     },
     {
       "name": "The Antechamber",
@@ -53,8 +53,8 @@
     },
     {
       "name": "The Counting Room",
-      "probe_named": 3,
-      "things": 7
+      "probe_named": 2,
+      "things": 6
     },
     {
       "name": "The Counting Stair",
@@ -63,8 +63,8 @@
     },
     {
       "name": "The Court",
-      "probe_named": 3,
-      "things": 5
+      "probe_named": 2,
+      "things": 4
     },
     {
       "name": "The Curtain Landing",
@@ -104,12 +104,12 @@
     {
       "name": "The Hanging Hall",
       "probe_named": 3,
-      "things": 5
+      "things": 6
     },
     {
       "name": "The Laboratory",
-      "probe_named": 3,
-      "things": 4
+      "probe_named": 2,
+      "things": 3
     },
     {
       "name": "The Larder",
@@ -207,7 +207,7 @@
   "starter": {
     "antechamber": "The Antechamber",
     "balance": {
-      "maxMatches": 4,
+      "maxMatches": 6,
       "maxWax": 7,
       "minMatches": 0,
       "minWax": 2
