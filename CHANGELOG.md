@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-13 — Torre Nosferatu QC I2: the floor decisions become real
+
+Every advertised floor decision now has a state gate or names a mechanic that exists; the key jar holds the fourth-floor key behind its lid, the painted key costs wax and dread, and the cast data matches its voices.
+
+- The Key Jar opens and holds the fourth-floor key; the take is refused while the lid is closed.
+- The painted key charges 2 wax and 1 dread on the take, with paint on the fingers as the tell.
+- The bar, dry stores, terms, combination, Ilona's candle, and wake-Petr decisions are rewritten to the mechanics that ship.
+- Orlok is now the least talkative survivor; Petr and Marta are the most; Ilona's directive never lights her candle.
+- Marta's catalogue and Vlask's cache are real objects; the voices name no invented places or unknowable state.
+- The salon, laboratory, and court carry one concrete F5/F4/F1 detail each.
+
 ## 2026-12-13 — Torre Nosferatu QC I1: the tower stops contradicting itself
 
 The five wrong-fiction defect classes are fixed and the referential gate now blocks: Dread starts at zero, traps roll against it, candle state matches the prose, dead keys are gone or bound, and the stale places, beats, and claims point at the shipped tower.
