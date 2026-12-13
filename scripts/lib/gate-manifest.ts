@@ -302,7 +302,6 @@ const RAW_GATES: Gate[] = [
     description: "Starter Novel references, clocks, hazards, and state agree",
     fast: npm("check-content-integrity"),
     full: npm("check-content-integrity"),
-    advisory: true,
   },
   {
     name: "check-prose-quality",
