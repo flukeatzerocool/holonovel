@@ -268,6 +268,15 @@ A cost, latency, recall, token, or quality-default change records before/after
 figures and the rejected alternative in `holonovel/DECISIONS.md` and
 `CHANGELOG.md`.
 
+## Session-log audit
+
+`holonovel/scripts/audit-session-logs.ts` is a local, read-only audit of the
+opencode session database (`--db` default `~/.local/share/opencode/opencode.db`)
+that reports only fixed summary fields and never copies raw arguments, output,
+prompts, paths, or URLs. It is advisory and never runs against the live database
+in CI; only `scripts/test-session-audit.ts` is gated and uses a temporary
+fixture database.
+
 ## Boot
 
 ```bash

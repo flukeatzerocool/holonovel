@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-21 — Read-only local session-log audit with leak-free fixture gate
+
+An advisory script summarizes real Holonovel tool calls from the local opencode SQLite database using a fixed schema, per-session counters, and latency percentiles without exposing raw content.
+
+- Adds `holonovel/scripts/audit-session-logs.ts` with read-only SQLite access and `--db`/`--days`/`--tool`/`--json` flags.
+- Adds `scripts/test-session-audit.ts` with sentinel-leakage, schema, counts, and failure-mode assertions.
+- Wires the self-test as a fast/full gate and documents the script as local, advisory, and never run against the live database in CI.
+
 ## 2026-12-21 — Structured empty-result reasons across covered tools
 
 Successful empty list and search responses now carry an allowed `structuredContent.no_results_reason`, with a shared action-to-reason table and a cross-tool harness that exercises every reason class.

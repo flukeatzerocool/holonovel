@@ -75,6 +75,12 @@ const RAW_GATES: Gate[] = [
     full: npm("test:upgrade-compat"),
   },
   {
+    name: "test:session-audit",
+    description: "Self-tests for the read-only session-log audit",
+    fast: npm("test:session-audit"),
+    full: npm("test:session-audit"),
+  },
+  {
     name: "check-context-audit",
     description: "Context audit table and generated page match the requireNovel() call sites (REQ-661)",
     fast: npm("check-context-audit"),

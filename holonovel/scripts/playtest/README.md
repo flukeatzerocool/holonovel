@@ -231,3 +231,13 @@ either.
 - `personas/` — six player archetypes and six GM types (`gm_fair`,
   `gm_adversarial`, `gm_benevolent`, `gm_rules_literal`, `gm_narrative`,
   `gm_lorekeeper`).
+
+
+## Session-log audit
+
+`holonovel/scripts/audit-session-logs.ts` is a local, read-only, advisory audit
+of real Holonovel tool calls in the local opencode SQLite database. It reports
+counts, fixed summary fields, and latency percentiles without copying raw
+arguments, output, prompts, paths, or URLs. It is never run against the live
+database in CI; only its temporary-fixture self-test (`scripts/test-session-audit.ts`)
+is gated.
