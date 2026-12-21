@@ -93,6 +93,8 @@
     "test:upgrade-compat": "npx tsx scripts/test-upgrade-compat.ts",
     "audit-session-logs": "npx tsx holonovel/scripts/audit-session-logs.ts",
     "test:session-audit": "npx tsx scripts/test-session-audit.ts",
+    "clean:tmp": "npx tsx scripts/clean-tmp.ts",
+    "test:clean-tmp": "npx tsx scripts/test-clean-tmp.ts",
     "check-context-audit": "npx tsx holonovel/scripts/check-context-audit.ts --check",
     "test:spec-tooling": "npx tsx scripts/test-spec-tooling.ts",
     "check:full": "npm run check && npm run detect-dupes",

@@ -14,8 +14,8 @@
  * Wired into `check`/`check:fast` as the `test:loop-artifacts` manifest gate.
  * Exit codes: 0 = pass, 1 = assertion failure, 2 = fatal.
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkTempRoot } from "./lib/temp.js";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { listIncrements, validateIncrements } from "./lib/loop-artifacts.js";
 import {
@@ -30,7 +30,7 @@ let failures = 0;
 const roots: string[] = [];
 
 function tree(increments: Array<{ name: string; token: string | null }>): string {
-  const root = mkdtempSync(join(tmpdir(), "loop-artifacts-"));
+  const root = mkTempRoot("loop-artifacts-");
   roots.push(root);
   for (const { name, token } of increments) {
     const dir = join(root, "docs", "plans", name);
@@ -45,7 +45,7 @@ function tree(increments: Array<{ name: string; token: string | null }>): string
 // An increment with arbitrary AAR text, so the token cases can place prose and
 // terminal tokens exactly where the regression needs them.
 function rawTree(name: string, aar: string): string {
-  const root = mkdtempSync(join(tmpdir(), "loop-artifacts-"));
+  const root = mkTempRoot("loop-artifacts-");
   roots.push(root);
   const dir = join(root, "docs", "plans", name);
   mkdirSync(dir, { recursive: true });
@@ -58,7 +58,7 @@ function rawTree(name: string, aar: string): string {
 // A partially built increment: `omit` names the files not to write, so the
 // in-flight cases can exercise a directory that only has a plan.
 function partialTree(name: string, omit: Array<"plan" | "tasks" | "aar">): string {
-  const root = mkdtempSync(join(tmpdir(), "loop-artifacts-"));
+  const root = mkTempRoot("loop-artifacts-");
   roots.push(root);
   const dir = join(root, "docs", "plans", name);
   mkdirSync(dir, { recursive: true });

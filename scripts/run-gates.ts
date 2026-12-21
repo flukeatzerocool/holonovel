@@ -16,7 +16,8 @@
  * Exit codes: 0 = all gates passed, 1 = a gate failed, 2 = fatal.
  */
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statfsSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { handleHelp, parseFlag, parseValueFlag, rejectUnknown } from "./lib/args.js";
 import { gateRunMatches, readGateRun, writeGateRun } from "./lib/gate-run-manifest.js";
@@ -164,6 +165,18 @@ async function main(): Promise<void> {
   if (list) {
     listGates(format);
     process.exit(0);
+  }
+
+  try {
+    const stats = statfsSync(tmpdir());
+    if (stats.files > 0) {
+      const inodeUse = ((stats.files - stats.ffree) / stats.files) * 100;
+      if (inodeUse > 80) {
+        console.error(`[advisory] temp filesystem inode use is ${inodeUse.toFixed(1)}% (${stats.files - stats.ffree}/${stats.files})`);
+      }
+    }
+  } catch {
+    // Inode advisory is best-effort and never blocks a gate run.
   }
 
   if (recorded) {

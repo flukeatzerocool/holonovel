@@ -360,6 +360,7 @@ This runs (the table is generated from the gate manifest):
 | `check-upgrade-compat` | yes | yes | Previous-release surface and format compatibility |
 | `test:upgrade-compat` | yes | yes | Self-tests for the upgrade compatibility gate |
 | `test:session-audit` | yes | yes | Self-tests for the read-only session-log audit |
+| `test:clean-tmp` | yes | yes | Self-tests for the root-script temp-root reaper |
 | `check-context-audit` | yes | yes | Context audit table and generated page match the requireNovel() call sites (REQ-661) |
 | `test:spec-tooling` | yes | yes | Self-tests for spec-delta and assembly tooling |
 | `test:script-tooling` | yes | yes | Self-tests for the script discipline and quality detectors |

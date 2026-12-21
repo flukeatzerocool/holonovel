@@ -18,9 +18,9 @@
  * Exit codes: 0 = committed (or nothing to commit); 1 = contract or gate
  * failure; 2 = fatal error.
  */
+import { mkTempRoot } from "./lib/temp.js";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { handleHelp, parseFlag, parseValueFlag, rejectUnknown } from "./lib/args.js";
 import {
@@ -174,7 +174,7 @@ function typecheckCommit(verifyDir: string): void {
 function commitSeries(plan: CommitPlan, message: string): void {
   const preHead = tryGit(["rev-parse", "HEAD"]);
   const finalTree = git(["write-tree"]);
-  const verifyDir = mkdtempSync(join(tmpdir(), "session-close-typecheck-"));
+  const verifyDir = mkTempRoot("session-close-typecheck-");
   try {
     execFileSync("git", ["reset", "-q"], { cwd: ROOT, stdio: "inherit" });
     for (let index = 0; index < plan.entries.length; index++) {

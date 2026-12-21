@@ -81,6 +81,12 @@ const RAW_GATES: Gate[] = [
     full: npm("test:session-audit"),
   },
   {
+    name: "test:clean-tmp",
+    description: "Self-tests for the root-script temp-root reaper",
+    fast: npm("test:clean-tmp"),
+    full: npm("test:clean-tmp"),
+  },
+  {
     name: "check-context-audit",
     description: "Context audit table and generated page match the requireNovel() call sites (REQ-661)",
     fast: npm("check-context-audit"),

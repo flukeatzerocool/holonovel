@@ -12,9 +12,9 @@
  * Usage: npx tsx scripts/test-roadmap-export.ts
  * Exit codes: 0 = pass, 1 = assertion failure, 2 = fatal.
  */
+import { mkTempRoot } from "./lib/temp.js";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { gateSections, parseRoadmap, splitRoadmap } from "./lib/roadmap.js";
 
@@ -148,7 +148,7 @@ function main(): void {
   check(first === second, "two CLI runs are byte-identical");
   check(first === `${JSON.stringify(JSON.parse(first), null, 2)}\n`, "output is the canonical 2-space JSON");
 
-  const dir = mkdtempSync(join(tmpdir(), "roadmap-export-"));
+  const dir = mkTempRoot("roadmap-export-");
   try {
     const out = join(dir, "nested", "roadmap.json");
     execFileSync("npx", [...cli, "--out", out], { cwd: ROOT, encoding: "utf8" });

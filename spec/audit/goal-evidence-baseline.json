@@ -380,11 +380,11 @@
       "scope": "goal",
       "goal": "Rebuildability",
       "claim": null,
-      "gate": "check-fingerprint-sync, check-tool-definitions-sync, check-fixture-emitter, validate-readme",
+      "gate": "check-fingerprint-sync, check-tool-definitions-sync, check-fixture-emitter, validate-readme, test:clean-tmp",
       "evidence": null,
       "status": "verified",
-      "reason": "\u00a71 goal mapped to gate contracts and measured signal",
-      "increment": "E"
+      "reason": "\u00a71 goal mapped to gate contracts and measured signal; temp hygiene gate added in K",
+      "increment": "K"
     }
   ]
 }

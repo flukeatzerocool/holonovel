@@ -8,11 +8,11 @@
  *
  * Exit codes: 0 = pass, 1 = failure, 2 = fatal.
  */
+import { mkTempRoot } from "./lib/temp.js";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -45,7 +45,7 @@ function sha256File(path: string): string {
   return createHash("sha256").update(readFileSync(path)).digest("hex");
 }
 
-const dir = mkdtempSync(join(tmpdir(), "play-quality-test-"));
+const dir = mkTempRoot("play-quality-test-");
 try {
   test("removing the exit door fails escape_completion and --report exits 0", () => {
     const artifact = JSON.parse(readFileSync(ARTIFACT, "utf-8"));

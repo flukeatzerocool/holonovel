@@ -9,9 +9,9 @@
  *
  * Exit codes: 0 = pass, 1 = assertion failure, 2 = fatal.
  */
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkTempRoot } from "./lib/temp.js";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
 import { ageDays, incrementDate, pruneDecision } from "./lib/plan-prune.js";
 
@@ -58,7 +58,7 @@ function main(): void {
   // CR-2 — the apply path creates the date directory before the rename. A
   // record dated 2026-11-30 (a real CHANGELOG heading) is 31 days old on
   // 2026-12-31 and must move into a trash directory that does not exist yet.
-  const root = mkdtempSync(join(tmpdir(), "plan-prune-test-"));
+  const root = mkTempRoot("plan-prune-test-");
   try {
     const plans = join(root, "plans");
     const trash = join(root, "trash");

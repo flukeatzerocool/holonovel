@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-21 — Centralized root-script temp roots, reaper, and inode advisory
+
+Root scripts now create temp roots only through a registered helper, a safe reaper clears stale roots with dry-run default, and the gate runner warns on high temp-filesystem inode use without failing.
+
+- Adds `scripts/lib/temp.ts`, `scripts/clean-tmp.ts`, and `scripts/test-clean-tmp.ts` (7/7).
+- Migrates all listed root scripts and `scripts/publish/steps.ts` from direct `mkdtempSync`.
+- Adds the inode-pressure advisory to `scripts/run-gates.ts`, ignores `tmp/`, and removes the stale repo-local temp directory.
+- Wires `test:clean-tmp` into the fast/full gate manifest and updates goal-evidence.
+
 ## 2026-12-21 — Branch-level coverage tags, reviewed baseline, and stale-exemption checks
 
 Changed or new REQs with `or` or `WHEN` branches must carry matching `@branch` tags on tests naming their check ID, unchanged gaps are baselined, and stale exemptions fail.

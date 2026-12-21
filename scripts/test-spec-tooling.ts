@@ -9,11 +9,11 @@
  *
  * Exit codes: 0 = pass, 1 = assertion failure, 2 = fatal.
  */
+import { mkTempRoot } from "./lib/temp.js";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
-import { tmpdir } from "node:os";
 import { readSpec, extractReqBodies, extractReqHeaders, changedReqBodies, extractAppendixERows } from "./lib/parse-spec.js";
 import { ReqIndexDataError, buildReqIndex, markerFinding, renderReqIndexRegion, replaceReqIndexRegion } from "./lib/req-index.js";
 import { parseRecordedBudgets } from "./lib/surface-record.js";
@@ -54,7 +54,7 @@ function runCode(args: string[]): { code: number; out: string } {
 interface DeltaFixture { dir: string; base: string; modifiedReq: string }
 
 function buildDeltaFixture(): DeltaFixture {
-  const dir = mkdtempSync(join(tmpdir(), "spec-delta-fixture-"));
+  const dir = mkTempRoot("spec-delta-fixture-");
   const spec = (body: string): string =>
     `# Fixture Spec\n\n## 5. Requirements\n\n**REQ-999 — Fixture requirement.** ${body}\n\n*Check:* fixture.\n`;
   const writeSpec = (body: string): void => {
@@ -181,7 +181,7 @@ function main(): void {
 
   // T686 (REQ-586) — the performance-record gate accepts a complete record and
   // rejects a missing term or an unreasoned waiver.
-  const perfDir = mkdtempSync(join(tmpdir(), "perf-record-"));
+  const perfDir = mkTempRoot("perf-record-");
   const specFixture = join(perfDir, "spec.md");
   writeFileSync(specFixture, "fixture spec\n");
   const perfSpecHash = createHash("sha256").update(readFileSync(specFixture)).digest("hex");
@@ -244,7 +244,7 @@ function main(): void {
 
   // T730 (REQ-552) — the external TDQS scoreboard gate accepts a consistent
   // capture and rejects one whose overall score contradicts the formula.
-  const scoreDir = mkdtempSync(join(tmpdir(), "tdqs-score-"));
+  const scoreDir = mkTempRoot("tdqs-score-");
   const goodCapture = {
     schema_version: 1,
     captures: [{
@@ -366,7 +366,7 @@ function main(): void {
 
   // The embedded copy is generated, not tracked; `spec-copy.ts` is what keeps it
   // honest. Exercise all three states on a throwaway tree.
-  const copyDir = mkdtempSync(join(tmpdir(), "spec-copy-"));
+  const copyDir = mkTempRoot("spec-copy-");
   try {
     writeFileSync(join(copyDir, "holonovel.md"), "merged spec\n");
     mkdirSync(join(copyDir, "holonovel"), { recursive: true });
@@ -386,7 +386,7 @@ function main(): void {
 
   // CR-1 — staging covers root-level tracked files and leaves the separately
   // owned wiki mirror pages unstaged.
-  const stageDir = mkdtempSync(join(tmpdir(), "pipeline-stage-"));
+  const stageDir = mkTempRoot("pipeline-stage-");
   const git = (args: string[]) => execFileSync("git", args, { cwd: stageDir, encoding: "utf-8" });
   try {
     git(["init", "-q"]);
@@ -479,7 +479,7 @@ function main(): void {
   // two-file scratch root because the real tree is never stale; `--root` rebinds
   // only package.json and CHANGELOG.md, so no other file needs a fixture.
   const rootVersion = JSON.parse(readFileSync(join(root, "package.json"), "utf-8")).version as string;
-  const currencyDir = mkdtempSync(join(tmpdir(), "version-currency-"));
+  const currencyDir = mkTempRoot("version-currency-");
   try {
     writeFileSync(join(currencyDir, "package.json"), JSON.stringify({ version: rootVersion }));
     writeFileSync(join(currencyDir, "CHANGELOG.md"), "## 2099-01-01 — future entry\n");

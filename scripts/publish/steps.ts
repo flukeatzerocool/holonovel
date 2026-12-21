@@ -5,9 +5,9 @@
  * Exit codes: n/a (module imported by scripts/publish/run.ts; the caller owns
  * the process exit code).
  */
+import { mkTempRoot } from "../lib/temp.js";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { writeGateRun } from "../lib/gate-run-manifest.js";
 import { collectStagedGuards, classifyStatePaths, deployStateCandidates } from "../lib/publish-guards.js";
@@ -117,7 +117,7 @@ function must(condition: boolean, message: string): void {
 }
 
 function classifyDelta(ctx: Ctx, server: string): { classification: string; report: DeltaReport | null } {
-  const dir = mkdtempSync(join(tmpdir(), "holonovel-delta-"));
+  const dir = mkTempRoot("pipeline-stage-");
   try {
     const result = spawnSync(
       "npx",

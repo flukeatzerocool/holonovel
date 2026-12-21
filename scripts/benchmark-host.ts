@@ -11,9 +11,9 @@
  *          [--reason <text>] [--install-dir <dir>] [--json] [--help]
  * Exit codes: 0 = report/update ok, 1 = bad input or ruleset error, 2 = fatal.
  */
+import { mkTempRoot } from "./lib/temp.js";
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
 import { handleHelp, parseFlag, parseValueFlag, rejectUnknown } from "./lib/args.js";
@@ -182,7 +182,7 @@ async function measure(ruleset: RulesetChoice): Promise<{
   if (typeof toolsBytes !== "number" || typeof catalogTokens !== "number") {
     throw new Error("tool-definitions.json is missing tools_list_bytes or surface_footprint.profiles.full.tokens");
   }
-  const dataDir = mkdtempSync(join(tmpdir(), "benchmark-host-"));
+  const dataDir = mkTempRoot("benchmark-host-");
   const env: NodeJS.ProcessEnv = { ...process.env, TTRPG_DATA_DIR: dataDir };
   if (ruleset.scope === "package" && ruleset.installDir && ruleset.slug) {
     env.TTRPG_RULESET_DIRS = ruleset.installDir;

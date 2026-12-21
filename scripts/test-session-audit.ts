@@ -8,11 +8,11 @@
  *
  * Exit codes: 0 = pass, 1 = failure, 2 = fatal.
  */
+import { mkTempRoot } from "./lib/temp.js";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
@@ -37,7 +37,7 @@ function run(args: string[]): { status: number; out: string } {
   return { status: result.status ?? -1, out: `${result.stdout ?? ""}${result.stderr ?? ""}` };
 }
 
-const dir = mkdtempSync(join(tmpdir(), "session-audit-"));
+const dir = mkTempRoot("session-audit-");
 const dbPath = join(dir, "opencode.db");
 const missingPath = join(dir, "missing.db");
 try {

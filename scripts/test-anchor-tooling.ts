@@ -18,9 +18,9 @@
  * Usage: npx tsx scripts/test-anchor-tooling.ts [--help]
  * Exit codes: 0 = every case passed, 1 = a case failed, 2 = fatal.
  */
+import { mkTempRoot } from "./lib/temp.js";
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { handleHelp, rejectUnknown } from "./lib/args.js";
 import {
@@ -425,7 +425,7 @@ interface AnchorSpec {
 }
 
 function makeTree(): Tree {
-  const root = mkdtempSync(join(tmpdir(), "holonovel-anchor-"));
+  const root = mkTempRoot("holonovel-anchor-");
   mkdirSync(join(root, "scripts", "lib"), { recursive: true });
   mkdirSync(join(root, "holonovel", "scripts", "lib"), { recursive: true });
   mkdirSync(join(root, "holonovel", "src"), { recursive: true });

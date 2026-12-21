@@ -10,9 +10,9 @@
  * Usage: npx tsx scripts/test-commit-plan.ts [--help]
  * Exit codes: 0 = every case passed, 1 = a case failed, 2 = fatal.
  */
+import { mkTempRoot } from "./lib/temp.js";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { handleHelp, rejectUnknown } from "./lib/args.js";
 import { isSpecIncrement, normalizeSubject, planCommits } from "./lib/commit-plan.js";
@@ -38,7 +38,7 @@ function check(ok: boolean, label: string): void {
 }
 
 function hookAccepts(subject: string): boolean {
-  const dir = mkdtempSync(join(tmpdir(), "commit-msg-"));
+  const dir = mkTempRoot("commit-msg-");
   const file = join(dir, "message");
   try {
     writeFileSync(file, `${subject}\n`);
