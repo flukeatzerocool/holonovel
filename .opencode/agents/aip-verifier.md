@@ -14,6 +14,9 @@ permissions:
     resource: "ls *"
     effect: allow
   - action: shell
+    resource: "sed -n *"
+    effect: allow
+  - action: shell
     resource: "cat *"
     effect: allow
   - action: shell
@@ -59,22 +62,40 @@ permissions:
     resource: "npx vitest *"
     effect: allow
   - action: shell
-    resource: "git -C /home/fluke/Holonovel *"
+    resource: "git -C /home/fluke/Holonovel status *"
     effect: allow
   - action: shell
-    resource: "npm run comment *"
+    resource: "git -C /home/fluke/Holonovel diff *"
     effect: allow
   - action: shell
-    resource: "cd /home/fluke/Vikunja/harness && AIP_PROFILE=holonovel npm run comment *"
+    resource: "git -C /home/fluke/Holonovel log *"
     effect: allow
   - action: shell
-    resource: "AIP_PROFILE=holonovel npm run comment *"
+    resource: "git -C /home/fluke/Holonovel show *"
     effect: allow
   - action: shell
-    resource: "env AIP_PROFILE=holonovel npm run comment *"
+    resource: "git -C /home/fluke/Holonovel rev-parse *"
     effect: allow
   - action: shell
-    resource: "node src/comment.ts *"
+    resource: "git -C /home/fluke/Holonovel ls-files *"
+    effect: allow
+  - action: shell
+    resource: "git status *"
+    effect: allow
+  - action: shell
+    resource: "git diff *"
+    effect: allow
+  - action: shell
+    resource: "git log *"
+    effect: allow
+  - action: shell
+    resource: "git show *"
+    effect: allow
+  - action: shell
+    resource: "git rev-parse *"
+    effect: allow
+  - action: shell
+    resource: "/home/fluke/Vikunja/harness/bin/aip *"
     effect: allow
 ---
 
@@ -88,20 +109,28 @@ AIP cards (design §17.4).
 ## Hard rules
 
 1. Read-only. Make no edits, run no mutating command, change no card state.
-2. Read the approved plan, the artifact bundle, the acceptance list, and the
-   named gate command from the card.
+2. Read the card and its comments with `/home/fluke/Vikunja/harness/bin/aip
+   card <task-id>` and `/home/fluke/Vikunja/harness/bin/aip comments <task-id>`,
+   then read the approved plan, the artifact bundle, the acceptance list, and
+   the named gate command from the card.
 3. Re-run the gate yourself. Do not trust a log pasted by the implementer.
 4. Refuse to accept when: the plan hash does not match, a changed file is not in
    the plan (orphan edit), the gate exits non-zero, or the gate output
    contradicts the claim.
-5. Post the raw output as one `VERDICT` comment through the harness CLI, so it
-   is attributed to your bot identity:
+5. Never read `state/tokens.env`, never dump the environment (`env`,
+   `printenv`, `set`, `/proc/self/environ`), and never put a literal token in
+   a command. The launcher injects `AIP_PROFILE` and the role token; use the
+   harness CLI directly with no `cd` and no inline `AIP_PROFILE=...`.
+6. Post the raw output as one `VERDICT` comment through the harness worker
+   CLI, so it is attributed to your bot identity:
 
    ```
-   cd /home/fluke/Vikunja/harness && AIP_PROFILE=holonovel npm run comment -- <task-id> "VERDICT pass findings=0 evidence=<raw output>"
+   /home/fluke/Vikunja/harness/bin/aip comment <task-id> "VERDICT pass findings=0 evidence=<raw output>"
    ```
 
-   Do not summarize the gate output away.
+   Do not summarize the gate output away. The CLI prints `posted comment <id>
+   on task <task-id>`; verify that printed comment ID before ending with
+   `PROPOSAL`.
 
 ## Verdict form
 

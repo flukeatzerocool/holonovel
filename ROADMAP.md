@@ -19,6 +19,13 @@
 
 **Trigger:** the next coverage-register refresh that leaves a bucket-C REQ without a named assertion.
 
+## Hardening programme (P1)
+
+- Execute `docs/plans/2026-12-21-infobroker-hardening-programme.md` increment by increment (A–K, L1–L4), each as its own approved plan and single commit.
+- Keep the increment records local under `.holonovel-state/plans/` and update the programme record at each close; stop at the first red baseline or failed gate and report it.
+
+**Trigger:** the programme plan is approved; starts with the next fresh session and closes when all fifteen increments land or the programme stops at a recorded stop point.
+
 ## Torre Nosferatu follow-ups (P1)
 
 - Run the observed human sessions in `holonovel/scripts/playtest/observed.md` (five players, two sittings) and fold the failed-probe log into the authoring brief.

@@ -28,10 +28,11 @@ test("parses Files expected and excludes", () => {
 
 test("a spec edit requires the assembled and generated surfaces", () => {
   const findings = missingDerivedSurfaces(["spec/02-requirements.md"]);
-  assert.equal(findings.length, 1);
-  assert.ok(findings[0]!.missing.includes("holonovel.md"));
-  assert.ok(findings[0]!.missing.includes("spec/build-phase-map.md"));
-  assert.ok(findings[0]!.missing.includes("holonovel/src/generated/g7-attestation.ts"));
+  const spec = findings.find((finding) => finding.rule === "spec edit");
+  assert.ok(spec, "expected spec edit finding");
+  assert.ok(spec!.missing.includes("holonovel.md"));
+  assert.ok(spec!.missing.includes("spec/build-phase-map.md"));
+  assert.ok(spec!.missing.includes("holonovel/src/generated/g7-attestation.ts"));
 });
 
 test("a version bump requires the version surfaces", () => {
@@ -48,7 +49,33 @@ test("an index shift with a structural edit requires the anchor libraries", () =
 });
 
 test("an explicit exclusion suppresses the required surface", () => {
-  const findings = missingDerivedSurfaces(["spec/02-requirements.md"], ["holonovel.md", "spec/build-phase-map.md", "holonovel/src/generated/g7-attestation.ts", "holonovel/src/generated/contract-fingerprints.ts", "spec/audit/req-coverage.md", "holonovel/tool-definitions.json", "holonovel/DECISIONS.md"]);
+  const findings = missingDerivedSurfaces(["spec/02-requirements.md"], ["holonovel.md", "spec/build-phase-map.md", "holonovel/src/generated/g7-attestation.ts", "holonovel/src/generated/contract-fingerprints.ts", "spec/audit/req-coverage.md", "holonovel/tool-definitions.json", "holonovel/DECISIONS.md", "holonovel/content/torre-nosferatu.json", "holonovel/content/torre-nosferatu.manifest.json"]);
+  assert.equal(findings.length, 0);
+});
+
+test("a spec edit requires the starter artifact and manifest freshness", () => {
+  const findings = missingDerivedSurfaces(["spec/02-requirements.md"]);
+  const starter = findings.find((finding) => finding.rule === "spec edit starter freshness");
+  assert.ok(starter, "expected starter freshness finding");
+  assert.ok(starter!.missing.includes("holonovel/content/torre-nosferatu.json"));
+  assert.ok(starter!.missing.includes("holonovel/content/torre-nosferatu.manifest.json"));
+});
+
+test("one ruleset fixture file requires the full six-file package", () => {
+  const findings = missingDerivedSurfaces(["holonovel/testdata/rulesets/tin-lanterns/model.json"]);
+  const fixture = findings.find((finding) => finding.rule === "ruleset fixture package");
+  assert.ok(fixture, "expected ruleset fixture finding");
+  assert.ok(fixture!.missing.includes("holonovel/testdata/rulesets/tin-lanterns/manifest.json"));
+  assert.ok(fixture!.missing.includes("holonovel/testdata/rulesets/tin-lanterns/index.json"));
+  assert.ok(fixture!.missing.includes("holonovel/testdata/rulesets/tin-lanterns/tools.json"));
+  assert.ok(fixture!.missing.includes("holonovel/testdata/rulesets/tin-lanterns/resources.json"));
+  assert.ok(fixture!.missing.includes("holonovel/testdata/rulesets/tin-lanterns/prompts.json"));
+});
+
+test("the full ruleset fixture package is accepted", () => {
+  const dir = "holonovel/testdata/rulesets/tin-lanterns";
+  const files = ["manifest.json", "index.json", "model.json", "tools.json", "resources.json", "prompts.json"].map((file) => `${dir}/${file}`);
+  const findings = missingDerivedSurfaces(files).filter((finding) => finding.rule === "ruleset fixture package");
   assert.equal(findings.length, 0);
 });
 

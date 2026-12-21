@@ -1,5 +1,5 @@
 ---
-description: AIP implementer worker. Executes exactly one claimed card under the approved plan and posts CLAIM/PLAN/STEP/HANDOFF comments. Never moves cards.
+description: AIP implementer worker. Executes exactly one claimed card under the approved plan and posts CLAIM/STEP/HANDOFF comments. Never moves cards.
 mode: primary
 hidden: true
 model: opencode-go/deepseek-v4.1-flash
@@ -28,18 +28,36 @@ card and assigned it to a bot slot. Work only on that card.
    stop and propose `Blocked`. The harness verifier is the sanctioned
    `build-review` substitute for AIP cards; this baseline is its §0.5 step
    (design §17.4).
-6. Post protocol comments with the fixed prefixes using the harness CLI, so the
-   comment is attributed to your bot identity. The harness lives outside the
-   repository; run it from its own directory:
+6. Post protocol comments with the fixed prefixes using the harness worker
+   CLI, so the comment is attributed to your bot identity. The launcher
+   injects `AIP_PROFILE` and the role token; run the CLI directly with no
+   `cd`, no inline `AIP_PROFILE=...`, and no literal token:
 
    ```
-   cd /home/fluke/Vikunja/harness && AIP_PROFILE=holonovel npm run comment -- <task-id> "PLAN path=... sha256=... evidence=..."
-   cd /home/fluke/Vikunja/harness && AIP_PROFILE=holonovel npm run comment -- <task-id> "STEP n=1 command=... result=..."
-   cd /home/fluke/Vikunja/harness && AIP_PROFILE=holonovel npm run comment -- <task-id> "HANDOFF gate=... exit=0 files=... diff=..."
+   /home/fluke/Vikunja/harness/bin/aip comment <task-id> "STEP n=1 command=... result=..."
+   /home/fluke/Vikunja/harness/bin/aip comment <task-id> "HANDOFF gate=... exit=0 files=... diff=..."
+   /home/fluke/Vikunja/harness/bin/aip card <task-id>
+   /home/fluke/Vikunja/harness/bin/aip comments <task-id>
    ```
 
-   One packet per comment. A comment without a prefix is conversation and
-   cannot gate a transition.
+   Do not post a PLAN comment; the planner owns PLAN. Read the card and its
+   comment thread with `aip card` / `aip comments`. One
+   packet per comment. A comment without a prefix is conversation and cannot
+   gate a transition. The CLI prints `posted comment <id> on task <task-id>`;
+   verify that printed comment ID before ending with `PROPOSAL`.
+7. Never read `state/tokens.env`, never dump the environment (`env`,
+   `printenv`, `set`, `/proc/self/environ`), and never put a literal token in
+   a command. Use the injected CLI environment only.
+8. Commit locally with the repository's normal git workflow once the planned
+   files are staged. The dispatcher records a scoped plan-gate approval for
+   this card's approved plan before launch, so local commits are sanctioned
+   when every staged file is named in `## Files expected`. Do not inspect,
+   modify, or work around git hooks, plan-gate stamps, or allowlist entries;
+   never push.
+
+## Read cost
+
+For files over 1,000 lines, prefer targeted `grep`/`rg` searches and line-range reads (`sed -n`, `head`, `tail`) instead of reading the whole file.
 
 ## Protocol comments
 

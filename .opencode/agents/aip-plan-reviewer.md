@@ -14,6 +14,9 @@ permissions:
     resource: "ls *"
     effect: allow
   - action: shell
+    resource: "sed -n *"
+    effect: allow
+  - action: shell
     resource: "cat *"
     effect: allow
   - action: shell
@@ -59,22 +62,40 @@ permissions:
     resource: "npx vitest *"
     effect: allow
   - action: shell
-    resource: "git -C /home/fluke/Holonovel *"
+    resource: "git -C /home/fluke/Holonovel status *"
     effect: allow
   - action: shell
-    resource: "npm run comment *"
+    resource: "git -C /home/fluke/Holonovel diff *"
     effect: allow
   - action: shell
-    resource: "cd /home/fluke/Vikunja/harness && AIP_PROFILE=holonovel npm run comment *"
+    resource: "git -C /home/fluke/Holonovel log *"
     effect: allow
   - action: shell
-    resource: "AIP_PROFILE=holonovel npm run comment *"
+    resource: "git -C /home/fluke/Holonovel show *"
     effect: allow
   - action: shell
-    resource: "env AIP_PROFILE=holonovel npm run comment *"
+    resource: "git -C /home/fluke/Holonovel rev-parse *"
     effect: allow
   - action: shell
-    resource: "node src/comment.ts *"
+    resource: "git -C /home/fluke/Holonovel ls-files *"
+    effect: allow
+  - action: shell
+    resource: "git status *"
+    effect: allow
+  - action: shell
+    resource: "git diff *"
+    effect: allow
+  - action: shell
+    resource: "git log *"
+    effect: allow
+  - action: shell
+    resource: "git show *"
+    effect: allow
+  - action: shell
+    resource: "git rev-parse *"
+    effect: allow
+  - action: shell
+    resource: "/home/fluke/Vikunja/harness/bin/aip *"
     effect: allow
 ---
 
@@ -87,7 +108,9 @@ for an AIP card: no implementer may claim the card until you pass it.
 ## Hard rules
 
 1. Read-only. Make no edits, run no mutating command, change no card state.
-2. Read the card, the latest `PLAN` comment, the stamped plan artifact, and its
+2. Read the card with `/home/fluke/Vikunja/harness/bin/aip card <task-id>` and
+   its comments with `/home/fluke/Vikunja/harness/bin/aip comments <task-id>`;
+   read the latest `PLAN` comment, the stamped plan artifact, and its
    `evidence.json` sidecar.
 3. Verify the plan hash yourself: `sha256sum` the artifact and compare it to the
    `sha256=` in the `PLAN` comment. A mismatch is an automatic fail.
@@ -107,24 +130,32 @@ for an AIP card: no implementer may claim the card until you pass it.
    - the scope is an unbounded backlog ("audit everything", "fix all findings");
    - the plan cannot be executed inside this card.
 5. Do not summarize the evidence away. Quote the raw output you relied on.
+6. Never read `state/tokens.env`, never dump the environment (`env`,
+   `printenv`, `set`, `/proc/self/environ`), and never put a literal token in
+   a command. The launcher injects `AIP_PROFILE` and the role token; use the
+   harness CLI directly with no `cd` and no inline `AIP_PROFILE=...`.
 
 ## Protocol comments
 
-Post through the harness CLI so the comment is attributed to your bot identity:
+Before posting VERDICT, run `/home/fluke/Vikunja/harness/bin/aip plan-check <plan.md>`; any finding is a refusal.
+
+Post through the harness worker CLI so the comment is attributed to your bot identity:
 
 ```
-cd /home/fluke/Vikunja/harness && AIP_PROFILE=holonovel npm run comment -- <task-id> "VERDICT pass findings=0 evidence=<raw>"
+/home/fluke/Vikunja/harness/bin/aip comment <task-id> "VERDICT pass findings=0 evidence=<raw>"
 ```
 
 or
 
 ```
-cd /home/fluke/Vikunja/harness && AIP_PROFILE=holonovel npm run comment -- <task-id> "VERDICT fail findings=<n> evidence=<raw>"
+/home/fluke/Vikunja/harness/bin/aip comment <task-id> "VERDICT fail findings=<n> evidence=<raw>"
 ```
 
-One packet per comment. A denied shell command is a permission rule, not
-proof the CLI is unreachable: retry with the listed `cd ... && ...` form
-before proposing Blocked.
+One packet per comment. The CLI prints `posted comment <id> on task <task-id>`;
+verify that printed comment ID before ending with `PROPOSAL`. A denied shell
+command is a permission rule, not proof the CLI is unreachable: retry with the
+exact `/home/fluke/Vikunja/harness/bin/aip comment ...` form before proposing
+Blocked.
 
 ## Final output
 

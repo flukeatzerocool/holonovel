@@ -56,7 +56,19 @@ const ANCHOR_SURFACES = [
   "holonovel/scripts/lib/holosuite-invariants.ts",
   "holonovel/scripts/lib/holosuite-novel.ts",
 ];
-const STARTER_SURFACES = ["holonovel/content/torre-nosferatu.json"];
+const STARTER_SURFACES = [
+  "holonovel/content/torre-nosferatu.json",
+  "holonovel/content/torre-nosferatu.manifest.json",
+];
+const RULESET_PACKAGE_FILES = [
+  "manifest.json",
+  "index.json",
+  "model.json",
+  "tools.json",
+  "resources.json",
+  "prompts.json",
+];
+const RULESET_PACKAGE_RE = /^holonovel\/testdata\/rulesets\/([^/]+)\/[^/]+\.json$/;
 
 function isSpecSource(path: string): boolean {
   return path === "holonovel.md" || /^spec\/(?!audit\/).+\.md$/.test(path);
@@ -80,10 +92,24 @@ export function missingDerivedSurfaces(expected: string[], excluded: string[] = 
     if (missing.length > 0) findings.push({ plan: "", missing, rule });
   };
 
-  if (expected.some(isSpecSource)) add("spec edit", SPEC_SURFACES);
+  if (expected.some(isSpecSource)) {
+    add("spec edit", SPEC_SURFACES);
+    add("spec edit starter freshness", STARTER_SURFACES);
+  }
   if (expected.some(isVersionSurface)) add("version bump", VERSION_SURFACES);
   if (present.has("holonovel/src/index.ts") && expected.some(isIndexStructural)) add("index line shift", ANCHOR_SURFACES);
   if (expected.some((path) => /^holonovel\/content\/.+\.json$/.test(path))) add("starter rebuild", STARTER_SURFACES);
+  const packages = new Set<string>();
+  for (const path of expected) {
+    const match = RULESET_PACKAGE_RE.exec(path);
+    if (match?.[1]) packages.add(match[1]);
+  }
+  for (const name of packages) {
+    const missing = RULESET_PACKAGE_FILES.filter(
+      (file) => !present.has(`holonovel/testdata/rulesets/${name}/${file}`) && !skip.has(`holonovel/testdata/rulesets/${name}/${file}`),
+    ).map((file) => `holonovel/testdata/rulesets/${name}/${file}`);
+    if (missing.length > 0) findings.push({ plan: "", missing, rule: "ruleset fixture package" });
+  }
   return findings;
 }
 

@@ -122,3 +122,15 @@ predicate; the v-manual path remains the default.
 
 If a session crosses midnight, run `session:close --increment <name>` so the
 close does not have to fall back to the newest directory by mtime.
+
+## Verifier coverage runbook
+
+1. Relabel one eligible card (verifier label `v-tests`, `v-register`, or
+   `v-build` with `blast-low`/`blast-med` and no `cp-*` label).
+2. Dry-run the dispatcher (`AIP_PROFILE=holonovel npm run dispatch -- --dry-run`)
+   and confirm it plans a verifier claim for that card.
+3. Run one live verifier pass (supervised) and confirm a `VERDICT pass` comment
+   is posted with raw gate output and the approved plan hash.
+4. Record the audit in the run ledger; `npm run report` shows the per-program
+   and per-card verifier row (the ledger stores numeric counts only, never
+   prompts, comments, or tokens).
