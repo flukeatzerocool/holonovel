@@ -24,6 +24,7 @@ const ROOT = join(import.meta.dirname, "..");
 // holonovel/package.json when a harness is added or removed.
 const TESTS = [
   "test:harness-guard",
+  "test:responsiveness",
   "test:lean-narrator",
   "test:workflow",
   "test:character-creation",

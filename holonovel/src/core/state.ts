@@ -23,6 +23,7 @@ import { WorldModel, createEmptyWorldModel, NovelClock, defaultClock, clockFromJ
 import { normalizePerceptionRecord } from "./perception.js";
 import { normalizeSubjectiveRecord, normalizeReinforcementEntry } from "./subjective.js";
 import { normalizeIdentityMap } from "./identity.js";
+import { bumpCounter } from "./counters.js";
 import { deriveArcTier, deriveCampaignTier } from "./memory.js";
 import { deriveSlug, fitSlug } from "./slug.js";
 import { auditNotation } from "./lonelog.js";
@@ -3027,6 +3028,7 @@ ${turnOrder}`;
   }
 
   saveNovel(novel: NovelState): void {
+    bumpCounter("save_serialize_passes");
     const dir = path.join(this.stateDir, "novels");
     fs.mkdirSync(dir, { recursive: true });
     const filePath = this.novelPaths.get(novel.slug) ?? path.join(dir, `${novel.slug}.json`);

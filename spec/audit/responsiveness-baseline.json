@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "reason": "initial deterministic large-state lane baseline [runs: run1 drift=283 save=207 belief_reconcile_scans=1 subjective_recall_scans=1 knowledge_index_scans=1 save_serialize_passes=3; run2 drift=261 save=189 belief_reconcile_scans=1 subjective_recall_scans=1 knowledge_index_scans=1 save_serialize_passes=3; run3 drift=283 save=203 belief_reconcile_scans=1 subjective_recall_scans=1 knowledge_index_scans=1 save_serialize_passes=3]",
+  "measured": {
+    "event_loop_drift_ms": 283,
+    "sync_save_ms": 207,
+    "scan_counters": {
+      "belief_reconcile_scans": 1,
+      "subjective_recall_scans": 1,
+      "knowledge_index_scans": 1,
+      "save_serialize_passes": 3
+    }
+  },
+  "thresholds": {
+    "event_loop_drift_ms": 425,
+    "sync_save_ms": 500,
+    "scan_counters": {
+      "belief_reconcile_scans": 1,
+      "subjective_recall_scans": 1,
+      "knowledge_index_scans": 1,
+      "save_serialize_passes": 3
+    }
+  }
+}

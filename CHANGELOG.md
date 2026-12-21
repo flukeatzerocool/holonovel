@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-21 — Deterministic responsiveness lane with operation counters and baseline
+
+A full-tier harness measures a synthetic large-state fixture against committed drift, save, and scan-counter thresholds, with a blocking fixture proving the drift probe fails on real event-loop stalls.
+
+- Adds `holonovel/scripts/lib/responsiveness.ts` and `holonovel/scripts/test-responsiveness.ts` with the required large-state fixture and temp cleanup.
+- Adds `holonovel/src/core/counters.ts` and bumps the four named hot-path counters.
+- Commits `spec/audit/responsiveness-baseline.json` and wires `test:responsiveness` into the full server suite (64 commands).
+- Repairs holosuite predicate anchors moved by the line shifts.
+
 ## 2026-12-21 — Performance record freshness, host benchmark, measured-default rule
 
 `check-performance-record` now verifies the record against the current spec and tool surface, `benchmark-host` refreshes it by real measurement, and default changes carry before/after records.

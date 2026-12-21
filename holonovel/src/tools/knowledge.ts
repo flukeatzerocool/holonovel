@@ -22,7 +22,8 @@ import { dedupeRelationships, resolveRelationshipParty } from "../core/relations
 import { getBadge, novelSnapshot, requireGM, requireNotObserver, requireNovel } from "../core/server.js";
 import { allowedScopesFor, buildIndex, fingerprintItems, rank, type IndexSourceItem } from "../core/semantic.js";
 import type { NovelState } from "../core/state.js";
-import { MEMORY_DISCLOSURES, MEMORY_ORIGINS, deriveValidityWindows, eventState, foldIntoSummary, nextReinforcementId, nextSubjectiveId, playerProjection, scoreMemoryParts, selectForEviction, type MemoryDisclosure, type MemoryOrigin, type ReinforcementEntry, type SubjectiveMemoryRecord } from "../core/subjective.js";
+import { MEMORY_DISCLOSURES, MEMORY_ORIGINS, deriveValidityWindows, eventState, foldIntoSummary, nextReinforcementId, nextSubjectiveId, playerProjection, scanSubjectiveMemory, scoreMemoryParts, selectForEviction, type MemoryDisclosure, type MemoryOrigin, type ReinforcementEntry, type SubjectiveMemoryRecord } from "../core/subjective.js";
+import { bumpCounter } from "../core/counters.js";
 import { z } from "zod";
 import type { RegisterTool, ToolContext } from "./context.js";
 
@@ -882,6 +883,7 @@ register("manage_knowledge", {
     }
     case "index_search": {
       requireNotObserver();
+      bumpCounter("knowledge_index_scans");
       if (!state.semanticIndex) return err("STATE_CONFLICT", "Index not built. Run manage_knowledge (action: index_build) first.");
       if (!args.query) return err("INVALID_INPUT", "query is required for index_search.");
       const limit = args.limit ?? 5;
@@ -1255,7 +1257,7 @@ const handleSubjectiveActions = async (args: any) => {
         return err("FORBIDDEN", "Subjective memory is not available under the Observer badge.", "Switch badges with `set_badge` to read subjective memory.");
       }
       const novel = requireNovel();
-      let records = novel.subjective_memory;
+      let records = scanSubjectiveMemory(novel.subjective_memory, () => true);
       if (badge === "player") {
         const activeId = state.getActiveEntity()?.id;
         if (!activeId) {

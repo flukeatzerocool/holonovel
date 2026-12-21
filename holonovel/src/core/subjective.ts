@@ -8,6 +8,7 @@
 // REQ-644, REQ-645, REQ-646, REQ-647
 
 import { estimateTokens } from "./memory.js";
+import { bumpCounter } from "./counters.js";
 
 // REQ-623 — how the entity came to hold the memory.
 export type MemoryOrigin = "witnessed" | "told" | "inferred" | "authored";
@@ -47,6 +48,14 @@ export interface ReinforcementEntry {
   record_id: string;
   event_ordinal: number;
   at: string;
+}
+
+export function scanSubjectiveMemory(
+  records: SubjectiveMemoryRecord[],
+  predicate: (record: SubjectiveMemoryRecord) => boolean,
+): SubjectiveMemoryRecord[] {
+  bumpCounter("subjective_recall_scans");
+  return records.filter(predicate);
 }
 
 export function normalizeReinforcementEntry(raw: any, index = 0): ReinforcementEntry {

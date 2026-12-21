@@ -3,6 +3,8 @@
 // REQ-461, REQ-462, REQ-463, REQ-464, REQ-465, REQ-466, REQ-467, REQ-468,
 // REQ-469, REQ-470, REQ-471, REQ-472
 
+import { bumpCounter } from "./counters.js";
+
 export type EvidenceStatus = "active" | "unresolved" | "suppressed";
 export type Polarity = "positive" | "negative";
 export type BeliefStance = "positive" | "negative" | "unresolved";
@@ -90,6 +92,7 @@ export function reconcileEntity(
   opts: ReconcileOptions,
   at: string,
 ): BeliefRecord[] {
+  bumpCounter("belief_reconcile_scans");
   const mine = activeFor(evidence).filter((e) => e.entity_id === entityId);
   const questions = new Map<string, EvidenceRecord[]>();
   for (const e of mine) {
