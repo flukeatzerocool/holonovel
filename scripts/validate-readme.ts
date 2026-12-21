@@ -5,31 +5,90 @@
  * Verifies README structure, voice, links, and comparison table against the
  * README DESIGN comment. Exit codes: 0 = pass, 1 = an error-class finding.
  */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { readReadme, extractHeadings, extractLinks, extractBulletLists, proseOnly, proseLines, slugify } from "./lib/parse-readme.js";
+import { handleHelp, parseValueFlag, rejectUnknown } from "./lib/args.js";
 import { jaccard } from "./lib/similarity.js";
 
-const toolNames = [
-  "advance_combat", "advance_countdown", "apply_condition", "character_sheet",
-  "compact_audit_log", "create_character", "create_novel", "create_npc",
-  "end_combat", "end_novel", "export_lorebook", "generate_adventure",
-  "generate_encounter", "help", "import_character", "import_lorebook",
-  "init_combat", "load_adventure", "lookup_class", "lookup_equipment",
-  "lookup_monster", "lookup_spell", "make_panic_check", "player_signal",
-  "remove_condition", "remove_countdown", "remove_lore_entry", "remove_npc",
-  "respond", "resume_novel", "roll_damage", "roll_on_table", "roll_save",
-  "roll_skill_check", "roll_stat_check", "roll_weapon_attack", "roll_weapon_damage",
-  "roll_wound", "search_rules", "session_recap", "set_active_entity",
-  "set_briefing_order", "set_countdown", "set_lore_entry", "set_lore_group",
-  "set_narrative_directive", "set_badge", "set_personality",
-  "set_scene_state", "set_scene_type", "set_voice_examples",
-  "spec_health", "suggest_actions", "suggest_lore", "toggle_lore_entry",
-  "undo", "update_npc", "end_game",
-];
+const ROOT = join(import.meta.dirname, "..");
+const DEFAULT_DEFS = join(ROOT, "holonovel", "tool-definitions.json");
+const USAGE = `Usage: npx tsx scripts/validate-readme.ts [--readme <path>] [--defs <path>]
+
+  --readme <path>  README file to validate (default: repository README.md)
+  --defs <path>    tool-definitions artifact (default: holonovel/tool-definitions.json)
+  --help           Show this message.
+`;
 
 interface Issue {
   line?: number;
   error: boolean;
   msg: string;
+}
+
+interface ToolDefinitions {
+  surface_names?: { tools?: unknown };
+  hidden_aliases?: Array<{ name?: unknown }>;
+}
+
+function loadProseSigns(defsPath: string): string[] {
+  let parsed: ToolDefinitions;
+  try {
+    parsed = JSON.parse(readFileSync(defsPath, "utf-8")) as ToolDefinitions;
+  } catch (error) {
+    throw new Error(`cannot read tool definitions at ${defsPath}: ${(error as Error).message}`);
+  }
+  const tools = parsed.surface_names?.tools;
+  if (!Array.isArray(tools) || tools.some((name) => typeof name !== "string")) {
+    throw new Error(`tool definitions at ${defsPath} are missing surface_names.tools`);
+  }
+  const aliases = (parsed.hidden_aliases ?? []).map((alias) => alias?.name).filter(
+    (name): name is string => typeof name === "string" && name.length > 0,
+  );
+  return [...new Set([...tools, ...aliases])];
+}
+
+function codeSpanRanges(line: string): Array<[number, number]> {
+  const ranges: Array<[number, number]> = [];
+  for (const match of line.matchAll(/`[^`]*`/g)) {
+    const start = match.index ?? 0;
+    ranges.push([start, start + match[0].length]);
+  }
+  return ranges;
+}
+
+function checkToolNamesInProse(text: string, toolNames: string[]): Issue[] {
+  const issues: Issue[] = [];
+  const plines = proseLines(text);
+  const patterns = toolNames.map((name) => ({
+    name,
+    pattern: new RegExp(
+      `(?<![A-Za-z0-9_])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![A-Za-z0-9_])`,
+      "g",
+    ),
+  }));
+
+  for (const { line, content } of plines) {
+    const spans = codeSpanRanges(content);
+    for (const { name, pattern } of patterns) {
+      let inProse = false;
+      for (const match of content.matchAll(pattern)) {
+        const index = match.index ?? 0;
+        if (spans.some(([start, end]) => index >= start && index < end)) continue;
+        inProse = true;
+        break;
+      }
+      if (inProse) {
+        issues.push({
+          line,
+          error: true,
+          msg: `Tool name '${name}' in prose at line ${line} — use natural-language prompts instead`,
+        });
+      }
+    }
+  }
+
+  return issues;
 }
 
 function checkDesignComment(text: string): Issue[] {
@@ -137,26 +196,6 @@ function checkNoSetextHeadings(text: string): Issue[] {
     }
     previousLine = lines[i];
   }
-  return issues;
-}
-
-function checkToolNamesInProse(text: string): Issue[] {
-  const issues: Issue[] = [];
-  const plines = proseLines(text);
-
-  for (const { line, content } of plines) {
-    for (const tool of toolNames) {
-      const re = new RegExp(`(?<!\`)\\b${tool.replace(/_/g, "_")}\\b(?![^<]*(?:</code>|</span>))`);
-      if (re.test(content) && !content.includes(`\`${tool}\``)) {
-        issues.push({
-          line,
-          error: true,
-          msg: `Tool name '${tool}' in prose at line ${line} — use natural-language prompts instead`,
-        });
-      }
-    }
-  }
-
   return issues;
 }
 
@@ -520,7 +559,13 @@ function checkTocSync(text: string): Issue[] {
 }
 
 function main(): void {
-  const text = readReadme();
+  const argv = process.argv.slice(2);
+  handleHelp(argv, USAGE);
+  rejectUnknown(argv, new Set(["--readme", "--defs", "--help", "-h"]), USAGE, new Set(["--readme", "--defs"]));
+  const readmePath = parseValueFlag(argv, "--readme") ?? undefined;
+  const defsPath = parseValueFlag(argv, "--defs") ?? DEFAULT_DEFS;
+  const proseSigns = loadProseSigns(defsPath);
+  const text = readReadme(readmePath);
   let errors = 0;
   let warnings = 0;
 
@@ -528,7 +573,7 @@ function main(): void {
     { name: "Design comment", run: checkDesignComment, severity: "hard" },
     { name: "Section heading order", run: checkHeadingOrder, severity: "hard" },
     { name: "No setext headings", run: checkNoSetextHeadings, severity: "hard" },
-    { name: "Tool names in prose", run: checkToolNamesInProse, severity: "hard" },
+    { name: "Tool names in prose", run: (t) => checkToolNamesInProse(t, proseSigns), severity: "hard" },
     { name: "Feature lists", run: checkFeatureLists, severity: "soft" },
     { name: "Internal links", run: checkInternalLinks, severity: "hard" },
     { name: "TOC sync", run: checkTocSync, severity: "hard" },

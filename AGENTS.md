@@ -350,6 +350,7 @@ This runs (the table is generated from the gate manifest):
 | `check-g7-attestation` | yes | yes | G7 §5.12 disposition table and attested-parent data freshness |
 | `check-adventure-index` | yes | yes | Adventure module index and DECISIONS table freshness |
 | `validate-readme` | yes | yes | README structure, voice, links, and comparison table |
+| `test:validate-readme` | yes | yes | Self-tests for live-surface README validation |
 | `check-script-discipline` | yes | yes | Script shebang, role header, exit codes, path and shell rules |
 | `check-script-quality` | yes | yes | Reachability, duplicate helpers, repeated parses, parser bypass |
 | `check-workflows` | yes | yes | CI workflow hygiene rules |

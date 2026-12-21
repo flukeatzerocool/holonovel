@@ -1,6 +1,6 @@
 {
   "name": "holonovel-spec",
-  "version": "2026.12.13",
+  "version": "2026.12.21",
   "description": "Build specification for TTRPG MCP game servers with convergence-loop quality enforcement and job-gated pre-build configuration.",
   "main": "index.js",
   "scripts": {
@@ -15,6 +15,7 @@
     "graph-deps": "npx tsx scripts/graph-deps.ts",
     "typecheck": "npx tsc --noEmit",
     "validate-readme": "npx tsx scripts/validate-readme.ts",
+    "test:validate-readme": "npx tsx scripts/test-validate-readme.ts",
     "detect-dupes": "npx tsx scripts/detect-near-dupes.ts",
     "action-conflicts": "npx tsx scripts/action-conflicts.ts",
     "check-traceability": "npx tsx scripts/check-traceability.ts",

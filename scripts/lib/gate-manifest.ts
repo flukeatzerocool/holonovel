@@ -171,6 +171,12 @@ const RAW_GATES: Gate[] = [
     full: npm("validate-readme"),
   },
   {
+    name: "test:validate-readme",
+    description: "Self-tests for live-surface README validation",
+    fast: npm("test:validate-readme"),
+    full: npm("test:validate-readme"),
+  },
+  {
     name: "check-script-discipline",
     description: "Script shebang, role header, exit codes, path and shell rules",
     fast: npm("check-script-discipline"),

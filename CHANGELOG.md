@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-21 — Live-surface README validation reads current tool names and aliases
+
+The README prose check now derives its token set from the generated tool-definitions artifact, so current tool names and hidden aliases fail in plain prose while code spans stay allowed.
+
+- Loads prose-sign tokens from `holonovel/tool-definitions.json` (`surface_names.tools` plus `hidden_aliases[].name`) instead of the stale 58-name list.
+- Adds `scripts/test-validate-readme.ts` with plain-prose, code-span, and custom `--defs` fixtures.
+- Wires `test:validate-readme` into the fast and full gate manifest and regenerates the AGENTS gate table.
+- Adds test-only `--readme` and `--defs` flags to `scripts/validate-readme.ts`.
+
 ## 2026-12-13 — Torre Nosferatu QC I6: the tower is documented, the save is warned
 
 The wiki and decision records match the final artifact, an older Torre save is warned about and left byte-identical, and the full gate and 63-command server suite pass.
