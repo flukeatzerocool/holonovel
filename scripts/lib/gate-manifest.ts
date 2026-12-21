@@ -63,6 +63,18 @@ const RAW_GATES: Gate[] = [
     full: npm("test:goal-evidence"),
   },
   {
+    name: "check-upgrade-compat",
+    description: "Previous-release surface and format compatibility",
+    fast: npm("check-upgrade-compat"),
+    full: npm("check-upgrade-compat"),
+  },
+  {
+    name: "test:upgrade-compat",
+    description: "Self-tests for the upgrade compatibility gate",
+    fast: npm("test:upgrade-compat"),
+    full: npm("test:upgrade-compat"),
+  },
+  {
     name: "check-context-audit",
     description: "Context audit table and generated page match the requireNovel() call sites (REQ-661)",
     fast: npm("check-context-audit"),

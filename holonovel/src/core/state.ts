@@ -45,6 +45,29 @@ const META_KEY = "__holonovel_meta";
 // incompatibly and add the matching migration branch.
 export const NOVEL_FORMAT_VERSION = 3;
 
+/** REQ-092g — sibling backup files matching the save primary's backup pattern. */
+function backupSiblingNames(filePath: string): string[] {
+  const dir = path.dirname(filePath);
+  const base = path.basename(filePath);
+  const escaped = base.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const pattern = new RegExp(`^${escaped}(\\.bak(\\.\\d+|-\\d+)?)$`);
+  try {
+    return fs.readdirSync(dir)
+      .filter((name) => pattern.test(name))
+      .map((name) => path.join(dir, name))
+      .sort()
+      .map((full) => path.basename(full));
+  } catch {
+    // A missing/unreadable save directory has no backups to list.
+    return [];
+  }
+}
+
+export function formatFutureRefusal(slug: string, stored: number, filePath: string): string {
+  const backups = backupSiblingNames(filePath);
+  return `[ERROR] [STATE_CONFLICT] Novel '${slug}' uses on-disk format version ${stored}, newer than the host's ${NOVEL_FORMAT_VERSION}; the Novel is read-only. Save path: ${filePath}\nBackups: ${backups.length > 0 ? backups.join(", ") : "none present"}`;
+}
+
 // REQ-651 — the single definition of the automatic-startup-reconciliation
 // switch. `off` means no startup write: neither the data-format reconcile nor
 // the load-time Novel format migration may rewrite a persisted artifact.
@@ -292,6 +315,20 @@ export function reconcileUserData(
       continue;
     }
     try {
+      if (artifact.kind === "novel") {
+        const raw = JSON.parse(fs.readFileSync(artifact.path, "utf-8"));
+        const storedFormat = typeof raw.novel_format_version === "number" ? raw.novel_format_version : 1;
+        if (storedFormat > NOVEL_FORMAT_VERSION) {
+          out.push({
+            kind: artifact.kind,
+            name: artifact.name,
+            outcome: "deferred",
+            stored: artifact.stored,
+            reason: formatFutureRefusal(String(raw.slug ?? artifact.name), storedFormat, artifact.path),
+          });
+          continue;
+        }
+      }
       const replacement = prepareRestampedArtifact(artifact);
       const backupBytes = opts.backup !== false ? fs.statSync(artifact.path).size : 0;
       const requiredBytes = backupBytes + Buffer.byteLength(replacement, "utf8");
@@ -1305,6 +1342,7 @@ export class StateManager {
   // REQ-092g — Novels whose on-disk format version is newer than this server
   // understands, surfaced as a [format-future] marker in spec_health.
   formatFuture = new Map<string, number>();
+  private formatFuturePaths = new Map<string, string>();
   // REQ-092h1 — Novels whose on-disk compression state disagrees with the
   // active TTRPG_NOVEL_COMPRESS setting, surfaced as [compression-mismatch].
   compressionMismatch = new Map<string, string>();
@@ -1653,6 +1691,7 @@ export class StateManager {
   // rationale is recorded in DECISIONS.md. Idempotent: once applied the
   // persisted badge is non-"none", so a later switch is a no-op.
   private applyEnvBadge(novel: NovelState): boolean {
+    if (this.formatFuture.has(novel.slug)) return false;
     if (novel.badge !== "none") return false;
     const seeded = initialBadgeFromEnv();
     if (seeded === "none") return false;
@@ -1667,6 +1706,7 @@ export class StateManager {
     if (this.connectionCounted.has(novel.slug)) return;
     this.connectionCounted.add(novel.slug);
     novel.connection_counter = (novel.connection_counter ?? 0) + 1;
+    if (this.formatFuture.has(novel.slug)) return;
     this.saveNovel(novel);
   }
 
@@ -2053,7 +2093,9 @@ export class StateManager {
     if (stored > NOVEL_FORMAT_VERSION) {
       // REQ-092g — newer format: load with the graceful rules; the warning
       // stays active until the stored version matches the server's.
-      this.formatFuture.set(data.slug ?? "(unknown)", stored);
+      const slug = data.slug ?? "(unknown)";
+      this.formatFuture.set(slug, stored);
+      if (filePath) this.formatFuturePaths.set(slug, filePath);
       return { migrated: false, missingAuditReason: null };
     }
     if (stored >= NOVEL_FORMAT_VERSION) return { migrated: false, missingAuditReason: null };
@@ -3171,7 +3213,16 @@ ${turnOrder}`;
     return stateHash(novelToJSON(novel));
   }
 
+  formatFutureRefusal(slug: string): string {
+    const stored = this.formatFuture.get(slug) ?? NOVEL_FORMAT_VERSION + 1;
+    const filePath = this.formatFuturePaths.get(slug) ?? this.novelPaths.get(slug) ?? path.join(this.stateDir, "novels", `${slug}.json`);
+    return formatFutureRefusal(slug, stored, filePath);
+  }
+
   saveNovel(novel: NovelState): void {
+    if (this.formatFuture.has(novel.slug)) {
+      throw new Error(this.formatFutureRefusal(novel.slug));
+    }
     bumpCounter("save_serialize_passes");
     const dir = path.join(this.stateDir, "novels");
     fs.mkdirSync(dir, { recursive: true });

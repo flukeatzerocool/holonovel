@@ -8,7 +8,7 @@
  *
  * Exit codes: 0 = pass, 1 = failure, 2 = fatal.
  */
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { gunzipSync } from "node:zlib";
@@ -145,6 +145,58 @@ try {
     assert(manifestAfter.package_format === PACKAGE_FORMAT, "package format not updated");
     const backups = readdirSync(dir).filter((name) => name.startsWith("rulesets-backup-oldpkg-"));
     assert(backups.length === 1, `expected one backup dir, got ${backups.length}`);
+  });
+
+  test("T77/REQ-092g: a future-format Novel stays read-only and byte-identical", () => {
+    const dir = tempDir("holonovel-upgrade-future-");
+    mkdirSync(join(dir, "novels"), { recursive: true });
+    const payload = fixture("novel-v3.json");
+    payload.slug = "future-novel";
+    payload.name = "future-novel";
+    payload.novel_format_version = 4;
+    const primary = join(dir, "novels", "future-novel.json");
+    writeFileSync(primary, JSON.stringify(payload, null, 2) + "\n");
+    const backupPath = `${primary}.bak.1`;
+    writeFileSync(backupPath, "backup");
+    const beforePrimary = readFileSync(primary);
+    const beforeBackup = readFileSync(backupPath);
+    const state = new StateManager(dir);
+    const novel = state.resumeNovel("future-novel");
+    assert(novel.slug === "future-novel", "future Novel did not load");
+    assert(state.formatFuture.get("future-novel") === 4, "format-future marker missing");
+    assert(readFileSync(primary).equals(beforePrimary), "future Novel bytes changed on load");
+    let message = "";
+    try {
+      state.saveNovel(novel);
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    assert(message.includes("[ERROR] [STATE_CONFLICT]"), `refusal prefix missing: ${message}`);
+    assert(message.includes(primary), `refusal did not name save path: ${message}`);
+    assert(message.includes("Backups: future-novel.json.bak.1"), `refusal did not list backup: ${message}`);
+    assert(readFileSync(primary).equals(beforePrimary), "future Novel bytes changed on refused save");
+    assert(readFileSync(backupPath).equals(beforeBackup), "backup changed on refused save");
+    assert(!existsSync(`${primary}.bak-1`), "a new backup was created on refusal");
+  });
+
+  test("T77/REQ-092g: startup reconciliation refuses a future-format Novel", () => {
+    const dir = tempDir("holonovel-upgrade-future-reconcile-");
+    mkdirSync(join(dir, "novels"), { recursive: true });
+    const payload = fixture("novel-v3.json");
+    payload.slug = "future-reconcile";
+    payload.name = "future-reconcile";
+    payload.novel_format_version = 4;
+    payload.data_format = "stale-data-format";
+    const path = join(dir, "novels", "future-reconcile.json");
+    writeFileSync(path, JSON.stringify(payload, null, 2) + "\n");
+    const before = readFileSync(path);
+    const outcomes = reconcileUserData(dir, { apply: true });
+    const outcome = outcomes.find((o) => o.name === "future-reconcile");
+    assert(Boolean(outcome), `future novel omitted from reconciliation: ${JSON.stringify(outcomes)}`);
+    assert(outcome!.outcome === "deferred", `expected deferred: ${JSON.stringify(outcome)}`);
+    assert(/STATE_CONFLICT/.test(outcome!.reason ?? ""), `missing STATE_CONFLICT: ${outcome!.reason}`);
+    assert(readFileSync(path).equals(before), "future Novel bytes changed on startup reconciliation");
+    assert(!existsSync(`${path}.bak-1`), "startup reconciliation created a backup");
   });
 
   test("T817/REQ-667a: backup inventory reports the four locations and skips symlinks", () => {

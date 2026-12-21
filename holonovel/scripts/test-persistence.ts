@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { installHarnessGuard, harnessComplete } from "./lib/harness-guard.js";
 import { reconcileUserData } from "../src/core/state.js";
+import { DATA_FORMAT } from "../src/generated/contract-fingerprints.js";
 installHarnessGuard();
 
 const SERVER_SCRIPT = join(import.meta.dirname!, "..", "src", "index.ts");
@@ -1019,6 +1020,58 @@ async function main() {
     await kill(p);
     rmSync(dir, { recursive: true, force: true });
   }
+
+  await test("T77/REQ-092g: a mutating tool call refuses a future-format Novel and leaves bytes untouched", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "holonovel-future-save-test-"));
+    mkdirSync(join(dir, "novels"), { recursive: true });
+    const primary = join(dir, "novels", "future-save.json");
+    writeFileSync(
+      primary,
+      JSON.stringify(
+        {
+          slug: "future-save",
+          name: "future-save",
+          badge: "game_master",
+          ruleset: null,
+          novel_format_version: 4,
+          data_format: DATA_FORMAT,
+          entities: {},
+          npcs: {},
+          world: { rooms: {}, things: {} },
+          metadata: { created: "2026-01-01T00:00:00.000Z", modified: "2026-01-01T00:00:00.000Z", session_count: 0, total_combat_rounds: 0, last_scene_anchor: "", sessions: [] },
+        },
+        null,
+        2,
+      ) + "\n",
+    );
+    const backup = `${primary}.bak.1`;
+    writeFileSync(backup, "backup");
+    const beforePrimary = readFileSync(primary);
+    const beforeBackup = readFileSync(backup);
+    const proc = await boot({ TTRPG_DATA_DIR: dir, TTRPG_NOVEL: "future-save", TTRPG_STARTER_NOVEL: "off" });
+    try {
+      const health = JSON.parse(await call(proc, "manage_diagnostics", { action: "health" }));
+      if (health.data_health?.format_future?.["future-save"] !== 4) {
+        throw new Error(`format_future missing: ${JSON.stringify(health.data_health?.format_future)}`);
+      }
+      const list = await call(proc, "manage_novel", { action: "list" });
+      assertContains(list, "future-save");
+      const refused = await call(proc, "manage_note", { action: "set", key: "n1", content: "x" });
+      assertContains(refused, "[ERROR] [STATE_CONFLICT]");
+      assertContains(refused, primary);
+      assertContains(refused, "Backups: future-save.json.bak.1");
+      if (!readFileSync(primary).equals(beforePrimary)) throw new Error("future Novel primary changed");
+      if (!readFileSync(backup).equals(beforeBackup)) throw new Error("existing backup changed");
+      for (const file of readdirSync(join(dir, "novels"))) {
+        if (file !== "future-save.json" && file !== "future-save.json.bak.1") {
+          throw new Error(`unexpected new backup/file created: ${file}`);
+        }
+      }
+    } finally {
+      await kill(proc);
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 
   await test("F/REQ-667: injected free-space refusal leaves bytes unchanged", () => {
     const dir = mkdtempSync(join(tmpdir(), "holonovel-free-space-test-"));

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-21 — Upgrade compatibility gate and future-format read-only policy
+
+A previous-release gate checks surface and parameter compatibility and format-bump fixtures, while a Novel written by a newer format loads read-only and cannot be overwritten or backed up by an older host.
+
+- Adds `scripts/lib/upgrade-compat.ts`, `scripts/check-upgrade-compat.ts`, and its self-test (8/8 cases).
+- Refuses mutating tool calls, autosave, startup migration, and backup creation on a future-format Novel with `[ERROR] [STATE_CONFLICT]`, save path, and `Backups:` list.
+- Amends REQ-092g, updates the state-model docs and upgrade guide, and adds CI tag fetching for the compatibility gate.
+- Refreshes the performance record and regenerates spec/coverage artifacts.
+
 ## 2026-12-21 — Upgrade fixtures, backup inventory, free-space preflight, upgrade guide
 
 Upgrades now prove prior-format compatibility with committed fixtures, expose a four-location backup inventory in health, and refuse writes without enough free space while keeping existing bytes untouched.

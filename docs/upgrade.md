@@ -26,7 +26,7 @@ Restore steps:
 
 ## Downgrade expectations
 
-Downgrading the host after an update is not supported in place: a save or package written by a newer format is treated as future data, warned as `[format-future]`, and must not be overwritten by an older build. Restore the pre-update backup to return to the older format; otherwise run the newer host.
+Downgrading the host after an update is not supported in place: a Novel written by a newer format is loaded read-only, warned as `[format-future]`, and its mutating tool calls, autosave, startup migration, and backup creation are refused with `[ERROR] [STATE_CONFLICT]` naming the save path and a `Backups:` line. Restore the pre-update backup to return to the older format; otherwise run the newer host.
 
 ## Maintainer checklist
 

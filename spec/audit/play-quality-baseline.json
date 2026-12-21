@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "artifact_sha256": "1134093bc0ef1fe4eff181fae743014749f969e2339688bc2caee8878482d471",
-  "reason": "initial deterministic walk baseline",
+  "artifact_sha256": "522117d67c3ce977ff4a984430d8316ca735a19cecf074fef9dedd2cb91a2dd3",
+  "reason": "refresh artifact hash after REQ-092g data-format bump",
   "examine_count": 29,
   "metrics": {
     "escape_completion": {

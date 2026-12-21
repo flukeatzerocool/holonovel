@@ -347,6 +347,8 @@ This runs (the table is generated from the gate manifest):
 | `test:validators` | yes | yes | Self-tests for the REQ validator checks |
 | `check-goal-evidence` | yes | yes | §1 goal-evidence matrix, README claim audit, and §7.6 default parity |
 | `test:goal-evidence` | yes | yes | Self-tests for the goal-evidence gate |
+| `check-upgrade-compat` | yes | yes | Previous-release surface and format compatibility |
+| `test:upgrade-compat` | yes | yes | Self-tests for the upgrade compatibility gate |
 | `check-context-audit` | yes | yes | Context audit table and generated page match the requireNovel() call sites (REQ-661) |
 | `test:spec-tooling` | yes | yes | Self-tests for spec-delta and assembly tooling |
 | `test:script-tooling` | yes | yes | Self-tests for the script discipline and quality detectors |
@@ -451,6 +453,7 @@ build tool, or one of the rows below (keyed `<job>/<step name>`).
 | `gates/Shell script lint (entry points)` | `shellcheck` is a local prerequisite the manifest treats as optional; CI installs it unconditionally |
 | `gates/Version consistency + currency (REQ-107a)` | Validates the publish-time version surface, not the working tree contract |
 | `gates/Pending-update gate smoke (REQ-394 / T462)` | Report-only smoke of the publication gate; the blocking form runs in the push pipeline |
+| `gates/Fetch release tags for upgrade compatibility` | The compatibility gate needs the latest release tag; CI fetches tags explicitly |
 | `gates/Audit root production dependencies` | Requires the npm registry (network), which the manifest forbids |
 | `gates/Audit server production dependencies` | Same audit against the server package |
 | `gates/Packed-artifact smoke (REQ-614)` | Packs and installs the server in an isolated prefix — minutes of work, not a local gate |

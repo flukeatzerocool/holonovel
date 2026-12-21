@@ -2099,6 +2099,15 @@ function guardToolCall(name: unknown, callArgs: Record<string, any>): GuardRefus
     state.auditForbidden(getBadge(), toolName, callArgs);
     return dispatcherRefusal("FORBIDDEN", badgeDenial);
   }
+  // REQ-092g — a Novel whose on-disk format is newer than the host is read-only.
+  const futureNovel = state.activeNovel;
+  if (
+    futureNovel &&
+    state.formatFuture.has(futureNovel.slug) &&
+    appendsAuditEntry(surfaceRegistry(), toolName, callArgs, toolRegistry.get(toolName)?.config.annotations)
+  ) {
+    return dispatcherRefusal("STATE_CONFLICT", state.formatFutureRefusal(futureNovel.slug));
+  }
   // REQ-447 — the audit cap is enforced before the handler runs, so a refused
   // call cannot persist a mutation whose entry the chain cannot hold.
   const atCapacity = capacityRefusalFor(toolName, callArgs);

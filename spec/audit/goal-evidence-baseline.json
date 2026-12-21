@@ -347,11 +347,11 @@
       "scope": "goal",
       "goal": "Continuity",
       "claim": null,
-      "gate": "check-performance-record, check-fingerprint-sync, test:responsiveness, test:upgrade",
+      "gate": "check-performance-record, check-fingerprint-sync, test:responsiveness, test:upgrade, check-upgrade-compat, test:upgrade-compat",
       "evidence": null,
       "status": "verified",
-      "reason": "\u00a71 goal mapped to gate contracts and measured signal; test:upgrade added in F",
-      "increment": "F"
+      "reason": "\u00a71 goal mapped to gate contracts and measured signal; upgrade compatibility gates added in G",
+      "increment": "G"
     },
     {
       "id": "goal:fidelity",
