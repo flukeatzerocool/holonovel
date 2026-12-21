@@ -27,7 +27,7 @@
       "id": "claim:a-ruleset-package-is-a-declarative-bundl-69a0f70c",
       "scope": "claim",
       "goal": null,
-      "claim": "A ruleset package is a declarative bundle produced by the Build workflow. Copy it into the server's ruleset install directory and the server registers it. That directory is inside the state directory — by default the per-user data location described above.",
+      "claim": "A ruleset package is a declarative bundle produced by the Build workflow. Copy it into the server's ruleset install directory and the server registers it. That directory is inside the state directory \u2014 by default the per-user data location described above.",
       "gate": null,
       "evidence": "test:ruleset-gates",
       "status": "verified",
@@ -49,7 +49,7 @@
       "id": "claim:build-reads-that-markdown-and-extracts-t-abd494d6",
       "scope": "claim",
       "goal": null,
-      "claim": "Build reads that Markdown and extracts the mechanics. Dice procedures, combat systems, spell catalogues, equipment tables, condition tracks — modeled elements become tools, resources, or prompts in a declarative ruleset package, while anything that can't be modeled stays searchable. Guidance prose becomes narrative material. The discovery engine reads the source in chunks, measures extraction confidence, and works until the mechanical sections are accounted for. Nothing is fabricated to fill a gap.",
+      "claim": "Build reads that Markdown and extracts the mechanics. Dice procedures, combat systems, spell catalogues, equipment tables, condition tracks \u2014 modeled elements become tools, resources, or prompts in a declarative ruleset package, while anything that can't be modeled stays searchable. Guidance prose becomes narrative material. The discovery engine reads the source in chunks, measures extraction confidence, and works until the mechanical sections are accounted for. Nothing is fabricated to fill a gap.",
       "gate": null,
       "evidence": "test:ruleset-gates",
       "status": "verified",
@@ -104,7 +104,7 @@
       "id": "claim:convert-takes-pdfs-html-and-web-scrape-beef48ca",
       "scope": "claim",
       "goal": null,
-      "claim": "Convert takes PDFs, HTML, and web scrapes and turns them into clean Markdown. Multi-column pages are read in the right order, and tables split across page breaks are reassembled. Scanned pages fall back to OCR. The output is structurally sound — headings resolve and references trace.",
+      "claim": "Convert takes PDFs, HTML, and web scrapes and turns them into clean Markdown. Multi-column pages are read in the right order, and tables split across page breaks are reassembled. Scanned pages fall back to OCR. The output is structurally sound \u2014 headings resolve and references trace.",
       "gate": null,
       "evidence": "evidence pending",
       "status": "pending",
@@ -137,7 +137,7 @@
       "id": "claim:holonovel-is-one-pipeline-convert-bui-d8542c89",
       "scope": "claim",
       "goal": null,
-      "claim": "Holonovel is one pipeline — Convert, Build, Holodeck, Novel, Synthesis — that turns a rulebook into a running table.",
+      "claim": "Holonovel is one pipeline \u2014 Convert, Build, Holodeck, Novel, Synthesis \u2014 that turns a rulebook into a running table.",
       "gate": null,
       "evidence": "holonovel.md",
       "status": "verified",
@@ -225,7 +225,7 @@
       "id": "claim:synthesis-deepens-the-holodeck-beyond-me-55b3b1da",
       "scope": "claim",
       "goal": null,
-      "claim": "Synthesis deepens the Holodeck beyond mechanics. Ruleset Wisdom comes from the rulebook and any vendor package during Build — voice examples from example-of-play dialogue, lore templates from setting descriptions, action patterns from resolution sequences, and narrative voice profiles from inspirational media citations. It is build output, active by default, and survives every rebuild and synthesis reversion.",
+      "claim": "Synthesis deepens the Holodeck beyond mechanics. Ruleset Wisdom comes from the rulebook and any vendor package during Build \u2014 voice examples from example-of-play dialogue, lore templates from setting descriptions, action patterns from resolution sequences, and narrative voice profiles from inspirational media citations. It is build output, active by default, and survives every rebuild and synthesis reversion.",
       "gate": null,
       "evidence": "holonovel/src/core/synthesis.ts",
       "status": "verified",
@@ -236,7 +236,7 @@
       "id": "claim:that-effect-is-what-makes-holonovel-an-e-3b132e6a",
       "scope": "claim",
       "goal": null,
-      "claim": "That effect is what makes Holonovel an engine. A scene sets the place and cast and activates lore whose triggers match its text. An NPC carries identity, disposition, relationships, and a location, so moving them changes who is present and who can speak. A secret stays hidden until knowledge and trigger conditions allow it to surface. A vow creates a decision the Game Master must honor. A countdown advances on schedule and fires its result into the world. A mechanical outcome — damage, a destroyed object, a doused light — mutates the state it touches. The story journal records the consequence, and later scenes can recall it.",
+      "claim": "That effect is what makes Holonovel an engine. A scene sets the place and cast and activates lore whose triggers match its text. An NPC carries identity, disposition, relationships, and a location, so moving them changes who is present and who can speak. A secret stays hidden until knowledge and trigger conditions allow it to surface. A vow creates a decision the Game Master must honor. A countdown advances on schedule and fires its result into the world. A mechanical outcome \u2014 damage, a destroyed object, a doused light \u2014 mutates the state it touches. The story journal records the consequence, and later scenes can recall it.",
       "gate": null,
       "evidence": "test:holosuite-invariants",
       "status": "verified",
@@ -280,7 +280,7 @@
       "id": "claim:the-holodeck-is-the-narrative-world-mode-4df0d9eb",
       "scope": "claim",
       "goal": null,
-      "claim": "The Holodeck is the narrative world model — the core engine that drives the simulation. It turns a saved Novel into a running game. Every part of a campaign is structured state: rooms, objects, exits, and containment in the spatial model; scenes, NPCs, lore, factions, secrets, vows, countdowns, relationships, decisions, and the story journal in the narrative model; mechanics and ruleset voice alongside them. None is decoration. Each has a defined effect on the others.",
+      "claim": "The Holodeck is the narrative world model \u2014 the core engine that drives the simulation. It turns a saved Novel into a running game. Every part of a campaign is structured state: rooms, objects, exits, and containment in the spatial model; scenes, NPCs, lore, factions, secrets, vows, countdowns, relationships, decisions, and the story journal in the narrative model; mechanics and ruleset voice alongside them. None is decoration. Each has a defined effect on the others.",
       "gate": null,
       "evidence": "check-content-integrity",
       "status": "verified",
@@ -328,7 +328,7 @@
       "gate": "validate, test:play-quality, check-play-quality",
       "evidence": null,
       "status": "verified",
-      "reason": "§1 goal mapped to gate contracts and measured signal",
+      "reason": "\u00a71 goal mapped to gate contracts and measured signal",
       "increment": "E"
     },
     {
@@ -339,7 +339,7 @@
       "gate": "check-tool-surface, test:ruleset-gates, surface-budget",
       "evidence": null,
       "status": "verified",
-      "reason": "§1 goal mapped to gate contracts and measured signal",
+      "reason": "\u00a71 goal mapped to gate contracts and measured signal",
       "increment": "E"
     },
     {
@@ -347,11 +347,11 @@
       "scope": "goal",
       "goal": "Continuity",
       "claim": null,
-      "gate": "check-performance-record, check-fingerprint-sync, test:responsiveness",
+      "gate": "check-performance-record, check-fingerprint-sync, test:responsiveness, test:upgrade",
       "evidence": null,
       "status": "verified",
-      "reason": "§1 goal mapped to gate contracts and measured signal",
-      "increment": "E"
+      "reason": "\u00a71 goal mapped to gate contracts and measured signal; test:upgrade added in F",
+      "increment": "F"
     },
     {
       "id": "goal:fidelity",
@@ -361,7 +361,7 @@
       "gate": "validate, check-content-integrity, test:validators",
       "evidence": null,
       "status": "verified",
-      "reason": "§1 goal mapped to gate contracts and measured signal",
+      "reason": "\u00a71 goal mapped to gate contracts and measured signal",
       "increment": "E"
     },
     {
@@ -372,7 +372,7 @@
       "gate": "check-traceability, check-req-index, check-registers",
       "evidence": null,
       "status": "verified",
-      "reason": "§1 goal mapped to gate contracts and measured signal",
+      "reason": "\u00a71 goal mapped to gate contracts and measured signal",
       "increment": "E"
     },
     {
@@ -383,7 +383,7 @@
       "gate": "check-fingerprint-sync, check-tool-definitions-sync, check-fixture-emitter, validate-readme",
       "evidence": null,
       "status": "verified",
-      "reason": "§1 goal mapped to gate contracts and measured signal",
+      "reason": "\u00a71 goal mapped to gate contracts and measured signal",
       "increment": "E"
     }
   ]

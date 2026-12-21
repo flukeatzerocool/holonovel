@@ -1,0 +1,9 @@
+{
+  "slug": "oldpkg",
+  "name": "Old Package",
+  "host_version": "0.0.1",
+  "package_format": "legacy-package-format",
+  "content_hash": "TBD",
+  "built_at": "2026-01-01T00:00:00.000Z",
+  "counts": {}
+}

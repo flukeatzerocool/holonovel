@@ -1416,6 +1416,8 @@ date-stamps matching CHANGELOG entries.
 | REQ-664 | World clock (Part b) | 2026-11-30 |
 | REQ-665 | Derived time of day | 2026-11-30 |
 | REQ-666 | Dated countdowns | 2026-11-30 |
+| REQ-667a | Backup inventory | 2026-12-21 |
+| REQ-667b | Free-space preflight | 2026-12-21 |
 | REQ-083g | State-condition activation | 2026-11-30 |
 | REQ-083h | Constant lore entries | 2026-11-30 |
 | REQ-622 | Room hazard annotations | 2026-10-30 |
@@ -2266,6 +2268,7 @@ diet.
 | T814 | Automated | Archetype-example resolution: every example property group in the §7.7.0 archetype table names a §7.7 property group or a §7.7.0a registry surface; an example naming an unknown surface (e.g. `Faction clock`) is reported, while registry rows (`Player character (Roster)`, `Badge state`, `Player Signal`) resolve. | REQ-369b |
 | T815 | Automated | Coupling-token resolution: every token in a §7.7.1a property-pair column names a §7.7 property group or a §7.7.0a registry surface; an unknown token (e.g. `Surface`) is reported, and `[non-property]` rows inherit the §7.7.1b exemption. | REQ-370a |
 | T816 | Automated | Registry lifecycle self-consistency: every §7.7.0a row carries at least one lifecycle token, every token is in the vocabulary, and a property group whose set departs from the default appears as a `property-group exception` row. The consumer guarantee is behavioural, not textual: checkpoint is exercised by T279, export by T100, clone by T278, and archive by T381; a missing consumer is a test failure, not a prose match. | REQ-370c |
+| T817 | Automated | Upgrade fixtures cover v1 with sidecar, v2, v3, gzip, old flat artifacts, and old package manifests; `spec_health.data_health.backup_inventory` reports four locations with counts, bytes, timestamps, sorted names, and symlink skipping; injected insufficient space refuses artifact and package writes with bytes unchanged, and a null probe skips with one warning. | REQ-667a, REQ-667b |
 
 ---
 

@@ -7,7 +7,7 @@ Generated from the six §1 goals, the audited README sections (`## Run a server`
 | Goal | Failure modes | REQs | Gates | Scenarios | Signal | Status |
 |---|---|---|---|---|---|---|
 | Fidelity | F1, F4 | REQ-011a, REQ-058 | validate, check-content-integrity, test:validators | content integrity audit and ruleset gates | 0 content-integrity findings; 7/7 hazards bound | verified |
-| Continuity | F5 | REQ-055, REQ-092a, REQ-396, REQ-397 | check-performance-record, check-fingerprint-sync, test:responsiveness | large-state responsiveness lane and save compatibility | drift 283/425 ms; save 207/500 ms; 64-command server suite | verified |
+| Continuity | F5 | REQ-055, REQ-092a, REQ-396, REQ-397 | check-performance-record, check-fingerprint-sync, test:responsiveness, test:upgrade | large-state responsiveness lane and upgrade compatibility | drift 283/425 ms; save 207/500 ms; 65-command server suite | verified |
 | Authorship | rule violation and authorship drift | REQ-031a, REQ-032a, REQ-077c | validate, test:play-quality, check-play-quality | deterministic walk and player-driven changes | 0 unrecovered defect turns; 0 player-driven changes/10 turns; 29 examine steps | verified |
 | Legibility | opaque outcomes | REQ-040a, REQ-174a, REQ-589 | check-traceability, check-req-index, check-registers | evidence linkage and register audit | Appendix E rows indexed; register drift gates green | verified |
 | Rebuildability | drift and rebuild divergence | REQ-313a, REQ-394, REQ-420, REQ-423 | check-fingerprint-sync, check-tool-definitions-sync, check-fixture-emitter, validate-readme | generated artifact freshness gates | fingerprints and tool definitions in sync; fixtures re-emit byte-identically | verified |

@@ -11,6 +11,7 @@ import * as path from "path";
 import * as crypto from "crypto";
 import { createRng, sessionRoll } from "./core/rng.js";
 import { configNumber } from "./core/config.js";
+import { preflightFreeSpace, type FreeSpaceBytesFn } from "./core/state.js";
 import { isSafeSlug, resolveWithin } from "./core/data-dir.js";
 import { applyHardGates } from "./core/tdqs.js";
 import { PACKAGE_FORMAT } from "./generated/contract-fingerprints.js";
@@ -191,10 +192,22 @@ export interface PackageUpgradeOutcome {
   reason?: string;
 }
 
+function packageDirectoryBytes(dir: string): number {
+  let total = 0;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    const stat = fs.lstatSync(full);
+    if (stat.isSymbolicLink()) continue;
+    if (stat.isDirectory()) total += packageDirectoryBytes(full);
+    else if (stat.isFile()) total += stat.size;
+  }
+  return total;
+}
+
 export function upgradeInstalledPackage(
   installDir: string,
   slug: string,
-  opts: { apply: boolean; hostVersion: string },
+  opts: { apply: boolean; hostVersion: string; freeSpaceBytes?: FreeSpaceBytesFn },
 ): PackageUpgradeOutcome {
   if (!isSafeSlug(slug)) return { slug, outcome: "deferred", reason: "unsafe package slug" };
   const dir = path.join(installDir, slug);
@@ -231,6 +244,9 @@ export function upgradeInstalledPackage(
   if (!opts.apply) return { slug, outcome: "planned", from, reason };
 
   try {
+    const requiredBytes = packageDirectoryBytes(dir);
+    const refusal = preflightFreeSpace(opts.freeSpaceBytes, installDir, requiredBytes);
+    if (refusal) return { slug, outcome: "deferred", reason: refusal };
     const backup = path.join(path.dirname(installDir), `rulesets-backup-${slug}-${Date.now()}`);
     fs.cpSync(dir, backup, { recursive: true });
     const next = {

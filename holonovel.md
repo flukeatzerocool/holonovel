@@ -595,7 +595,7 @@ Sub-REQs (XXXa, XXXb) handle composable concerns. Enforced by `npm run check`._
 | 5.4    | Decision Workflows                                      | 042, 056, 104, 140, 151, 152, 181, 190–193, 224, 235, 399, 548 |
 | 5.5    | Badges and Access                                       | 030–032, 066, 109, 133–137, 148–150, 159, 180, 211, 216, 220, 223, 275, 276, 281, 286, 304–306, 598–600 |
 | 5.6    | State, Lifecycle, Entities, and Adventure Content       | 040, 041, 043, 044, 065, 069, 072–077, 079, 116, 119–124, 126–129, 132, 156, 165–168, 170–178, 203–206, 217, 221, 229, 232, 233, 236, 237, 239, 241, 242, 247–250, 252, 255, 279, 282, 285, 289, 292, 302, 307, 308, 311, 313, 314, 321, 322, 329, 330, 332, 660 |
-| 5.7    | Determinism, Safety, and Performance                    | 050–052, 054, 055, 100, 157, 213, 251, 253, 273, 274, 291, 312, 409, 410, 416, 417, 433, 444–449, 586, 615–621, 662 |
+| 5.7    | Determinism, Safety, and Performance                    | 050–052, 054, 055, 100, 157, 213, 251, 253, 273, 274, 291, 312, 409, 410, 416, 417, 433, 444–449, 586, 615–621, 662, 667a–667b |
 | 5.8    | Synthesis, Lore, and Macros                             | 080–087, 103, 114, 115, 125, 130, 155, 158, 185, 186, 226–228, 230, 231, 234, 243–246, 260–266, 310, 328, 331, 333, 589 |
 | 5.9    | Novel Persistence and Transport                         | 088–097, 117, 131, 238, 240, 256–259, 294, 295, 334, 565, 566, 613, 614, 661 |
 | 5.10   | World-Model Layer                                       | 195–202, 222, 283, 284, 309, 316–320, 325–327, 367, 368, 431, 596–597, 622 |
@@ -3185,6 +3185,12 @@ WHEN `TTRPG_NARRATION_VALIDATION` is enabled, a state-mutating tool response SHA
 Installing a Novel pack SHALL refuse with `[ERROR] [STATE_CONFLICT]`, before any write, when the Novel's bound ruleset is not installed, naming the ruleset. When the pack's slug is already installed, admission SHALL install it under the first free `<slug>-N` suffix (N from 2) and leave the existing Novel untouched. When the pack carries an embedded adventure block, admission SHALL verify its content hash, materialize it in the adventure directory, and refuse a mismatch. When the pack declares adventure modules but embeds none, admission SHALL install with `[adventure-not-embedded]` naming the sender-side `share` option. *Acceptance criterion:* a ruleset-bound pack without its ruleset is refused; a duplicate slug lands as `-2`; an embedded adventure becomes loadable. _Check:_ T739.
 
 **REQ-662 — Artifact refusal corpus.** A committed corpus SHALL hold one malformed fixture and one conformant twin for each admitted artifact kind. Each corpus row SHALL declare an Appendix O.2 error category, the identity the response must echo, and a reason token it must contain. `manage_artifact (action: install)` SHALL refuse every malformed fixture with its declared category and reason without writing, and SHALL admit every conformant twin. A blocking gate SHALL exercise the corpus, so a fixture that stops being refused fails the build. A new artifact kind SHALL add a corpus row. *Acceptance criterion:* every malformed fixture is refused with its declared category and reason by its identity, every conformant twin is admitted, and the corpus covers every admitted kind exactly once. _Check:_ T808.
+
+**REQ-667a — Backup inventory.**
+`spec_health.data_health.backup_inventory` SHALL report `count`, `total_bytes`, and four `locations` in order: `<data_dir>/novels`, `<data_dir>`, the first non-empty `TTRPG_RULESET_DIRS` entry or `<data_dir>/rulesets`, and `<data_dir>/inbox`. Each location SHALL report `path`, `count`, `bytes`, UTC `oldest`/`newest`, and up to ten sorted `names` for regular backup files matching `\.(json|json\.gz)(\.bak(\.\d+)?|\.bak-\d+)$` plus immediate `rulesets-backup-*` directories in the ruleset location; symlinks SHALL be skipped. _Check:_ T817.
+
+**REQ-667b — Free-space preflight.**
+Before writing a re-stamped artifact or upgraded package, the updater SHALL preflight free space for the backup bytes plus the replacement payload bytes (or the package directory byte total) and refuse an insufficient result with `[ERROR] [SYSTEM] Insufficient disk space at <path>: need <required> bytes, available <available> bytes. Corrective action: free disk space or choose another data/ruleset directory with TTRPG_DATA_DIR or TTRPG_RULESET_DIRS.`, writing nothing; when the space probe returns null, it SHALL skip the preflight with one stderr warning. _Check:_ T817.
 
 ### 5.8 Synthesis, Lore, and Macros
 
@@ -11104,6 +11110,8 @@ date-stamps matching CHANGELOG entries.
 | REQ-664 | World clock (Part b) | 2026-11-30 |
 | REQ-665 | Derived time of day | 2026-11-30 |
 | REQ-666 | Dated countdowns | 2026-11-30 |
+| REQ-667a | Backup inventory | 2026-12-21 |
+| REQ-667b | Free-space preflight | 2026-12-21 |
 | REQ-083g | State-condition activation | 2026-11-30 |
 | REQ-083h | Constant lore entries | 2026-11-30 |
 | REQ-622 | Room hazard annotations | 2026-10-30 |
@@ -11954,6 +11962,7 @@ diet.
 | T814 | Automated | Archetype-example resolution: every example property group in the §7.7.0 archetype table names a §7.7 property group or a §7.7.0a registry surface; an example naming an unknown surface (e.g. `Faction clock`) is reported, while registry rows (`Player character (Roster)`, `Badge state`, `Player Signal`) resolve. | REQ-369b |
 | T815 | Automated | Coupling-token resolution: every token in a §7.7.1a property-pair column names a §7.7 property group or a §7.7.0a registry surface; an unknown token (e.g. `Surface`) is reported, and `[non-property]` rows inherit the §7.7.1b exemption. | REQ-370a |
 | T816 | Automated | Registry lifecycle self-consistency: every §7.7.0a row carries at least one lifecycle token, every token is in the vocabulary, and a property group whose set departs from the default appears as a `property-group exception` row. The consumer guarantee is behavioural, not textual: checkpoint is exercised by T279, export by T100, clone by T278, and archive by T381; a missing consumer is a test failure, not a prose match. | REQ-370c |
+| T817 | Automated | Upgrade fixtures cover v1 with sidecar, v2, v3, gzip, old flat artifacts, and old package manifests; `spec_health.data_health.backup_inventory` reports four locations with counts, bytes, timestamps, sorted names, and symlink skipping; injected insufficient space refuses artifact and package writes with bytes unchanged, and a null probe skips with one warning. | REQ-667a, REQ-667b |
 
 ---
 

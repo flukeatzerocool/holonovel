@@ -149,7 +149,7 @@ function main(): number {
   // ── Report ──────────────────────────────────────────────────────────
   const notices = dataOutput
     .split("\n")
-    .filter((line) => /\[WARNING\]|Checkpoint offered|No file was written/.test(line));
+    .filter((line) => /\[WARNING\]|Checkpoint offered|No file was written|Insufficient disk space|free-space preflight/.test(line));
   if (json) {
     console.log(JSON.stringify({ applied: apply, package_format: current, outcomes }, null, 2));
   } else {

@@ -15,7 +15,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolveDataDir } from "../core/data-dir.js";
-import { reconcileUserData, type PersistedArtifactOutcome } from "../core/state.js";
+import { defaultFreeSpaceBytes, reconcileUserData, type PersistedArtifactOutcome } from "../core/state.js";
 import { upgradeInstalledPackage, type PackageUpgradeOutcome } from "../rulesets.js";
 import { DATA_FORMAT, PACKAGE_FORMAT } from "../generated/contract-fingerprints.js";
 
@@ -91,13 +91,13 @@ export function main(argv: string[]): number {
     const outcomes: TierOutcome[] = [];
 
     if (!packagesOnly) {
-      for (const item of reconcileUserData(dataDir, { apply: !dryRun }) as PersistedArtifactOutcome[]) {
+      for (const item of reconcileUserData(dataDir, { apply: !dryRun, freeSpaceBytes: defaultFreeSpaceBytes }) as PersistedArtifactOutcome[]) {
         outcomes.push({ tier: "data", name: `${item.kind}:${item.name}`, outcome: item.outcome, reason: item.reason, stored: item.stored });
       }
     }
     if (!dataOnly) {
       for (const slug of installedSlugs(installDir)) {
-        const item = upgradeInstalledPackage(installDir, slug, { apply: !dryRun, hostVersion }) as PackageUpgradeOutcome;
+        const item = upgradeInstalledPackage(installDir, slug, { apply: !dryRun, hostVersion, freeSpaceBytes: defaultFreeSpaceBytes }) as PackageUpgradeOutcome;
         outcomes.push({ tier: "package", name: item.slug, outcome: item.outcome, reason: item.reason, from: item.from });
       }
     }

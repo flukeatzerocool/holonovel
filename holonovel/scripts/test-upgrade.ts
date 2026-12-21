@@ -1,0 +1,191 @@
+#!/usr/bin/env node
+/**
+ * test-upgrade.ts — upgrade compatibility, backup inventory, and free-space preflight. [gate]
+ *
+ * Exercises prior-format fixture loads (v1 sidecar, v2, v3, gzip, flat
+ * artifacts, old package manifest), the four-location backup inventory, and
+ * the injected free-space refusal seam (bytes unchanged).
+ *
+ * Exit codes: 0 = pass, 1 = failure, 2 = fatal.
+ */
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { gunzipSync } from "node:zlib";
+import { DATA_FORMAT, PACKAGE_FORMAT } from "../src/generated/contract-fingerprints.js";
+import { backupInventory, NOVEL_FORMAT_VERSION, reconcileUserData, StateManager } from "../src/core/state.js";
+import { computeContentHash, upgradeInstalledPackage } from "../src/rulesets.js";
+
+const ROOT = join(import.meta.dirname, "..");
+const FIXTURES = resolve(ROOT, "..", "scripts", "fixtures", "upgrade");
+
+let passed = 0;
+let failed = 0;
+function test(name: string, fn: () => void): void {
+  try {
+    fn();
+    passed++;
+    console.log(`  PASS ${name}`);
+  } catch (error) {
+    failed++;
+    console.error(`  FAIL ${name}: ${(error as Error).message}`);
+  }
+}
+function assert(condition: unknown, message: string): void {
+  if (!condition) throw new Error(message);
+}
+
+function fixture(name: string): any {
+  return JSON.parse(readFileSync(join(FIXTURES, name), "utf-8"));
+}
+
+const tempDirs: string[] = [];
+function tempDir(prefix: string): string {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  tempDirs.push(dir);
+  return dir;
+}
+
+try {
+  test("v1 Novel with a valid audit sidecar migrates and adopts the log", () => {
+    const dir = tempDir("holonovel-upgrade-v1-");
+    mkdirSync(join(dir, "novels"), { recursive: true });
+    const payload = fixture("novel-v1-sidecar.json");
+    const sidecar = (payload.audit_log as any[]).map((entry) => JSON.stringify(entry)).join("\n") + "\n";
+    writeFileSync(join(dir, "novels", "v1-novel.audit.jsonl"), sidecar);
+    writeFileSync(join(dir, "novels", "v1-novel.json"), JSON.stringify(payload));
+    const state = new StateManager(dir);
+    const novel = state.resumeNovel("v1-novel");
+    assert(novel.slug === "v1-novel", "v1 slug lost");
+    assert(novel.format_version === NOVEL_FORMAT_VERSION, "v1 format not migrated");
+    assert((novel.audit_log?.length ?? 0) >= 2, "v1 audit sidecar not adopted");
+  });
+
+  test("v2 Novel migrates legacy lore fields to the current model", () => {
+    const dir = tempDir("holonovel-upgrade-v2-");
+    mkdirSync(join(dir, "novels"), { recursive: true });
+    writeFileSync(join(dir, "novels", "v2-novel.json"), JSON.stringify(fixture("novel-v2.json")));
+    const state = new StateManager(dir);
+    const novel = state.resumeNovel("v2-novel");
+    assert(novel.slug === "v2-novel", "v2 slug lost");
+    assert(novel.lore.get("k")?.badge_scope === "player", "v2 lore hat_scope did not migrate");
+    assert(novel.format_version === NOVEL_FORMAT_VERSION, "v2 format not migrated");
+  });
+
+  test("v3 Novel loads unchanged", () => {
+    const dir = tempDir("holonovel-upgrade-v3-");
+    mkdirSync(join(dir, "novels"), { recursive: true });
+    writeFileSync(join(dir, "novels", "v3-novel.json"), JSON.stringify(fixture("novel-v3.json")));
+    const state = new StateManager(dir);
+    const novel = state.resumeNovel("v3-novel");
+    assert(novel.lore.get("k")?.content === "kept", "v3 lore content lost");
+  });
+
+  test("v3 gzip Novel loads by magic bytes", () => {
+    const dir = tempDir("holonovel-upgrade-v3gz-");
+    mkdirSync(join(dir, "novels"), { recursive: true });
+    const wrapper = fixture("novel-v3-gzip.json");
+    const bytes = gunzipSync(Buffer.from(wrapper.payload, "base64"));
+    writeFileSync(join(dir, "novels", "v3-gzip.json"), bytes);
+    const state = new StateManager(dir);
+    const novel = state.resumeNovel("v3-gzip");
+    assert(novel.slug === "v3-novel", "gzip Novel slug not read");
+  });
+
+  test("old flat artifacts re-stamp to the current data format", () => {
+    const dir = tempDir("holonovel-upgrade-flat-");
+    copyFileSync(join(FIXTURES, "roster-old.json"), join(dir, "roster.json"));
+    copyFileSync(join(FIXTURES, "codex-old.json"), join(dir, "codex.json"));
+    copyFileSync(join(FIXTURES, "server-notes-old.json"), join(dir, "server-notes.json"));
+    const outcomes = reconcileUserData(dir, { apply: true });
+    assert(outcomes.every((outcome) => outcome.outcome === "updated"), `not all updated: ${JSON.stringify(outcomes)}`);
+    for (const [file, key] of [["roster.json", "hero"], ["codex.json", "oldentry"], ["server-notes.json", "note"]] as const) {
+      const data = JSON.parse(readFileSync(join(dir, file), "utf-8"));
+      assert(Boolean(data[key]), `${file} lost its payload`);
+      assert(data.__holonovel_meta?.data_format === DATA_FORMAT, `${file} was not re-stamped`);
+    }
+  });
+
+  test("T817/REQ-667b: free-space refusal leaves stale artifact bytes unchanged", () => {
+    const dir = tempDir("holonovel-upgrade-space-");
+    const path = join(dir, "roster.json");
+    copyFileSync(join(FIXTURES, "roster-old.json"), path);
+    const before = readFileSync(path);
+    const outcomes = reconcileUserData(dir, { apply: true, freeSpaceBytes: () => 0 });
+    assert(readFileSync(path).equals(before), "bytes changed despite insufficient space");
+    assert(
+      outcomes.some((outcome) => outcome.outcome === "deferred" && /Insufficient disk space/.test(outcome.reason ?? "")),
+      `expected deferred refusal: ${JSON.stringify(outcomes)}`,
+    );
+  });
+
+  test("old package manifest upgrades only with space and leaves bytes on refusal", () => {
+    const dir = tempDir("holonovel-upgrade-pkg-");
+    const installDir = join(dir, "rulesets");
+    const pkgDir = join(installDir, "oldpkg");
+    mkdirSync(pkgDir, { recursive: true });
+    const content = { index: [] as any[], model: {} as any, tools: [] as any[], resources: [] as any[], prompts: [] as any[] };
+    writeFileSync(join(pkgDir, "index.json"), JSON.stringify(content.index));
+    writeFileSync(join(pkgDir, "model.json"), JSON.stringify(content.model));
+    writeFileSync(join(pkgDir, "tools.json"), JSON.stringify(content.tools));
+    writeFileSync(join(pkgDir, "resources.json"), JSON.stringify(content.resources));
+    writeFileSync(join(pkgDir, "prompts.json"), JSON.stringify(content.prompts));
+    const manifest = fixture("package-old-manifest.json");
+    manifest.content_hash = computeContentHash(content.index, content.model, content.tools, content.resources, content.prompts);
+    writeFileSync(join(pkgDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
+    const before = readFileSync(join(pkgDir, "manifest.json"));
+
+    const refused = upgradeInstalledPackage(installDir, "oldpkg", { apply: true, hostVersion: "test", freeSpaceBytes: () => 0 });
+    assert(refused.outcome === "deferred" && /Insufficient disk space/.test(refused.reason ?? ""), `expected refusal: ${JSON.stringify(refused)}`);
+    assert(readFileSync(join(pkgDir, "manifest.json")).equals(before), "manifest changed on refusal");
+
+    const upgraded = upgradeInstalledPackage(installDir, "oldpkg", { apply: true, hostVersion: "test", freeSpaceBytes: () => null });
+    assert(upgraded.outcome === "updated", `expected updated: ${JSON.stringify(upgraded)}`);
+    const manifestAfter = JSON.parse(readFileSync(join(pkgDir, "manifest.json"), "utf-8"));
+    assert(manifestAfter.package_format === PACKAGE_FORMAT, "package format not updated");
+    const backups = readdirSync(dir).filter((name) => name.startsWith("rulesets-backup-oldpkg-"));
+    assert(backups.length === 1, `expected one backup dir, got ${backups.length}`);
+  });
+
+  test("T817/REQ-667a: backup inventory reports the four locations and skips symlinks", () => {
+    const dir = tempDir("holonovel-upgrade-inventory-");
+    const novels = join(dir, "novels");
+    const rulesets = join(dir, "rulesets-alt");
+    const backupDir = join(rulesets, "rulesets-backup-oldpkg-1");
+    mkdirSync(novels, { recursive: true });
+    mkdirSync(backupDir, { recursive: true });
+    mkdirSync(join(dir, "inbox"), { recursive: true });
+    writeFileSync(join(novels, "a.json.bak-1"), "12345");
+    writeFileSync(join(novels, "a.json.gz.bak.2"), "1234567");
+    writeFileSync(join(dir, "roster.json.bak.1"), "12");
+    writeFileSync(join(backupDir, "manifest.json"), "123456789");
+    writeFileSync(join(dir, "inbox", "pack.json.bak"), "123");
+    writeFileSync(join(rulesets, "pkg.json.bak"), "1234");
+    const old = new Date("2026-01-01T00:00:00.000Z");
+    const newer = new Date("2026-02-01T00:00:00.000Z");
+    utimesSync(join(novels, "a.json.bak-1"), old, old);
+    utimesSync(join(backupDir), newer, newer);
+    symlinkSync(join(novels, "a.json.bak-1"), join(novels, "link.json.bak"));
+
+    const inventory = backupInventory(dir, rulesets);
+    assert(inventory.locations.length === 4, "expected four locations");
+    assert(inventory.locations[0]!.path === novels, "location 1 is novels");
+    assert(inventory.locations[1]!.path === dir, "location 2 is dataDir");
+    assert(inventory.locations[2]!.path === rulesets, "location 3 is ruleset dir");
+    assert(inventory.locations[3]!.path === join(dir, "inbox"), "location 4 is inbox");
+    assert(inventory.locations[0]!.count === 2, `novels count ${inventory.locations[0]!.count}`);
+    assert(inventory.locations[0]!.bytes === 12, `novels bytes ${inventory.locations[0]!.bytes}`);
+    assert(inventory.locations[0]!.oldest === old.toISOString(), "oldest timestamp wrong");
+    assert(inventory.locations[0]!.newest?.endsWith("Z"), "newest timestamp not UTC Z");
+    assert(inventory.locations[2]!.names.includes("rulesets-backup-oldpkg-1"), "ruleset backup dir missing");
+    assert(inventory.locations[2]!.bytes >= 9 + 4, "ruleset backup bytes not counted");
+    assert(inventory.count === 6, `total count ${inventory.count}`);
+    assert(inventory.total_bytes === 5 + 7 + 2 + 9 + 3 + 4, `total bytes ${inventory.total_bytes}`);
+    assert(inventory.locations.every((location) => location.names.length <= 10), "names cap exceeded");
+  });
+} finally {
+  for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true });
+}
+
+console.log(`${passed} passed, ${failed} failed`);
+if (failed > 0) process.exit(1);

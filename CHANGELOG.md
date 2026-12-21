@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-21 — Upgrade fixtures, backup inventory, free-space preflight, upgrade guide
+
+Upgrades now prove prior-format compatibility with committed fixtures, expose a four-location backup inventory in health, and refuse writes without enough free space while keeping existing bytes untouched.
+
+- Adds eight prior-format fixtures and `test-upgrade` covering v1 sidecar, v2, v3, gzip, old flat artifacts, and old package manifests.
+- Adds `spec_health.data_health.backup_inventory` with counts, byte totals, UTC timestamps, sorted names, and symlink skipping.
+- Adds the injectable free-space preflight with refusal/fallback tests and wiring through the update and migration entries.
+- Adds REQ-667a/b, docs/upgrade.md, and regenerated coverage/index/tool artifacts.
+
 ## 2026-12-21 — Goal-evidence matrix, README claim audit, and §7.6 defaults parity
 
 The spec now gates explicit §7.6 defaults against code, every §1 goal and audited README claim maps to reviewed gates or evidence status, and operators get a three-tier defaults guide.

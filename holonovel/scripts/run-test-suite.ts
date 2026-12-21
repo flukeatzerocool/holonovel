@@ -25,6 +25,7 @@ const ROOT = join(import.meta.dirname, "..");
 const TESTS = [
   "test:harness-guard",
   "test:responsiveness",
+  "test:upgrade",
   "test:lean-narrator",
   "test:workflow",
   "test:character-creation",

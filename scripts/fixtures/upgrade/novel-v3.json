@@ -1,0 +1,47 @@
+{
+  "slug": "v3-novel",
+  "name": "v3-novel",
+  "badge": "game_master",
+  "ruleset": null,
+  "novel_format_version": 3,
+  "spec_version": "2026.01.01",
+  "data_format": "legacy-data-format",
+  "entities": {
+    "character_01": {
+      "id": "character_01",
+      "name": "Tester",
+      "inventory": [],
+      "current_room": null,
+      "conditions": [],
+      "condition_rounds": {}
+    }
+  },
+  "active_entity_id": "character_01",
+  "npcs": {},
+  "world": {
+    "rooms": {},
+    "things": {}
+  },
+  "metadata": {
+    "created": "2026-01-01T00:00:00.000Z",
+    "modified": "2026-01-01T00:00:00.000Z",
+    "session_count": 0,
+    "total_combat_rounds": 0,
+    "last_scene_anchor": "",
+    "sessions": []
+  },
+  "lore": {
+    "k": {
+      "content": "kept",
+      "badge_scope": "shared",
+      "visibility": "shared",
+      "key": "k",
+      "triggers": [],
+      "priority": 0,
+      "sticky": 0,
+      "sticky_remaining": 0,
+      "enabled": true,
+      "known_by": []
+    }
+  }
+}

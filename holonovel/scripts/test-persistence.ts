@@ -11,6 +11,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync, readFileSync
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { installHarnessGuard, harnessComplete } from "./lib/harness-guard.js";
+import { reconcileUserData } from "../src/core/state.js";
 installHarnessGuard();
 
 const SERVER_SCRIPT = join(import.meta.dirname!, "..", "src", "index.ts");
@@ -622,6 +623,26 @@ async function main() {
       const m3 = statSync(join(novelsDir, "rot.json.bak.3")).mtimeMs;
       if (!(m1 > m2 && m2 > m3)) throw new Error(`backup mtimes not descending: ${m1} ${m2} ${m3}`);
     });
+    await test("F/REQ-667: spec_health.data_health.backup_inventory reports the four locations", async () => {
+      const health = JSON.parse(await call(proc, "manage_diagnostics", { action: "health" }));
+      const inv = health.data_health?.backup_inventory;
+      if (!inv || !Array.isArray(inv.locations) || inv.locations.length !== 4) {
+        throw new Error(`missing/!4 backup inventory: ${JSON.stringify(inv)}`);
+      }
+      if (inv.locations[0].path !== novelsDir) throw new Error(`location 1 path ${inv.locations[0].path}`);
+      if (inv.locations[1].path !== dir) throw new Error(`location 2 path ${inv.locations[1].path}`);
+      if (inv.locations[2].path !== join(dir, "rulesets")) throw new Error(`location 3 path ${inv.locations[2].path}`);
+      if (inv.locations[3].path !== join(dir, "inbox")) throw new Error(`location 4 path ${inv.locations[3].path}`);
+      if (inv.locations[0].count < 3) throw new Error(`expected >=3 novel backups, got ${inv.locations[0].count}`);
+      if (!inv.locations[0].names.includes("rot.json.bak.1")) throw new Error(`names missing rot.json.bak.1: ${JSON.stringify(inv.locations[0].names)}`);
+      if (!inv.locations[0].oldest?.endsWith("Z") || !inv.locations[0].newest?.endsWith("Z")) {
+        throw new Error(`timestamps not UTC Z: ${JSON.stringify(inv.locations[0])}`);
+      }
+      const total = inv.locations.reduce((n: number, l: any) => n + l.count, 0);
+      if (inv.count !== total) throw new Error(`top count ${inv.count} != ${total}`);
+      const bytes = inv.locations.reduce((n: number, l: any) => n + l.bytes, 0);
+      if (inv.total_bytes !== bytes) throw new Error(`top bytes ${inv.total_bytes} != ${bytes}`);
+    });
     await kill(proc);
 
     // Corrupt the primary and .bak.1 (bad checksums), leaving .bak.2 valid.
@@ -998,6 +1019,24 @@ async function main() {
     await kill(p);
     rmSync(dir, { recursive: true, force: true });
   }
+
+  await test("F/REQ-667: injected free-space refusal leaves bytes unchanged", () => {
+    const dir = mkdtempSync(join(tmpdir(), "holonovel-free-space-test-"));
+    try {
+      const path = join(dir, "roster.json");
+      writeFileSync(path, JSON.stringify({ hero: { name: "Old" }, __holonovel_meta: { data_format: "old" } }, null, 2) + "\n");
+      const before = readFileSync(path);
+      const refused = reconcileUserData(dir, { apply: true, freeSpaceBytes: () => 0 });
+      if (!readFileSync(path).equals(before)) throw new Error("bytes changed on free-space refusal");
+      if (!refused.some((o) => o.outcome === "deferred" && /Insufficient disk space/.test(o.reason ?? ""))) {
+        throw new Error(`expected deferred refusal: ${JSON.stringify(refused)}`);
+      }
+      const fallback = reconcileUserData(dir, { apply: true, freeSpaceBytes: () => null });
+      if (!fallback.some((o) => o.outcome === "updated")) throw new Error(`null probe should skip preflight: ${JSON.stringify(fallback)}`);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 
   harnessComplete();
   console.log(`\n${passed} passed, ${failed} failed`);

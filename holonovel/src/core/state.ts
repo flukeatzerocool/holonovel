@@ -211,7 +211,47 @@ export function findPersistedArtifacts(dataDir: string): PersistedArtifact[] {
   return artifacts;
 }
 
-function reStampArtifact(artifact: PersistedArtifact, backup: boolean): void {
+export type FreeSpaceBytesFn = (path: string, requiredBytes: number) => number | null;
+
+/** Default free-space probe: statfs available bytes, or null when unavailable. */
+export function defaultFreeSpaceBytes(path: string): number | null {
+  try {
+    const stats = fs.statfsSync(path);
+    return Number(stats.bavail) * Number(stats.bsize);
+  } catch {
+    // Unsupported or unreadable filesystem: the caller skips the preflight.
+    return null;
+  }
+}
+
+/**
+ * REQ-667 — return the refusal message when available space is below the
+ * required bytes; null means proceed (a null probe skips with one warning).
+ */
+export function preflightFreeSpace(
+  freeSpaceBytes: FreeSpaceBytesFn | undefined,
+  path: string,
+  requiredBytes: number,
+): string | null {
+  const probe = freeSpaceBytes ?? defaultFreeSpaceBytes;
+  let available: number | null;
+  try {
+    available = probe(path, requiredBytes);
+  } catch {
+    // A failing probe is an unavailable probe; skip with the same warning.
+    available = null;
+  }
+  if (available === null) {
+    process.stderr.write(`[WARNING] free-space preflight skipped at ${path}: available space unavailable\n`);
+    return null;
+  }
+  if (available < requiredBytes) {
+    return `[ERROR] [SYSTEM] Insufficient disk space at ${path}: need ${requiredBytes} bytes, available ${available} bytes. Corrective action: free disk space or choose another data/ruleset directory with TTRPG_DATA_DIR or TTRPG_RULESET_DIRS.`;
+  }
+  return null;
+}
+
+function prepareRestampedArtifact(artifact: PersistedArtifact): string {
   const raw = JSON.parse(fs.readFileSync(artifact.path, "utf-8"));
   // REQ-065 — apply the current model first; inert fields survive the spread.
   const data = artifact.kind === "novel" ? migrateNovelData(raw) : raw;
@@ -226,15 +266,19 @@ function reStampArtifact(artifact: PersistedArtifact, backup: boolean): void {
     delete payload._checksum;
     data._checksum = crypto.createHash("sha256").update(JSON.stringify(payload)).digest("hex");
   }
+  return JSON.stringify(data, null, 2) + "\n";
+}
+
+function writeRestampedArtifact(artifact: PersistedArtifact, backup: boolean, text: string): void {
   if (backup) fs.copyFileSync(artifact.path, `${artifact.path}.bak-${Date.now()}`);
   const tmp = `${artifact.path}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(data, null, 2) + "\n", "utf-8");
+  fs.writeFileSync(tmp, text, "utf-8");
   fs.renameSync(tmp, artifact.path);
 }
 
 export function reconcileUserData(
   dataDir: string,
-  opts: { apply: boolean; backup?: boolean },
+  opts: { apply: boolean; backup?: boolean; freeSpaceBytes?: FreeSpaceBytesFn },
 ): PersistedArtifactOutcome[] {
   const out: PersistedArtifactOutcome[] = [];
   for (const artifact of findPersistedArtifacts(dataDir)) {
@@ -248,13 +292,113 @@ export function reconcileUserData(
       continue;
     }
     try {
-      reStampArtifact(artifact, opts.backup !== false);
+      const replacement = prepareRestampedArtifact(artifact);
+      const backupBytes = opts.backup !== false ? fs.statSync(artifact.path).size : 0;
+      const requiredBytes = backupBytes + Buffer.byteLength(replacement, "utf8");
+      const refusal = preflightFreeSpace(opts.freeSpaceBytes, dataDir, requiredBytes);
+      if (refusal) {
+        out.push({ kind: artifact.kind, name: artifact.name, outcome: "deferred", stored: artifact.stored, reason: refusal });
+        continue;
+      }
+      writeRestampedArtifact(artifact, opts.backup !== false, replacement);
       out.push({ kind: artifact.kind, name: artifact.name, outcome: "updated", stored: artifact.stored, reason });
     } catch (e) {
       out.push({ kind: artifact.kind, name: artifact.name, outcome: "deferred", stored: artifact.stored, reason: `${reason}: ${(e as Error).message}` });
     }
   }
   return out;
+}
+
+export interface BackupLocationInventory {
+  path: string;
+  count: number;
+  bytes: number;
+  oldest: string | null;
+  newest: string | null;
+  names: string[];
+}
+
+export interface BackupInventory {
+  count: number;
+  total_bytes: number;
+  locations: BackupLocationInventory[];
+}
+
+const BACKUP_FILE_PATTERN = /\.(json|json\.gz)(\.bak(\.\d+)?|\.bak-\d+)$/;
+const RULESET_BACKUP_DIR_PATTERN = /^rulesets-backup-/;
+
+function recursiveRegularBytes(dir: string): number {
+  let total = 0;
+  const entries = fs.readdirSync(dir, { withFileTypes: true });
+  for (const entry of entries) {
+    const full = path.join(dir, entry.name);
+    const stat = fs.lstatSync(full);
+    if (stat.isSymbolicLink()) continue;
+    if (stat.isDirectory()) total += recursiveRegularBytes(full);
+    else if (stat.isFile()) total += stat.size;
+  }
+  return total;
+}
+
+/** REQ-667 — four-location backup inventory for spec_health.data_health. */
+export function backupInventory(dataDir: string, rulesetDirsEnv = process.env.TTRPG_RULESET_DIRS): BackupInventory {
+  const rulesetDir = (rulesetDirsEnv ?? "")
+    .split(path.delimiter)
+    .map((entry) => entry.trim())
+    .find(Boolean) ?? path.join(dataDir, "rulesets");
+  const locationPaths = [
+    path.join(dataDir, "novels"),
+    dataDir,
+    rulesetDir,
+    path.join(dataDir, "inbox"),
+  ];
+  const locations: BackupLocationInventory[] = [];
+  for (let index = 0; index < locationPaths.length; index++) {
+    const locationPath = locationPaths[index]!;
+    const location: BackupLocationInventory = {
+      path: locationPath,
+      count: 0,
+      bytes: 0,
+      oldest: null,
+      newest: null,
+      names: [],
+    };
+    if (fs.existsSync(locationPath)) {
+      for (const name of fs.readdirSync(locationPath)) {
+        const full = path.join(locationPath, name);
+        let stat: fs.Stats;
+        try {
+          stat = fs.lstatSync(full);
+        } catch {
+          continue;
+        }
+        if (stat.isSymbolicLink()) continue;
+        if (stat.isFile() && BACKUP_FILE_PATTERN.test(name)) {
+          location.count += 1;
+          location.bytes += stat.size;
+          location.names.push(name);
+          const stamp = new Date(stat.mtimeMs).toISOString();
+          if (location.oldest === null || stamp < location.oldest) location.oldest = stamp;
+          if (location.newest === null || stamp > location.newest) location.newest = stamp;
+        } else if (index === 2 && stat.isDirectory() && RULESET_BACKUP_DIR_PATTERN.test(name)) {
+          location.count += 1;
+          location.bytes += recursiveRegularBytes(full);
+          location.names.push(name);
+          const stamp = new Date(stat.mtimeMs).toISOString();
+          if (location.oldest === null || stamp < location.oldest) location.oldest = stamp;
+          if (location.newest === null || stamp > location.newest) location.newest = stamp;
+        }
+      }
+    }
+    location.names.sort();
+    if (location.names.length > 10) location.names = location.names.slice(0, 10);
+    locations.push(location);
+  }
+  return {
+    count: locations.reduce((sum, location) => sum + location.count, 0),
+    total_bytes: locations.reduce((sum, location) => sum + location.bytes, 0),
+    locations,
+  };
 }
 
 export interface NovelEntity {

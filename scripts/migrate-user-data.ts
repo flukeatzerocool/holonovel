@@ -12,7 +12,7 @@
  * unchanged (atomic tmp+rename) and names the artifact.
  */
 
-import { readdirSync, existsSync, readFileSync, writeFileSync, renameSync, copyFileSync } from "node:fs";
+import { readdirSync, existsSync, readFileSync, writeFileSync, renameSync, copyFileSync, statSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { readAndCompute } from "./lib/contract-fingerprint.js";
@@ -29,9 +29,12 @@ const apply = process.argv.includes("--apply");
 // dynamically so the spec-repo tooling does not statically pull the server
 // package into its TypeScript program; the relative path resolves to the
 // deployed server's model when the entry point runs from a deployed tree.
-const { migrateNovelData } = (await import(
+const { migrateNovelData, preflightFreeSpace } = (await import(
   new URL("../holonovel/src/core/state.ts", import.meta.url).href
-)) as { migrateNovelData: (data: unknown) => any };
+)) as {
+  migrateNovelData: (data: unknown) => any;
+  preflightFreeSpace: (probe: unknown, path: string, requiredBytes: number) => string | null;
+};
 
 const META_KEY = "__holonovel_meta";
 
@@ -119,9 +122,13 @@ function reStamp(artifact: Artifact): void {
     delete payload._checksum;
     data._checksum = createHash("sha256").update(JSON.stringify(payload)).digest("hex");
   }
+  const serialized = JSON.stringify(data, null, 2) + "\n";
+  const requiredBytes = statSync(artifact.path).size + Buffer.byteLength(serialized, "utf8");
+  const refusal = preflightFreeSpace(undefined, dataDir, requiredBytes);
+  if (refusal) throw new Error(refusal);
   copyFileSync(artifact.path, `${artifact.path}.bak-${Date.now()}`);
   const tmp = artifact.path + `.${process.pid}.tmp`;
-  writeFileSync(tmp, JSON.stringify(data, null, 2) + "\n", "utf-8");
+  writeFileSync(tmp, serialized, "utf-8");
   renameSync(tmp, artifact.path);
 }
 
