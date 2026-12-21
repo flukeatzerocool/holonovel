@@ -11,6 +11,7 @@ import { extractReferenceProse, extractActionBindings, findDuplicateReqIds, extr
 import { extractAppendixM, decideGuardedRuleChange } from "./lib/guarded-rule.js";
 import { parseFindings, checkReviewFindings, checkProofreadDispositions } from "./lib/register-checks.js";
 import { auditDefaults } from "./lib/config-defaults.js";
+import { auditBranchCoverage, branchSlug, type BranchCoverageBaseline, type BranchTag } from "./lib/clause-coverage.js";
 
 let passed = 0;
 let failed = 0;
@@ -1029,10 +1030,6 @@ test("T253: no marker is a failure, and a null text is skipped", () => {
   if (checkEvidenceRecordContract(null).length !== 0) throw new Error("a null text must skip");
 });
 
-console.log(`\n${passed} passed, ${failed} failed`);
-if (failed > 0) process.exit(1);
-process.exit(0);
-
 // ── §7.6 default-value parity fixtures ──
 function runtimeSpecRow(variable: string, meaning: string): string {
   return [
@@ -1084,3 +1081,55 @@ test("default parity: missing explicit default passes only when exempted with a 
     throw new Error(`expected missing_spec_default; got: ${JSON.stringify(unlisted)}`);
   }
 });
+
+
+// ── J branch-coverage fixtures ──
+test("branch coverage: two or branches with one tag fail, both tags pass", () => {
+  const body = "The server SHALL accept `alpha` or `beta`. _Check:_ T900.";
+  const currentSpec = `**REQ-900 — Branch fixture.** ${body}`;
+  const baseSpec = "";
+  const baseline: BranchCoverageBaseline = { version: 1, entries: {} };
+  const oneTag: BranchTag[] = [{ req: "REQ-900", slug: branchSlug("alpha"), testName: "T900: alpha path", file: "scripts/test-x.ts" }];
+  const failed = auditBranchCoverage({ currentSpec, baseSpec, tags: oneTag, baseline });
+  if (!failed.findings.some((finding) => finding.includes("beta"))) {
+    throw new Error(`expected the untagged beta branch to fail: ${JSON.stringify(failed.findings)}`);
+  }
+  const bothTags: BranchTag[] = [
+    ...oneTag,
+    { req: "REQ-900", slug: branchSlug("beta"), testName: "T900: beta path", file: "scripts/test-x.ts" },
+  ];
+  const passed = auditBranchCoverage({ currentSpec, baseSpec, tags: bothTags, baseline });
+  if (passed.findings.length !== 0) throw new Error(`expected both tags to pass: ${JSON.stringify(passed.findings)}`);
+});
+
+test("branch coverage: a conditional WHEN branch with no named test fails", () => {
+  const body = "WHEN the server starts it SHALL log a notice. _Check:_ T900.";
+  const currentSpec = `**REQ-900 — Conditional fixture.** ${body}`;
+  const result = auditBranchCoverage({
+    currentSpec,
+    baseSpec: "",
+    tags: [],
+    baseline: { version: 1, entries: {} },
+  });
+  if (!result.findings.some((finding) => finding.includes("changed/new REQ branch"))) {
+    throw new Error(`expected the WHEN branch to fail: ${JSON.stringify(result.findings)}`);
+  }
+});
+
+test("branch coverage: a stale baseline entry fails", () => {
+  const body = "The server SHALL accept `alpha` or `beta`. _Check:_ T900.";
+  const spec = `**REQ-900 — Branch fixture.** ${body}`;
+  const result = auditBranchCoverage({
+    currentSpec: spec,
+    baseSpec: spec,
+    tags: [],
+    baseline: { version: 1, entries: { "REQ-900": [{ slug: "gone-branch", reason: "old" }] } },
+  });
+  if (!result.findings.some((finding) => finding.includes("stale") && finding.includes("gone-branch"))) {
+    throw new Error(`expected stale baseline finding: ${JSON.stringify(result.findings)}`);
+  }
+});
+
+console.log(`\n${passed} passed, ${failed} failed`);
+if (failed > 0) process.exit(1);
+process.exit(0);

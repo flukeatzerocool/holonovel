@@ -60,6 +60,7 @@ import { computeSpecContentHash, readPhaseMapHash } from "./lib/phase-map-hash.j
 import { parseSubworkflowMap } from "./lib/subworkflow.js";
 import { expandReqCitations } from "./lib/req-citations.js";
 import { auditDefaults } from "./lib/config-defaults.js";
+import { auditBranchCoverage, buildBranchBaseline, extractBranchTagBindings, type BranchCoverageBaseline } from "./lib/clause-coverage.js";
 
 const __dirname = import.meta.dirname;
 
@@ -1966,13 +1967,20 @@ const INTENDED_GAP_CITED_DISPOSITIONS: Record<string, string> = {
   "REQ-015": "action classification is builder-side; the runtime intent prompt derives from the live registry, not a build classification (prompt-composition selectToolsForIntent, 2026-11-28)",
   "REQ-130": "synthesis rebuild contract — the runtime implements REQ-130a/c (partial refresh preserves activated items; full replacement requires revert) in core/synthesis.ts; REQ-130b's DECISIONS.md replacement record is the builder-side half this citation names (2026-11-15)",
 };
-function checkIntendedGapDispositions(sourceCites: Set<string>): string[] {
+function checkIntendedGapDispositions(sourceCites: Set<string>, reqIds?: Set<string>): string[] {
   const issues: string[] = [];
   for (const id of INTENDED_GAP_REQS) {
     const cited = [...sourceCites].some((c) => baseReq(c) === id);
     if (!cited) continue;
     if (!(id in INTENDED_GAP_CITED_DISPOSITIONS)) {
       issues.push(`ERROR: T544/REQ-454 — whitelisted REQ ${id} is cited in server source but has no disposition; remove it from INTENDED_GAP_REQS or add a disposition`);
+    }
+  }
+  if (reqIds) {
+    for (const id of Object.keys(INTENDED_GAP_CITED_DISPOSITIONS)) {
+      const exists = [...reqIds].some((req) => req === id || req.startsWith(id));
+      if (!exists) issues.push(`ERROR: stale intended-gap disposition ${id} — REQ no longer exists`);
+      else if (!INTENDED_GAP_REQS.has(id)) issues.push(`ERROR: stale intended-gap disposition ${id} — REQ is no longer whitelisted or is already evidenced`);
     }
   }
   return issues;
@@ -2549,8 +2557,77 @@ function checkFixtureWitness(text: string): string[] {
   return issues;
 }
 
+const BRANCH_BASELINE_PATH = path.resolve(__dirname, "..", "spec", "audit", "branch-coverage-baseline.json");
+
+function branchBaseRef(): string {
+  const argv = process.argv.slice(2);
+  const index = argv.indexOf("--base");
+  const flag = index >= 0 && index + 1 < argv.length ? argv[index + 1]! : null;
+  return flag ?? process.env.HOLONOVEL_VALIDATE_BASE ?? "HEAD";
+}
+
+function loadBaseSpec(ref: string): string {
+  try {
+    return execFileSync("git", ["show", `${ref}:holonovel.md`], { cwd: path.resolve(__dirname, ".."), encoding: "utf-8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] });
+  } catch {
+    console.error(`ERROR: cannot read base spec at ${ref}:holonovel.md — pass --base <ref> or set HOLONOVEL_VALIDATE_BASE`);
+    process.exit(2);
+  }
+}
+
+function loadBranchTags() {
+  const files: Array<{ path: string; text: string }> = [];
+  const root = path.resolve(__dirname, "..");
+  for (const dir of [path.join(root, "holonovel", "scripts"), path.join(root, "scripts")]) {
+    for (const file of walkTsFilesRaw(dir)) {
+      files.push({ path: path.relative(root, file).split(path.sep).join("/"), text: fs.readFileSync(file, "utf-8") });
+    }
+  }
+  return extractBranchTagBindings(files);
+}
+
+function loadBranchBaseline(): BranchCoverageBaseline {
+  if (!fs.existsSync(BRANCH_BASELINE_PATH)) return { version: 1, entries: {} };
+  return JSON.parse(fs.readFileSync(BRANCH_BASELINE_PATH, "utf-8")) as BranchCoverageBaseline;
+}
+
+function branchAuditResult(text: string) {
+  const ref = branchBaseRef();
+  const baseSpec = loadBaseSpec(ref);
+  return auditBranchCoverage({ currentSpec: text, baseSpec, tags: loadBranchTags(), baseline: loadBranchBaseline() });
+}
+
 function main(): void {
   const text = readSpec();
+  const branchWrite = process.argv.includes("--write-branch-baseline");
+  const branchReport = process.argv.includes("--branch-report");
+  if (branchWrite) {
+    const reasonIndex = process.argv.indexOf("--reason");
+    const reason = reasonIndex >= 0 && reasonIndex + 1 < process.argv.length ? process.argv[reasonIndex + 1] : null;
+    if (!reason || !reason.trim()) {
+      console.error("validate: --write-branch-baseline requires --reason <text>");
+      process.exit(1);
+    }
+    const baseSpec = loadBaseSpec(branchBaseRef());
+    const built = buildBranchBaseline({
+      currentSpec: text,
+      baseSpec,
+      tags: loadBranchTags(),
+      reason,
+      existing: loadBranchBaseline(),
+    });
+    fs.mkdirSync(path.dirname(BRANCH_BASELINE_PATH), { recursive: true });
+    fs.writeFileSync(BRANCH_BASELINE_PATH, `${JSON.stringify(built.baseline, null, 2)}\n`);
+    console.log(`branch-coverage baseline written: ${Object.keys(built.baseline.entries).length} REQ entries`);
+    if (built.removed.length > 0) console.log(`removed need-tag/obsolete entries: ${built.removed.join(", ")}`);
+    process.exit(0);
+  }
+  if (branchReport) {
+    const result = branchAuditResult(text);
+    for (const finding of result.findings) console.log(`BRANCH: ${finding}`);
+    console.log(`branch-coverage report: ${result.findings.length} finding(s), ${Object.keys(result.unbound).length} REQ(s) with unbound branches`);
+    process.exit(0);
+  }
   let errors = 0;
   let warnings = 0;
 
@@ -2580,6 +2657,15 @@ function main(): void {
   }
   if (undefinedReqs.size === 0 && uncitedReqs.size === 0) console.log("PASS: All REQ citations resolve; all defined REQs are cited");
   console.log(`PASS: Appendix E manifest contains ${reqIndex.size} REQ rows`);
+
+  const branchIssues = branchAuditResult(text).findings;
+  if (branchIssues.length > 0) {
+    console.log("\n=== BRANCH COVERAGE ===\n");
+    for (const issue of branchIssues) console.log(`ERROR: ${issue}`);
+    errors += branchIssues.length;
+  } else {
+    console.log("PASS: Branch coverage tags and baseline are current");
+  }
 
   const testIds = extractTestIds(text);
   const citedTests = findTestCitations(text);
@@ -3108,7 +3194,7 @@ function main(): void {
     errors += defaultParityIssues.length;
   } else console.log("PASS: §7.6 explicit defaults match holonovel/src");
 
-  const intendedGapIssues = checkIntendedGapDispositions(sourceCites);
+  const intendedGapIssues = checkIntendedGapDispositions(sourceCites, new Set(reqIndex.keys()));
   if (intendedGapIssues.length > 0) { for (const issue of intendedGapIssues) console.log(issue); errors += intendedGapIssues.length; }
   else console.log("PASS: No server-cited REQ in the intended-gap whitelist");
 

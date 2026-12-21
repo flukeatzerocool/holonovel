@@ -1,0 +1,709 @@
+{
+  "version": 1,
+  "entries": {
+    "REQ-040b": [
+      {
+        "slug": "when-the-server-detects-a-new-ttrpg-session-id-value-it-shal",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-055b": [
+      {
+        "slug": "when-manage-novel-action-resume-restores-a-novel-with-an-act",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-066b": [
+      {
+        "slug": "manage-novel-action-create",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      },
+      {
+        "slug": "open-session",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-075k": [
+      {
+        "slug": "nudity",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      },
+      {
+        "slug": "sexual",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-076b5": [
+      {
+        "slug": "when-manage-scene-action-set-references-a-location-that-has-",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-076b6": [
+      {
+        "slug": "badge-scope-game-master",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      },
+      {
+        "slug": "shared",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-079a": [
+      {
+        "slug": "annotations-encounter",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      },
+      {
+        "slug": "annotations-trap",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      },
+      {
+        "slug": "encounter",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      },
+      {
+        "slug": "trap",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-083f": [
+      {
+        "slug": "gm-only",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      },
+      {
+        "slug": "player-discovered",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      },
+      {
+        "slug": "when-a-lore-entry-s-visibility-is-gm-only-or-player-discover",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-088f": [
+      {
+        "slug": "when-ttrpg-novel-is-set-at-server-startup-the-system-shall-a",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-092g": [
+      {
+        "slug": "when-ttrpg-novel-compress-is-true-novel-json-and-backups-sha",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-129b2": [
+      {
+        "slug": "manage-character-action-create",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      },
+      {
+        "slug": "manage-character-action-import",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-140": [
+      {
+        "slug": "when-the-respond-decision-handler-receives-a-decision-matchi",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-156": [
+      {
+        "slug": "manage-character-action-personality-entity-id-description",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      },
+      {
+        "slug": "manage-npc-action-create-description",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-181a": [
+      {
+        "slug": "need-input",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      },
+      {
+        "slug": "ok",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-186a": [
+      {
+        "slug": "briefing",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      },
+      {
+        "slug": "section-ordering",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-190": [
+      {
+        "slug": "when-respond-decision-decision-option-drains-a-pending-workf",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-192": [
+      {
+        "slug": "when-two-respond-decision-calls-arrive-for-the-same-pending-",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-196g": [
+      {
+        "slug": "error",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      },
+      {
+        "slug": "warning",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-197a": [
+      {
+        "slug": "when-the-player-enters-a-room-or-issues-a-look-command-the-s",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-207b": [
+      {
+        "slug": "when-the-build-operates-in-ruleset-free-mode-the-core-mechan",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-210c": [
+      {
+        "slug": "game-master",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      },
+      {
+        "slug": "shared",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-214a": [
+      {
+        "slug": "generation",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      },
+      {
+        "slug": "lookup",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-218a": [
+      {
+        "slug": "when-the-build-workflow-is-selected-with-b1-set-to-none-the-",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-221a": [
+      {
+        "slug": "when-combat-is-active-the-world-model-parser-commands-that-c",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-232c": [
+      {
+        "slug": "bond",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      },
+      {
+        "slug": "decision",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-233a1": [
+      {
+        "slug": "when-a-player-action-triggers-a-state-change-in-a-connected-",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      },
+      {
+        "slug": "when-scene-transition-req-125-fires-the-engine-shall-autonom",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-234d": [
+      {
+        "slug": "when-the-caller-reveals-a-secret-to-a-faction-and-the-secret",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-236b": [
+      {
+        "slug": "when-manage-relationship-action-set-changes-a-relationship-t",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-242a": [
+      {
+        "slug": "badge-scope",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      },
+      {
+        "slug": "content",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      },
+      {
+        "slug": "when-no-scope-is-provided-the-system-shall-default-to-game-m",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-246b1": [
+      {
+        "slug": "consequence",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      },
+      {
+        "slug": "decision",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-282a": [
+      {
+        "slug": "when-badge-briefing-renders-the-entity-personality-group-req",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-282c": [
+      {
+        "slug": "tag",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      },
+      {
+        "slug": "tag-neutral",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      },
+      {
+        "slug": "when-badge-briefing-renders-voice-examples-for-entities-or-n",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-284a": [
+      {
+        "slug": "when-a-parser-command-fails-because-the-world-does-not-meet-",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-284f": [
+      {
+        "slug": "run-command-action-execute-lock",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      },
+      {
+        "slug": "run-command-action-execute-unlock",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-285c": [
+      {
+        "slug": "when-the-player-badge-calls-any-server-note-tool-the-system-",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-300": [
+      {
+        "slug": "when-any-pattern-buffer-sub-workflow-fails-the-builder-shall",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-303": [
+      {
+        "slug": "when-extraction-is-incremental-per-req-302-pattern-buffer-su",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-306f": [
+      {
+        "slug": "when-a-manage-staging-action-autonomy-call-raises-the-safety",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-310b": [
+      {
+        "slug": "when-badge-briefing-composes-gm-oriented-content-the-engine-",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-311d": [
+      {
+        "slug": "when-a-player-entity-interacts-with-an-npc-via-combat-social",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      },
+      {
+        "slug": "when-an-npc-is-present-in-the-current-scene-the-engine-shall",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-312d1": [
+      {
+        "slug": "when-the-ai-narrator-proposes-narration-implying-a-mechanica",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-312e": [
+      {
+        "slug": "when-ttrpg-narration-validation-is-enabled-a-state-mutating-",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-317d": [
+      {
+        "slug": "when-a-player-enters-a-vehicle-via-run-command-action-execut",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      },
+      {
+        "slug": "when-the-player-exits-the-vehicle-a-vehicle-exit-entry-shall",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-321h": [
+      {
+        "slug": "when-the-caller-invokes-manage-codex-action-capture-with-an-",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-322a": [
+      {
+        "slug": "when-manage-vow-action-milestone-advances-a-vow-if-a-linked-",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      },
+      {
+        "slug": "when-manage-vow-action-set-creates-a-vow-req-289-the-engine-",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-326a": [
+      {
+        "slug": "when-manage-scene-action-set-provides-a-location-that-fuzzy-",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-330a": [
+      {
+        "slug": "when-an-entity-explores-rooms-via-parser-navigation-run-comm",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-332a": [
+      {
+        "slug": "when-manage-codex-action-import-creates-a-novel-artifact-npc",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-332b": [
+      {
+        "slug": "when-a-codex-entry-s-modified-at-timestamp-is-newer-than-the",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-333a": [
+      {
+        "slug": "moment",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      },
+      {
+        "slug": "revelation",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-333b": [
+      {
+        "slug": "consequence",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      },
+      {
+        "slug": "decision",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-339a": [
+      {
+        "slug": "when-an-npc-has-a-populated-goals-field-req-077-and-the-npc-",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-339d": [
+      {
+        "slug": "when-ttrpg-npc-mind-on-and-an-npc-carries-a-populated-direct",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-339e": [
+      {
+        "slug": "when-ttrpg-npc-autonomy-on-and-ttrpg-npc-proactive-boundary-",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-355a": [
+      {
+        "slug": "direction",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      },
+      {
+        "slug": "scope",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      },
+      {
+        "slug": "when-the-gm-reveals-a-secret-to-an-entity-via-manage-lore-ac",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-356a": [
+      {
+        "slug": "description",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      },
+      {
+        "slug": "key",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      },
+      {
+        "slug": "name",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      },
+      {
+        "slug": "triggers",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      },
+      {
+        "slug": "when-the-gm-sets-a-vow-via-manage-vow-action-set-req-289-and",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-357a": [
+      {
+        "slug": "consequence",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      },
+      {
+        "slug": "moment",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      },
+      {
+        "slug": "when-the-gm-records-a-story-journal-entry-of-type-consequenc",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-358a": [
+      {
+        "slug": "when-a-countdown-fires-via-manage-countdown-action-advance-o",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-359a": [
+      {
+        "slug": "direction",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      },
+      {
+        "slug": "hostile",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      },
+      {
+        "slug": "rival",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      },
+      {
+        "slug": "scope",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      },
+      {
+        "slug": "when-a-relationship-type-changes-from-ally-to-rival-or-hosti",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-360a": [
+      {
+        "slug": "manage-lore-action-set",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      },
+      {
+        "slug": "manage-lore-action-update",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      },
+      {
+        "slug": "when-the-gm-creates-or-updates-a-lore-entry-via-manage-lore-",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-362a": [
+      {
+        "slug": "when-a-faction-exists-with-a-populated-goals-array-req-233-a",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-367a": [
+      {
+        "slug": "when-a-container-or-vehicle-carries-a-property-that-affects-",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-368a": [
+      {
+        "slug": "when-a-countdown-with-world-effect-fires-the-server-shall-ap",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-368c": [
+      {
+        "slug": "when-a-countdown-with-world-effect-fires-and-the-referenced-",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-372b": [
+      {
+        "slug": "when-the-server-imports-a-supplementary-ruleset-the-server-s",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-372d": [
+      {
+        "slug": "when-the-builder-s-build-does-not-register-supplementary-mec",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-381a": [
+      {
+        "slug": "null",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      },
+      {
+        "slug": "x",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-412": [
+      {
+        "slug": "when-the-ai-s-narrative-role-is-game-master-and-a-player-or-",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-457": [
+      {
+        "slug": "when-an-observation-replaces-an-earlier-one-the-server-shall",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-465": [
+      {
+        "slug": "when-its-configuration-setting-disables-belief-reconciliatio",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-468": [
+      {
+        "slug": "when-the-server-admits-retracts-or-reclassifies-evidence-for",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-469": [
+      {
+        "slug": "durable",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      },
+      {
+        "slug": "volatile",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-478": [
+      {
+        "slug": "when-the-server-accepts-a-facet-again-the-server-shall-repla",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-481": [
+      {
+        "slug": "the",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      },
+      {
+        "slug": "tool",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-489": [
+      {
+        "slug": "when-a-proposal-carries-an-expected-version-that-does-not-ma",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-490": [
+      {
+        "slug": "when-the-server-enables-latent-transitions-and-a-proposal-co",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-502": [
+      {
+        "slug": "when-a-consumed-document-contains-first-or-second-person-ref",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-548d": [
+      {
+        "slug": "when-a-pending-workflow-decision-presents-enumerable-options",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-551a": [
+      {
+        "slug": "when-independent-verification-req-275-req-276-re-extracts-ru",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-599b": [
+      {
+        "slug": "advisory",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      },
+      {
+        "slug": "strict",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-602": [
+      {
+        "slug": "when-the-server-appends-an-observation-the-entry-shall-recor",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-613": [
+      {
+        "slug": "local-share-holonovel",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      },
+      {
+        "slug": "xdg-data-home-holonovel",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-626": [
+      {
+        "slug": "when-badge-briefing-composes-game-master-content-the-server-",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-632": [
+      {
+        "slug": "when-the-game-master-briefing-renders-the-subjective-memory-",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-634": [
+      {
+        "slug": "when-badge-briefing-composes-player-badge-content-the-server",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ],
+    "REQ-644": [
+      {
+        "slug": "when-the-server-composes-the-subjective-memory-section-the-s",
+        "reason": "reviewed pre-existing corpus branches; J baseline"
+      }
+    ]
+  }
+}

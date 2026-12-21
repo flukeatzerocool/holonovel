@@ -82,4 +82,5 @@ else
     echo "${YELLOW}  flock not found — concurrent pipeline runs are not prevented.${NC}" >&2
 fi
 
+export HOLONOVEL_VALIDATE_BASE=origin/main
 exec npx tsx "$DIR/publish/run.ts" "${ARGS[@]}"

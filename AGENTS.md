@@ -151,6 +151,16 @@ Push to origin: `git push origin main`.
 - The `build-phase-map.md` file maps each build phase to the spec files
   it depends on. Update it when adding or moving sections.
 
+### Branch-coverage tags
+
+A test that covers an `or`-joined or `WHEN` branch carries a comment
+`// @branch REQ-NNN <slug>` immediately before the `test(...)` call in a
+`holonovel/scripts/**/*.ts` or `scripts/test-*.ts` file; the tag binds to the
+next test and covers only when the test-name prefix before `:` carries the
+REQ's `_Check:_` T-ID or the exact `REQ-NNN` token. Refresh the reviewed
+baseline for unchanged REQs with
+`npx tsx scripts/validate.ts --write-branch-baseline --reason "<text>"`.
+
 ### New-REQ checklist
 
 When adding a new requirement, answer these four questions in its plan:

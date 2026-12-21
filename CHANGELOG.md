@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-21 — Branch-level coverage tags, reviewed baseline, and stale-exemption checks
+
+Changed or new REQs with `or` or `WHEN` branches must carry matching `@branch` tags on tests naming their check ID, unchanged gaps are baselined, and stale exemptions fail.
+
+- Adds `scripts/lib/clause-coverage.ts` with branch detection, tag binding, audit, and sorted baseline writer.
+- Integrates `--branch-report`, blocking validation, `--write-branch-baseline`, and `--base`/`HOLONOVEL_VALIDATE_BASE` into `scripts/validate.ts`.
+- Commits the reviewed 86-REQ branch baseline and adds three validator fixtures.
+- Fails stale intended-gap dispositions, sets `origin/main` base in CI/push-pipeline, and documents the tag workflow.
+
 ## 2026-12-21 — Read-only local session-log audit with leak-free fixture gate
 
 An advisory script summarizes real Holonovel tool calls from the local opencode SQLite database using a fixed schema, per-session counters, and latency percentiles without exposing raw content.
