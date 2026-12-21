@@ -31,6 +31,22 @@ dated entries below record changes to this list.
   Novel is not recorded in `audit://novel`, and the roster and Codex entry
   carry their own provenance instead (REQ-040a).
 
+### Play-quality baseline gate — 2026-12-21
+
+`scripts/check-play-quality.ts` compares a deterministic walk of the bundled
+tower (`scripts/fixtures/quality/deterministic-walk.json`) with the committed
+baseline `spec/audit/play-quality-baseline.json`. The walk is fixed seed 1,
+29 examine steps, 40 look/inventory steps, and no model calls.
+
+- **Baseline:** `escape_completion` true; `unrecovered_defect_turns`,
+  `fingerprint_breaks`, `room_drift` 0 (lower, tolerance 0); `anchor_ratio` 1
+  (higher, tolerance 0.02); `unique_answers` 0 (higher, tolerance 0);
+  `player_driven_changes_per_10_turns` 0 (higher, tolerance 0.1);
+  `bound_hazards` 7 (exact).
+- **Rejected alternative:** blocking on stochastic playtest or blind-critic
+  scores; their outputs vary between runs, so only the fixed deterministic walk
+  gates.
+
 ### Performance record refresh and measured-default rule — 2026-12-21
 
 `spec/audit/performance-record.json` was refreshed by the new host benchmark so

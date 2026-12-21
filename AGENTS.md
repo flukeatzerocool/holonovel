@@ -382,6 +382,8 @@ This runs (the table is generated from the gate manifest):
 | `check-prose-quality` | yes | yes | Starter Novel prose metrics, promise recall, and room POV |
 | `test:content-integrity` | yes | yes | Self-tests for the content-integrity gate |
 | `test:prose-quality` | yes | yes | Self-tests for the prose-quality gate |
+| `check-play-quality` | yes | yes | Deterministic play-quality metrics against the committed baseline |
+| `test:play-quality` | yes | yes | Self-tests for the play-quality baseline gate |
 | `check-fixture-emitter` | yes | yes | Covered reference package re-emits byte-identically |
 | `test:conformance` | yes | yes | G0b MCP conformance (Appendix D) against the Appendix W fixture |
 | `test:artifact-registry` | yes | yes | Artifact admission, registry, and the refusal corpus |

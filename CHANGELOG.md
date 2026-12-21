@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-21 — Deterministic play-quality baseline gate with degradation proof
+
+A fixed deterministic walk of the bundled tower now gates eight outcome metrics against a committed baseline, with a removed-exit-door fixture proving `escape_completion` fails.
+
+- Adds the deterministic walk fixture and `holonovel/scripts/playtest-quality.ts` driver with no model calls or timestamps.
+- Adds pure comparison logic and `scripts/check-play-quality.ts` with report and baseline-writer modes.
+- Commits `spec/audit/play-quality-baseline.json` and records baseline values, tolerances, and the rejected stochastic-score alternative in DECISIONS.
+- Wires fast/full gates and `scripts/test-play-quality.ts` proving degradation, report, byte-identical runs, tightened baseline, and stale hash.
+
 ## 2026-12-21 — Deterministic responsiveness lane with operation counters and baseline
 
 A full-tier harness measures a synthetic large-state fixture against committed drift, save, and scan-counter thresholds, with a blocking fixture proving the drift probe fails on real event-loop stalls.

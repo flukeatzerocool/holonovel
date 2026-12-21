@@ -7,8 +7,12 @@ beyond the scripted Holonovel Pattern Buffer (I1–I18).
 
 ## What it is not
 
-- Not a gate. Runs are stochastic (an LLM drives the agents), so it exits 0 and
-  is not wired into `check`/`check:fast`.
+- Not a blocking gate. Runs are stochastic (an LLM drives the agents), so it
+  exits 0 and is not wired into `check`/`check:fast`. The deterministic
+  play-quality gate is `scripts/check-play-quality.ts` (fixture
+  `scripts/fixtures/quality/deterministic-walk.json`, baseline
+  `spec/audit/play-quality-baseline.json`); `playtest.ts` and the blind critics
+  remain advisory.
 - Not a source of campaign content. The campaign save and the adventure module
   are **operator-supplied** and must not be committed here (third-party IP).
 

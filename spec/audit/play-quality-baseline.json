@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "artifact_sha256": "1134093bc0ef1fe4eff181fae743014749f969e2339688bc2caee8878482d471",
+  "reason": "initial deterministic walk baseline",
+  "examine_count": 29,
+  "metrics": {
+    "escape_completion": {
+      "value": true,
+      "direction": "boolean"
+    },
+    "unrecovered_defect_turns": {
+      "value": 0,
+      "direction": "lower",
+      "tolerance": 0
+    },
+    "fingerprint_breaks": {
+      "value": 0,
+      "direction": "lower",
+      "tolerance": 0
+    },
+    "room_drift": {
+      "value": 0,
+      "direction": "lower",
+      "tolerance": 0
+    },
+    "anchor_ratio": {
+      "value": 1,
+      "direction": "higher",
+      "tolerance": 0.02
+    },
+    "unique_answers": {
+      "value": 0,
+      "direction": "higher",
+      "tolerance": 0
+    },
+    "player_driven_changes_per_10_turns": {
+      "value": 0,
+      "direction": "higher",
+      "tolerance": 0.1
+    },
+    "bound_hazards": {
+      "value": 7,
+      "direction": "exact"
+    }
+  }
+}

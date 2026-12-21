@@ -709,6 +709,69 @@ export function towerSheet(novel: any, from: string, to: string): TowerSheet {
   };
 }
 
+/**
+ * Static escape-completion predicate: the start room reaches the escape room
+ * through room exits, every door referenced on that path exists, and every
+ * locked door's named key exists. Used by the deterministic play-quality lane.
+ */
+export function escapeCompletion(novel: any, startRoom?: string, escapeRoom?: string): boolean {
+  const byKey = roomKeyLookup(novel);
+  const rooms = byKey.rooms;
+  const start = String(startRoom ?? novel?.scene_location ?? "");
+  const escape = String(
+    escapeRoom ??
+      (() => {
+        for (const [key, room] of Object.entries(rooms) as Array<[string, any]>) {
+          const dirs = Object.keys(room?.exits ?? {});
+          if (dirs.length === 0 || (dirs.length === 1 && dirs[0] === "in")) {
+            return String(room?.name ?? key);
+          }
+        }
+        return "";
+      })(),
+  );
+  if (!start || !escape) return false;
+  if (!reachableRooms(novel, start).some((name) => normRoom(name) === normRoom(escape))) return false;
+  if (towerSheet(novel, start, escape).shortest_path === null) return false;
+  const startKey = byKey.find(start);
+  const escapeKey = byKey.find(escape);
+  if (!startKey || !escapeKey) return false;
+  const previous = new Map<string, { from: string; dir: string } | null>([[startKey, null]]);
+  const queue = [startKey];
+  while (queue.length > 0) {
+    const current = queue.shift()!;
+    if (current === escapeKey) break;
+    const exits = (rooms[current]?.exits ?? {}) as Record<string, string>;
+    for (const [dir, target] of Object.entries(exits)) {
+      const targetKey = byKey.find(String(target));
+      if (!targetKey || previous.has(targetKey)) continue;
+      previous.set(targetKey, { from: current, dir });
+      queue.push(targetKey);
+    }
+  }
+  const path: Array<{ from: string; dir: string }> = [];
+  let cursor = escapeKey;
+  while (previous.get(cursor)) {
+    const edge = previous.get(cursor)!;
+    path.push({ from: edge.from, dir: edge.dir });
+    cursor = edge.from;
+  }
+  path.reverse();
+  const things = Object.values(novel?.world?.things ?? {}) as any[];
+  const byName = new Map(things.map((thing) => [String(thing?.name ?? "").trim().toLowerCase(), thing]));
+  for (const edge of path) {
+    const doorName = rooms[edge.from]?.doorRefs?.[edge.dir];
+    if (!doorName) continue;
+    const door = byName.get(String(doorName).trim().toLowerCase());
+    if (!door) return false;
+    if (door.lockable || door.locked) {
+      const keyName = String(door.key ?? "").trim().toLowerCase();
+      if (!keyName || !byName.has(keyName)) return false;
+    }
+  }
+  return true;
+}
+
 export interface RunSheet {
   turns: number;
   transitions: number;

@@ -328,6 +328,18 @@ const RAW_GATES: Gate[] = [
     full: npm("test:prose-quality"),
   },
   {
+    name: "check-play-quality",
+    description: "Deterministic play-quality metrics against the committed baseline",
+    fast: npm("check-play-quality"),
+    full: npm("check-play-quality"),
+  },
+  {
+    name: "test:play-quality",
+    description: "Self-tests for the play-quality baseline gate",
+    fast: npm("test:play-quality"),
+    full: npm("test:play-quality"),
+  },
+  {
     name: "check-fixture-emitter",
     description: "Covered reference package re-emits byte-identically",
     fast: npm("check-fixture-emitter"),

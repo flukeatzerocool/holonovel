@@ -1,0 +1,1194 @@
+{
+  "version": 1,
+  "seed": 1,
+  "skipped_rooms": [
+    "beyond the threshold"
+  ],
+  "examine_count": 29,
+  "steps": [
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "east"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "south"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "east"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "down"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "east"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "south"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "east"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "down"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "east"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "south"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "east"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "down"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "east"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "south"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "east"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "down"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "east"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "south"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "east"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "down"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "east"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "south"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "east"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "down"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "east"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "south"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "east"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "examine exit key plate"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "examine last candle"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "examine the exit door"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "west"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "north"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "west"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "up"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "west"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "up"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "examine bell"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "examine matches (sleepers)"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "examine second floor key"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "examine second floor wax"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "south"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "west"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "up"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "west"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "north"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "west"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "up"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "west"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "north"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "west"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "up"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "west"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "up"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "examine bed"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "examine fifth floor key"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "examine fifth floor wax"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "examine jewel box"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "south"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "west"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "up"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "west"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "north"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "west"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "up"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "west"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "examine page — the count waits"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "examine plaster warning"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "east"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "down"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "east"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "south"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "examine fallen till"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "examine page — the bitten"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "examine tripwire"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "north"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "examine coin floor"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "examine counting mirror"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "examine counting room door"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "examine counting table"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "examine matches (counting house)"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "examine nadja's ledger"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "south"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "east"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "examine sixth floor stair door"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "down"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "east"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "south"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "east"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "down"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "east"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "south"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "east"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "down"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "east"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "south"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "east"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "down"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "east"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "south"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "east"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "down"
+      }
+    },
+    {
+      "agent": "gm",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "east"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "examine court door"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "examine court mirror"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "examine court wall"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "examine cut terms"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "examine muster floor"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "examine throne portrait"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "look"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "inventory"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "look"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "inventory"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "look"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "inventory"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "look"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "inventory"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "look"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "inventory"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "look"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "inventory"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "look"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "inventory"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "look"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "inventory"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "look"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "inventory"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "look"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "inventory"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "look"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "inventory"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "look"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "inventory"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "look"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "inventory"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "look"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "inventory"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "look"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "inventory"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "look"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "inventory"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "look"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "inventory"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "look"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "inventory"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "look"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "inventory"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "look"
+      }
+    },
+    {
+      "agent": "player",
+      "tool": "run_command",
+      "args": {
+        "action": "execute",
+        "command": "inventory"
+      }
+    }
+  ]
+}
