@@ -10,6 +10,7 @@ import { checkEmptyReqBodies, checkTruncatedReqBodies, checkReqIdGrammar, checkD
 import { extractReferenceProse, extractActionBindings, findDuplicateReqIds, extractReqBodiesWithSentences } from "./lib/parse-spec.js";
 import { extractAppendixM, decideGuardedRuleChange } from "./lib/guarded-rule.js";
 import { parseFindings, checkReviewFindings, checkProofreadDispositions } from "./lib/register-checks.js";
+import { auditDefaults } from "./lib/config-defaults.js";
 
 let passed = 0;
 let failed = 0;
@@ -1031,3 +1032,55 @@ test("T253: no marker is a failure, and a null text is skipped", () => {
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);
 process.exit(0);
+
+// ── §7.6 default-value parity fixtures ──
+function runtimeSpecRow(variable: string, meaning: string): string {
+  return [
+    "### 7.6 Configuration surface",
+    "",
+    "| Environment variable | Required | Meaning |",
+    "| -------------------- | -------- | ------- |",
+    `| \`${variable}\` | No | ${meaning} |`,
+    "",
+    "### 7.7 State model",
+  ].join("\n");
+}
+
+test("default parity: matching code and spec default passes", () => {
+  const findings = auditDefaults({
+    sources: { "fixture.ts": 'const limit = configInt("TTRPG_PROBE_LIMIT", 5);' },
+    runtimeSpec: runtimeSpecRow("TTRPG_PROBE_LIMIT", "Maximum probe items (default 5)."),
+    exemptions: { version: 1, entries: {} },
+  });
+  if (findings.length !== 0) throw new Error(`unexpected findings: ${JSON.stringify(findings)}`);
+});
+
+test("default parity: mismatching code and spec default fails", () => {
+  const findings = auditDefaults({
+    sources: { "fixture.ts": 'const limit = configInt("TTRPG_PROBE_LIMIT", 6);' },
+    runtimeSpec: runtimeSpecRow("TTRPG_PROBE_LIMIT", "Maximum probe items (default 5)."),
+    exemptions: { version: 1, entries: { TTRPG_PROBE_LIMIT: { reason: "exempt" } } },
+  });
+  if (!findings.some((f) => f.kind === "default_mismatch" && f.variable === "TTRPG_PROBE_LIMIT")) {
+    throw new Error(`expected default_mismatch; got: ${JSON.stringify(findings)}`);
+  }
+});
+
+test("default parity: missing explicit default passes only when exempted with a reason", () => {
+  const source = 'const flag = configBool("TTRPG_PROBE_FLAG", true);';
+  const spec = runtimeSpecRow("TTRPG_PROBE_FLAG", "Enables the probe flag.");
+  const exempted = auditDefaults({
+    sources: { "fixture.ts": source },
+    runtimeSpec: spec,
+    exemptions: { version: 1, entries: { TTRPG_PROBE_FLAG: { reason: "documented behaviorally" } } },
+  });
+  if (exempted.length !== 0) throw new Error(`expected exempted pass; got: ${JSON.stringify(exempted)}`);
+  const unlisted = auditDefaults({
+    sources: { "fixture.ts": source },
+    runtimeSpec: spec,
+    exemptions: { version: 1, entries: {} },
+  });
+  if (!unlisted.some((f) => f.kind === "missing_spec_default" && f.variable === "TTRPG_PROBE_FLAG")) {
+    throw new Error(`expected missing_spec_default; got: ${JSON.stringify(unlisted)}`);
+  }
+});

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-21 — Goal-evidence matrix, README claim audit, and §7.6 defaults parity
+
+The spec now gates explicit §7.6 defaults against code, every §1 goal and audited README claim maps to reviewed gates or evidence status, and operators get a three-tier defaults guide.
+
+- Adds `auditDefaults()` in `scripts/lib/config-defaults.ts`, wired blockingly into `scripts/validate.ts` with fixtures.
+- Fills 24 explicit §7.6 defaults and records two reviewed exemptions with reasons.
+- Adds `docs/goal-evidence.md`, its baseline, and `scripts/check-goal-evidence.ts` plus self-tests.
+- Adds `docs/defaults-guide.md`, the four-question new-REQ checklist, gate wiring, and refreshes the performance record after the spec edit.
+
 ## 2026-12-21 — Deterministic play-quality baseline gate with degradation proof
 
 A fixed deterministic walk of the bundled tower now gates eight outcome metrics against a committed baseline, with a removed-exit-door fixture proving `escape_completion` fails.

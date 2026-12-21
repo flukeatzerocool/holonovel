@@ -42,6 +42,15 @@ must be resumable (`.holonovel-state/publish-run.json`, `--from`/`--only`/
 `--resume`) so an on-demand push stays single-purpose instead of accumulating
 into a batch. If a push fails, resume; do not start over.
 
+## New-REQ checklist
+
+When adding a requirement, answer these four questions before writing the REQ:
+
+1. What does it serve (goal/failure)?
+2. Who uses it (audience/badge)?
+3. What happens on shipped defaults?
+4. What does the user read on failure (error/notice)?
+
 ## Weekly
 
 ```

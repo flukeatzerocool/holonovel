@@ -140,7 +140,7 @@ default; an unrecognized value keeps that default and is reported once on stderr
 | `TTRPG_SURFACE_PROFILE` | No | Catalog projection profile — `full` (default, complete detailed surface), `standard` (complete surface with output-schema presence markers, no group switch), or `small` (active-group entry tools plus globals, one-line summary). Orientation and verbosity remain governed by `TTRPG_GUIDANCE_PROFILE` (REQ-570, REQ-580). Behavioral — couples per P60. |
 | `TTRPG_NOVEL`       | No¹      | Default slug of the Novel to activate on startup. Multiple Novels may coexist on disk; this variable selects the initial active Novel for the first connection. If absent, the server starts with no Novel active.      |
 | `TTRPG_STARTER_NOVEL` | No | Bundled starter Novel slug seeded once on a fresh install (REQ-565). Defaults to `torre-nosferatu`; set to `off` to disable seeding. |
-| `TTRPG_SEED`         | No       | String seed for the deterministic PRNG              |
+| `TTRPG_SEED`         | No       | String seed for the deterministic PRNG (default `0`) |
 | `TTRPG_SESSION_ID`   | No       | Optional label for grouping audit log entries by play session |
 | `TTRPG_DATA_DIR`     | No       | State directory holding all user data (Novels, roster, the codex library (`codex.json`) and installed codex packs (`codex/`), server notes, world-model data) and the ruleset install directory (`<DATA_DIR>/rulesets/`). Default resolves to the per-operating-system user-data location (`$XDG_DATA_HOME/holonovel` or `~/.local/share/holonovel`, `~/Library/Application Support/holonovel`, `%LOCALAPPDATA%\holonovel`); an existing legacy `<install>/.holonovel-state` is honored but never newly created. `TTRPG_RULESET_DIRS` may relocate the install directory. (REQ-613, REQ-396, REQ-397) |
 | `TTRPG_PORT`         | No       | Optional inbound MCP transport port (HTTP); the server makes no outbound requests (REQ-051)                                  |
@@ -165,60 +165,60 @@ default; an unrecognized value keeps that default and is reported once on stderr
 | `TTRPG_MEMORY_CAMPAIGN_MAX_FACTS` | No | Campaign-bible fact cap (default 40; 0 = unlimited; REQ-590). Distinct from `TTRPG_CAMPAIGN_MEMORY_MAX_FACTS`, which bounds briefing injection. Behavioral (mechanical) — couples per P16. |
 | `TTRPG_MAX_CHECKPOINTS` | No | Maximum checkpoints per Novel before oldest is discarded (default 25; 0 = unlimited; REQ-241b) |
 | `TTRPG_WORLD_GEN_MAX_ROOMS` | No | Maximum rooms produced by `manage_world (action: generate)` in one call (default 20; REQ-431c) |
-| `TTRPG_MAX_VOICE_CORRECTIONS_PER_SESSION` | No | Maximum `manage_character (action: signal)` voice corrections accepted per session |
+| `TTRPG_MAX_VOICE_CORRECTIONS_PER_SESSION` | No | Maximum `manage_character (action: signal)` voice corrections accepted per session (default 3) |
 | `TTRPG_MAX_BRIEFING_TOKENS` | No | Maximum token budget for `badge_briefing` output. The legacy `TTRPG_PROMPT_BUDGET` is honored as a fallback. Presentation. |
 | `TTRPG_NARRATOR_VISIBILITY` | No | Draft visibility scan mode — `advisory` (default, redact matched GM-only disclosure) or `strict` (refuse with `[RULE_VIOLATION]`); an unknown value falls back to `advisory` with a startup warning (REQ-599b). Presentation — non-behavioral; it gates narration output admission, not story state. |
 | `TTRPG_SEARCH_MAX_TOKENS` | No | Maximum context returned by one `manage_ruleset (action: search)` call (default 20000); excess results are suppressed and counted (REQ-588). Presentation — non-behavioral; it bounds output volume, not story state. |
 | `TTRPG_DESCRIPTION_BUDGET` | No | Byte budget applied to a ruleset-derived tool description at load (default 1000, matching the REQ-024c recorded budget); a description over budget is flagged in `spec_health` (REQ-430). |
-| `TTRPG_AUDIT_RETENTION_SESSIONS` | No | Number of recent sessions before `manage_diagnostics (action: compact)` archives older entries |
-| `TTRPG_NOVEL_RETENTION_DAYS` | No | Days before an inactive Novel is flagged for archive |
-| `TTRPG_NOVEL_COMPRESS` | No | `true` to gzip the serialized Novel JSON on disk (REQ-092) |
-| `TTRPG_NOVEL_BACKUP_COUNT` | No | Rotating backup retention count (minimum 1) |
+| `TTRPG_AUDIT_RETENTION_SESSIONS` | No | Number of recent sessions before `manage_diagnostics (action: compact)` archives older entries (default 3) |
+| `TTRPG_NOVEL_RETENTION_DAYS` | No | Days before an inactive Novel is flagged for archive (default 0; disabled) |
+| `TTRPG_NOVEL_COMPRESS` | No | `true` to gzip the serialized Novel JSON on disk (default false; REQ-092) |
+| `TTRPG_NOVEL_BACKUP_COUNT` | No | Rotating backup retention count (default 1; minimum 1) |
 | `TTRPG_EXPORT_EMBED_ADVENTURES` | No | Embed adventure modules in `manage_archive (action: export)` output (default `false`; REQ-096h) |
 | `TTRPG_EXPORT_SIGNING_KEY` | No | Local HMAC-SHA256 key used to sign the export `integrity` envelope; absent means hash-only bundles (REQ-096j). Storage. |
 | `TTRPG_ARTIFACT_VERIFY_KEY` | No | Local HMAC-SHA256 key used to verify a ruleset package manifest signature (REQ-446) and an adventure module provenance signature (REQ-617). Symmetric: the holder can also sign. Absent means a declared signature warns `[signature-unverified]` and loads. Storage — non-behavioral; it gates artifact admission, not story state. |
 | `TTRPG_ARTIFACT_INBOX` | No | Directory from which `manage_artifact (action: install)` admits Novel packs, adventure modules, ruleset packages, and codex packs; defaults to `<TTRPG_DATA_DIR>/inbox/`. Reads and writes stay within it and the kind directory (REQ-052, REQ-621). Storage — non-behavioral. |
-| `TTRPG_AUDIT_MAX_ENTRIES` | No | Maximum audit-log entries retained per Novel before appends are refused with `[ERROR] [STATE_CONFLICT]` (0 = unlimited; REQ-447). Storage. |
+| `TTRPG_AUDIT_MAX_ENTRIES` | No | Maximum audit-log entries retained per Novel before appends are refused with `[ERROR] [STATE_CONFLICT]` (default 0; 0 = unlimited; REQ-447). Storage. |
 | `TTRPG_ADVENTURE_DIR` | No | Directory scanned for adventure Markdown modules; defaults to the build's `adventures/` directory. Installed modules in `<TTRPG_DATA_DIR>/adventures/` are scanned alongside it (REQ-079, REQ-132, REQ-620). Storage. |
 | `TTRPG_OUTPUT_LIMIT` | No | Maximum tool-output length in characters before truncation with an `output://` pointer (default 32000; REQ-004). Presentation. |
 | `TTRPG_OUTPUT_SESSION_LIMIT` | No | Maximum truncated full-output payloads retained per session (default 20; REQ-004). Presentation. |
 | `TTRPG_MAX_LORE_TOKENS` | No | Maximum lore tokens recalled into a prompt (REQ-083). Presentation. |
-| `TTRPG_AUTONOMY_MUTATION_CEILING` | No | Per-turn ceiling on AI-initiated mutations when autonomy is `full`/`auto` (0 = unlimited; REQ-449). Storage. |
-| `TTRPG_SPEC_REPO_URL` | No | Spec repository URL surfaced in `spec_health` and the `intro` prompt (REQ-106). Informational. |
-| `TTRPG_STORY_JOURNAL_DISPLAY` | No | Story journal surface detail level (e.g., `summary`, `full`). Presentation. |
+| `TTRPG_AUTONOMY_MUTATION_CEILING` | No | Per-turn ceiling on AI-initiated mutations when autonomy is `full`/`auto` (default 0; 0 = unlimited; REQ-449). Storage. |
+| `TTRPG_SPEC_REPO_URL` | No | Spec repository URL surfaced in `spec_health` and the `intro` prompt (default `https://git.gay/flukeatzerocool/Holonovel`; REQ-106). Informational. |
+| `TTRPG_STORY_JOURNAL_DISPLAY` | No | Story journal surface detail level, `summary` or `full` (default `summary`). Presentation. |
 | `TTRPG_CONFIDENCE_FLOOR` | No | Minimum per-item extraction confidence that does not block import (supplementary rulesets; default 70%). Distinct from the aggregate Standard-tier gate (≥80% per REQ-100/H10): the floor governs item admission, the gate governs overall build confidence. |
 | `TTRPG_WORLD_PROMINENCE` | No | World-model prominence tier — `secondary`, `visible`, or `prominent` (REQ-309). Build-time. |
 | `TTRPG_PACING_WINDOW` | No | Scene-transition count before a pacing signal fires (default 21; REQ-336). Behavioral — couples per P43/P44. |
 | `TTRPG_CLIMAX_ACCELERATION` | No | Extra countdown ticks applied on `climax` beats (default 2). Behavioral (mechanical) — couples per P1. |
 | `TTRPG_FACTION_AUTONOMY_INTERVAL` | No | Scene-transition interval between faction autonomous ticks (default 0 = disabled; REQ-338). Behavioral (mechanical) — couples per P4. |
-| `TTRPG_NPC_AUTONOMY` | No | `on`/`true` enables autonomous NPC goal pursuit (REQ-339). Behavioral — couples per P45. |
-| `TTRPG_NPC_MIND` | No | `on`/`true` enables the NPC-mind `auto-apply` option on goal-pursuit suggestions (REQ-339d, REQ-075f). Behavioral — couples per P45. |
-| `TTRPG_NPC_PROACTIVE_BOUNDARY` | No | `on`/`true` enables session-boundary NPC goal-pursuit suggestions only when `TTRPG_NPC_AUTONOMY=on` (REQ-339e). Behavioral (mechanical) — couples per P30. |
-| `TTRPG_NPC_URGENCY_THRESHOLD` | No | Goal-text length in characters at or above which an NPC's goal counts as "urgent" and suggests countdown advancement (REQ-369). Behavioral (mechanical) — couples per P4. |
+| `TTRPG_NPC_AUTONOMY` | No | `on`/`true` enables autonomous NPC goal pursuit (default false; REQ-339). Behavioral — couples per P45. |
+| `TTRPG_NPC_MIND` | No | `on`/`true` enables the NPC-mind `auto-apply` option on goal-pursuit suggestions (default false; REQ-339d, REQ-075f). Behavioral — couples per P45. |
+| `TTRPG_NPC_PROACTIVE_BOUNDARY` | No | `on`/`true` enables session-boundary NPC goal-pursuit suggestions only when `TTRPG_NPC_AUTONOMY=on` (default false; REQ-339e). Behavioral (mechanical) — couples per P30. |
+| `TTRPG_NPC_URGENCY_THRESHOLD` | No | Goal-text length in characters at or above which an NPC's goal counts as "urgent" and suggests countdown advancement (default 40; REQ-369). Behavioral (mechanical) — couples per P4. |
 | `TTRPG_VOW_SUGGESTION_GOAL_MIN_CHARS` | No | Minimum goal-text length in characters before a goal-carrying NPC produces a vow-creation suggestion (default 20; REQ-361). Behavioral (mechanical) — couples per P20. |
 | `TTRPG_MAX_AVAILABLE_ACTIONS` | No | Maximum actions rendered in the proactive `available_actions` briefing section (default 8; REQ-084a2). Behavioral — couples per P58. |
 | `TTRPG_STORY_BEAT_WINDOW` | No | Number of most-recent completed story beats retained in the `story_beats` sequence (default 10; REQ-337b). Behavioral — couples per P55. |
 | `TTRPG_CAMPAIGN_MEMORY_MAX_FACTS` | No | Maximum campaign-memory facts injected into `badge_briefing` (default 10; REQ-310b). Distinct from `TTRPG_MEMORY_CAMPAIGN_MAX_FACTS`, which bounds the campaign tier. Behavioral — couples per P56. |
 | `TTRPG_NOVEL_PREVIEW_CHARS` | No | Character budget for the Novel-library name/preview in the `intro` prompt (default 120; REQ-063b). Presentation. |
-| `TTRPG_WORLD_REACTIVITY` | No | `true` enables World in Motion reactivity (REQ-233a). Behavioral — couples per P46. |
-| `TTRPG_NARRATION_VALIDATION` | No | `on`/`off` pre-narration validation gate (REQ-312). Behavioral — couples per P59. |
+| `TTRPG_WORLD_REACTIVITY` | No | `true` enables World in Motion reactivity (default true; REQ-233a). Behavioral — couples per P46. |
+| `TTRPG_NARRATION_VALIDATION` | No | `on`/`off` pre-narration validation gate (default false; REQ-312). Behavioral — couples per P59. |
 | `TTRPG_STATE_GATE` | No | `off` (default), `warn`, or `block` — state-drift enforcement (REQ-403). Behavioral — couples per P59. |
 | `TTRPG_AUTO_RECORD` | No | `true` (default) enables auto-`moment` story journal entries on scene transitions and combat rounds (REQ-405). Behavioral — couples per P57. |
-| `TTRPG_AUTO_MIGRATE` | No | `off` disables the startup reconciliation of persisted artifacts written under a prior data format; detection and the `[data-stale]` advisory remain (REQ-651). Storage. |
+| `TTRPG_AUTO_MIGRATE` | No | `off` disables the startup reconciliation of persisted artifacts written under a prior data format; detection and the `[data-stale]` advisory remain (default true; REQ-651). Storage. |
 | `TTRPG_SYNTHESIS_AUTO_TRIGGER` | No | `off` (default), `on_session_start`, or `on_scene_change`. Behavioral — couples per P47. |
-| `TTRPG_WORKFLOW_STALENESS_CONNECTIONS` | No | Connection count before a pending workflow auto-cancels (0 disables) |
+| `TTRPG_WORKFLOW_STALENESS_CONNECTIONS` | No | Connection count before a pending workflow auto-cancels (default 5; 0 disables) |
 | `TTRPG_EVENT_LOG_MAX_ENTRIES` | No | Maximum event-log entries retained per Novel before oldest-first eviction (default 50000; 0 = unlimited). Storage. |
 | `TTRPG_BELIEF_RECONCILIATION` | No | `true` (default) enables per-entity belief reconciliation from admitted evidence (REQ-465). Behavioral (mechanical) — couples per P54. |
 | `TTRPG_BELIEF_ACCEPT_THRESHOLD` | No | Minimum support weight before a belief stance is accepted (default 0.60; REQ-465). Behavioral (mechanical) — couples per P54. |
 | `TTRPG_BELIEF_DECISION_MARGIN` | No | Minimum support lead over the opposing side before a stance is accepted (default 0.15; REQ-465). Behavioral (mechanical) — couples per P54. |
-| `TTRPG_BELIEF_MAX_ATOMS_PER_ENTITY` | No | Maximum belief questions retained per entity before oldest-first eviction (0 = unlimited). Storage. |
+| `TTRPG_BELIEF_MAX_ATOMS_PER_ENTITY` | No | Maximum belief questions retained per entity before oldest-first eviction (default 0; 0 = unlimited). Storage. |
 | `TTRPG_IDENTITY_AUTO_ACCEPT_AUTHORED` | No | `true` (default) accepts authored character-card identity fields as facets on bootstrap; `false` stages them as pending candidates (REQ-479). Build-time. |
-| `TTRPG_IDENTITY_MAX_CANDIDATES` | No | Maximum identity candidates retained per character before oldest-first eviction (0 = unlimited). Storage. |
+| `TTRPG_IDENTITY_MAX_CANDIDATES` | No | Maximum identity candidates retained per character before oldest-first eviction (default 0; 0 = unlimited). Storage. |
 | `TTRPG_CAUSAL_VALIDATION` | No | `true` (default) validates objective-state transitions before admission (REQ-485). Behavioral (mechanical) — couples per P13. |
 | `TTRPG_CAUSAL_LATENT_TRANSITIONS` | No | `false` (default) refuses incompatible transitions; `true` admits them flagged as latent (REQ-490). Behavioral (mechanical) — couples per P13. |
-| `TTRPG_CAUSAL_MAX_LEDGER_ENTRIES` | No | Maximum transition-ledger entries retained per Novel before oldest-first eviction (0 = unlimited). Storage. |
+| `TTRPG_CAUSAL_MAX_LEDGER_ENTRIES` | No | Maximum transition-ledger entries retained per Novel before oldest-first eviction (default 0; 0 = unlimited). Storage. |
 | `TTRPG_AGENT_AUTONOMY` | No | Default autonomy for new agent tasks — `advisory`, `prompt`, or `auto` (default `prompt`; REQ-526). Behavioral (mechanical) — couples per P29. |
-| `TTRPG_AGENT_MAX_TASKS` | No | Maximum agent tasks retained per Novel before oldest-first eviction (0 = unlimited). Storage. |
+| `TTRPG_AGENT_MAX_TASKS` | No | Maximum agent tasks retained per Novel before oldest-first eviction (default 0; 0 = unlimited). Storage. |
 | `TTRPG_PERCEPTION_MAX_ENTRIES` | No | Maximum perception entries retained per Novel before oldest-first eviction (default 20000; 0 = unlimited). Storage. |
 | `TTRPG_SUBJECTIVE_MEMORY_MAX_ENTRIES` | No | Maximum subjective-memory records retained per Novel before oldest-first eviction (default 20000; 0 = unlimited). Storage. |
 | `TTRPG_SUBJECTIVE_MEMORY_BRIEFING_MAX` | No | Maximum subjective-memory records injected into the `## Subjective Memory` briefing section (default 5; 0 = unlimited; REQ-626). Presentation — non-behavioral; it bounds output volume, not story state. |
@@ -229,8 +229,8 @@ default; an unrecognized value keeps that default and is reported once on stderr
 | `TTRPG_SUBJECTIVE_MEMORY_REINFORCEMENT_BONUS` | No | Score added per reinforcement entry, capped by the maximum (default 25; REQ-654). Behavioral (mechanical) — couples per P61. |
 | `TTRPG_SUBJECTIVE_MEMORY_REINFORCEMENT_MAX` | No | Maximum reinforcement entries counted in the score (default 6; REQ-654). Behavioral (mechanical) — couples per P61. |
 | `TTRPG_SUBJECTIVE_MEMORY_REINFORCEMENT_LEDGER_MAX` | No | Maximum reinforcement entries retained per Novel before oldest-first eviction (default 5000; 0 = unlimited). Storage. |
-| `TTRPG_CORPUS_MAX_DOCUMENTS` | No | Maximum corpus documents retained per Novel before oldest-first eviction (0 = unlimited). Storage. |
-| `TTRPG_CORPUS_MAX_ACQUISITIONS` | No | Maximum acquisition-ledger entries retained per entity before oldest-first eviction (0 = unlimited). Storage. |
+| `TTRPG_CORPUS_MAX_DOCUMENTS` | No | Maximum corpus documents retained per Novel before oldest-first eviction (default 0; 0 = unlimited). Storage. |
+| `TTRPG_CORPUS_MAX_ACQUISITIONS` | No | Maximum acquisition-ledger entries retained per entity before oldest-first eviction (default 0; 0 = unlimited). Storage. |
 
 ¹ Optional. Sets the initial active Novel on startup.
 

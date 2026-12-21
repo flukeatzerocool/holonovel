@@ -59,6 +59,7 @@ import { walkTsFiles as walkTsFilesRaw } from "./lib/walk.js";
 import { computeSpecContentHash, readPhaseMapHash } from "./lib/phase-map-hash.js";
 import { parseSubworkflowMap } from "./lib/subworkflow.js";
 import { expandReqCitations } from "./lib/req-citations.js";
+import { auditDefaults } from "./lib/config-defaults.js";
 
 const __dirname = import.meta.dirname;
 
@@ -3100,6 +3101,12 @@ function main(): void {
     for (const issue of configSurfaceIssues) console.log(`ERROR: ${issue}`);
     errors += configSurfaceIssues.length;
   } else console.log("PASS: Config surface parity (§7.6 ↔ holonovel/src)");
+
+  const defaultParityIssues = auditDefaults();
+  if (defaultParityIssues.length > 0) {
+    for (const finding of defaultParityIssues) console.log(`ERROR: config-defaults: ${finding.message}`);
+    errors += defaultParityIssues.length;
+  } else console.log("PASS: §7.6 explicit defaults match holonovel/src");
 
   const intendedGapIssues = checkIntendedGapDispositions(sourceCites);
   if (intendedGapIssues.length > 0) { for (const issue of intendedGapIssues) console.log(issue); errors += intendedGapIssues.length; }

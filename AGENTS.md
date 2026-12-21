@@ -151,6 +151,15 @@ Push to origin: `git push origin main`.
 - The `build-phase-map.md` file maps each build phase to the spec files
   it depends on. Update it when adding or moving sections.
 
+### New-REQ checklist
+
+When adding a new requirement, answer these four questions in its plan:
+
+1. What does it serve (goal/failure)?
+2. Who uses it (audience/badge)?
+3. What happens on shipped defaults?
+4. What does the user read on failure (error/notice)?
+
 ### Measured defaults
 
 A cost, latency, recall, token, or quality-default change records before/after
@@ -336,6 +345,8 @@ This runs (the table is generated from the gate manifest):
 | `lint` | yes | yes | Markdown style rules on the assembled spec and README |
 | `validate` | yes | yes | REQ integrity, shape, ambiguity, cross-references, coverage audit |
 | `test:validators` | yes | yes | Self-tests for the REQ validator checks |
+| `check-goal-evidence` | yes | yes | §1 goal-evidence matrix, README claim audit, and §7.6 default parity |
+| `test:goal-evidence` | yes | yes | Self-tests for the goal-evidence gate |
 | `check-context-audit` | yes | yes | Context audit table and generated page match the requireNovel() call sites (REQ-661) |
 | `test:spec-tooling` | yes | yes | Self-tests for spec-delta and assembly tooling |
 | `test:script-tooling` | yes | yes | Self-tests for the script discipline and quality detectors |

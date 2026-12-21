@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "entries": {
+    "TTRPG_ADVENTURE": {
+      "reason": "Absent means no extra adventure paths; the empty-string fallback is behaviorally identical to the documented optional surface."
+    },
+    "TTRPG_RULESETS": {
+      "reason": "Absent means every installed package hydrates lazily; the empty-string fallback is behaviorally identical to the documented optional surface."
+    }
+  }
+}

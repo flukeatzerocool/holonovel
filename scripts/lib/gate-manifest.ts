@@ -51,6 +51,18 @@ const RAW_GATES: Gate[] = [
     full: npm("test:validators"),
   },
   {
+    name: "check-goal-evidence",
+    description: "§1 goal-evidence matrix, README claim audit, and §7.6 default parity",
+    fast: npm("check-goal-evidence"),
+    full: npm("check-goal-evidence"),
+  },
+  {
+    name: "test:goal-evidence",
+    description: "Self-tests for the goal-evidence gate",
+    fast: npm("test:goal-evidence"),
+    full: npm("test:goal-evidence"),
+  },
+  {
     name: "check-context-audit",
     description: "Context audit table and generated page match the requireNovel() call sites (REQ-661)",
     fast: npm("check-context-audit"),

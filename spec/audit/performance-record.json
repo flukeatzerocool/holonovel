@@ -7,14 +7,14 @@
     "ruleset_scope": "ruleset-free",
     "slug": null
   },
-  "reason": "refresh after live-surface README validation; measured-default rule",
+  "reason": "refresh after defaults/spec edit",
   "ruleset_content_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "schema_version": 1,
   "scope": "reference-host",
-  "spec_hash": "9a14ea02d72ed6771ed666d1bbfac7d6f65ed460b97949f612f67f6b3d8d57d1",
+  "spec_hash": "ffb46053be0a4dc94f813218eb21570e62f140057e6282270e6eeb0cd614d521",
   "terms": {
     "catalog_tokens": 30658,
-    "cold_start_ms": 592,
+    "cold_start_ms": 588,
     "conversion_fidelity": {
       "waived": "build-stage term; the record scope is the reference host and the dnd2024 package source is authored Markdown"
     },
