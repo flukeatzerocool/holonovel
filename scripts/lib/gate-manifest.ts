@@ -387,7 +387,7 @@ const RAW_GATES: Gate[] = [
   // Pattern Buffer blocking, so the retirement policy must not downgrade it.
   {
     name: "test:all",
-    description: "Server harness suite: 65 commands incl. the Pattern Buffer, harness guard, and G0b conformance",
+    description: "Server harness suite: 66 commands incl. the Pattern Buffer, harness guard, and G0b conformance",
     fast: null,
     full: npm("test:all"),
     protected: true,

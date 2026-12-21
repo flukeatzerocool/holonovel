@@ -1,12 +1,12 @@
 # DECISIONS.md — holonovel MCP Server
 
-**Spec hash:** 9a14ea02d72ed6771ed666d1bbfac7d6f65ed460b97949f612f67f6b3d8d57d1
+**Spec hash:** 1c72dbba14d939bc2fd323bb0fe0044aa186c569a4766de6b27cc65999d4b5ab
 
 **Recorded tool budget:** 37 listed (248 canonical actions; 4 retired hidden tools + 1 retired hidden action carrying 54 tombstone declarations) (REQ-429, REQ-581)
 
 **Recorded description budget:** 1000 bytes (REQ-024c)
 
-**Recorded surface budgets:** full 30,658 tokens; standard 26,671; small 1,180; estimator UTF-8 bytes / 4, rounded up (REQ-571, Appendix T.3)
+**Recorded surface budgets:** full 31,823 tokens; standard 26,671; small 1,180; estimator UTF-8 bytes / 4, rounded up (REQ-571, Appendix T.3)
 
 **Roadmap rule:** `ROADMAP.md` holds scheduled work only — one section per item, 1–3 bullets, and a `**Trigger:**` line. Standing facts live here; `npm run check-roadmap` enforces the split and resolves the `## Non-goals` pointer.
 
@@ -4145,7 +4145,7 @@ specification cites nothing. This index reports the specification's citations, n
 record's evidence inventory. Checked by `npm run check-req-index` against T29's row and
 test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is H6's scope.
 
-1351 requirements; 741 name a test id, 4 name a non-test surface, 606 name nothing.
+1352 requirements; 742 name a test id, 4 name a non-test surface, 606 name nothing.
 
 | REQ | Title | Appendix E date | Evidence |
 | --- | --- | --- | --- |
@@ -5467,6 +5467,7 @@ test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is 
 | REQ-666 | Dated countdowns | 2026-11-30 | T812 |
 | REQ-667a | Backup inventory | 2026-12-21 | T817 |
 | REQ-667b | Free-space preflight | 2026-12-21 | T817 |
+| REQ-668 | Empty-result reason | 2026-12-21 | T818 |
 | REQ-083g | State-condition activation | 2026-11-30 | T813 |
 | REQ-083h | Constant lore entries | 2026-11-30 | T813 |
 | REQ-622 | Room hazard annotations | 2026-10-30 | T741 |

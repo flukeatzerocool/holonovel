@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-21 — Structured empty-result reasons across covered tools
+
+Successful empty list and search responses now carry an allowed `structuredContent.no_results_reason`, with a shared action-to-reason table and a cross-tool harness that exercises every reason class.
+
+- Adds `holonovel/src/core/empty-result.ts` with the fixed action vocabulary and reason helper.
+- Routes novel, adventure, codex, note, story, character, lore, ruleset, belief, and knowledge empties through the helper with explanatory text and terse preservation.
+- Adds `holonovel/scripts/test-empty-results.ts` and REQ-668 (T818).
+- Regenerates tool definitions, surface baseline, coverage register, requirement index, and performance record.
+
 ## 2026-12-21 — Upgrade compatibility gate and future-format read-only policy
 
 A previous-release gate checks surface and parameter compatibility and format-bump fixtures, while a Novel written by a newer format loads read-only and cannot be overwritten or backed up by an older host.

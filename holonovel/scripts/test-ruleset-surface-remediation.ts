@@ -281,12 +281,12 @@ async function main(): Promise<void> {
     const alphaHit = textOf(await engine.tools.call("manage_ruleset", { action: "search", query: "alpha" }));
     assert(alphaHit.includes("alpha > Entry"), `alpha search did not return the alpha entry: ${alphaHit.slice(0, 160)}`);
     const betaMiss = textOf(await engine.tools.call("manage_ruleset", { action: "search", query: "beta" }));
-    assert(betaMiss.includes("[ERROR] [NOT_FOUND]"), `alpha search leaked the beta index: ${betaMiss.slice(0, 160)}`);
+    assert(betaMiss.includes("No ruleset entry matches") && !betaMiss.includes("beta > Entry"), `alpha search leaked the beta index: ${betaMiss.slice(0, 160)}`);
     await engine.tools.call("manage_novel", { action: "create", name: "betanovel", ruleset: "beta" });
     const betaHit = textOf(await engine.tools.call("manage_ruleset", { action: "search", query: "beta" }));
     assert(betaHit.includes("beta > Entry"), `beta search did not return the beta entry: ${betaHit.slice(0, 160)}`);
     const alphaMiss = textOf(await engine.tools.call("manage_ruleset", { action: "search", query: "alpha" }));
-    assert(alphaMiss.includes("[ERROR] [NOT_FOUND]"), `beta search leaked the alpha index: ${alphaMiss.slice(0, 160)}`);
+    assert(alphaMiss.includes("No ruleset entry matches") && !alphaMiss.includes("alpha > Entry"), `beta search leaked the alpha index: ${alphaMiss.slice(0, 160)}`);
   });
 
   await test("T446/REQ-385a/REQ-385b — suggest uses prefixed ruleset tools and no Novel is a conflict", async () => {

@@ -1,14 +1,14 @@
 {
   "schema_version": 4,
   "tool_count": 37,
-  "tools_list_bytes": 122630,
+  "tools_list_bytes": 127292,
   "surface_footprint": {
     "estimator": "utf8-bytes-div-4-ceil",
     "profiles": {
       "full": {
         "tools": 37,
-        "bytes": 122630,
-        "tokens": 30658
+        "bytes": 127292,
+        "tokens": 31823
       },
       "standard": {
         "tools": 37,
@@ -75,6 +75,7 @@
       "required": [],
       "params": {},
       "output_fields": {
+        "no_results_reason": "Structured reason a successful empty list or search is empty (REQ-668).",
         "status": "Machine-readable result status: OK, NEED_INPUT, WARNING, PARTIAL, or ERROR; an error's Appendix O.2 category rides in `category` (REQ-002, REQ-548c).",
         "text": "Human-readable text envelope mirroring the structured result (REQ-001, REQ-548a)."
       },
@@ -101,7 +102,7 @@
         "hasOutputSchema": true,
         "hasAnnotations": true,
         "titleIsMeaningful": true,
-        "definitionBytes": 1174,
+        "definitionBytes": 1300,
         "descriptionBytes": 435
       },
       "category": "",
@@ -130,6 +131,7 @@
         "target": "novel, codex, or both (generate); novel or codex (load)."
       },
       "output_fields": {
+        "no_results_reason": "Structured reason a successful empty list or search is empty (REQ-668).",
         "status": "Machine-readable result status: OK, NEED_INPUT, WARNING, PARTIAL, or ERROR; an error's Appendix O.2 category rides in `category` (REQ-002, REQ-548c).",
         "text": "Human-readable text envelope mirroring the structured result (REQ-001, REQ-548a)."
       },
@@ -156,7 +158,7 @@
         "hasOutputSchema": true,
         "hasAnnotations": true,
         "titleIsMeaningful": true,
-        "definitionBytes": 2215,
+        "definitionBytes": 2341,
         "descriptionBytes": 877
       },
       "category": "",
@@ -191,6 +193,7 @@
         "task_id": "Task id (get/start/advance/complete/fail/cancel)."
       },
       "output_fields": {
+        "no_results_reason": "Structured reason a successful empty list or search is empty (REQ-668).",
         "status": "Machine-readable result status: OK, NEED_INPUT, WARNING, PARTIAL, or ERROR; an error's Appendix O.2 category rides in `category` (REQ-002, REQ-548c).",
         "text": "Human-readable text envelope mirroring the structured result (REQ-001, REQ-548a)."
       },
@@ -217,7 +220,7 @@
         "hasOutputSchema": true,
         "hasAnnotations": true,
         "titleIsMeaningful": true,
-        "definitionBytes": 2264,
+        "definitionBytes": 2390,
         "descriptionBytes": 635
       },
       "category": "",
@@ -260,6 +263,7 @@
         "trim_audit_sessions": "Keep only the most recent N sessions' audit entries in the clone (clone; default full copy)."
       },
       "output_fields": {
+        "no_results_reason": "Structured reason a successful empty list or search is empty (REQ-668).",
         "status": "Machine-readable result status: OK, NEED_INPUT, WARNING, PARTIAL, or ERROR; an error's Appendix O.2 category rides in `category` (REQ-002, REQ-548c).",
         "text": "Human-readable text envelope mirroring the structured result (REQ-001, REQ-548a)."
       },
@@ -286,7 +290,7 @@
         "hasOutputSchema": true,
         "hasAnnotations": true,
         "titleIsMeaningful": true,
-        "definitionBytes": 3371,
+        "definitionBytes": 3497,
         "descriptionBytes": 983
       },
       "category": "",
@@ -314,6 +318,7 @@
         "source": "Inbox-relative Novel pack (.json), adventure module (.md), ruleset package directory, or codex pack (.json) to install (install)."
       },
       "output_fields": {
+        "no_results_reason": "Structured reason a successful empty list or search is empty (REQ-668).",
         "status": "Machine-readable result status: OK, NEED_INPUT, WARNING, PARTIAL, or ERROR; an error's Appendix O.2 category rides in `category` (REQ-002, REQ-548c).",
         "text": "Human-readable text envelope mirroring the structured result (REQ-001, REQ-548a)."
       },
@@ -340,7 +345,7 @@
         "hasOutputSchema": true,
         "hasAnnotations": true,
         "titleIsMeaningful": true,
-        "definitionBytes": 2477,
+        "definitionBytes": 2603,
         "descriptionBytes": 963
       },
       "category": "",
@@ -411,6 +416,7 @@
         "weight": "Evidence support weight 0..1 (admit; default 1)."
       },
       "output_fields": {
+        "no_results_reason": "Structured reason a successful empty list or search is empty (REQ-668).",
         "status": "Machine-readable result status: OK, NEED_INPUT, WARNING, PARTIAL, or ERROR; an error's Appendix O.2 category rides in `category` (REQ-002, REQ-548c).",
         "text": "Human-readable text envelope mirroring the structured result (REQ-001, REQ-548a)."
       },
@@ -437,7 +443,7 @@
         "hasOutputSchema": true,
         "hasAnnotations": true,
         "titleIsMeaningful": true,
-        "definitionBytes": 6695,
+        "definitionBytes": 6821,
         "descriptionBytes": 994
       },
       "category": "",
@@ -473,6 +479,7 @@
         "causal_value": "Proposed value (causal_propose/causal_ingress)."
       },
       "output_fields": {
+        "no_results_reason": "Structured reason a successful empty list or search is empty (REQ-668).",
         "status": "Machine-readable result status: OK, NEED_INPUT, WARNING, PARTIAL, or ERROR; an error's Appendix O.2 category rides in `category` (REQ-002, REQ-548c).",
         "text": "Human-readable text envelope mirroring the structured result (REQ-001, REQ-548a)."
       },
@@ -499,7 +506,7 @@
         "hasOutputSchema": true,
         "hasAnnotations": true,
         "titleIsMeaningful": true,
-        "definitionBytes": 2926,
+        "definitionBytes": 3052,
         "descriptionBytes": 747
       },
       "category": "",
@@ -561,6 +568,7 @@
         "voice": "Voice and speech pattern (create/personality)."
       },
       "output_fields": {
+        "no_results_reason": "Structured reason a successful empty list or search is empty (REQ-668).",
         "status": "Machine-readable result status: OK, NEED_INPUT, WARNING, PARTIAL, or ERROR; an error's Appendix O.2 category rides in `category` (REQ-002, REQ-548c).",
         "text": "Human-readable text envelope mirroring the structured result (REQ-001, REQ-548a)."
       },
@@ -587,7 +595,7 @@
         "hasOutputSchema": true,
         "hasAnnotations": true,
         "titleIsMeaningful": true,
-        "definitionBytes": 6617,
+        "definitionBytes": 6743,
         "descriptionBytes": 995
       },
       "category": "",
@@ -627,6 +635,7 @@
         "update_source": "When true, update the source Codex entry in place (for capture)."
       },
       "output_fields": {
+        "no_results_reason": "Structured reason a successful empty list or search is empty (REQ-668).",
         "status": "Machine-readable result status: OK, NEED_INPUT, WARNING, PARTIAL, or ERROR; an error's Appendix O.2 category rides in `category` (REQ-002, REQ-548c).",
         "text": "Human-readable text envelope mirroring the structured result (REQ-001, REQ-548a)."
       },
@@ -653,7 +662,7 @@
         "hasOutputSchema": true,
         "hasAnnotations": true,
         "titleIsMeaningful": true,
-        "definitionBytes": 3587,
+        "definitionBytes": 3713,
         "descriptionBytes": 986
       },
       "category": "",
@@ -691,6 +700,7 @@
         "weapon": "Weapon name reported in the result and audit entry (damage)."
       },
       "output_fields": {
+        "no_results_reason": "Structured reason a successful empty list or search is empty (REQ-668).",
         "status": "Machine-readable result status: OK, NEED_INPUT, WARNING, PARTIAL, or ERROR; an error's Appendix O.2 category rides in `category` (REQ-002, REQ-548c).",
         "text": "Human-readable text envelope mirroring the structured result (REQ-001, REQ-548a)."
       },
@@ -717,7 +727,7 @@
         "hasOutputSchema": true,
         "hasAnnotations": true,
         "titleIsMeaningful": true,
-        "definitionBytes": 2926,
+        "definitionBytes": 3052,
         "descriptionBytes": 674
       },
       "category": "",
@@ -743,6 +753,7 @@
         "rounds": "Optional duration in rounds (apply)."
       },
       "output_fields": {
+        "no_results_reason": "Structured reason a successful empty list or search is empty (REQ-668).",
         "status": "Machine-readable result status: OK, NEED_INPUT, WARNING, PARTIAL, or ERROR; an error's Appendix O.2 category rides in `category` (REQ-002, REQ-548c).",
         "text": "Human-readable text envelope mirroring the structured result (REQ-001, REQ-548a)."
       },
@@ -769,7 +780,7 @@
         "hasOutputSchema": true,
         "hasAnnotations": true,
         "titleIsMeaningful": true,
-        "definitionBytes": 1848,
+        "definitionBytes": 1974,
         "descriptionBytes": 739
       },
       "category": "",
@@ -804,6 +815,7 @@
         "tier": "Compression tier to assemble (recap; REQ-592)."
       },
       "output_fields": {
+        "no_results_reason": "Structured reason a successful empty list or search is empty (REQ-668).",
         "status": "Machine-readable result status: OK, NEED_INPUT, WARNING, PARTIAL, or ERROR; an error's Appendix O.2 category rides in `category` (REQ-002, REQ-548c).",
         "text": "Human-readable text envelope mirroring the structured result (REQ-001, REQ-548a)."
       },
@@ -830,7 +842,7 @@
         "hasOutputSchema": true,
         "hasAnnotations": true,
         "titleIsMeaningful": true,
-        "definitionBytes": 3296,
+        "definitionBytes": 3422,
         "descriptionBytes": 960
       },
       "category": "",
@@ -871,6 +883,7 @@
         "corpus_title": "Document title (corpus_register)."
       },
       "output_fields": {
+        "no_results_reason": "Structured reason a successful empty list or search is empty (REQ-668).",
         "status": "Machine-readable result status: OK, NEED_INPUT, WARNING, PARTIAL, or ERROR; an error's Appendix O.2 category rides in `category` (REQ-002, REQ-548c).",
         "text": "Human-readable text envelope mirroring the structured result (REQ-001, REQ-548a)."
       },
@@ -897,7 +910,7 @@
         "hasOutputSchema": true,
         "hasAnnotations": true,
         "titleIsMeaningful": true,
-        "definitionBytes": 3520,
+        "definitionBytes": 3646,
         "descriptionBytes": 887
       },
       "category": "",
@@ -937,6 +950,7 @@
         "world_effect": "Optional world-model effect applied when the countdown fires (set)."
       },
       "output_fields": {
+        "no_results_reason": "Structured reason a successful empty list or search is empty (REQ-668).",
         "status": "Machine-readable result status: OK, NEED_INPUT, WARNING, PARTIAL, or ERROR; an error's Appendix O.2 category rides in `category` (REQ-002, REQ-548c).",
         "text": "Human-readable text envelope mirroring the structured result (REQ-001, REQ-548a)."
       },
@@ -963,7 +977,7 @@
         "hasOutputSchema": true,
         "hasAnnotations": true,
         "titleIsMeaningful": true,
-        "definitionBytes": 4818,
+        "definitionBytes": 4944,
         "descriptionBytes": 698
       },
       "category": "",
@@ -1019,6 +1033,7 @@
         "topics": "Notification topics to subscribe to (subscribe)."
       },
       "output_fields": {
+        "no_results_reason": "Structured reason a successful empty list or search is empty (REQ-668).",
         "status": "Machine-readable result status: OK, NEED_INPUT, WARNING, PARTIAL, or ERROR; an error's Appendix O.2 category rides in `category` (REQ-002, REQ-548c).",
         "text": "Human-readable text envelope mirroring the structured result (REQ-001, REQ-548a)."
       },
@@ -1045,7 +1060,7 @@
         "hasOutputSchema": true,
         "hasAnnotations": true,
         "titleIsMeaningful": true,
-        "definitionBytes": 5059,
+        "definitionBytes": 5185,
         "descriptionBytes": 888
       },
       "category": "",
@@ -1076,6 +1091,7 @@
         "territory": "Optional territory names."
       },
       "output_fields": {
+        "no_results_reason": "Structured reason a successful empty list or search is empty (REQ-668).",
         "status": "Machine-readable result status: OK, NEED_INPUT, WARNING, PARTIAL, or ERROR; an error's Appendix O.2 category rides in `category` (REQ-002, REQ-548c).",
         "text": "Human-readable text envelope mirroring the structured result (REQ-001, REQ-548a)."
       },
@@ -1102,7 +1118,7 @@
         "hasOutputSchema": true,
         "hasAnnotations": true,
         "titleIsMeaningful": true,
-        "definitionBytes": 2334,
+        "definitionBytes": 2460,
         "descriptionBytes": 884
       },
       "category": "",
@@ -1121,6 +1137,7 @@
       "required": [],
       "params": {},
       "output_fields": {
+        "no_results_reason": "Structured reason a successful empty list or search is empty (REQ-668).",
         "status": "Machine-readable result status: OK, NEED_INPUT, WARNING, PARTIAL, or ERROR; an error's Appendix O.2 category rides in `category` (REQ-002, REQ-548c).",
         "text": "Human-readable text envelope mirroring the structured result (REQ-001, REQ-548a)."
       },
@@ -1147,7 +1164,7 @@
         "hasOutputSchema": true,
         "hasAnnotations": true,
         "titleIsMeaningful": true,
-        "definitionBytes": 1747,
+        "definitionBytes": 1873,
         "descriptionBytes": 819
       },
       "category": "",
@@ -1190,6 +1207,7 @@
         "value": "Identity facet value (stage)."
       },
       "output_fields": {
+        "no_results_reason": "Structured reason a successful empty list or search is empty (REQ-668).",
         "status": "Machine-readable result status: OK, NEED_INPUT, WARNING, PARTIAL, or ERROR; an error's Appendix O.2 category rides in `category` (REQ-002, REQ-548c).",
         "text": "Human-readable text envelope mirroring the structured result (REQ-001, REQ-548a)."
       },
@@ -1216,7 +1234,7 @@
         "hasOutputSchema": true,
         "hasAnnotations": true,
         "titleIsMeaningful": true,
-        "definitionBytes": 3783,
+        "definitionBytes": 3909,
         "descriptionBytes": 963
       },
       "category": "",
@@ -1251,6 +1269,7 @@
         "query": "Query text to rank candidates against (index_search)."
       },
       "output_fields": {
+        "no_results_reason": "Structured reason a successful empty list or search is empty (REQ-668).",
         "status": "Machine-readable result status: OK, NEED_INPUT, WARNING, PARTIAL, or ERROR; an error's Appendix O.2 category rides in `category` (REQ-002, REQ-548c).",
         "text": "Human-readable text envelope mirroring the structured result (REQ-001, REQ-548a)."
       },
@@ -1277,7 +1296,7 @@
         "hasOutputSchema": true,
         "hasAnnotations": true,
         "titleIsMeaningful": true,
-        "definitionBytes": 2338,
+        "definitionBytes": 2464,
         "descriptionBytes": 869
       },
       "category": "",
@@ -1328,6 +1347,7 @@
         "world_target": "Optional world-model target reference (set/set_secret)."
       },
       "output_fields": {
+        "no_results_reason": "Structured reason a successful empty list or search is empty (REQ-668).",
         "status": "Machine-readable result status: OK, NEED_INPUT, WARNING, PARTIAL, or ERROR; an error's Appendix O.2 category rides in `category` (REQ-002, REQ-548c).",
         "text": "Human-readable text envelope mirroring the structured result (REQ-001, REQ-548a)."
       },
@@ -1354,7 +1374,7 @@
         "hasOutputSchema": true,
         "hasAnnotations": true,
         "titleIsMeaningful": true,
-        "definitionBytes": 4309,
+        "definitionBytes": 4435,
         "descriptionBytes": 967
       },
       "category": "",
@@ -1385,6 +1405,7 @@
         "narrative_tag": "Optional narrative tag (set_server)."
       },
       "output_fields": {
+        "no_results_reason": "Structured reason a successful empty list or search is empty (REQ-668).",
         "status": "Machine-readable result status: OK, NEED_INPUT, WARNING, PARTIAL, or ERROR; an error's Appendix O.2 category rides in `category` (REQ-002, REQ-548c).",
         "text": "Human-readable text envelope mirroring the structured result (REQ-001, REQ-548a)."
       },
@@ -1411,7 +1432,7 @@
         "hasOutputSchema": true,
         "hasAnnotations": true,
         "titleIsMeaningful": true,
-        "definitionBytes": 2400,
+        "definitionBytes": 2526,
         "descriptionBytes": 899
       },
       "category": "",
@@ -1474,6 +1495,7 @@
         "trim_audit_sessions": "Keep only the most recent N sessions' audit entries in the clone (clone; default full copy)."
       },
       "output_fields": {
+        "no_results_reason": "Structured reason a successful empty list or search is empty (REQ-668).",
         "status": "Machine-readable result status: OK, NEED_INPUT, WARNING, PARTIAL, or ERROR; an error's Appendix O.2 category rides in `category` (REQ-002, REQ-548c).",
         "text": "Human-readable text envelope mirroring the structured result (REQ-001, REQ-548a)."
       },
@@ -1500,7 +1522,7 @@
         "hasOutputSchema": true,
         "hasAnnotations": true,
         "titleIsMeaningful": true,
-        "definitionBytes": 4577,
+        "definitionBytes": 4703,
         "descriptionBytes": 578
       },
       "category": "",
@@ -1547,6 +1569,7 @@
         "talkativeness": "Optional 0-100 social-scene speaking weight; default 50 (create/update)."
       },
       "output_fields": {
+        "no_results_reason": "Structured reason a successful empty list or search is empty (REQ-668).",
         "status": "Machine-readable result status: OK, NEED_INPUT, WARNING, PARTIAL, or ERROR; an error's Appendix O.2 category rides in `category` (REQ-002, REQ-548c).",
         "text": "Human-readable text envelope mirroring the structured result (REQ-001, REQ-548a)."
       },
@@ -1573,7 +1596,7 @@
         "hasOutputSchema": true,
         "hasAnnotations": true,
         "titleIsMeaningful": true,
-        "definitionBytes": 4565,
+        "definitionBytes": 4691,
         "descriptionBytes": 966
       },
       "category": "",
@@ -1601,6 +1624,7 @@
         "value": "Optional relationship strength (set)."
       },
       "output_fields": {
+        "no_results_reason": "Structured reason a successful empty list or search is empty (REQ-668).",
         "status": "Machine-readable result status: OK, NEED_INPUT, WARNING, PARTIAL, or ERROR; an error's Appendix O.2 category rides in `category` (REQ-002, REQ-548c).",
         "text": "Human-readable text envelope mirroring the structured result (REQ-001, REQ-548a)."
       },
@@ -1627,7 +1651,7 @@
         "hasOutputSchema": true,
         "hasAnnotations": true,
         "titleIsMeaningful": true,
-        "definitionBytes": 2155,
+        "definitionBytes": 2281,
         "descriptionBytes": 780
       },
       "category": "",
@@ -1668,6 +1692,7 @@
         "wisdom": "Inline supplementary Wisdom items (import_supplementary)."
       },
       "output_fields": {
+        "no_results_reason": "Structured reason a successful empty list or search is empty (REQ-668).",
         "status": "Machine-readable result status: OK, NEED_INPUT, WARNING, PARTIAL, or ERROR; an error's Appendix O.2 category rides in `category` (REQ-002, REQ-548c).",
         "text": "Human-readable text envelope mirroring the structured result (REQ-001, REQ-548a)."
       },
@@ -1694,7 +1719,7 @@
         "hasOutputSchema": true,
         "hasAnnotations": true,
         "titleIsMeaningful": true,
-        "definitionBytes": 3234,
+        "definitionBytes": 3360,
         "descriptionBytes": 871
       },
       "category": "",
@@ -1735,6 +1760,7 @@
         "time_of_day": "Ignored; derived from the Novel clock (set)."
       },
       "output_fields": {
+        "no_results_reason": "Structured reason a successful empty list or search is empty (REQ-668).",
         "status": "Machine-readable result status: OK, NEED_INPUT, WARNING, PARTIAL, or ERROR; an error's Appendix O.2 category rides in `category` (REQ-002, REQ-548c).",
         "text": "Human-readable text envelope mirroring the structured result (REQ-001, REQ-548a)."
       },
@@ -1761,7 +1787,7 @@
         "hasOutputSchema": true,
         "hasAnnotations": true,
         "titleIsMeaningful": true,
-        "definitionBytes": 4256,
+        "definitionBytes": 4382,
         "descriptionBytes": 920
       },
       "category": "",
@@ -1798,6 +1824,7 @@
         "unmute": "NPC restored to speaker selection (cast)."
       },
       "output_fields": {
+        "no_results_reason": "Structured reason a successful empty list or search is empty (REQ-668).",
         "status": "Machine-readable result status: OK, NEED_INPUT, WARNING, PARTIAL, or ERROR; an error's Appendix O.2 category rides in `category` (REQ-002, REQ-548c).",
         "text": "Human-readable text envelope mirroring the structured result (REQ-001, REQ-548a)."
       },
@@ -1824,7 +1851,7 @@
         "hasOutputSchema": true,
         "hasAnnotations": true,
         "titleIsMeaningful": true,
-        "definitionBytes": 3078,
+        "definitionBytes": 3204,
         "descriptionBytes": 737
       },
       "category": "",
@@ -1858,6 +1885,7 @@
         "type": "Story entry type (record/update)."
       },
       "output_fields": {
+        "no_results_reason": "Structured reason a successful empty list or search is empty (REQ-668).",
         "status": "Machine-readable result status: OK, NEED_INPUT, WARNING, PARTIAL, or ERROR; an error's Appendix O.2 category rides in `category` (REQ-002, REQ-548c).",
         "text": "Human-readable text envelope mirroring the structured result (REQ-001, REQ-548a)."
       },
@@ -1884,7 +1912,7 @@
         "hasOutputSchema": true,
         "hasAnnotations": true,
         "titleIsMeaningful": true,
-        "definitionBytes": 2618,
+        "definitionBytes": 2744,
         "descriptionBytes": 813
       },
       "category": "",
@@ -1931,6 +1959,7 @@
         "triggers": "Recall triggers (player_add)."
       },
       "output_fields": {
+        "no_results_reason": "Structured reason a successful empty list or search is empty (REQ-668).",
         "status": "Machine-readable result status: OK, NEED_INPUT, WARNING, PARTIAL, or ERROR; an error's Appendix O.2 category rides in `category` (REQ-002, REQ-548c).",
         "text": "Human-readable text envelope mirroring the structured result (REQ-001, REQ-548a)."
       },
@@ -1957,7 +1986,7 @@
         "hasOutputSchema": true,
         "hasAnnotations": true,
         "titleIsMeaningful": true,
-        "definitionBytes": 3434,
+        "definitionBytes": 3560,
         "descriptionBytes": 982
       },
       "category": "",
@@ -1991,6 +2020,7 @@
         "vow_name": "Vow name (milestone/resolve/forsake)."
       },
       "output_fields": {
+        "no_results_reason": "Structured reason a successful empty list or search is empty (REQ-668).",
         "status": "Machine-readable result status: OK, NEED_INPUT, WARNING, PARTIAL, or ERROR; an error's Appendix O.2 category rides in `category` (REQ-002, REQ-548c).",
         "text": "Human-readable text envelope mirroring the structured result (REQ-001, REQ-548a)."
       },
@@ -2017,7 +2047,7 @@
         "hasOutputSchema": true,
         "hasAnnotations": true,
         "titleIsMeaningful": true,
-        "definitionBytes": 2720,
+        "definitionBytes": 2846,
         "descriptionBytes": 965
       },
       "category": "",
@@ -2087,6 +2117,7 @@
         "wearable": "When true the thing can be worn (create_thing/update_thing)."
       },
       "output_fields": {
+        "no_results_reason": "Structured reason a successful empty list or search is empty (REQ-668).",
         "status": "Machine-readable result status: OK, NEED_INPUT, WARNING, PARTIAL, or ERROR; an error's Appendix O.2 category rides in `category` (REQ-002, REQ-548c).",
         "text": "Human-readable text envelope mirroring the structured result (REQ-001, REQ-548a)."
       },
@@ -2113,7 +2144,7 @@
         "hasOutputSchema": true,
         "hasAnnotations": true,
         "titleIsMeaningful": true,
-        "definitionBytes": 6477,
+        "definitionBytes": 6603,
         "descriptionBytes": 995
       },
       "category": "",
@@ -2132,6 +2163,7 @@
         "novel": "Novel slug to resume (open_session)."
       },
       "output_fields": {
+        "no_results_reason": "Structured reason a successful empty list or search is empty (REQ-668).",
         "status": "Machine-readable result status: OK, NEED_INPUT, WARNING, PARTIAL, or ERROR; an error's Appendix O.2 category rides in `category` (REQ-002, REQ-548c).",
         "text": "Human-readable text envelope mirroring the structured result (REQ-001, REQ-548a)."
       },
@@ -2158,7 +2190,7 @@
         "hasOutputSchema": true,
         "hasAnnotations": true,
         "titleIsMeaningful": true,
-        "definitionBytes": 1768,
+        "definitionBytes": 1894,
         "descriptionBytes": 827
       },
       "category": "",
@@ -2211,6 +2243,7 @@
         "track": "Stress track to mark or clear (fate_stress)."
       },
       "output_fields": {
+        "no_results_reason": "Structured reason a successful empty list or search is empty (REQ-668).",
         "status": "Machine-readable result status: OK, NEED_INPUT, WARNING, PARTIAL, or ERROR; an error's Appendix O.2 category rides in `category` (REQ-002, REQ-548c).",
         "text": "Human-readable text envelope mirroring the structured result (REQ-001, REQ-548a)."
       },
@@ -2237,7 +2270,7 @@
         "hasOutputSchema": true,
         "hasAnnotations": true,
         "titleIsMeaningful": true,
-        "definitionBytes": 4504,
+        "definitionBytes": 4630,
         "descriptionBytes": 829
       },
       "category": "",
@@ -2259,6 +2292,7 @@
         "option": "The chosen option, or 'cancel' to abort the workflow and restore its snapshot."
       },
       "output_fields": {
+        "no_results_reason": "Structured reason a successful empty list or search is empty (REQ-668).",
         "status": "Machine-readable result status: OK, NEED_INPUT, WARNING, PARTIAL, or ERROR; an error's Appendix O.2 category rides in `category` (REQ-002, REQ-548c).",
         "text": "Human-readable text envelope mirroring the structured result (REQ-001, REQ-548a)."
       },
@@ -2285,7 +2319,7 @@
         "hasOutputSchema": true,
         "hasAnnotations": true,
         "titleIsMeaningful": true,
-        "definitionBytes": 1530,
+        "definitionBytes": 1656,
         "descriptionBytes": 523
       },
       "category": "",
@@ -2313,6 +2347,7 @@
         "target": "Actor or thing being seen or heard (visibility/audibility)."
       },
       "output_fields": {
+        "no_results_reason": "Structured reason a successful empty list or search is empty (REQ-668).",
         "status": "Machine-readable result status: OK, NEED_INPUT, WARNING, PARTIAL, or ERROR; an error's Appendix O.2 category rides in `category` (REQ-002, REQ-548c).",
         "text": "Human-readable text envelope mirroring the structured result (REQ-001, REQ-548a)."
       },
@@ -2339,7 +2374,7 @@
         "hasOutputSchema": true,
         "hasAnnotations": true,
         "titleIsMeaningful": true,
-        "definitionBytes": 2427,
+        "definitionBytes": 2553,
         "descriptionBytes": 912
       },
       "category": "",
@@ -2359,6 +2394,7 @@
         "badge": "The badge to activate: player, game_master, observer, or none (Editor)."
       },
       "output_fields": {
+        "no_results_reason": "Structured reason a successful empty list or search is empty (REQ-668).",
         "status": "Machine-readable result status: OK, NEED_INPUT, WARNING, PARTIAL, or ERROR; an error's Appendix O.2 category rides in `category` (REQ-002, REQ-548c).",
         "text": "Human-readable text envelope mirroring the structured result (REQ-001, REQ-548a)."
       },
@@ -2385,7 +2421,7 @@
         "hasOutputSchema": true,
         "hasAnnotations": true,
         "titleIsMeaningful": true,
-        "definitionBytes": 1448,
+        "definitionBytes": 1574,
         "descriptionBytes": 531
       },
       "category": "",
@@ -2406,6 +2442,7 @@
         "intent": "Player intent to resolve (take_turn)."
       },
       "output_fields": {
+        "no_results_reason": "Structured reason a successful empty list or search is empty (REQ-668).",
         "status": "Machine-readable result status: OK, NEED_INPUT, WARNING, PARTIAL, or ERROR; an error's Appendix O.2 category rides in `category` (REQ-002, REQ-548c).",
         "text": "Human-readable text envelope mirroring the structured result (REQ-001, REQ-548a)."
       },
@@ -2432,7 +2469,7 @@
         "hasOutputSchema": true,
         "hasAnnotations": true,
         "titleIsMeaningful": true,
-        "definitionBytes": 1692,
+        "definitionBytes": 1818,
         "descriptionBytes": 784
       },
       "category": "",

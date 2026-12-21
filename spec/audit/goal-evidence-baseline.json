@@ -369,11 +369,11 @@
       "scope": "goal",
       "goal": "Legibility",
       "claim": null,
-      "gate": "check-traceability, check-req-index, check-registers",
+      "gate": "check-traceability, check-req-index, check-registers, test:empty-results",
       "evidence": null,
       "status": "verified",
-      "reason": "\u00a71 goal mapped to gate contracts and measured signal",
-      "increment": "E"
+      "reason": "\u00a71 goal mapped to gate contracts and measured signal; empty-result gate added in H",
+      "increment": "H"
     },
     {
       "id": "goal:rebuildability",

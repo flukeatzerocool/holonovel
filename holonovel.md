@@ -589,7 +589,7 @@ Sub-REQs (XXXa, XXXb) handle composable concerns. Enforced by `npm run check`._
 
 | §       | Title                               | REQs                                                |
 |---------|-------------------------------------|-----------------------------------------------------|
-| 5.1    | Output and Error Contracts                              | 001–004, 060–062, 064, 070, 071, 101, 113, 118, 179, 184, 194, 277, 280, 425, 548, 659 |
+| 5.1    | Output and Error Contracts                              | 001–004, 060–062, 064, 070, 071, 101, 113, 118, 179, 184, 194, 277, 280, 425, 548, 659, 668 |
 | 5.2    | Extraction and Confidence                               | 010–018, 099, 102, 111, 146, 147, 153, 154, 207, 209, 210, 212, 214, 215, 225, 270–272, 315, 324, 354, 452–454, 551, 559, 562, 582, 585 |
 | 5.3    | Tools, Resources, and Lookups                           | 020–025, 057–059, 063, 067, 078, 105–107, 110, 112, 138, 139, 160–164, 169, 182, 183, 187, 269, 278, 296, 323, 388, 408, 411, 413–415, 426, 427, 450, 552–555, 567–581, 583–584, 587–588, 606–610 |
 | 5.4    | Decision Workflows                                      | 042, 056, 104, 140, 151, 152, 181, 190–193, 224, 235, 399, 548 |
@@ -845,6 +845,9 @@ The same artifact rendered in the same format SHALL be byte-identical across eve
 
 **REQ-425d — Ruleset-declared formats (Part d).**
 A ruleset package MAY declare extra format identifiers in the catalog (Appendix T.1). A declared format renders on the surfaces the package defines and SHALL appear in those surfaces' enumerations and in `spec_health`. *Acceptance criterion:* A fixture package declaring a format renders it on its surfaces and lists it; an undeclared format returns `[INVALID_INPUT]`. _Check:_ T506.
+
+**REQ-668 — Empty-result reason.**
+Successful empty list or search responses for the covered actions SHALL carry `structuredContent.no_results_reason` from the declared per-action vocabulary in `holonovel/src/core/empty-result.ts`: `empty_store`, `no_matches`, `not_built`, `filtered_by_badge`, `not_configured`, or `not_loaded`. Human-readable `content` SHALL still explain the empty result, and both default detail and `terse: true` SHALL preserve the reason. Error responses, including `[NOT_FOUND]`, keep their existing contract. _Check:_ T818.
 
 ### 5.2 Extraction and Confidence
 
@@ -11112,6 +11115,7 @@ date-stamps matching CHANGELOG entries.
 | REQ-666 | Dated countdowns | 2026-11-30 |
 | REQ-667a | Backup inventory | 2026-12-21 |
 | REQ-667b | Free-space preflight | 2026-12-21 |
+| REQ-668 | Empty-result reason | 2026-12-21 |
 | REQ-083g | State-condition activation | 2026-11-30 |
 | REQ-083h | Constant lore entries | 2026-11-30 |
 | REQ-622 | Room hazard annotations | 2026-10-30 |
@@ -11963,6 +11967,7 @@ diet.
 | T815 | Automated | Coupling-token resolution: every token in a §7.7.1a property-pair column names a §7.7 property group or a §7.7.0a registry surface; an unknown token (e.g. `Surface`) is reported, and `[non-property]` rows inherit the §7.7.1b exemption. | REQ-370a |
 | T816 | Automated | Registry lifecycle self-consistency: every §7.7.0a row carries at least one lifecycle token, every token is in the vocabulary, and a property group whose set departs from the default appears as a `property-group exception` row. The consumer guarantee is behavioural, not textual: checkpoint is exercised by T279, export by T100, clone by T278, and archive by T381; a missing consumer is a test failure, not a prose match. | REQ-370c |
 | T817 | Automated | Upgrade fixtures cover v1 with sidecar, v2, v3, gzip, old flat artifacts, and old package manifests; `spec_health.data_health.backup_inventory` reports four locations with counts, bytes, timestamps, sorted names, and symlink skipping; injected insufficient space refuses artifact and package writes with bytes unchanged, and a null probe skips with one warning. | REQ-667a, REQ-667b |
+| T818 | Automated | Covered empty list/search actions carry `structuredContent.no_results_reason` from the fixed action vocabulary; text still explains, terse preserves it, and the shared table covers every declared action. | REQ-668 |
 
 ---
 

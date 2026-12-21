@@ -26,6 +26,7 @@ const TESTS = [
   "test:harness-guard",
   "test:responsiveness",
   "test:upgrade",
+  "test:empty-results",
   "test:lean-narrator",
   "test:workflow",
   "test:character-creation",

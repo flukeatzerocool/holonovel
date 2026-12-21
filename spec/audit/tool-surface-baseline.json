@@ -202,14 +202,14 @@
         "retired": true
       }
     ],
-    "full_tokens": 30658,
-    "tools_list_bytes": 122630
+    "full_tokens": 31823,
+    "tools_list_bytes": 127292
   },
   "measurements": {
     "full": {
       "tools": 37,
-      "bytes": 122630,
-      "tokens": 30658
+      "bytes": 127292,
+      "tokens": 31823
     },
     "standard": {
       "tools": 37,
@@ -265,8 +265,8 @@
     }
   },
   "budgets": {
-    "standard": 27593,
-    "small": 3066
+    "standard": 28641,
+    "small": 3183
   },
   "worst_case": {
     "standard_tokens": 26671,

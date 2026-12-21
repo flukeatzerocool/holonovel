@@ -24,6 +24,7 @@ import { allowedScopesFor, buildIndex, fingerprintItems, rank, type IndexSourceI
 import type { NovelState } from "../core/state.js";
 import { MEMORY_DISCLOSURES, MEMORY_ORIGINS, deriveValidityWindows, eventState, foldIntoSummary, nextReinforcementId, nextSubjectiveId, playerProjection, scanSubjectiveMemory, scoreMemoryParts, selectForEviction, type MemoryDisclosure, type MemoryOrigin, type ReinforcementEntry, type SubjectiveMemoryRecord } from "../core/subjective.js";
 import { bumpCounter } from "../core/counters.js";
+import { withNoResultsReason, type EmptyResultReason } from "../core/empty-result.js";
 import { z } from "zod";
 import type { RegisterTool, ToolContext } from "./context.js";
 
@@ -52,6 +53,10 @@ function beliefOptions() {
 // retained but no stance is materialized or refreshed.
 function beliefReconciliationEnabled(): boolean {
   return configBool("TTRPG_BELIEF_RECONCILIATION", true);
+}
+
+function beliefEmptyReason(): EmptyResultReason {
+  return beliefReconciliationEnabled() ? "empty_store" : "not_configured";
 }
 
 // REQ-468 — recompute every belief question from the entity's evidence records.
@@ -148,10 +153,23 @@ register("manage_belief", {
     }
     const topic = typeof args.topic === "string" && args.topic.trim() ? args.topic.toLowerCase() : null;
     const matches = (text: string) => !topic || text.toLowerCase().includes(topic);
-    const perceptions = novel.perception_ledger.filter((p) => p.entity_id === entityId && matches(p.summary));
-    const beliefs = novel.belief_state.filter((b) => b.entity_id === entityId
-      && matches(`${b.question} ${b.subject} ${b.predicate} ${b.object}`));
-    const secrets = novel.secrets.filter((s) => s.known_by.includes(entityId) && matches(`${s.key} ${s.content}`));
+    const basePerceptions = novel.perception_ledger.filter((p) => p.entity_id === entityId);
+    const baseBeliefs = novel.belief_state.filter((b) => b.entity_id === entityId);
+    const baseSecrets = novel.secrets.filter((s) => s.known_by.includes(entityId));
+    const perceptions = basePerceptions.filter((p) => matches(p.summary));
+    const beliefs = baseBeliefs.filter((b) => matches(`${b.question} ${b.subject} ${b.predicate} ${b.object}`));
+    const secrets = baseSecrets.filter((s) => matches(`${s.key} ${s.content}`));
+    if (perceptions.length === 0 && beliefs.length === 0 && secrets.length === 0) {
+      const reason: EmptyResultReason = !beliefReconciliationEnabled()
+        ? "not_configured"
+        : (basePerceptions.length + baseBeliefs.length + baseSecrets.length > 0 ? "no_matches" : "empty_store");
+      const empty = ok(`No knowledge recorded for '${entityId}'.`);
+      (empty.structuredContent as any).entity_id = entityId;
+      (empty.structuredContent as any).perceptions = perceptions;
+      (empty.structuredContent as any).beliefs = beliefs;
+      (empty.structuredContent as any).secrets = secrets;
+      return withNoResultsReason(empty, "manage_belief.knowledge_query", reason);
+    }
     return raw(JSON.stringify({ entity_id: entityId, perceptions, beliefs, secrets }, null, 2));
   }
   if (typeof args.action === "string" && args.action.startsWith("perception_")) return handlePerceptionActions(mergeScopedArgs(args, "perception"));
@@ -164,7 +182,7 @@ register("manage_belief", {
       if (!args.entity_id) return err("INVALID_INPUT", "entity_id is required for list.");
       const gate = beliefReadGate(novel, args.entity_id); if (gate) return gate;
       const records = novel.belief_state.filter((b) => b.entity_id === args.entity_id);
-      if (records.length === 0) return ok(`No beliefs recorded for '${args.entity_id}'.`);
+      if (records.length === 0) return withNoResultsReason(ok(`No beliefs recorded for '${args.entity_id}'.`), "manage_belief.list", beliefEmptyReason());
       if (wantsDetail(args.detail)) return raw(JSON.stringify(records, null, 2));
       return raw(JSON.stringify(summaryEntries("belief", records), null, 2));
     }
@@ -188,7 +206,7 @@ register("manage_belief", {
         const key = normalizeToken(args.question);
         records = records.filter((e) => questionKey(e.subject, e.predicate, e.object) === key);
       }
-      if (records.length === 0) return ok(`No evidence recorded for '${args.entity_id}'.`);
+      if (records.length === 0) return withNoResultsReason(ok(`No evidence recorded for '${args.entity_id}'.`), "manage_belief.evidence", beliefEmptyReason());
       return raw(JSON.stringify(records, null, 2));
     }
     case "admit": {
@@ -246,7 +264,7 @@ register("manage_belief", {
       if (!args.entity_id) return err("INVALID_INPUT", "entity_id is required for conflicts.");
       const gate = beliefReadGate(novel, args.entity_id); if (gate) return gate;
       const records = novel.belief_state.filter((b) => b.entity_id === args.entity_id && !b.accepted);
-      if (records.length === 0) return ok(`No unresolved beliefs for '${args.entity_id}'.`);
+      if (records.length === 0) return withNoResultsReason(ok(`No unresolved beliefs for '${args.entity_id}'.`), "manage_belief.conflicts", beliefEmptyReason());
       return raw(JSON.stringify(records, null, 2));
     }
     case "reconcile": {
@@ -875,31 +893,46 @@ register("manage_knowledge", {
     }
     case "index_list": {
       requireNotObserver();
-      if (!state.semanticIndex) return ok("Index not built.");
+      if (!state.semanticIndex) return withNoResultsReason(ok("Index not built."), "manage_knowledge.index_list", "not_built");
       const allow = new Set(allowedScopesFor(getBadge()));
       const visible = state.semanticIndex.records.filter((r) => allow.has(r.scope)).map((r) => ({ id: r.id, type: r.type, scope: r.scope, cluster: r.cluster }));
-      if (visible.length === 0) return ok("No indexed items.");
+      if (visible.length === 0) {
+        const reason: EmptyResultReason = state.semanticIndex.records.length === 0 ? "empty_store" : "filtered_by_badge";
+        return withNoResultsReason(ok("No indexed items."), "manage_knowledge.index_list", reason);
+      }
       return raw(JSON.stringify(visible, null, 2));
     }
     case "index_search": {
       requireNotObserver();
       bumpCounter("knowledge_index_scans");
-      if (!state.semanticIndex) return err("STATE_CONFLICT", "Index not built. Run manage_knowledge (action: index_build) first.");
+      if (!state.semanticIndex) return withNoResultsReason(ok("Index not built. Run manage_knowledge (action: index_build) first."), "manage_knowledge.index_search", "not_built");
       if (!args.query) return err("INVALID_INPUT", "query is required for index_search.");
       const limit = args.limit ?? 5;
+      const allowedScopes = allowedScopesFor(getBadge());
       // REQ-509 — scope-filtered; REQ-506 — deterministic advisory ranking.
-      const candidates = rank(args.query, state.semanticIndex, allowedScopesFor(getBadge()), limit);
-      if (candidates.length === 0) return ok("No candidates.");
+      const candidates = rank(args.query, state.semanticIndex, allowedScopes, limit);
+      if (candidates.length === 0) {
+        const visibleRecords = state.semanticIndex.records.filter((r) => allowedScopes.includes(r.scope));
+        const reason: EmptyResultReason = state.semanticIndex.records.length === 0
+          ? "empty_store"
+          : visibleRecords.length === 0 ? "filtered_by_badge" : "no_matches";
+        return withNoResultsReason(ok("No candidates."), "manage_knowledge.index_search", reason);
+      }
       return raw(JSON.stringify(candidates, null, 2));
     }
     case "index_relations": {
       requireNotObserver();
-      if (!state.semanticIndex) return ok("Index not built.");
+      if (!state.semanticIndex) return withNoResultsReason(ok("Index not built."), "manage_knowledge.index_relations", "not_built");
       const allow = new Set(allowedScopesFor(getBadge()));
       const idxScopes = new Map(state.semanticIndex.records.map((r) => [r.id, r.scope]));
       let rels = state.semanticIndex.relations.filter((rel) => allow.has(idxScopes.get(rel.a) ?? "game_master") && allow.has(idxScopes.get(rel.b) ?? "game_master"));
       if (args.item_id) rels = rels.filter((rel) => rel.a === args.item_id || rel.b === args.item_id);
-      if (rels.length === 0) return ok("No relations.");
+      if (rels.length === 0) {
+        const reason: EmptyResultReason = state.semanticIndex.records.length === 0 || state.semanticIndex.relations.length === 0
+          ? "empty_store"
+          : "filtered_by_badge";
+        return withNoResultsReason(ok("No relations."), "manage_knowledge.index_relations", reason);
+      }
       return raw(JSON.stringify(rels, null, 2));
     }
     case "graph_build": {
@@ -925,26 +958,42 @@ register("manage_knowledge", {
     }
     case "graph_nodes": {
       requireNotObserver();
-      if (!state.knowledgeGraph) return err("STATE_CONFLICT", "Graph not projected. Run manage_knowledge (action: graph_build) first.");
-      const nodes = visibleGraph(state.knowledgeGraph, scopes).nodes;
-      if (nodes.length === 0) return ok("No visible nodes.");
+      if (!state.knowledgeGraph) return withNoResultsReason(ok("Graph not projected."), "manage_knowledge.graph_nodes", "not_built");
+      const visible = visibleGraph(state.knowledgeGraph, scopes);
+      const nodes = visible.nodes;
+      if (nodes.length === 0) {
+        const reason: EmptyResultReason = state.knowledgeGraph.nodes.length === 0 ? "empty_store" : "filtered_by_badge";
+        return withNoResultsReason(ok("No visible nodes."), "manage_knowledge.graph_nodes", reason);
+      }
       return raw(JSON.stringify(nodes, null, 2));
     }
     case "graph_edges": {
       requireNotObserver();
-      if (!state.knowledgeGraph) return err("STATE_CONFLICT", "Graph not projected. Run manage_knowledge (action: graph_build) first.");
-      const edges = visibleGraph(state.knowledgeGraph, scopes).edges;
-      if (edges.length === 0) return ok("No visible edges.");
+      if (!state.knowledgeGraph) return withNoResultsReason(ok("Graph not projected."), "manage_knowledge.graph_edges", "not_built");
+      const visible = visibleGraph(state.knowledgeGraph, scopes);
+      const edges = visible.edges;
+      if (edges.length === 0) {
+        const reason: EmptyResultReason = state.knowledgeGraph.edges.length === 0 ? "empty_store" : "filtered_by_badge";
+        return withNoResultsReason(ok("No visible edges."), "manage_knowledge.graph_edges", reason);
+      }
       return raw(JSON.stringify(edges, null, 2));
     }
     case "graph_neighbors": {
       requireNotObserver();
-      if (!state.knowledgeGraph) return err("STATE_CONFLICT", "Graph not projected. Run manage_knowledge (action: graph_build) first.");
+      if (!state.knowledgeGraph) return withNoResultsReason(ok("Graph not projected."), "manage_knowledge.graph_neighbors", "not_built");
       if (!args.node_id) return err("INVALID_INPUT", "node_id is required for graph_neighbors.");
       const ids = new Set(visibleGraph(state.knowledgeGraph, scopes).nodes.map((n) => n.id));
-      if (!ids.has(args.node_id)) return err("NOT_FOUND", `Node '${args.node_id}' not found or not visible.`);
+      if (!ids.has(args.node_id)) {
+        if (state.knowledgeGraph.nodes.some((n) => n.id === args.node_id)) {
+          return withNoResultsReason(ok(`Node '${args.node_id}' is not visible to this badge.`), "manage_knowledge.graph_neighbors", "filtered_by_badge");
+        }
+        return err("NOT_FOUND", `Node '${args.node_id}' not found or not visible.`);
+      }
       const edges = state.knowledgeGraph.edges.filter((e) => (e.from === args.node_id || e.to === args.node_id) && ids.has(e.from) && ids.has(e.to));
-      if (edges.length === 0) return ok("No neighbors.");
+      if (edges.length === 0) {
+        const reason: EmptyResultReason = state.knowledgeGraph.edges.length === 0 ? "empty_store" : "no_matches";
+        return withNoResultsReason(ok("No neighbors."), "manage_knowledge.graph_neighbors", reason);
+      }
       return raw(JSON.stringify(edges, null, 2));
     }
     default:
@@ -1089,7 +1138,7 @@ const handlePerceptionActions = async (args: any) => {
       const badge = getBadge();
       // REQ-545 — a Player sees only the active entity's perceptions.
       const records = badge === "player" ? novel.perception_ledger.filter((r) => r.entity_id === novel.active_entity_id) : novel.perception_ledger;
-      if (records.length === 0) return ok("No perceptions recorded.");
+      if (records.length === 0) return withNoResultsReason(ok("No perceptions recorded."), "manage_belief.perception_list", beliefEmptyReason());
       return raw(JSON.stringify(records, null, 2));
     }
     case "for_entity": {
@@ -1276,7 +1325,7 @@ const handleSubjectiveActions = async (args: any) => {
           .map((r) => playerProjection(r))
           .filter((r): r is SubjectiveMemoryRecord => r !== null);
       }
-      if (records.length === 0) return ok("No subjective memories recorded.");
+      if (records.length === 0) return withNoResultsReason(ok("No subjective memories recorded."), "manage_belief.subjective_list", beliefEmptyReason());
       // REQ-646 — a derived event state beside each record; the record itself is
       // never rewritten and the event log's retained horizon decides the value.
       const retained = new Set((novel.event_log ?? []).map((e) => e.ordinal));

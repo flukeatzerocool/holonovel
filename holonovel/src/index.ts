@@ -80,6 +80,7 @@ import { registerWorldModelTools, type WorldModelPorts } from "./tools/world-mod
 import { registerSynthesisTools, type SynthesisPorts } from "./tools/synthesis.js";
 import { createTransportSurface, type TransportPorts } from "./tools/transport.js";
 import { createRulesetSurface, renderDeclaredCreateReply, } from "./tools/ruleset-surface.js";
+import { withNoResultsReason } from "./core/empty-result.js";
 import { registerRulesetPackageTool } from "./tools/ruleset-packages.js";
 import type { WorldGenRole, GeneratedSecret, GeneratedWitness, WorldGenTable, WorldGenRoll } from "./world/generation-types.js";
 import { roomIsLit, isAudibleFrom, thingRoom, bareName } from "./world/parser.js";
@@ -263,6 +264,7 @@ const toolRegistry = new ToolRegistry();
 const OUTPUT_SCHEMA = z.looseObject({
   status: z.string().describe("Machine-readable result status: OK, NEED_INPUT, WARNING, PARTIAL, or ERROR; an error's Appendix O.2 category rides in `category` (REQ-002, REQ-548c)."),
   text: z.string().optional().describe("Human-readable text envelope mirroring the structured result (REQ-001, REQ-548a)."),
+  no_results_reason: z.string().optional().describe("Structured reason a successful empty list or search is empty (REQ-668)."),
 });
 // REQ-548a/REQ-548c — the declared status vocabulary. A machine-readable body
 // (Appendix T.1 `json`) keeps its text verbatim and reports its status here
@@ -5269,7 +5271,7 @@ ${stage_to_roster ? `Staged to roster as ${entity.id}.` : `Character '${name}' c
     }
     case "roster_list": {
       const chars = [...state.roster.entries()].map(([id, e]) => ({ id, name: e.name, ...rosterListingFields(e) }));
-      if (chars.length === 0) return withContext(ok("Roster is empty — no characters staged yet."), contextFor("manage_character", "roster_list"), { textBlock: false });
+      if (chars.length === 0) return withContext(withNoResultsReason(ok("Roster is empty — no characters staged yet."), "manage_character.roster_list", "empty_store"), contextFor("manage_character", "roster_list"), { textBlock: false });
       return withContext(raw(JSON.stringify(chars, null, 2)), contextFor("manage_character", "roster_list"), { textBlock: false });
     }
     default:
@@ -7317,6 +7319,10 @@ server.registerTool("manage_lore", {
       // invisible to the Player/observer badge and the listing carries no
       // GM-only content.
       const visible = [...novel.lore.values()].filter((e) => loreVisible(e, badge));
+      if (visible.length === 0) {
+        const reason = novel.lore.size > 0 ? "filtered_by_badge" : "empty_store";
+        return withNoResultsReason(ok(novel.lore.size > 0 ? "No lore entries visible to this badge." : "No lore entries recorded."), "manage_lore.list", reason);
+      }
       if (wantsDetail(args.detail)) {
         const rows = visible.map((e) => isGM ? e : { key: e.key, content: e.content, badge_scope: e.badge_scope, visibility: e.visibility, enabled: e.enabled });
         return raw(JSON.stringify(rows, null, 2));
@@ -7464,6 +7470,7 @@ server.registerTool("manage_lore", {
     case "secret_list": {
       requireGM();
       const novel = requireNovel();
+      if (novel.secrets.length === 0) return withNoResultsReason(ok("No secrets recorded."), "manage_lore.secret_list", "empty_store");
       return raw(JSON.stringify(novel.secrets.map(s => ({ key: s.key, content: s.content, known_by: s.known_by, badge_scope: s.badge_scope })), null, 2));
     }
     case "knowledge": {
@@ -8556,6 +8563,7 @@ server.registerTool("manage_story", {
       if (args.filter) entries = entries.filter(e => e.type === args.filter);
       if (args.offset) entries = entries.slice(args.offset);
       if (args.limit) entries = entries.slice(0, args.limit);
+      if (entries.length === 0) return withNoResultsReason(ok("No story journal entries found."), "manage_story.list", "empty_store");
       // REQ-246a / §7.6 — TTRPG_STORY_JOURNAL_DISPLAY=full forces the full view.
       if (wantsDetail(args.detail) || (process.env.TTRPG_STORY_JOURNAL_DISPLAY ?? "summary") === "full") {
         return raw(JSON.stringify(entries, null, 2));
@@ -8651,6 +8659,7 @@ server.registerTool("manage_note", {
       const badge = novel.badge;
       const filtered = badge === "game_master" || badge === "none" ? novel.notes
         : novel.notes.filter(n => n.badge_scope !== "game_master");
+      if (filtered.length === 0) return withNoResultsReason(ok("No notes found."), "manage_note.list", "empty_store");
       return raw(JSON.stringify(filtered.map(n => ({ key: n.key, badge_scope: n.badge_scope, preview: n.content.substring(0, 100) })), null, 2));
     }
     case "set_server": {
@@ -8668,6 +8677,7 @@ server.registerTool("manage_note", {
     }
     case "list_server": {
       requireGM();
+      if (state.serverNotes.size === 0) return withNoResultsReason(ok("No server notes found."), "manage_note.list_server", "empty_store");
       if (wantsDetail(args.detail)) {
         const notes = Object.fromEntries(state.serverNotes);
         return raw(JSON.stringify(notes, null, 2));
@@ -9910,7 +9920,7 @@ server.registerTool("manage_adventure", {
     }
     case "list": {
       const files = adventureFiles().filter((f) => !skippedAdventureSlugs().has(f.slug));
-      if (files.length === 0) return withContext(ok("[No adventure modules found.]"), contextFor("manage_adventure", "list"));
+      if (files.length === 0) return withContext(withNoResultsReason(ok("[No adventure modules found.]"), "manage_adventure.list", "empty_store"), contextFor("manage_adventure", "list"));
       const badge = getBadge();
       const isGM = badge === "game_master" || badge === "none";
       const entries = files.map(({ slug, file, dir }) => {
@@ -10764,6 +10774,7 @@ Options: yes, cancel${driftWarn}`;
             if (args.detail) return { slug, name: n.name, entities: n.entities.size, npcs: n.npcs.size, lore: n.lore.size, world_rooms: n.world.rooms.size, modified: n.metadata.modified };
             return { slug, name: n.name, entities: n.entities.size, modified: n.metadata.modified };
           });
+      if (rows.length === 0) return withNoResultsReason(ok("No Novels found."), "manage_novel.list", "empty_store");
       return raw(JSON.stringify(rows, null, 2));
     }
     case "archive": {
@@ -13865,6 +13876,7 @@ server.registerTool("manage_codex", {
       // REQ-387a — a ruleset filter returns matching entries plus untagged
       // (null) ones, so shared library content stays visible.
       if (args.ruleset) entries = entries.filter((e: any) => !e.ruleset || e.ruleset === args.ruleset);
+      if (entries.length === 0) return withContext(withNoResultsReason(raw(JSON.stringify([])), "manage_codex.list", "empty_store"), contextFor("manage_codex", "list"), { textBlock: false });
       return withContext(raw(JSON.stringify(entries.map((e: any) => ({ id: e.id, kind: e.kind, name: e.name, tags: e.tags, ruleset: e.ruleset ?? null })), null, 2)), contextFor("manage_codex", "list"), { textBlock: false });
     }
     case "get": {

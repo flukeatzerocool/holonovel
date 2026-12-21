@@ -17,6 +17,7 @@ import * as fs from "fs";
 import { z } from "zod";
 import { withContext, type ContextRequest, type ResolvedContext } from "../core/context.js";
 import { createRng, sessionRoll } from "../core/rng.js";
+import { withNoResultsReason } from "../core/empty-result.js";
 import { getBadge, requireGM, requireNovel } from "../core/server.js";
 import { rollDice } from "../rulesets.js";
 import type { ToolContext } from "./context.js";
@@ -135,7 +136,13 @@ server.registerTool("manage_ruleset", {
       if (slug && rulesets.isInstalled(slug)) {
         // REQ-210d — hits and the reported total are both badge-filtered.
         const hits = rulesetSurface.searchIndexVisible(slug, String(args.query), args.max_results ?? 10, getBadge());
-        if (hits.length === 0 && adventureRendered.length === 0) return err("NOT_FOUND", `No ruleset entry matches '${args.query}'.`);
+        if (hits.length === 0 && adventureRendered.length === 0) {
+          return withNoResultsReason(
+            withContext(ok(`No ruleset entry matches '${args.query}'.`), contextFor("manage_ruleset", "search"), { textBlock: false }),
+            "manage_ruleset.search",
+            "no_matches",
+          );
+        }
         const total = hits.length === 0 ? 0 : rulesetSurface.searchIndexVisible(slug, String(args.query), 100000, getBadge()).length;
         // REQ-588 — bound the context one search returns; report suppressed
         // results and truncate an oversized passage with a resource pointer.
@@ -160,10 +167,10 @@ server.registerTool("manage_ruleset", {
       }
       if (rulesets.installedSlugs().length > 0) {
         if (adventureRendered.length > 0) return withContext(raw(mergeAdventure("", 0, 0)), contextFor("manage_ruleset", "search"), { textBlock: false });
-        return withContext(ok(`No ruleset selected. Installed rulesets: ${rulesets.installedSlugs().join(", ")}. Pass slug to search one directly (no Novel required), or bind one via manage_ruleset (action: bind).`), contextFor("manage_ruleset", "search"), { textBlock: false });
+        return withContext(withNoResultsReason(ok(`No ruleset selected. Installed rulesets: ${rulesets.installedSlugs().join(", ")}. Pass slug to search one directly (no Novel required), or bind one via manage_ruleset (action: bind).`), "manage_ruleset.search", "not_loaded"), contextFor("manage_ruleset", "search"), { textBlock: false });
       }
       if (adventureRendered.length > 0) return withContext(raw(mergeAdventure("", 0, 0)), contextFor("manage_ruleset", "search"), { textBlock: false });
-      return withContext(ok(`No ruleset indexed — this is a world-model-only server. Query was: "${args.query}". To add a ruleset, install a package with manage_artifact (action: install, kind: ruleset); builders working from the repository can emit one with build-ruleset (spec Appendix V).`), contextFor("manage_ruleset", "search"), { textBlock: false });
+      return withContext(withNoResultsReason(ok(`No ruleset indexed — this is a world-model-only server. Query was: "${args.query}". To add a ruleset, install a package with manage_artifact (action: install, kind: ruleset); builders working from the repository can emit one with build-ruleset (spec Appendix V).`), "manage_ruleset.search", "not_configured"), contextFor("manage_ruleset", "search"), { textBlock: false });
     }
     case "install": {
       requireGM();
