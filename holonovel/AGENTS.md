@@ -262,6 +262,12 @@ Tests live in `scripts/test-*.ts` and run as tsx harnesses via `npm run test:all
 There are no conventional `*.test.ts` files or a `test/` directory, so registry
 crawlers that detect tests by filename will report none — this is expected.
 
+## Measured defaults
+
+A cost, latency, recall, token, or quality-default change records before/after
+figures and the rejected alternative in `holonovel/DECISIONS.md` and
+`CHANGELOG.md`.
+
 ## Boot
 
 ```bash

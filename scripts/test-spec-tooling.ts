@@ -182,12 +182,25 @@ function main(): void {
   // T686 (REQ-586) — the performance-record gate accepts a complete record and
   // rejects a missing term or an unreasoned waiver.
   const perfDir = mkdtempSync(join(tmpdir(), "perf-record-"));
+  const specFixture = join(perfDir, "spec.md");
+  writeFileSync(specFixture, "fixture spec\n");
+  const perfSpecHash = createHash("sha256").update(readFileSync(specFixture)).digest("hex");
+  const defsFixture = join(perfDir, "defs.json");
+  writeFileSync(defsFixture, JSON.stringify({ tools_list_bytes: 103424, surface_footprint: { profiles: { full: { tokens: 25856 } } } }));
+  const checkArgs = (recordPath: string): string[] => [
+    "scripts/check-performance-record.ts",
+    recordPath,
+    "--spec",
+    specFixture,
+    "--defs",
+    defsFixture,
+  ];
   const goodRecord = {
     schema_version: 1,
     scope: "reference-host",
     measured_at: "2026-10-21",
     environment: "linux x86_64, node 24, 16GB",
-    spec_hash: "a".repeat(64),
+    spec_hash: perfSpecHash,
     ruleset_content_hash: "b".repeat(64),
     terms: {
       conversion_fidelity: { waived: "authored Markdown source" },
@@ -206,16 +219,27 @@ function main(): void {
     writeFileSync(path, JSON.stringify(value, null, 2));
     return path;
   };
-  const good = runCode(["scripts/check-performance-record.ts", write("good.json", goodRecord)]);
+  const good = runCode(checkArgs(write("good.json", goodRecord)));
   check(good.code === 0, "performance-record gate accepts a complete record");
   const missing = JSON.parse(JSON.stringify(goodRecord));
   delete missing.terms.prompt_tokens;
-  const missingRun = runCode(["scripts/check-performance-record.ts", write("missing.json", missing)]);
+  const missingRun = runCode(checkArgs(write("missing.json", missing)));
   check(missingRun.code === 1 && missingRun.out.includes("missing term 'prompt_tokens'"), "performance-record gate rejects a missing term");
   const unreasoned = JSON.parse(JSON.stringify(goodRecord));
   unreasoned.terms.conversion_fidelity = { waived: "" };
-  const unreasonedRun = runCode(["scripts/check-performance-record.ts", write("unreasoned.json", unreasoned)]);
+  const unreasonedRun = runCode(checkArgs(write("unreasoned.json", unreasoned)));
   check(unreasonedRun.code === 1 && unreasonedRun.out.includes("waiver without a reason"), "performance-record gate rejects an unreasoned waiver");
+  const stale = JSON.parse(JSON.stringify(goodRecord));
+  stale.spec_hash = "c".repeat(64);
+  stale.terms.tools_list_bytes = goodRecord.terms.tools_list_bytes + 1;
+  const staleRun = runCode(["scripts/check-performance-record.ts", write("stale.json", stale)]);
+  check(
+    staleRun.code === 1 &&
+      staleRun.out.includes("spec_hash") &&
+      staleRun.out.includes("tools_list_bytes") &&
+      staleRun.out.includes("npm run benchmark-host -- --update"),
+    "performance-record gate rejects stale spec hash and tool footprint with remediation",
+  );
   rmSync(perfDir, { recursive: true, force: true });
 
   // T730 (REQ-552) — the external TDQS scoreboard gate accepts a consistent

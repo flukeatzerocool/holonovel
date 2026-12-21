@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-21 — Performance record freshness, host benchmark, measured-default rule
+
+`check-performance-record` now verifies the record against the current spec and tool surface, `benchmark-host` refreshes it by real measurement, and default changes carry before/after records.
+
+- Compares `spec_hash`, `tools_list_bytes`, and `catalog_tokens` against the assembled spec and tool-definitions artifact with benchmark remediation.
+- Adds `scripts/benchmark-host.ts` (plain, `--update`, `--dry-run`, `--json`, `--install-dir`) and its package script.
+- Refreshes `spec/audit/performance-record.json` to the 2026-12-21 ruleset-free measurement and records the reason.
+- Adds the measured-default rule to AGENTS.md, holonovel/AGENTS.md, and a dated DECISIONS entry with before/after values.
+
 ## 2026-12-21 — Live-surface README validation reads current tool names and aliases
 
 The README prose check now derives its token set from the generated tool-definitions artifact, so current tool names and hidden aliases fail in plain prose while code spans stay allowed.

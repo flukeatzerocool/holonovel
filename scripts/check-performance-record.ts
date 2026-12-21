@@ -15,9 +15,12 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { hashFile } from "./lib/hash.js";
 
 const ROOT = join(import.meta.dirname, "..");
 const DEFAULT = join(ROOT, "spec", "audit", "performance-record.json");
+const DEFAULT_SPEC = join(ROOT, "holonovel.md");
+const DEFAULT_DEFS = join(ROOT, "holonovel", "tool-definitions.json");
 const TERMS = [
   "conversion_fidelity",
   "extraction_completeness",
@@ -33,28 +36,70 @@ const HEX64 = /^[0-9a-f]{64}$/i;
 
 const ARGV = process.argv.slice(2);
 if (ARGV.includes("--help") || ARGV.includes("-h")) {
-  console.log("Usage: check-performance-record [file] [--json]\n");
-  console.log("Validates a REQ-586 performance record. Default file:");
-  console.log(`  ${DEFAULT}`);
+  console.log("Usage: check-performance-record [file] [--spec <path>] [--defs <path>] [--json]\n");
+  console.log("Validates a REQ-586 performance record. Default files:");
+  console.log(`  record: ${DEFAULT}`);
+  console.log(`  spec:   ${DEFAULT_SPEC}`);
+  console.log(`  defs:   ${DEFAULT_DEFS}`);
   process.exit(0);
 }
 const json = ARGV.includes("--json");
-const file = ARGV.find((a) => !a.startsWith("-")) ?? DEFAULT;
-for (const arg of ARGV) {
-  if (arg === "--json" || arg === "--help" || arg === "-h" || !arg.startsWith("-")) continue;
-  console.error(`[performance-record] unknown flag: ${arg}`);
-  process.exit(1);
+let file: string | null = null;
+let specPath = DEFAULT_SPEC;
+let defsPath = DEFAULT_DEFS;
+for (let i = 0; i < ARGV.length; i++) {
+  const arg = ARGV[i]!;
+  if (arg === "--json" || arg === "--help" || arg === "-h") continue;
+  if (arg === "--spec" || arg === "--defs") {
+    const value = ARGV[++i];
+    if (!value || value.startsWith("--")) {
+      console.error(`[performance-record] ${arg} needs a path`);
+      process.exit(1);
+    }
+    if (arg === "--spec") specPath = value;
+    else defsPath = value;
+    continue;
+  }
+  if (arg.startsWith("-")) {
+    console.error(`[performance-record] unknown flag: ${arg}`);
+    process.exit(1);
+  }
+  if (file !== null) {
+    console.error(`[performance-record] unexpected extra argument: ${arg}`);
+    process.exit(1);
+  }
+  file = arg;
 }
-if (!existsSync(file)) {
-  console.error(`FATAL: performance record not found: ${file}`);
+const recordPath = file ?? DEFAULT;
+if (!existsSync(recordPath)) {
+  console.error(`FATAL: performance record not found: ${recordPath}`);
   process.exit(2);
 }
 
 let record: Record<string, any>;
 try {
-  record = JSON.parse(readFileSync(file, "utf-8"));
+  record = JSON.parse(readFileSync(recordPath, "utf-8"));
 } catch (e) {
   console.error(`FATAL: unreadable performance record: ${(e as Error).message}`);
+  process.exit(2);
+}
+
+if (!existsSync(specPath)) {
+  console.error(`FATAL: assembled spec not found: ${specPath}`);
+  process.exit(2);
+}
+let defs: Record<string, any>;
+try {
+  defs = JSON.parse(readFileSync(defsPath, "utf-8"));
+} catch (e) {
+  console.error(`FATAL: unreadable tool definitions: ${(e as Error).message}`);
+  process.exit(2);
+}
+const expectedSpecHash = hashFile(specPath);
+const expectedToolsBytes = defs.tools_list_bytes;
+const expectedCatalogTokens = defs.surface_footprint?.profiles?.full?.tokens;
+if (typeof expectedToolsBytes !== "number" || typeof expectedCatalogTokens !== "number") {
+  console.error(`FATAL: tool definitions at ${defsPath} are missing tools_list_bytes or surface_footprint.profiles.full.tokens`);
   process.exit(2);
 }
 
@@ -101,8 +146,31 @@ if (!terms || typeof terms !== "object" || Array.isArray(terms)) {
   }
 }
 
+const remediation = (() => {
+  const base = "npm run benchmark-host -- --update --date <YYYY-MM-DD> --reason <text>";
+  if (record.measurement?.ruleset_scope === "package") {
+    return `${base} --install-dir ${record.measurement.install_dir ?? "<dir>"}`;
+  }
+  return `${base} [--install-dir <dir>]`;
+})();
+if (typeof record.spec_hash === "string" && HEX64.test(record.spec_hash) && record.spec_hash !== expectedSpecHash) {
+  defects.push(
+    `spec_hash does not match assembled spec ${specPath} (record ${record.spec_hash}, expected ${expectedSpecHash}); refresh with: ${remediation}`,
+  );
+}
+if (typeof record.terms?.tools_list_bytes === "number" && record.terms.tools_list_bytes !== expectedToolsBytes) {
+  defects.push(
+    `tools_list_bytes does not match tool definitions ${defsPath} (record ${record.terms.tools_list_bytes}, expected ${expectedToolsBytes}); refresh with: ${remediation}`,
+  );
+}
+if (typeof record.terms?.catalog_tokens === "number" && record.terms.catalog_tokens !== expectedCatalogTokens) {
+  defects.push(
+    `catalog_tokens does not match tool definitions ${defsPath} (record ${record.terms.catalog_tokens}, expected ${expectedCatalogTokens}); refresh with: ${remediation}`,
+  );
+}
+
 if (json) {
-  console.log(JSON.stringify({ file, ok: defects.length === 0, defects }, null, 2));
+  console.log(JSON.stringify({ file: recordPath, ok: defects.length === 0, defects }, null, 2));
 } else if (defects.length > 0) {
   for (const defect of defects) console.error(`FAIL: ${defect}`);
   console.error(`\n${defects.length} performance-record defect(s) (REQ-586)`);

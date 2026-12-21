@@ -151,6 +151,12 @@ Push to origin: `git push origin main`.
 - The `build-phase-map.md` file maps each build phase to the spec files
   it depends on. Update it when adding or moving sections.
 
+### Measured defaults
+
+A cost, latency, recall, token, or quality-default change records before/after
+figures and the rejected alternative in `holonovel/DECISIONS.md` and
+`CHANGELOG.md`.
+
 ### Wiki mirror
 
 The wiki is a separate git clone at `.holonovel-state/wiki` (untracked by
@@ -598,6 +604,9 @@ remaining items before committing:
 - [ ] For a spec-changing push, the `### Holonovel Spec Update — <date>` entry
       exists and its verification line is filled — the push pipeline generates
       the scaffold (`npm run spec-update-record`); see Appendix V.4
+- [ ] A cost, latency, recall, token, or quality-default change records
+      before/after figures and the rejected alternative in
+      `holonovel/DECISIONS.md` and `CHANGELOG.md`
 - [ ] README License section lists any newly borrowed mechanics source
 
 Prerequisites: Node.js 24+ (for `markdownlint-cli`, `tsx`, and `typescript`).

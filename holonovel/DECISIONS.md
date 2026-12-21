@@ -31,6 +31,26 @@ dated entries below record changes to this list.
   Novel is not recorded in `audit://novel`, and the roster and Codex entry
   carry their own provenance instead (REQ-040a).
 
+### Performance record refresh and measured-default rule — 2026-12-21
+
+`spec/audit/performance-record.json` was refreshed by the new host benchmark so
+the record matches the assembled spec and current tool footprint. The record
+moved from the stale 2026-10-22 measurement to a ruleset-free measurement on
+2026-12-21.
+
+- **Before:** `spec_hash` `6b361b0af4767689…`; `ruleset_content_hash`
+  `e398c8b0b3b7e6e4…`; `tools_list_bytes` 103,424; `catalog_tokens` 25,856;
+  `cold_start_ms` 1214; `query_latency_ms` 35.
+- **After:** `spec_hash` `9a14ea02d72ed677…`; `ruleset_content_hash` empty-string
+  SHA-256 `e3b0c442…`; `tools_list_bytes` 122,630; `catalog_tokens` 30,658;
+  `cold_start_ms` 592; `query_latency_ms` 1; `measurement.ruleset_scope`
+  `ruleset-free`; reason recorded in the record.
+- **Rejected alternative:** leaving the stale record in place; the freshness
+  gate now rejects it.
+- **Rule:** a cost, latency, recall, token, or quality-default change records
+  before/after figures and the rejected alternative in this file and
+  `CHANGELOG.md`.
+
 ### G2 golden fixture replay — 2026-11-27
 
 Workflow G2 now replays from the specification: the gate harness
