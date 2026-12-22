@@ -2377,7 +2377,7 @@ export function recordStoryMoment(novel: NovelState, scene: string, location: st
   appendStoryMoment(novel, `Scene transition: ${scene}`, scene, location);
   audit("auto-moment", { scene: scene.substring(0, 80), location });
 }
-export function advanceSceneTransitionCountdowns(novel: NovelState): void {
+export function advanceSceneTransitionCountdownsOnly(novel: NovelState): void {
   const accel = currentBeat(novel) === "climax" ? climaxAcceleration() : 1;
   const effective = accel <= 0 ? 1 : accel;
   for (const [name, cd] of [...novel.countdowns.entries()]) {
@@ -2387,6 +2387,9 @@ export function advanceSceneTransitionCountdowns(novel: NovelState): void {
     cd.ticks -= effective * perUse;
     if (cd.ticks <= 0) worldModelTools.expireCountdown(novel, name, cd);
   }
+}
+export function advanceSceneTransitionCountdowns(novel: NovelState): void {
+  advanceSceneTransitionCountdownsOnly(novel);
   advanceFactionClocksOnTransition(novel);
 }
 export function resolvedSceneTypes(novel: NovelState): string[] {

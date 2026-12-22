@@ -34,6 +34,7 @@ export interface WorldModelPorts {
   fireCountdown(novel: NovelState, name: string, cd: Countdown): void;
   resolvePendingDiscoveries(novel: NovelState): void;
   advanceSceneTransitionCountdowns(novel: NovelState): void;
+  advanceSceneTransitionCountdownsOnly(novel: NovelState): void;
   effectiveWisdomItems(module: string): any[];
   badgeCanSeeWisdom(item: any): boolean;
   currentBeat(novel: NovelState): string;
@@ -64,7 +65,7 @@ export function registerWorldModelTools(register: RegisterTool, ctx: ToolContext
 const { state, audit, ok, err, raw, rulesets, worldSnapshot } = ctx;
 const {
   resolveIntentWorld, presentIdsForLedger, fireCountdown, resolvePendingDiscoveries,
-  advanceSceneTransitionCountdowns, effectiveWisdomItems, badgeCanSeeWisdom,
+  advanceSceneTransitionCountdownsOnly, effectiveWisdomItems, badgeCanSeeWisdom,
   currentBeat, activeLoreKeys, effectiveRoomDescriptionMode, runWorldReactivityCycle,
   relationshipMarkers, playerReadonlyVerbs, parserState,
   detailLevel, playerRegister, setRoomDescriptionMode,
@@ -699,8 +700,9 @@ register("run_command", {
         audit("command", { command, moved_to: effect.room, party: [...movers.keys()] });
         // REQ-329 — countdown on_room_enter triggers; REQ-330 — explored rooms.
         advanceWorldTriggeredCountdowns(novel, `room_enter:${effect.room.toLowerCase()}`);
-        // REQ-125/REQ-353 — a parser move is a scene transition: tick on_scene_transition clocks.
-        advanceSceneTransitionCountdowns(novel);
+        // REQ-125/REQ-353/REQ-233b2 — parser movement ticks only on_scene_transition
+        // countdowns and is not a scene transition; faction clocks do not advance.
+        advanceSceneTransitionCountdownsOnly(novel);
         // REQ-233a1 — the same reactivity cycle runs on a parser-driven transition.
         runWorldReactivityCycle(novel, [...(relationshipMarkers.get(novel.slug) ?? [])]);
         // REQ-622 — hazard rooms resolve after the transition tick, before discoveries.

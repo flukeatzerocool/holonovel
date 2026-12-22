@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "artifact_sha256": "522117d67c3ce977ff4a984430d8316ca735a19cecf074fef9dedd2cb91a2dd3",
-  "reason": "derive examine coverage and skipped rooms",
+  "artifact_sha256": "41dc01ded7f47f954da74cbd315a844befe8f854f0c65ee4ec83c48328704a68",
+  "reason": "REQ-125 parser movement vs faction clocks starter artifact refresh",
   "examine_count": 29,
   "skipped_rooms": [
     "beyond the threshold"

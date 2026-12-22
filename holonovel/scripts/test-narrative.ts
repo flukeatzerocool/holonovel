@@ -1609,6 +1609,39 @@ async function main() {
     });
   }
 
+  // ── Increment D: parser movement vs faction clocks ──
+  {
+    const proc = await boot();
+    await call(proc, "manage_novel", { action: "create", name: "narrative-parser-faction-clocks" });
+    await call(proc, "set_badge", { badge: "game_master" });
+    await call(proc, "manage_character", { action: "create", name: "Rogue" });
+    await call(proc, "manage_character", { action: "set_active", entity_id: "character_01" });
+    const created = await call(proc, "manage_faction", { action: "create", name: "Merchant Guild", goals: ["Expand to East Dock"] });
+    const id = (created.match(/faction_[a-z0-9]+/i) ?? [])[0];
+    const readFaction = async () => JSON.parse(await readResource(proc, `faction://${id}?format=json`));
+    const readClocks = async () => JSON.parse(await readResource(proc, "countdown://active?format=json"));
+    await call(proc, "manage_world", { action: "create_room", name: "Hall", description: "A quiet hall." });
+    await call(proc, "manage_world", { action: "create_room", name: "Kitchen", description: "A warm kitchen." });
+    await call(proc, "manage_world", { action: "create_exit", direction: "north", room_a: "Hall", room_b: "Kitchen" });
+    await call(proc, "manage_countdown", { action: "set", name: "urgency", ticks: 10, on_scene_transition: true });
+    await call(proc, "manage_scene", { action: "set", description: "A quiet hall.", location: "Hall" });
+
+    await test("T269/T136: parser movement leaves faction clocks unchanged while manage_scene set advances one", async () => {
+      for (const command of ["go north", "go south", "go north", "go south"]) {
+        const response = await call(proc, "run_command", { action: "execute", command });
+        assertContains(response, "[OK]");
+      }
+      const clockBefore = (await readFaction()).clock;
+      assert(clockBefore === 0, `parser movement advanced the faction clock to ${clockBefore}`);
+      assert((await readClocks())["urgency"]?.ticks === 6, `parser movement did not tick the on_scene_transition countdown to 6: ${JSON.stringify((await readClocks())["urgency"])}`);
+      await call(proc, "manage_scene", { action: "set", description: "A darker hall." });
+      assert((await readFaction()).clock === 1, `manage_scene set did not advance the faction clock: ${(await readFaction()).clock}`);
+      assert((await readClocks())["urgency"]?.ticks === 5, `manage_scene set did not tick the countdown to 5: ${JSON.stringify((await readClocks())["urgency"])}`);
+    });
+
+    await kill(proc);
+  }
+
   harnessComplete();
   console.log(`\n${passed} passed, ${failed} failed`);
   rmSync(DATA_DIR, { recursive: true, force: true });

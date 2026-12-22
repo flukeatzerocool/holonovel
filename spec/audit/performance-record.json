@@ -7,14 +7,14 @@
     "ruleset_scope": "ruleset-free",
     "slug": null
   },
-  "reason": "language setting REQ-669",
+  "reason": "REQ-125 and REQ-233b2 parser movement vs faction clocks",
   "ruleset_content_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "schema_version": 1,
   "scope": "reference-host",
-  "spec_hash": "9cc5928c11dc26277aac0da46e4aed3cfdee2735d104d66e2d10beebbe9abfe4",
+  "spec_hash": "a781346ed93b99692e14e7cc6e74a4864772e26010799ed36d646e4505f2d9c7",
   "terms": {
     "catalog_tokens": 31823,
-    "cold_start_ms": 832,
+    "cold_start_ms": 575,
     "conversion_fidelity": {
       "waived": "build-stage term; the record scope is the reference host and the dnd2024 package source is authored Markdown"
     },

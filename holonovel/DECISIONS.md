@@ -4145,7 +4145,7 @@ specification cites nothing. This index reports the specification's citations, n
 record's evidence inventory. Checked by `npm run check-req-index` against T29's row and
 test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is H6's scope.
 
-1353 requirements; 743 name a test id, 4 name a non-test surface, 606 name nothing.
+1353 requirements; 744 name a test id, 4 name a non-test surface, 605 name nothing.
 
 | REQ | Title | Appendix E date | Evidence |
 | --- | --- | --- | --- |
@@ -4640,7 +4640,7 @@ test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is 
 | REQ-232c | Pause/resume context (Part c) | 2026-08-11 | — |
 | REQ-232d | Pause/resume context (Part d) | 2026-08-11 | T268 |
 | REQ-233b1 | Factions (Part b1) | 2026-08-11 | — |
-| REQ-233b2 | Factions (Part b2) | 2026-08-11 | — |
+| REQ-233b2 | Factions (Part b2) | 2026-08-11 | T269 |
 | REQ-233b3 | Factions (Part b3) | 2026-08-11 | T269 |
 | REQ-233a1 | World reactivity (Part a1) | 2026-08-11 | — |
 | REQ-233a2 | World reactivity (Part a2) | 2026-08-11 | — |
@@ -4849,7 +4849,7 @@ test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is 
 | REQ-087b | Scene type tagging (Part b) | 2026-08-11 | — |
 | REQ-087c | Scene type tagging (Part c) | 2026-08-11 | T71, T135 |
 | REQ-125a | Scene transition hook (Part a) | 2026-08-11 | — |
-| REQ-125b | Scene transition hook (Part b) | 2026-08-11 | T136 |
+| REQ-125b | Scene transition hook (Part b) | 2026-08-11 | T136, T269 |
 | REQ-234a | Secrets and knowledge (Part a) | 2026-08-11 | — |
 | REQ-234b | Secrets and knowledge (Part b) | 2026-08-11 | — |
 | REQ-234c | Secrets and knowledge (Part c) | 2026-08-11 | — |

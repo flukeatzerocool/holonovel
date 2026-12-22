@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-22 — Parser movement leaves faction clocks unchanged
+
+Stops parser room-to-room movement from advancing every faction clock while preserving true scene-transition ticks.
+
+- Separates `advanceSceneTransitionCountdownsOnly` from `advanceSceneTransitionCountdowns` in `combat-states.ts` so parser `go` movement ticks only `on_scene_transition` countdowns (plus room-entry and countdown triggers) while `manage_scene (action: set)` still advances faction clocks by one tick (REQ-125, REQ-233b2).
+- Defines a scene transition as the `manage_scene (action: set)` description-change transition, updates the Scene → Faction and World → Scene coupling rows, and adds the `T269/T136` narrative regression case.
+- Regenerates the assembled spec, fingerprints, starter metadata, G7 attestation, `spec/audit/performance-record.json`, and `spec/audit/play-quality-baseline.json` for the new spec hash and starter artifact hash.
+
 ## 2026-12-22 — Read-only parser undo/audit hygiene
 
 Skips undo snapshots and `[snapshot-truncated]` audit entries for read-only parser perception commands.
