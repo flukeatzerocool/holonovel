@@ -33,6 +33,13 @@
 
 **Trigger:** the programme plan is approved; starts with the next fresh session and closes when all seven increments land or the programme stops at a recorded stop point.
 
+## Novel play fidelity programme (P1)
+
+- Execute `docs/plans/2026-12-22-novel-play-fidelity-programme.md` increment by increment (A–J), each as its own approved plan and single commit.
+- Keep increment records local under `.holonovel-state/plans/`, keep saves, rulesets, and scenario data out of git, and stop at the first red baseline or failed gate and report it.
+
+**Trigger:** the programme plan is approved; starts with the next fresh session and closes when all ten increments land or the programme stops at a recorded stop point.
+
 ## Torre Nosferatu follow-ups (P1)
 
 - Run the observed human sessions in `holonovel/scripts/playtest/observed.md` (five players, two sittings) and fold the failed-probe log into the authoring brief.
