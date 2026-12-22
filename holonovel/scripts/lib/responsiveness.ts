@@ -2,11 +2,11 @@
 // and baseline comparison for the responsiveness lane. No network, no live user
 // state; the fixture lives in a temporary data directory removed in finally.
 
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { performance } from "node:perf_hooks";
 import { readCounters } from "../../src/core/counters.js";
+import { mkTempRoot } from "./temp.js";
 
 const STARTER_ARTIFACT = join(import.meta.dirname, "..", "..", "content", "torre-nosferatu.json");
 const FIXED_TIME = "2026-01-01T00:00:00.000Z";
@@ -268,7 +268,7 @@ function assertOk(label: string, result: any): void {
 }
 
 export async function measureResponsivenessLane(): Promise<ResponsivenessMeasurement> {
-  const dataDir = mkdtempSync(join(tmpdir(), "holonovel-responsiveness-"));
+  const dataDir = mkTempRoot("holonovel-responsiveness-");
   const savedEnv = {
     TTRPG_DATA_DIR: process.env.TTRPG_DATA_DIR,
     TTRPG_STARTER_NOVEL: process.env.TTRPG_STARTER_NOVEL,

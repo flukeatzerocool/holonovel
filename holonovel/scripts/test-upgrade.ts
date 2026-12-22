@@ -8,13 +8,13 @@
  *
  * Exit codes: 0 = pass, 1 = failure, 2 = fatal.
  */
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { delimiter, join, resolve } from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { DATA_FORMAT, PACKAGE_FORMAT } from "../src/generated/contract-fingerprints.js";
 import { backupInventory, NOVEL_FORMAT_VERSION, reconcileUserData, StateManager } from "../src/core/state.js";
 import { computeContentHash, upgradeInstalledPackage } from "../src/rulesets.js";
+import { mkTempRoot } from "./lib/temp.js";
 
 const ROOT = join(import.meta.dirname, "..");
 const FIXTURES = resolve(ROOT, "..", "scripts", "fixtures", "upgrade");
@@ -40,15 +40,15 @@ function fixture(name: string): any {
 }
 
 const tempDirs: string[] = [];
-function tempDir(prefix: string): string {
-  const dir = mkdtempSync(join(tmpdir(), prefix));
+function tempDir(suffix: string): string {
+  const dir = mkTempRoot("holonovel-upgrade-", suffix);
   tempDirs.push(dir);
   return dir;
 }
 
 try {
   test("v1 Novel with a valid audit sidecar migrates and adopts the log", () => {
-    const dir = tempDir("holonovel-upgrade-v1-");
+    const dir = tempDir("v1-");
     mkdirSync(join(dir, "novels"), { recursive: true });
     const payload = fixture("novel-v1-sidecar.json");
     const sidecar = (payload.audit_log as any[]).map((entry) => JSON.stringify(entry)).join("\n") + "\n";
@@ -62,7 +62,7 @@ try {
   });
 
   test("v2 Novel migrates legacy lore fields to the current model", () => {
-    const dir = tempDir("holonovel-upgrade-v2-");
+    const dir = tempDir("v2-");
     mkdirSync(join(dir, "novels"), { recursive: true });
     writeFileSync(join(dir, "novels", "v2-novel.json"), JSON.stringify(fixture("novel-v2.json")));
     const state = new StateManager(dir);
@@ -73,7 +73,7 @@ try {
   });
 
   test("v3 Novel loads unchanged", () => {
-    const dir = tempDir("holonovel-upgrade-v3-");
+    const dir = tempDir("v3-");
     mkdirSync(join(dir, "novels"), { recursive: true });
     writeFileSync(join(dir, "novels", "v3-novel.json"), JSON.stringify(fixture("novel-v3.json")));
     const state = new StateManager(dir);
@@ -82,7 +82,7 @@ try {
   });
 
   test("v3 gzip Novel loads by magic bytes", () => {
-    const dir = tempDir("holonovel-upgrade-v3gz-");
+    const dir = tempDir("v3gz-");
     mkdirSync(join(dir, "novels"), { recursive: true });
     const wrapper = fixture("novel-v3-gzip.json");
     const bytes = gunzipSync(Buffer.from(wrapper.payload, "base64"));
@@ -93,7 +93,7 @@ try {
   });
 
   test("old flat artifacts re-stamp to the current data format", () => {
-    const dir = tempDir("holonovel-upgrade-flat-");
+    const dir = tempDir("flat-");
     copyFileSync(join(FIXTURES, "roster-old.json"), join(dir, "roster.json"));
     copyFileSync(join(FIXTURES, "codex-old.json"), join(dir, "codex.json"));
     copyFileSync(join(FIXTURES, "server-notes-old.json"), join(dir, "server-notes.json"));
@@ -107,7 +107,7 @@ try {
   });
 
   test("T817/REQ-667b: free-space refusal leaves stale artifact bytes unchanged", () => {
-    const dir = tempDir("holonovel-upgrade-space-");
+    const dir = tempDir("space-");
     const path = join(dir, "roster.json");
     copyFileSync(join(FIXTURES, "roster-old.json"), path);
     const before = readFileSync(path);
@@ -120,7 +120,7 @@ try {
   });
 
   test("old package manifest upgrades only with space and leaves bytes on refusal", () => {
-    const dir = tempDir("holonovel-upgrade-pkg-");
+    const dir = tempDir("pkg-");
     const installDir = join(dir, "rulesets");
     const pkgDir = join(installDir, "oldpkg");
     mkdirSync(pkgDir, { recursive: true });
@@ -148,7 +148,7 @@ try {
   });
 
   test("T817/REQ-667a: a compressed stale v3 Novel is updated, stays compressed, and loads", () => {
-    const dir = tempDir("holonovel-upgrade-gzip-stale-");
+    const dir = tempDir("gzip-stale-");
     mkdirSync(join(dir, "novels"), { recursive: true });
     const wrapper = fixture("novel-v3-gzip.json");
     const payload = JSON.parse(gunzipSync(Buffer.from(wrapper.payload, "base64")).toString("utf-8"));
@@ -170,7 +170,7 @@ try {
   });
 
   test("T817/REQ-092g: a compressed future-format Novel is deferred with STATE_CONFLICT and unchanged", () => {
-    const dir = tempDir("holonovel-upgrade-gzip-future-");
+    const dir = tempDir("gzip-future-");
     mkdirSync(join(dir, "novels"), { recursive: true });
     const payload = fixture("novel-v3.json");
     payload.slug = "future-gzip";
@@ -194,7 +194,7 @@ try {
   });
 
   test("T817/REQ-667a: backup inventory counts mixed plain and compressed novel backups", () => {
-    const dir = tempDir("holonovel-upgrade-mixed-backups-");
+    const dir = tempDir("mixed-backups-");
     const novels = join(dir, "novels");
     mkdirSync(novels, { recursive: true });
     const plain = Buffer.from("plain-backup", "utf-8");
@@ -208,7 +208,7 @@ try {
   });
 
   test("T77/REQ-092g: a future-format Novel stays read-only and byte-identical", () => {
-    const dir = tempDir("holonovel-upgrade-future-");
+    const dir = tempDir("future-");
     mkdirSync(join(dir, "novels"), { recursive: true });
     const payload = fixture("novel-v3.json");
     payload.slug = "future-novel";
@@ -240,7 +240,7 @@ try {
   });
 
   test("T77/REQ-092g: startup reconciliation refuses a future-format Novel", () => {
-    const dir = tempDir("holonovel-upgrade-future-reconcile-");
+    const dir = tempDir("future-reconcile-");
     mkdirSync(join(dir, "novels"), { recursive: true });
     const payload = fixture("novel-v3.json");
     payload.slug = "future-reconcile";
@@ -259,8 +259,37 @@ try {
     assert(!existsSync(`${path}.bak-1`), "startup reconciliation created a backup");
   });
 
+  test("T817/REQ-667a: a ruleset directory path containing the platform delimiter is treated as one path", () => {
+    const dir = tempDir("delimiter-");
+    const rulesetsPath = join(dir, `rulesets${delimiter}alt`);
+    mkdirSync(rulesetsPath, { recursive: true });
+    const inventory = backupInventory(dir, rulesetsPath);
+    assert(inventory.locations[2]!.path === rulesetsPath, `expected single path '${rulesetsPath}', got '${inventory.locations[2]!.path}'`);
+  });
+
+  test("T817/REQ-667b: a null free-space probe over multiple artifacts warns once", () => {
+    const dir = tempDir("warn-once-");
+    copyFileSync(join(FIXTURES, "roster-old.json"), join(dir, "roster.json"));
+    copyFileSync(join(FIXTURES, "codex-old.json"), join(dir, "codex.json"));
+    const originalWrite = process.stderr.write;
+    let captured = "";
+    (process.stderr as any).write = (chunk: any): boolean => {
+      captured += String(chunk);
+      return true;
+    };
+    let outcomes: ReturnType<typeof reconcileUserData> = [];
+    try {
+      outcomes = reconcileUserData(dir, { apply: true, freeSpaceBytes: () => null });
+    } finally {
+      (process.stderr as any).write = originalWrite;
+    }
+    assert(outcomes.length === 2, `expected two processed artifacts: ${JSON.stringify(outcomes)}`);
+    const warnings = captured.split("\n").filter((line) => line.includes("free-space preflight skipped"));
+    assert(warnings.length === 1, `expected exactly one warning, got ${warnings.length}: ${captured}`);
+  });
+
   test("T817/REQ-667a: backup inventory reports the four locations and skips symlinks", () => {
-    const dir = tempDir("holonovel-upgrade-inventory-");
+    const dir = tempDir("inventory-");
     const novels = join(dir, "novels");
     const rulesets = join(dir, "rulesets-alt");
     const backupDir = join(rulesets, "rulesets-backup-oldpkg-1");

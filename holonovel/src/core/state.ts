@@ -269,6 +269,7 @@ export function preflightFreeSpace(
   freeSpaceBytes: FreeSpaceBytesFn | undefined,
   path: string,
   requiredBytes: number,
+  onUnavailable?: () => void,
 ): string | null {
   const probe = freeSpaceBytes ?? defaultFreeSpaceBytes;
   let available: number | null;
@@ -279,7 +280,8 @@ export function preflightFreeSpace(
     available = null;
   }
   if (available === null) {
-    process.stderr.write(`[WARNING] free-space preflight skipped at ${path}: available space unavailable\n`);
+    if (onUnavailable) onUnavailable();
+    else process.stderr.write(`[WARNING] free-space preflight skipped at ${path}: available space unavailable\n`);
     return null;
   }
   if (available < requiredBytes) {
@@ -316,9 +318,20 @@ function writeRestampedArtifact(artifact: PersistedArtifact, backup: boolean, by
 
 export function reconcileUserData(
   dataDir: string,
-  opts: { apply: boolean; backup?: boolean; freeSpaceBytes?: FreeSpaceBytesFn },
+  opts: {
+    apply: boolean;
+    backup?: boolean;
+    freeSpaceBytes?: FreeSpaceBytesFn;
+    onSpaceProbeUnavailable?: () => void;
+  },
 ): PersistedArtifactOutcome[] {
   const out: PersistedArtifactOutcome[] = [];
+  let defaultWarningEmitted = false;
+  const notifyUnavailable = opts.onSpaceProbeUnavailable ?? (() => {
+    if (defaultWarningEmitted) return;
+    defaultWarningEmitted = true;
+    process.stderr.write(`[WARNING] free-space preflight skipped at ${dataDir}: available space unavailable\n`);
+  });
   for (const artifact of findPersistedArtifacts(dataDir)) {
     if (artifact.stored === DATA_FORMAT) {
       out.push({ kind: artifact.kind, name: artifact.name, outcome: "current", stored: artifact.stored });
@@ -349,7 +362,7 @@ export function reconcileUserData(
       const replacement = encodePersistedArtifactText(prepared.text, prepared.compressed);
       const backupBytes = opts.backup !== false ? fs.statSync(artifact.path).size : 0;
       const requiredBytes = backupBytes + replacement.length;
-      const refusal = preflightFreeSpace(opts.freeSpaceBytes, dataDir, requiredBytes);
+      const refusal = preflightFreeSpace(opts.freeSpaceBytes, dataDir, requiredBytes, notifyUnavailable);
       if (refusal) {
         out.push({ kind: artifact.kind, name: artifact.name, outcome: "deferred", stored: artifact.stored, reason: refusal });
         continue;
@@ -396,10 +409,7 @@ function recursiveRegularBytes(dir: string): number {
 
 /** REQ-667 — four-location backup inventory for spec_health.data_health. */
 export function backupInventory(dataDir: string, rulesetDirsEnv = process.env.TTRPG_RULESET_DIRS): BackupInventory {
-  const rulesetDir = (rulesetDirsEnv ?? "")
-    .split(path.delimiter)
-    .map((entry) => entry.trim())
-    .find(Boolean) ?? path.join(dataDir, "rulesets");
+  const rulesetDir = (rulesetDirsEnv ?? "").trim() || path.join(dataDir, "rulesets");
   const locationPaths = [
     path.join(dataDir, "novels"),
     dataDir,

@@ -6,9 +6,9 @@
  */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, rmSync, symlinkSync, utimesSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, utimesSync } from "node:fs";
 import { join } from "node:path";
-import { isContained, mkTempRoot, withTempRoot } from "./lib/temp.js";
+import { TEMP_PREFIXES, isContained, mkTempRoot, withTempRoot } from "./lib/temp.js";
 
 const ROOT = join(import.meta.dirname, "..");
 const SCRIPT = join(ROOT, "scripts", "clean-tmp.ts");
@@ -90,6 +90,25 @@ await test("registry refuses an unregistered prefix before creating a directory"
   await withTempRoot("clean-tmp-test-", (dir) => {
     assert.ok(dir.includes("clean-tmp-test-"));
   });
+});
+
+await test("every holonovel local temp prefix is registered in the root registry", () => {
+  const localPath = join(ROOT, "holonovel", "scripts", "lib", "temp.ts");
+  assert.ok(existsSync(localPath), "holonovel local temp helper is missing");
+  const text = readFileSync(localPath, "utf-8");
+  const array = text.match(/TEMP_PREFIXES\s*=\s*\[([\s\S]*?)\]/);
+  assert.ok(array, "local temp helper has no TEMP_PREFIXES");
+  const local = [...array![1]!.matchAll(/"([^"]+)"/g)].map((match) => match[1]!);
+  assert.ok(local.length > 0, "local temp prefix list is empty");
+  for (const prefix of local) {
+    assert.ok((TEMP_PREFIXES as readonly string[]).includes(prefix), `prefix '${prefix}' is not registered in scripts/lib/temp.ts`);
+  }
+});
+
+await test("test-validate-readme cleans its fixture root through the registered helper", () => {
+  const text = readFileSync(join(ROOT, "scripts", "test-validate-readme.ts"), "utf-8");
+  assert.match(text, /(?:mkTempRoot|withTempRoot)\("validate-readme-fixture-"/);
+  assert.ok(!/join\(tmpdir\(\)/.test(text), "test-validate-readme still writes unregistered os.tmpdir() paths");
 });
 
 await test("unknown flag exits 1", () => {

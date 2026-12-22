@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-22 — Cleanup temp roots, ruleset path, warning seam, and audit shebang
+
+Harness temp roots are registered and reapable, `TTRPG_RULESET_DIRS` is one path in backup inventory, null free-space probes warn once per update run, and the advisory audit script runs directly.
+
+- Adds `holonovel/scripts/lib/temp.ts` and mirrors prefixes in the root registry; migrates harnesses and readme test fixtures.
+- Treats `TTRPG_RULESET_DIRS` as a single path with `<dataDir>/rulesets` fallback.
+- Adds shared once-per-run free-space warning callbacks in CLI update and migration.
+- Fixes the advisory audit script shebang and verifies direct `--help` execution.
+
 ## 2026-12-22 — Branch-baseline hardening and goal-evidence accuracy
 
 Branch-coverage exemptions now carry normalized body hashes that invalidate on any REQ edit, pre-push uses the upstream base, and goal-evidence Signal figures are pinned to live counts.

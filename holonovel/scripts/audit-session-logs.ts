@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env -S npx tsx
 /**
  * audit-session-logs.ts — read-only local opencode session audit. [informational]
  *

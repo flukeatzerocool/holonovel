@@ -207,7 +207,12 @@ function packageDirectoryBytes(dir: string): number {
 export function upgradeInstalledPackage(
   installDir: string,
   slug: string,
-  opts: { apply: boolean; hostVersion: string; freeSpaceBytes?: FreeSpaceBytesFn },
+  opts: {
+    apply: boolean;
+    hostVersion: string;
+    freeSpaceBytes?: FreeSpaceBytesFn;
+    onSpaceProbeUnavailable?: () => void;
+  },
 ): PackageUpgradeOutcome {
   if (!isSafeSlug(slug)) return { slug, outcome: "deferred", reason: "unsafe package slug" };
   const dir = path.join(installDir, slug);
@@ -245,7 +250,7 @@ export function upgradeInstalledPackage(
 
   try {
     const requiredBytes = packageDirectoryBytes(dir);
-    const refusal = preflightFreeSpace(opts.freeSpaceBytes, installDir, requiredBytes);
+    const refusal = preflightFreeSpace(opts.freeSpaceBytes, installDir, requiredBytes, opts.onSpaceProbeUnavailable);
     if (refusal) return { slug, outcome: "deferred", reason: refusal };
     const backup = path.join(path.dirname(installDir), `rulesets-backup-${slug}-${Date.now()}`);
     fs.cpSync(dir, backup, { recursive: true });

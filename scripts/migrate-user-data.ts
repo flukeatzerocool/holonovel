@@ -33,7 +33,7 @@ const { migrateNovelData, preflightFreeSpace, decodePersistedArtifactBytes, enco
   new URL("../holonovel/src/core/state.ts", import.meta.url).href
 )) as {
   migrateNovelData: (data: unknown) => any;
-  preflightFreeSpace: (probe: unknown, path: string, requiredBytes: number) => string | null;
+  preflightFreeSpace: (probe: unknown, path: string, requiredBytes: number, onUnavailable?: () => void) => string | null;
   decodePersistedArtifactBytes: (buf: Buffer) => { text: string; compressed: boolean };
   encodePersistedArtifactText: (text: string, compressed: boolean) => Buffer;
 };
@@ -106,6 +106,13 @@ function findArtifacts(): Artifact[] {
   return artifacts;
 }
 
+let spaceWarningEmitted = false;
+function onSpaceProbeUnavailable(): void {
+  if (spaceWarningEmitted) return;
+  spaceWarningEmitted = true;
+  process.stderr.write("[WARNING] free-space preflight skipped: available space unavailable\n");
+}
+
 function reStamp(artifact: Artifact): void {
   const { text: serializedInput, compressed } = decodePersistedArtifactBytes(readFileSync(artifact.path));
   const raw = JSON.parse(serializedInput);
@@ -130,7 +137,7 @@ function reStamp(artifact: Artifact): void {
   const serialized = JSON.stringify(data, null, 2) + "\n";
   const encoded = encodePersistedArtifactText(serialized, compressed);
   const requiredBytes = statSync(artifact.path).size + encoded.length;
-  const refusal = preflightFreeSpace(undefined, dataDir, requiredBytes);
+  const refusal = preflightFreeSpace(undefined, dataDir, requiredBytes, onSpaceProbeUnavailable);
   if (refusal) throw new Error(refusal);
   copyFileSync(artifact.path, `${artifact.path}.bak-${Date.now()}`);
   const tmp = artifact.path + `.${process.pid}.tmp`;

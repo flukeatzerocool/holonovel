@@ -23,6 +23,8 @@ import { gunzipSync, gzipSync } from "node:zlib";
 import { tmpdir } from "node:os";
 import { installHarnessGuard, harnessComplete } from "./lib/harness-guard.js";
 import { renderFingerprintDelta, type FingerprintDelta } from "../../scripts/lib/spec-update.js";
+import { main as cliUpdateMain } from "../src/cli/update.js";
+import { computeContentHash } from "../src/rulesets.js";
 installHarnessGuard();
 
 const ROOT = join(import.meta.dirname!, "..", "..");
@@ -174,6 +176,41 @@ function main(): void {
       const dry = runScript("migrate-user-data.ts", [], { TTRPG_DATA_DIR: RECONCILE_DIR });
       if (dry.status !== 0) throw new Error(`dry run failed: ${dry.stdout} ${dry.stderr}`);
       assertContains(dry.stdout, "No stale artifacts");
+    });
+
+    test("T817/REQ-667b: a null probe over data and package tiers emits one warning", () => {
+      const dir = mkdtempSync(join(tmpdir(), "update-cli-warn-"));
+      const originalDataDir = process.env.TTRPG_DATA_DIR;
+      try {
+        mkdirSync(join(dir, "novels"), { recursive: true });
+        writeFileSync(join(dir, "roster.json"), JSON.stringify({ hero: {}, __holonovel_meta: { data_format: "old" } }));
+        const pkgDir = join(dir, "rulesets", "oldpkg");
+        mkdirSync(pkgDir, { recursive: true });
+        const content = { index: [] as any[], model: {} as any, tools: [] as any[], resources: [] as any[], prompts: [] as any[] };
+        writeFileSync(join(pkgDir, "index.json"), JSON.stringify(content.index));
+        writeFileSync(join(pkgDir, "model.json"), JSON.stringify(content.model));
+        writeFileSync(join(pkgDir, "tools.json"), JSON.stringify(content.tools));
+        writeFileSync(join(pkgDir, "resources.json"), JSON.stringify(content.resources));
+        writeFileSync(join(pkgDir, "prompts.json"), JSON.stringify(content.prompts));
+        const manifest = {
+          slug: "oldpkg", name: "Old", host_version: "0.0.0", package_format: "old",
+          content_hash: computeContentHash(content.index, content.model, content.tools, content.resources, content.prompts),
+          built_at: "2026-01-01T00:00:00.000Z", counts: {},
+        };
+        writeFileSync(join(pkgDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
+        process.env.TTRPG_DATA_DIR = dir;
+        const warnings: string[] = [];
+        const code = cliUpdateMain(["--json"], {
+          freeSpaceBytes: () => null,
+          writeWarning: (message: string) => warnings.push(message),
+        });
+        if (code !== 0) throw new Error(`cli update exited ${code}`);
+        if (warnings.length !== 1) throw new Error(`expected one warning across tiers, got ${warnings.length}: ${warnings.join(" | ")}`);
+      } finally {
+        if (originalDataDir === undefined) delete process.env.TTRPG_DATA_DIR;
+        else process.env.TTRPG_DATA_DIR = originalDataDir;
+        rmSync(dir, { recursive: true, force: true });
+      }
     });
 
     // ── Warn-only save predicate (Torre Nosferatu QC I6) ──────────────────

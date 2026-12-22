@@ -8,12 +8,12 @@
  *
  * Exit codes: 0 = pass, 1 = failure, 2 = fatal.
  */
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { spawn, type ChildProcess } from "node:child_process";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EMPTY_RESULT_TABLE, allowedReasons, reasonAllowed } from "../src/core/empty-result.js";
 import { installHarnessGuard, harnessComplete } from "./lib/harness-guard.js";
+import { mkTempRoot } from "./lib/temp.js";
 installHarnessGuard();
 void readFileSync;
 
@@ -134,7 +134,7 @@ async function main(): Promise<void> {
     }
   });
 
-  const freshDir = mkdtempSync(join(tmpdir(), "holonovel-empty-results-"));
+  const freshDir = mkTempRoot("holonovel-empty-results-");
   let proc = await boot(freshDir);
   try {
     await test("T818/REQ-668: empty store reasons on a fresh Novel", async () => {
@@ -202,7 +202,7 @@ async function main(): Promise<void> {
     rmSync(freshDir, { recursive: true, force: true });
   }
 
-  const disabledDir = mkdtempSync(join(tmpdir(), "holonovel-empty-disabled-"));
+  const disabledDir = mkTempRoot("holonovel-empty-disabled-");
   proc = await boot(disabledDir, { TTRPG_BELIEF_RECONCILIATION: "false" });
   try {
     await test("T818/REQ-668: disabled belief reconciliation reports not_configured", async () => {
@@ -221,7 +221,7 @@ async function main(): Promise<void> {
     rmSync(disabledDir, { recursive: true, force: true });
   }
 
-  const ruleDir = mkdtempSync(join(tmpdir(), "holonovel-empty-rules-"));
+  const ruleDir = mkTempRoot("holonovel-empty-rules-");
   try {
     const rulesetsPath = join(ruleDir, "rulesets");
     mkdirSync(rulesetsPath, { recursive: true });

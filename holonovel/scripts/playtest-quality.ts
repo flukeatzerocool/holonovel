@@ -11,8 +11,7 @@
  */
 import { spawn, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { copyFileSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import {
   anchorPresent,
@@ -29,6 +28,7 @@ import {
   unrecoveredDefects,
 } from "./lib/playtest-lib.js";
 import { installHarnessGuard, harnessComplete } from "./lib/harness-guard.js";
+import { mkTempRoot } from "./lib/temp.js";
 installHarnessGuard();
 
 const ROOT = join(import.meta.dirname, "..");
@@ -184,7 +184,7 @@ async function main(): Promise<void> {
   }
   const artifactSha = createHash("sha256").update(readFileSync(artifactPath)).digest("hex");
   const slug = String(artifact.slug ?? "torre-nosferatu");
-  const dataDir = mkdtempSync(join(tmpdir(), "holonovel-play-quality-"));
+  const dataDir = mkTempRoot("holonovel-play-quality-");
   const novelPath = join(dataDir, "novels", `${slug}.json`);
   let proc: ChildProcess | null = null;
   try {

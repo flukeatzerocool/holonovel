@@ -11,8 +11,8 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { mkTempRoot } from "./lib/temp.js";
 
 const root = join(import.meta.dirname, "..");
 
@@ -70,11 +70,10 @@ function runValidator(readmePath: string, defsPath?: string): { status: number; 
   return { status: result.status ?? -1, output: `${result.stdout ?? ""}${result.stderr ?? ""}` };
 }
 
-const fixtures: string[] = [];
+const fixtureRoot = mkTempRoot("validate-readme-fixture-");
 function writeFixture(name: string, content: string, extension = "md"): string {
-  const path = join(tmpdir(), `validate-readme-fixture-${process.pid}-${name}.${extension}`);
+  const path = join(fixtureRoot, `${name}.${extension}`);
   writeFileSync(path, content);
-  fixtures.push(path);
   return path;
 }
 
@@ -121,7 +120,7 @@ try {
     assert.match(result.output, /Tool name 'demo_probe\.retired' in prose/);
   });
 } finally {
-  for (const path of fixtures) rmSync(path, { force: true });
+  rmSync(fixtureRoot, { recursive: true, force: true });
 }
 
 console.log(`${passed} passed, ${failed} failed`);

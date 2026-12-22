@@ -15,7 +15,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolveDataDir } from "../core/data-dir.js";
-import { defaultFreeSpaceBytes, reconcileUserData, type PersistedArtifactOutcome } from "../core/state.js";
+import { defaultFreeSpaceBytes, reconcileUserData, type FreeSpaceBytesFn, type PersistedArtifactOutcome } from "../core/state.js";
 import { upgradeInstalledPackage, type PackageUpgradeOutcome } from "../rulesets.js";
 import { DATA_FORMAT, PACKAGE_FORMAT } from "../generated/contract-fingerprints.js";
 
@@ -63,7 +63,10 @@ function installedSlugs(installDir: string): string[] {
   return slugs.sort();
 }
 
-export function main(argv: string[]): number {
+export function main(
+  argv: string[],
+  deps: { freeSpaceBytes?: FreeSpaceBytesFn; writeWarning?: (message: string) => void } = {},
+): number {
   try {
     if (argv.includes("--help") || argv.includes("-h")) {
       console.log(USAGE);
@@ -89,15 +92,23 @@ export function main(argv: string[]): number {
     const installDir = process.env.TTRPG_RULESET_DIRS ?? path.join(dataDir, "rulesets");
     const hostVersion = readHostVersion();
     const outcomes: TierOutcome[] = [];
+    const probe = deps.freeSpaceBytes ?? defaultFreeSpaceBytes;
+    const writeWarning = deps.writeWarning ?? ((message: string) => { process.stderr.write(`${message}\n`); });
+    let spaceWarningEmitted = false;
+    const onSpaceProbeUnavailable = (): void => {
+      if (spaceWarningEmitted) return;
+      spaceWarningEmitted = true;
+      writeWarning("[WARNING] free-space preflight skipped: available space unavailable");
+    };
 
     if (!packagesOnly) {
-      for (const item of reconcileUserData(dataDir, { apply: !dryRun, freeSpaceBytes: defaultFreeSpaceBytes }) as PersistedArtifactOutcome[]) {
+      for (const item of reconcileUserData(dataDir, { apply: !dryRun, freeSpaceBytes: probe, onSpaceProbeUnavailable }) as PersistedArtifactOutcome[]) {
         outcomes.push({ tier: "data", name: `${item.kind}:${item.name}`, outcome: item.outcome, reason: item.reason, stored: item.stored });
       }
     }
     if (!dataOnly) {
       for (const slug of installedSlugs(installDir)) {
-        const item = upgradeInstalledPackage(installDir, slug, { apply: !dryRun, hostVersion, freeSpaceBytes: defaultFreeSpaceBytes }) as PackageUpgradeOutcome;
+        const item = upgradeInstalledPackage(installDir, slug, { apply: !dryRun, hostVersion, freeSpaceBytes: probe, onSpaceProbeUnavailable }) as PackageUpgradeOutcome;
         outcomes.push({ tier: "package", name: item.slug, outcome: item.outcome, reason: item.reason, from: item.from });
       }
     }

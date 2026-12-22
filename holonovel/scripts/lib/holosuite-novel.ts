@@ -32,7 +32,7 @@ const P_CONTEXT = anchor("holonovel/src/tools/diagnostics.ts", 1754, "context_re
 const P_VISIBILITY = anchor("holonovel/src/tools/diagnostics.ts", 1770, "visibility_check");
 const P_KNOWLEDGE = anchor("holonovel/src/tools/knowledge.ts", 105, "knowledge_query");
 const P_INTEGRITY = anchor("holonovel/src/tools/diagnostics.ts", 2044, "computeBundleIntegrity");
-const P_RESTART = anchor("holonovel/src/core/state.ts", 3237, "saveNovel");
+const P_RESTART = anchor("holonovel/src/core/state.ts", 3247, "saveNovel");
 const P_NARRATOR = anchor("holonovel/src/tools/diagnostics.ts", 1522, "recap");
 
 const NOVEL_NAME = "Torre Nosferatu";
