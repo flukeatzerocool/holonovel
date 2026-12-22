@@ -12,6 +12,7 @@ import {
 } from "../world/model.js";
 import { createRng, sessionRoll } from "../core/rng.js";
 import { requireGM, requireNovel } from "../core/server.js";
+import { formatWorldGraphFindings, validateRoomGraph, worldGraphFindingSignature, worldGraphStartKey } from "../core/world-validation.js";
 import type { WorldGenRole, GeneratedSecret, GeneratedWitness, WorldGenTable, WorldGenRoll } from "../world/generation-types.js";
 import type { RegisterTool, ToolContext } from "./context.js";
 
@@ -27,6 +28,7 @@ const MANAGE_WORLD_CAUSAL_PARAMS = new Set(["causal_scope", "causal_domain", "ca
 const DEFAULT_VEHICLE_CAPACITY = 4;
 const MANAGE_WORLD_SCHEMA = {
     action: z.enum(["list", "get", "create_room", "update_room", "remove_room", "create_thing", "update_thing", "remove_thing", "create_exit", "remove_exit", "convert", "generate", "causal_propose", "causal_admit", "causal_reject", "causal_list", "causal_state", "causal_ingress", "time", "advance_time"]).describe("World: list, get, create_room, update_room, remove_room, create_thing, update_thing, remove_thing, create_exit, remove_exit, convert, or generate. Clock: time or advance_time. Causal: causal_propose, causal_admit, causal_reject, causal_list, causal_state, or causal_ingress."),
+    one_way: z.boolean().optional().describe("When true, create_exit records the direction in oneWayExits and omits the reverse exit."),
     name: z.string().optional().describe("Room/thing name (create/update/remove)."), minutes: z.number().int().min(1).optional().describe("Integer minutes to advance the Novel clock (advance_time)."),
     id: z.string().optional().describe("Room or thing id (get; the lowercased name)."),
     description: z.string().optional().describe("Optional description (create/update)."),
@@ -81,6 +83,47 @@ const MANAGE_WORLD_SCHEMA = {
     causal_source_ordinal: z.number().optional().describe("Contributing event-log ordinal (causal_propose; default the latest event)."),
     causal_proposal_id: z.string().optional().describe("Recorded proposal id (causal_admit/causal_reject)."),
   };
+
+type RoomGraphSnapshot = Record<string, { name: string; exits: Record<string, string>; oneWayExits?: string[] }>;
+const snapshotRoomGraph = (novel: any): RoomGraphSnapshot => {
+  const rooms: RoomGraphSnapshot = {};
+  for (const [key, room] of novel.world.rooms as Map<string, WorldRoom>) {
+    const exits: Record<string, string> = {};
+    for (const [dir, target] of room.exits) exits[dir] = target;
+    rooms[key] = {
+      name: room.name,
+      exits,
+      ...(Array.isArray(room.oneWayExits) && room.oneWayExits.length > 0 ? { oneWayExits: [...room.oneWayExits] } : {}),
+    };
+  }
+  return rooms;
+};
+const novelGraphStartKey = (novel: any, rooms: any): string | null => {
+  const active = novel.active_entity_id ? novel.entities.get(novel.active_entity_id) : null;
+  return worldGraphStartKey(novel.scene_location, active?.current_room ?? null, rooms);
+};
+const currentGraphFindings = (novel: any) =>
+  validateRoomGraph(novel.world.rooms, { startKey: novelGraphStartKey(novel, novel.world.rooms) });
+const graphRefusal = (before: ReturnType<typeof validateRoomGraph>, after: ReturnType<typeof validateRoomGraph>): string | null => {
+  if (after.length === 0) return null;
+  if (before.length > 0) {
+    const prior = new Set(before.map(worldGraphFindingSignature));
+    if (after.length < before.length && after.every((finding) => prior.has(worldGraphFindingSignature(finding)))) return null;
+  }
+  return formatWorldGraphFindings(after);
+};
+const annotateOneWay = (room: WorldRoom, direction: string): void => {
+  const dir = direction.trim().toLowerCase();
+  const next = [...new Set([...(room.oneWayExits ?? []).map((d) => d.trim().toLowerCase()).filter(Boolean), dir])];
+  room.oneWayExits = next;
+};
+const clearOneWay = (room: WorldRoom, direction: string): void => {
+  if (!Array.isArray(room.oneWayExits)) return;
+  const dir = direction.trim().toLowerCase();
+  const next = [...new Set(room.oneWayExits.map((d) => d.trim().toLowerCase()).filter((d) => d && d !== dir && room.exits.has(d)))];
+  if (next.length > 0) room.oneWayExits = next;
+  else delete room.oneWayExits;
+};
 
 register("manage_world", {
   title: "World Model Management",
@@ -167,6 +210,8 @@ register("manage_world", {
       const novel = requireNovel();
       const room = novel.world.rooms.get(args.name.toLowerCase());
       if (!room) return err("NOT_FOUND", `Room '${args.name}' not found.`);
+      const refusal = graphRefusal(currentGraphFindings(novel), currentGraphFindings(novel));
+      if (refusal) return err("STATE_CONFLICT", `World graph validation failed:\n${refusal}`);
       worldSnapshot();
       const fields: string[] = [];
       if (args.description !== undefined) { room.description = args.description; fields.push("description"); }
@@ -179,6 +224,22 @@ register("manage_world", {
       const novel = requireNovel();
       const lower = args.name.toLowerCase();
       if (!novel.world.rooms.has(lower)) return err("NOT_FOUND", `Room '${args.name}' not found.`);
+      const beforeFindings = currentGraphFindings(novel);
+      const prospective = snapshotRoomGraph(novel);
+      delete prospective[lower];
+      for (const room of Object.values(prospective)) {
+        for (const [dir, target] of Object.entries(room.exits)) {
+          if (String(target).toLowerCase() !== lower) continue;
+          delete room.exits[dir];
+        }
+        if (Array.isArray(room.oneWayExits)) {
+          const next = room.oneWayExits.filter((dir) => Object.hasOwn(room.exits, dir));
+          if (next.length > 0) room.oneWayExits = next;
+          else delete room.oneWayExits;
+        }
+      }
+      const refusal = graphRefusal(beforeFindings, validateRoomGraph(prospective, { startKey: novelGraphStartKey(novel, prospective) }));
+      if (refusal) return err("STATE_CONFLICT", `World graph validation failed:\n${refusal}`);
       worldSnapshot();
       // REQ-198 — remove all contained things, transitively: a thing is
       // removed when its location names the room or any removed thing.
@@ -206,6 +267,7 @@ register("manage_world", {
           if (doorName) removedDoors.add(doorName.toLowerCase());
           room.exits.delete(dir);
           room.doorRefs.delete(dir);
+          clearOneWay(room, dir);
           exits++;
         }
       }
@@ -316,6 +378,7 @@ register("manage_world", {
       if (!roomA) return err("NOT_FOUND", `Room '${roomAName}' not found.`);
       if (!roomB) return err("NOT_FOUND", `Room '${roomBName}' not found.`);
       const opposite = oppositeDirection(dir as Direction);
+      const oneWay = args.one_way === true;
       let door: WorldThing | undefined;
       if (args.door !== undefined) {
         door = novel.world.things.get(String(args.door).toLowerCase());
@@ -324,6 +387,37 @@ register("manage_world", {
           return err("STATE_CONFLICT", `Door '${door.name}' is already bound to another exit.`);
         }
       }
+      const beforeFindings = currentGraphFindings(novel);
+      const prospective = snapshotRoomGraph(novel);
+      const roomAKey = String(args.room_a ?? args.room ?? args.from).toLowerCase();
+      const roomBKey = String(args.room_b ?? args.to).toLowerCase();
+      prospective[roomAKey].exits[dir] = roomB.name;
+      if (oneWay) {
+        prospective[roomAKey].oneWayExits = [...new Set([
+          ...(prospective[roomAKey].oneWayExits ?? []),
+          dir,
+        ])];
+        delete prospective[roomBKey].exits[opposite];
+        if (prospective[roomBKey].oneWayExits) {
+          const next = prospective[roomBKey].oneWayExits.filter((d) => d !== opposite && Object.hasOwn(prospective[roomBKey].exits, d));
+          if (next.length > 0) prospective[roomBKey].oneWayExits = next;
+          else delete prospective[roomBKey].oneWayExits;
+        }
+      } else {
+        prospective[roomBKey].exits[opposite] = roomA.name;
+        if (prospective[roomAKey].oneWayExits) {
+          const next = prospective[roomAKey].oneWayExits.filter((d) => d !== dir && Object.hasOwn(prospective[roomAKey].exits, d));
+          if (next.length > 0) prospective[roomAKey].oneWayExits = next;
+          else delete prospective[roomAKey].oneWayExits;
+        }
+        if (prospective[roomBKey].oneWayExits) {
+          const next = prospective[roomBKey].oneWayExits.filter((d) => d !== opposite && Object.hasOwn(prospective[roomBKey].exits, d));
+          if (next.length > 0) prospective[roomBKey].oneWayExits = next;
+          else delete prospective[roomBKey].oneWayExits;
+        }
+      }
+      const refusal = graphRefusal(beforeFindings, validateRoomGraph(prospective, { startKey: novelGraphStartKey(novel, prospective) }));
+      if (refusal) return err("STATE_CONFLICT", `World graph validation failed:\n${refusal}`);
       worldSnapshot();
       // Clear any prior binding on this direction so a re-created exit cannot
       // leave a stale blocking door (REQ-199).
@@ -336,14 +430,22 @@ register("manage_world", {
         }
       }
       roomA.exits.set(dir as Direction, roomB.name);
-      roomB.exits.set(opposite, roomA.name);
+      if (oneWay) {
+        roomB.exits.delete(opposite);
+        annotateOneWay(roomA, dir);
+        clearOneWay(roomB, opposite);
+      } else {
+        roomB.exits.set(opposite, roomA.name);
+        clearOneWay(roomA, dir);
+        clearOneWay(roomB, opposite);
+      }
       if (door) {
         roomA.doorRefs.set(dir as Direction, door.name);
-        roomB.doorRefs.set(opposite, door.name);
+        if (!oneWay) roomB.doorRefs.set(opposite, door.name);
         door.doorConnects = { roomA: roomA.name, roomB: roomB.name };
       }
       state.saveNovel(novel);
-      audit("create_exit", { direction: dir, room_a: roomAName, room_b: roomBName, ...(door ? { door: door.name } : {}) });
+      audit("create_exit", { direction: dir, room_a: roomAName, room_b: roomBName, ...(oneWay ? { one_way: true } : {}), ...(door ? { door: door.name } : {}) });
       return ok(`Exit created: ${dir} from ${roomAName} to ${roomBName}.`);
     }
     case "remove_exit": {
@@ -351,21 +453,50 @@ register("manage_world", {
       const novel = requireNovel();
       const dir = args.direction.toLowerCase();
       if (!ROOM_DIRECTIONS.includes(dir as any)) return err("INVALID_INPUT", `Invalid direction.`);
-      const room = novel.world.rooms.get(args.room.toLowerCase());
+      const roomKey = String(args.room).toLowerCase();
+      const room = novel.world.rooms.get(roomKey);
       if (!room) return err("NOT_FOUND", `Room '${args.room}' not found.`);
       if (!room.exits.has(dir as Direction)) return err("NOT_FOUND", `No ${dir} exit from '${args.room}'.`);
-      worldSnapshot();
       const opposite = oppositeDirection(dir as Direction);
       const targetName = room.exits.get(dir as Direction)!;
       const target = novel.world.rooms.get(targetName.toLowerCase());
+      const beforeFindings = currentGraphFindings(novel);
+      const prospective = snapshotRoomGraph(novel);
+      const prospectiveRoom = prospective[roomKey];
+      if (prospectiveRoom) {
+        delete prospectiveRoom.exits[dir];
+        if (Array.isArray(prospectiveRoom.oneWayExits)) {
+          const next = prospectiveRoom.oneWayExits.filter((d) => d !== dir && Object.hasOwn(prospectiveRoom.exits, d));
+          if (next.length > 0) prospectiveRoom.oneWayExits = next;
+          else delete prospectiveRoom.oneWayExits;
+        }
+        const targetKey = String(targetName).toLowerCase();
+        const prospectiveTarget = prospective[targetKey];
+        if (prospectiveTarget) {
+          const targetRoom = novel.world.rooms.get(targetKey);
+          if (targetRoom && prospectiveTarget.exits[opposite]?.toLowerCase() === room.name.toLowerCase()) {
+            delete prospectiveTarget.exits[opposite];
+          }
+          if (Array.isArray(prospectiveTarget.oneWayExits)) {
+            const next = prospectiveTarget.oneWayExits.filter((d) => Object.hasOwn(prospectiveTarget.exits, d));
+            if (next.length > 0) prospectiveTarget.oneWayExits = next;
+            else delete prospectiveTarget.oneWayExits;
+          }
+        }
+      }
+      const refusal = graphRefusal(beforeFindings, validateRoomGraph(prospective, { startKey: novelGraphStartKey(novel, prospective) }));
+      if (refusal) return err("STATE_CONFLICT", `World graph validation failed:\n${refusal}`);
+      worldSnapshot();
       const doorName = room.doorRefs.get(dir as Direction);
       room.exits.delete(dir as Direction);
       room.doorRefs.delete(dir as Direction);
+      clearOneWay(room, dir);
       // Remove the reverse edge only when it still points back at this room.
       if (target && target.exits.get(opposite)?.toLowerCase() === room.name.toLowerCase()) {
         const reverseDoor = target.doorRefs.get(opposite);
         target.exits.delete(opposite);
         target.doorRefs.delete(opposite);
+        clearOneWay(target, opposite);
         const boundName = doorName ?? reverseDoor;
         if (boundName) {
           const bound = novel.world.things.get(boundName.toLowerCase());
@@ -382,11 +513,15 @@ register("manage_world", {
     case "convert": {
       requireGM();
       const novel = requireNovel();
-      worldSnapshot();
       if (novel.world.rooms.size > 0) {
         return err("STATE_CONFLICT", "World model already populated. Use CRUD actions to modify, or create a new novel.");
       }
       const { world, result } = convertSource(args.source, novel.world);
+      const beforeFindings = currentGraphFindings(novel);
+      const convertFindings = validateRoomGraph(world.rooms, { startKey: novelGraphStartKey(novel, world.rooms) });
+      const refusal = graphRefusal(beforeFindings, convertFindings);
+      if (refusal) return err("STATE_CONFLICT", `World graph validation failed:\n${refusal}`);
+      worldSnapshot();
       novel.world = world;
       // REQ-079a — @npc/@lore directives write Novel state after the world is
       // final, so a directive may name any room the source declares.

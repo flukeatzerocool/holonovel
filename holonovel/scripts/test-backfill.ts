@@ -669,12 +669,12 @@ async function main() {
       await call(proc, "manage_world", { action: "create_thing",  name: "crown", kind: "thing", location: "Vault", fixed: true });
       await call(proc, "manage_world", { action: "create_thing",  name: "chest", kind: "container", location: "Vault" });
       await call(proc, "manage_world", { action: "create_thing",  name: "gem", kind: "thing", location: "chest" });
-      await call(proc, "manage_world", { action: "update_room",  name: "Vault", description: "A vault." });
       await call(proc, "manage_character", { action: "create",  name: "VaultChar", description: "traveller" });
       await call(proc, "manage_character", { action: "set_active",  entity_id: "character_01" });
 
       const exit = await call(proc, "manage_world", { action: "create_exit",  direction: "north", room_a: "Vault", room_b: "Gallery" });
       assertContains(exit, "[OK] Exit created");
+      await call(proc, "manage_world", { action: "update_room",  name: "Vault", description: "A vault." });
       const gallery = await readResource(proc, "room://gallery");
       assertContains(gallery, "south");
 
@@ -2097,8 +2097,8 @@ async function main() {
     // Rule 8 — three connected rooms and a readable thing naming a proper noun.
     await call(proc, "manage_world", { action: "create_room", name: "East Gate", description: "A gate under watch." });
     await call(proc, "manage_world", { action: "create_room", name: "Archive", description: "Shelves below the keep." });
-    await call(proc, "manage_world", { action: "create_room", name: "Hall", description: "Statues line the hall." });
     await call(proc, "manage_world", { action: "create_exit", room_a: "East Gate", direction: "north", room_b: "Archive" });
+    await call(proc, "manage_world", { action: "create_room", name: "Hall", description: "Statues line the hall." });
     await call(proc, "manage_world", { action: "create_exit", room_a: "Archive", direction: "east", room_b: "Hall" });
     await call(proc, "manage_world", { action: "create_thing", name: "Cracked Tablet", description: "A tablet graven with the name Mira.", location: "Archive", readable: true, read_text: "Mira swore the gate oath here." });
     await call(proc, "manage_synthesis", { action: "run", force: true });

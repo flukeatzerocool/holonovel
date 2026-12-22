@@ -36,6 +36,7 @@ import { renderDeclaredCreateReply } from "../tools/ruleset-surface.js";
 import { type GeneratedSecret, type GeneratedWitness, type WorldGenRole, type WorldGenRoll, type WorldGenTable } from "../world/generation-types.js";
 import { WorldKind, WorldModel, WorldRoom, WorldThing, formatClock } from "../world/model.js";
 import { isAudibleFrom, thingRoom } from "../world/parser.js";
+import { validateRoomGraph } from "./world-validation.js";
 import { McpError } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import * as crypto from "crypto";
@@ -164,6 +165,15 @@ export function validateGeneratedWorld(
   const failures: string[] = [];
   const roomKeys = [...world.rooms.keys()];
   if (roomKeys.length === 0) return ["no rooms generated"];
+  for (const finding of validateRoomGraph(world.rooms)) {
+    if (finding.class === "unresolved_exit") {
+      failures.push(`exit from '${finding.roomName ?? finding.roomKey}' targets missing room '${finding.target ?? ""}'`);
+    } else if (finding.class === "unreachable_room") {
+      failures.push(`room '${finding.roomName ?? finding.roomKey}' is unreachable`);
+    } else {
+      failures.push(`exit ${finding.direction} of '${finding.roomName ?? finding.roomKey}' has no reverse exit`);
+    }
+  }
   const visited = new Set<string>();
   const queue: string[] = [roomKeys[0]];
   visited.add(roomKeys[0]);
@@ -172,20 +182,8 @@ export function validateGeneratedWorld(
     const room = world.rooms.get(key)!;
     for (const [, dest] of room.exits) {
       const destKey = dest.toLowerCase();
-      if (!world.rooms.has(destKey)) { failures.push(`exit from '${room.name}' targets missing room '${dest}'`); continue; }
+      if (!world.rooms.has(destKey)) continue;
       if (!visited.has(destKey)) { visited.add(destKey); queue.push(destKey); }
-    }
-  }
-  for (const key of roomKeys) {
-    if (!visited.has(key)) failures.push(`room '${world.rooms.get(key)!.name}' is unreachable`);
-  }
-  for (const key of roomKeys) {
-    const room = world.rooms.get(key)!;
-    for (const [dir, dest] of room.exits) {
-      const destRoom = world.rooms.get(dest.toLowerCase());
-      if (!destRoom) continue;
-      const reciprocal = [...destRoom.exits.values()].some((back) => back.toLowerCase() === key);
-      if (!reciprocal) failures.push(`exit ${dir} of '${room.name}' has no reverse exit`);
     }
   }
   for (const thing of world.things.values()) {

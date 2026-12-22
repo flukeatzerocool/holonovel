@@ -1,5 +1,5 @@
 {
-  "environment": "Linux x64; Node v24.18.0; ruleset-free measurement; default surface 127292 bytes / 31823 tokens",
+  "environment": "Linux x64; Node v24.18.0; ruleset-free measurement; default surface 127425 bytes / 31857 tokens",
   "hash_method": "spec_hash is the SHA-256 of the assembled holonovel.md (host SPEC_HASH); ruleset_content_hash is the SHA-256 of the empty string (ruleset-free)",
   "measured_at": "2026-12-22",
   "measurement": {
@@ -7,14 +7,14 @@
     "ruleset_scope": "ruleset-free",
     "slug": null
   },
-  "reason": "REQ-125 and REQ-233b2 parser movement vs faction clocks",
+  "reason": "REQ-198/REQ-198a world-graph validation",
   "ruleset_content_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "schema_version": 1,
   "scope": "reference-host",
-  "spec_hash": "a781346ed93b99692e14e7cc6e74a4864772e26010799ed36d646e4505f2d9c7",
+  "spec_hash": "f177e720cacb7700e26e1be11b8259683ec2c63589587747e09f6a6fa395d9d5",
   "terms": {
-    "catalog_tokens": 31823,
-    "cold_start_ms": 575,
+    "catalog_tokens": 31857,
+    "cold_start_ms": 579,
     "conversion_fidelity": {
       "waived": "build-stage term; the record scope is the reference host and the dnd2024 package source is authored Markdown"
     },
@@ -25,6 +25,6 @@
     "prompt_tokens": 68,
     "query_latency_ms": 1,
     "tool_selection_coverage": 1,
-    "tools_list_bytes": 127292
+    "tools_list_bytes": 127425
   }
 }

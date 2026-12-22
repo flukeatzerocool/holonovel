@@ -1231,10 +1231,16 @@ function normalizeActivationMap(raw: unknown): Record<string, string[]> {
 
 export function worldToJSON(world: WorldModel): any {
   const rooms = Object.fromEntries(
-    [...world.rooms].map(([key, room]) => [
-      key,
-      { ...room, exits: Object.fromEntries(room.exits), doorRefs: Object.fromEntries(room.doorRefs) },
-    ]),
+    [...world.rooms].map(([key, room]) => {
+      const { oneWayExits, ...rest } = room;
+      const serialized: Record<string, unknown> = {
+        ...rest,
+        exits: Object.fromEntries(room.exits),
+        doorRefs: Object.fromEntries(room.doorRefs),
+      };
+      if (Array.isArray(oneWayExits) && oneWayExits.length > 0) serialized.oneWayExits = oneWayExits;
+      return [key, serialized];
+    }),
   );
   return {
     rooms,
@@ -1247,11 +1253,20 @@ function worldFromJSON(data: any): WorldModel {
   if (data?.rooms) {
     for (const [key, room] of Object.entries(data.rooms)) {
       const r = room as any;
+      const oneWayExits = Array.isArray(r.oneWayExits)
+        ? [...new Set<string>(
+            r.oneWayExits
+              .filter((direction: unknown): direction is string => typeof direction === "string")
+              .map((direction: string) => direction.trim().toLowerCase())
+              .filter(Boolean),
+          )]
+        : [];
       world.rooms.set(key, {
         name: r.name,
         description: r.description || "",
         exits: new Map(Object.entries(r.exits || {})),
         doorRefs: new Map(Object.entries(r.doorRefs || {})),
+        ...(oneWayExits.length > 0 ? { oneWayExits } : {}),
         annotations: r.annotations || {},
       });
     }

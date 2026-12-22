@@ -2437,8 +2437,8 @@ async function main() {
     await call(p, "manage_character", { action: "set_active",  entity_id: pcId });
     await call(p, "manage_world", { action: "create_room",  name: "Entrance", description: "A cold threshold." });
     await call(p, "manage_world", { action: "create_room",  name: "Hall", description: "A long hall." });
-    await call(p, "manage_world", { action: "create_room",  name: "Chapel", description: "A dark chapel." });
     await call(p, "manage_world", { action: "create_exit",  direction: "north", room_a: "Entrance", room_b: "Hall" });
+    await call(p, "manage_world", { action: "create_room",  name: "Chapel", description: "A dark chapel." });
     await call(p, "manage_world", { action: "create_thing",  name: "iron door", kind: "door", location: "Hall", locked: true, fixed: true });
     await call(p, "manage_world", { action: "create_exit",  direction: "north", room_a: "Hall", room_b: "Chapel", door: "iron door" });
 

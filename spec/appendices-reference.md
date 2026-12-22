@@ -929,6 +929,7 @@ date-stamps matching CHANGELOG entries.
 | REQ-197c | Room description generation (Part c) | 2026-08-11 |
 | REQ-197d | Room description generation (Part d) | 2026-08-11 |
 | REQ-198 | World-model CRUD | 2026-08-11 |
+| REQ-198a | World-graph validation | 2026-12-22 |
 | REQ-199 | Property state tracking | 2026-08-11 |
 | REQ-200 | Kind mechanical contracts | 2026-08-11 |
 | REQ-201 | Hybrid source conversion | 2026-08-11 |
@@ -2273,6 +2274,7 @@ diet.
 | T817 | Automated | Upgrade fixtures cover v1 with sidecar, v2, v3, gzip, old flat artifacts, and old package manifests; `spec_health.data_health.backup_inventory` reports four locations with counts, bytes, timestamps, sorted names, and symlink skipping; injected insufficient space refuses artifact and package writes with bytes unchanged, and a null probe skips with one warning. | REQ-667a, REQ-667b |
 | T818 | Automated | Covered empty list/search actions carry `structuredContent.no_results_reason` from the fixed action vocabulary; text still explains, terse preserves it, and the shared table covers every declared action. | REQ-668 |
 | T819 | Automated | Output language: the default `spec_health.language` is `en-US` and leaves prompt output unchanged; `TTRPG_LANGUAGE=fr-FR` reports `fr-FR` and appends the directive to `badge_briefing`, `narrate`, and `intro`; an invalid tag falls back to `en-US` with one stderr warning; built-in error text stays English. | REQ-669 |
+| T820 | Automated | World-graph validation: import, create_exit/update, adventure load, and generated-world apply refuse unresolved exits, unreachable rooms, and unannotated non-reciprocal exits; explicit `oneWayExits` passes; already-persisted malformed Novels warn without mutation and accept strict-subset repairs. | REQ-198, REQ-198a |
 
 ---
 

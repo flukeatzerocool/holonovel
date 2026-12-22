@@ -241,6 +241,8 @@ export interface WorldRoom {
   description: string;
   exits: Map<string, string>; // direction -> target room name
   doorRefs: Map<string, string>; // direction -> door thing name
+  // REQ-198 — directions this room exits one-way (no implicit reverse edge).
+  oneWayExits?: string[];
   annotations: RoomAnnotations;
 }
 
@@ -844,12 +846,21 @@ export function convertSource(source: string, _existingWorld: WorldModel): { wor
         if (room) room.exits.delete(dir as Direction);
         continue;
       }
-      let room = world.rooms.get(roomName.toLowerCase());
+      const findRoom = (name: string): WorldRoom | undefined => {
+        const exact = world.rooms.get(name.toLowerCase());
+        if (exact) return exact;
+        const bare = annotationName(name);
+        for (const candidate of world.rooms.values()) {
+          if (annotationName(candidate.name) === bare) return candidate;
+        }
+        return undefined;
+      };
+      let room = findRoom(roomName);
       if (!room) {
         room = { name: roomName, description: "", exits: new Map(), doorRefs: new Map(), annotations: {} };
         world.rooms.set(roomName.toLowerCase(), room);
       }
-      let target = world.rooms.get(targetName.toLowerCase());
+      let target = findRoom(targetName);
       if (!target) {
         target = { name: targetName, description: "", exits: new Map(), doorRefs: new Map(), annotations: {} };
         world.rooms.set(targetName.toLowerCase(), target);
@@ -857,12 +868,12 @@ export function convertSource(source: string, _existingWorld: WorldModel): { wor
       if (room.exits.has(dir as Direction)) {
         warnings.push({ line: lnum, pattern: text, message: `Exit '${dir}' from '${roomName}' overwrites an existing exit.` });
       }
-      room.exits.set(dir as Direction, targetName);
+      room.exits.set(dir as Direction, target.name);
       // Implicit reverse exit
       if (target.exits.has(oppositeDirection(dir as Direction))) {
         warnings.push({ line: lnum, pattern: text, message: `Implicit reverse exit into '${targetName}' overwrites an existing exit.` });
       }
-      target.exits.set(oppositeDirection(dir as Direction), roomName);
+      target.exits.set(oppositeDirection(dir as Direction), room.name);
       currentRoom = null;
       currentThing = null;
       continue;

@@ -5,7 +5,7 @@
 // encounter batch generation with a single undo target.
 
 import { spawn, spawnSync, ChildProcess } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { createHash, createHmac } from "node:crypto";
 import { join } from "node:path";
@@ -271,6 +271,7 @@ async function main() {
 ## World
 The Vault is a room. "A cold vault."
 The Trap Hall is a room. "Stale air."
+North of The Vault is The Trap Hall.
 
 ## Encounters
 @encounter(The Vault) spill=2 resource="The Candle" — Two golems animate.
@@ -301,6 +302,7 @@ The Trap Hall is a room. "Stale air."
 ## World
 The Vault is a room. "A cold vault."
 The Trap Hall is a room. "Stale air."
+North of The Vault is The Trap Hall.
 
 ## NPCs
 @npc(Ghost of the Vault, The Vault) AC 15, HP 45. Incorporeal.
@@ -375,6 +377,56 @@ The Trap Hall is a room. "Stale air."
       const sigNoHash = await call(proc, "manage_adventure", { action: "load", slug: "sig-no-hash" });
       assertContains(sigNoHash, "STATE_CONFLICT");
       assertContains(sigNoHash, "content_hash");
+    });
+
+    await test("T820/REQ-198a: adventure load and generated-world apply refuse malformed graphs", async () => {
+      writeFileSync(join(ADV_DIR, "broken-world.md"), `# Broken World
+
+## World
+The Hall is a room. "A hall."
+The Vault is a room. "A vault."
+`);
+      await call(proc, "manage_novel", { action: "create", name: "broken-load" });
+      const loaded = await call(proc, "manage_adventure", { action: "load", slug: "broken-world" });
+      assertContains(loaded, "STATE_CONFLICT");
+      assertContains(loaded, "unreachable");
+      assertContains(loaded, "Vault");
+      const persisted = JSON.parse(readFileSync(join(PROV_DATA, "novels", "broken-load.json"), "utf-8"));
+      const roomKeys = Object.keys(persisted.world?.rooms ?? {});
+      if (roomKeys.length !== 0) throw new Error(`broken module rooms were persisted: ${JSON.stringify(roomKeys)}`);
+
+      const GEN_DATA = mkdtempSync(join(tmpdir(), "holonovel-gen-graph-"));
+      mkdirSync(join(GEN_DATA, "novels"), { recursive: true });
+      const now = new Date().toISOString();
+      writeFileSync(join(GEN_DATA, "novels", "gen-broken.json"), JSON.stringify({
+        slug: "gen-broken", name: "gen-broken", badge: "game_master",
+        entities: {}, npcs: {}, world: { rooms: {}, things: {} },
+        metadata: { created: now, modified: now, session_count: 0 },
+        pending_workflow: {
+          decision: "world_generate",
+          options: ["apply", "discard", "cancel"],
+          question: "World generation proposed.",
+          payload: {
+            assertions: "The Hall is a room.\nThe Attic is a room.",
+            secrets: [], seed: null, report: "", counts: { rooms: 2, things: 0, exits: 0 },
+          },
+        },
+      }));
+      const genProc = await boot({ TTRPG_DATA_DIR: GEN_DATA });
+      try {
+        await call(genProc, "manage_novel", { action: "resume", slug: "gen-broken" });
+        await call(genProc, "set_badge", { badge: "game_master" });
+        const refused = await call(genProc, "respond_decision", { decision: "world_generate", option: "apply" });
+        assertContains(refused, "STATE_CONFLICT");
+        assertContains(refused, "unreachable");
+        assertContains(refused, "Attic");
+        const exported = JSON.parse(await call(genProc, "manage_archive", { action: "export", format: "json" }));
+        const generatedRooms = Object.keys(exported.novel?.world?.rooms ?? {});
+        if (generatedRooms.length !== 0) throw new Error(`malformed generated world was applied: ${JSON.stringify(generatedRooms)}`);
+      } finally {
+        await kill(genProc);
+        rmSync(GEN_DATA, { recursive: true, force: true });
+      }
       await kill(proc);
     });
 
@@ -650,6 +702,71 @@ The Trap Hall is a room. "Stale air."
       const dryReport = String(JSON.parse(dry).report ?? "");
       assertContains(dryReport, `world.rooms["the hall"].exits.north`);
       assertNotContains(dry, "STATE_CONFLICT");
+    });
+
+    await test("T820/REQ-198a/REQ-096d1: import refuses malformed room graphs and accepts explicit one-way annotation", async () => {
+      await call(proc, "manage_novel", { action: "create", name: "graph-import" });
+      const malformed = {
+        name: "Malformed Graph",
+        slug: "malformed-graph",
+        world: {
+          rooms: {
+            hall: { name: "Hall", exits: { north: "Cellar", west: "Missing Room" } },
+            cellar: { name: "Cellar", exits: {} },
+            attic: { name: "Attic", exits: {} },
+          },
+          things: {},
+        },
+        entities: { hero: { id: "hero", name: "Hero", current_room: "Hall" } },
+      };
+      const refused = await call(proc, "manage_archive", {
+        action: "import", mode: "replace", data: JSON.stringify(malformed),
+      });
+      assertContains(refused, "STATE_CONFLICT");
+      assertContains(refused, `world.rooms["hall"].exits.west`);
+      assertContains(refused, "unresolved");
+      assertContains(refused, "Missing Room");
+      assertContains(refused, "attic");
+      assertContains(refused, "unreachable");
+      assertContains(refused, "hall");
+      assertContains(refused, "north");
+      assertContains(refused, "reverse");
+      const dry = await call(proc, "manage_archive", {
+        action: "import", mode: "dry-run", strict: true, data: JSON.stringify(malformed),
+      });
+      const dryReport = String(JSON.parse(dry).report ?? dry);
+      assertContains(dryReport, `world.rooms["hall"].exits.west`);
+      assertContains(dryReport, "attic");
+      assertContains(dryReport, "unreachable");
+      assertContains(dryReport, "reverse");
+      assertNotContains(dry, "STATE_CONFLICT");
+
+      const oneWay = {
+        name: "One Way",
+        slug: "one-way",
+        world: {
+          rooms: {
+            hall: { name: "Hall", exits: { north: "Cellar" }, oneWayExits: ["north"] },
+            cellar: { name: "Cellar", exits: {} },
+          },
+          things: {},
+        },
+        entities: { hero: { id: "hero", name: "Hero", current_room: "Hall" } },
+      };
+      const accepted = await call(proc, "manage_archive", {
+        action: "import", mode: "replace", strict: true, data: JSON.stringify(oneWay),
+      });
+      assertNotContains(accepted, "STATE_CONFLICT");
+      assertNotContains(accepted, "[ERROR]");
+      const exported = JSON.parse(await call(proc, "manage_archive", { action: "export", format: "json" }));
+      const rooms = exported.novel.world.rooms;
+      if (JSON.stringify(rooms.hall.oneWayExits) !== JSON.stringify(["north"])) {
+        throw new Error(`oneWayExits not persisted: ${JSON.stringify(rooms.hall.oneWayExits)}`);
+      }
+      if (rooms.cellar.exits?.south !== undefined) throw new Error(`reverse exit created: ${JSON.stringify(rooms.cellar.exits)}`);
+      if (String(rooms.hall.exits?.north ?? "").toLowerCase() !== "cellar") {
+        throw new Error(`forward exit lost: ${JSON.stringify(rooms.hall.exits)}`);
+      }
     });
 
     await test("T100/REQ-096f: playability driver imports temp fixtures strictly with no non-strict retry", async () => {

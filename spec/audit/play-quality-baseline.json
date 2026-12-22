@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "artifact_sha256": "41dc01ded7f47f954da74cbd315a844befe8f854f0c65ee4ec83c48328704a68",
-  "reason": "REQ-125 parser movement vs faction clocks starter artifact refresh",
+  "artifact_sha256": "0263a51a3011225a57411e6d1c7511dda5d1a19a53d6a84fa3b1bd036723e9fe",
+  "reason": "REQ-198/REQ-198a world-graph validation starter artifact refresh",
   "examine_count": 29,
   "skipped_rooms": [
     "beyond the threshold"

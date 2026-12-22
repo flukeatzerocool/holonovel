@@ -3758,7 +3758,7 @@ On import, the server SHALL validate eight conditions. Condition (a): the import
 On import, the server SHALL additionally validate two conditions. Condition (i): the server flags Tier 2 synthesis items whose `source_url` the target server never fetched as `[stale]`. Condition (j): the server flags Tier 1 synthesis activation keys whose anchor does not resolve against the target build's current extraction as `[orphan]`.
 
 **REQ-096e — Novel interchange (Part e).**
-Tier 2 stale items and Tier 1 orphan items are imported inert (inactive). Module toggle state that references absent synthesis modules produces a warning. When `strict` is `true`, any staleness or orphan synthesis items also block the import. `dry-run` reports all validation failures with each item's path. In `replace` and `merge` modes, failures surface as `[WARNING]` with enumerated items but import proceeds. For one interchange-format version, the legacy `"dm_context"` scope string is accepted and aliased to `gm_context` on import.
+Tier 2 stale items and Tier 1 orphan items are imported inert (inactive). Module toggle state that references absent synthesis modules produces a warning. When `strict` is `true`, any staleness or orphan synthesis items also block the import. World-graph validation failures (REQ-198a) block the import in every mode. `dry-run` reports all validation failures with each item's path. In `replace` and `merge` modes, other failures surface as `[WARNING]` with enumerated items but import proceeds. For one interchange-format version, the legacy `"dm_context"` scope string is accepted and aliased to `gm_context` on import.
 
 **REQ-096f — Novel interchange (Part f).**
 When `strict` is `true`, any validation failure blocks the import. The import returns `[ERROR] [STATE_CONFLICT]` for `replace` or `merge` modes, with the failure list in the error body. The `dry-run` mode produces a failure report with `isError: false`. The `merge` mode adds entities and NPCs from the import to the active Novel, skipping duplicates by entity or NPC ID. Player badge attempts return `[ERROR] [FORBIDDEN]`. A round-trip of export, import, and export preserves `state_hash` (full scope, same format), with audit and metadata bookkeeping excluded.
@@ -4036,16 +4036,28 @@ The mode persists for the session — the session discards it on connection clos
 Setting `detail=terse` SHALL override both the room description mode and combat verbosity — all tool output follows the selected detail level. The detail signal is session-scoped (discarded on connection close) and visible in `badge_briefing` as a Player-Detail line. _Check:_ T240.
 **REQ-198 — World-model CRUD.** THE system SHALL provide tools to create
 and delete world-model object types: rooms, things, and exits.
-`manage_world (action: list|get)` SHALL enumerate rooms, things, and exits or
-return one record by id; reads are Game Master/Editor only. Every
-mutation SHALL be snapshot-able, audit-logged, and Game Master only.
-Creating a room SHALL accept a name and optional description. Creating a
-thing SHALL accept a name, optional description, optional containment (a
-room, container, or supporter), and optional properties (fixed/portable,
-openable, lockable). Creating an exit SHALL accept a direction and two room
-names; the reverse exit SHALL be created implicitly. Deleting a room SHALL
-remove all contained things and connected exits from the world model.
-_Check:_ T241.
+`manage_world (action: list|get)` SHALL enumerate objects or return one by id;
+reads are Game Master/Editor only. Every mutation SHALL be snapshot-able,
+audit-logged, and Game Master only. Creating a room SHALL accept a name and
+optional description; a thing SHALL accept a name, description, optional
+containment, and fixed/openable/lockable properties. Creating an exit SHALL
+accept a direction and two room names; the reverse exit SHALL be implicit
+unless `one_way` is true, which records the direction in the source room's
+`oneWayExits` and omits the reverse; imports MAY carry `oneWayExits`. Deleting
+a room SHALL remove all contained things and connected exits.
+_Check:_ T241, T820.
+
+**REQ-198a — World-graph validation.** The server SHALL validate the room
+graph on exit mutation, room update or removal, `manage_world (action:
+convert)`, generated-world apply, adventure load, and import. It SHALL refuse
+unresolved exit targets, unreachable rooms, and non-reciprocal exits unless
+the source room's `oneWayExits` lists that direction. Explicit one-way
+annotation and imported `oneWayExits` SHALL pass validation. Standalone
+`create_room` SHALL skip validation so multi-room worlds can be built
+incrementally. A mutation to an already-persisted malformed Novel SHALL pass
+only when the resulting finding set is a strict subset of the prior set.
+Persisted Novels SHALL load unchanged and report findings as warnings through
+`manage_diagnostics (action: health)`. _Check:_ T820.
 
 **REQ-199 — Property state tracking.** THE system SHALL track either/or
 properties on world-model objects. Openable objects (containers, doors)
@@ -10630,6 +10642,7 @@ date-stamps matching CHANGELOG entries.
 | REQ-197c | Room description generation (Part c) | 2026-08-11 |
 | REQ-197d | Room description generation (Part d) | 2026-08-11 |
 | REQ-198 | World-model CRUD | 2026-08-11 |
+| REQ-198a | World-graph validation | 2026-12-22 |
 | REQ-199 | Property state tracking | 2026-08-11 |
 | REQ-200 | Kind mechanical contracts | 2026-08-11 |
 | REQ-201 | Hybrid source conversion | 2026-08-11 |
@@ -11974,6 +11987,7 @@ diet.
 | T817 | Automated | Upgrade fixtures cover v1 with sidecar, v2, v3, gzip, old flat artifacts, and old package manifests; `spec_health.data_health.backup_inventory` reports four locations with counts, bytes, timestamps, sorted names, and symlink skipping; injected insufficient space refuses artifact and package writes with bytes unchanged, and a null probe skips with one warning. | REQ-667a, REQ-667b |
 | T818 | Automated | Covered empty list/search actions carry `structuredContent.no_results_reason` from the fixed action vocabulary; text still explains, terse preserves it, and the shared table covers every declared action. | REQ-668 |
 | T819 | Automated | Output language: the default `spec_health.language` is `en-US` and leaves prompt output unchanged; `TTRPG_LANGUAGE=fr-FR` reports `fr-FR` and appends the directive to `badge_briefing`, `narrate`, and `intro`; an invalid tag falls back to `en-US` with one stderr warning; built-in error text stays English. | REQ-669 |
+| T820 | Automated | World-graph validation: import, create_exit/update, adventure load, and generated-world apply refuse unresolved exits, unreachable rooms, and unannotated non-reciprocal exits; explicit `oneWayExits` passes; already-persisted malformed Novels warn without mutation and accept strict-subset repairs. | REQ-198, REQ-198a |
 
 ---
 

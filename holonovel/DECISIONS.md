@@ -6,7 +6,7 @@
 
 **Recorded description budget:** 1000 bytes (REQ-024c)
 
-**Recorded surface budgets:** full 31,823 tokens; standard 26,671; small 1,180; estimator UTF-8 bytes / 4, rounded up (REQ-571, Appendix T.3)
+**Recorded surface budgets:** full 31,857 tokens; standard 26,704; small 1,180; estimator UTF-8 bytes / 4, rounded up (REQ-571, Appendix T.3)
 
 **Roadmap rule:** `ROADMAP.md` holds scheduled work only — one section per item, 1–3 bullets, and a `**Trigger:**` line. Standing facts live here; `npm run check-roadmap` enforces the split and resolves the `## Non-goals` pointer.
 
@@ -4145,7 +4145,7 @@ specification cites nothing. This index reports the specification's citations, n
 record's evidence inventory. Checked by `npm run check-req-index` against T29's row and
 test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is H6's scope.
 
-1353 requirements; 744 name a test id, 4 name a non-test surface, 605 name nothing.
+1354 requirements; 745 name a test id, 4 name a non-test surface, 605 name nothing.
 
 | REQ | Title | Appendix E date | Evidence |
 | --- | --- | --- | --- |
@@ -4977,7 +4977,8 @@ test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is 
 | REQ-197b | Room description generation (Part b) | 2026-08-11 | — |
 | REQ-197c | Room description generation (Part c) | 2026-08-11 | — |
 | REQ-197d | Room description generation (Part d) | 2026-08-11 | T240 |
-| REQ-198 | World-model CRUD | 2026-08-11 | T241 |
+| REQ-198 | World-model CRUD | 2026-08-11 | T241, T820 |
+| REQ-198a | World-graph validation | 2026-12-22 | T820 |
 | REQ-199 | Property state tracking | 2026-08-11 | T242 |
 | REQ-200 | Kind mechanical contracts | 2026-08-11 | T243 |
 | REQ-201 | Hybrid source conversion | 2026-08-11 | T244 |

@@ -1,19 +1,19 @@
 {
   "schema_version": 4,
   "tool_count": 37,
-  "tools_list_bytes": 127292,
+  "tools_list_bytes": 127425,
   "surface_footprint": {
     "estimator": "utf8-bytes-div-4-ceil",
     "profiles": {
       "full": {
         "tools": 37,
-        "bytes": 127292,
-        "tokens": 31823
+        "bytes": 127425,
+        "tokens": 31857
       },
       "standard": {
         "tools": 37,
-        "bytes": 106683,
-        "tokens": 26671
+        "bytes": 106816,
+        "tokens": 26704
       },
       "small": {
         "tools": 6,
@@ -2074,7 +2074,7 @@
         "time",
         "advance_time"
       ],
-      "param_count": 36,
+      "param_count": 37,
       "required": [
         "action"
       ],
@@ -2100,6 +2100,7 @@
         "minutes": "Integer minutes to advance the Novel clock (advance_time).",
         "name": "Room/thing name (create/update/remove).",
         "noise": "Auditory cue text reported by listen (create_thing/update_thing).",
+        "one_way": "When true, create_exit records the direction in oneWayExits and omits the reverse exit.",
         "openable": "When true the thing can be opened (create_thing/update_thing).",
         "options": "Generation options (generate): roles maps installed table names to room, objects, persons, or hazards pools; rooms requests a count bounded by TTRPG_WORLD_GEN_MAX_ROOMS.",
         "read_text": "Text revealed when the thing is read (create_thing/update_thing).",
@@ -2131,9 +2132,9 @@
         "ruleset": null
       },
       "context_signals": {
-        "paramCount": 37,
+        "paramCount": 38,
         "requiredParamCount": 1,
-        "paramsWithDescriptions": 37,
+        "paramsWithDescriptions": 38,
         "paramsWithEnums": 2,
         "schemaDescriptionCoverage": 100,
         "hasNestedObjects": true,
@@ -2144,7 +2145,7 @@
         "hasOutputSchema": true,
         "hasAnnotations": true,
         "titleIsMeaningful": true,
-        "definitionBytes": 6603,
+        "definitionBytes": 6736,
         "descriptionBytes": 995
       },
       "category": "",

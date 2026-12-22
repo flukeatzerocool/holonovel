@@ -20,8 +20,20 @@ import { getBadge, novelSnapshot, requireGM, requireNotObserver, requireNovel } 
 import { deriveSlug, fitSlug, isReservedSlugStem, SLUG_PATH_CEILING } from "../core/slug.js";
 import { applyNovelState, exportNovelJSON, importNovelJSON, NOVEL_FORMAT_VERSION } from "../core/state.js";
 import { STATE_HASH_PROJECTION_VERSION, stateHash } from "../core/state-hash.js";
-import { convertSource, linkAnnotations } from "../world/model.js";
+import { convertSource, linkAnnotations, type WorldModel } from "../world/model.js";
+import { formatWorldGraphFindings, validateRoomGraph, worldGraphStartKey } from "../core/world-validation.js";
 import type { RegisterTool, ToolContext } from "./context.js";
+
+function novelWorldGraphFindings(novel: any, rooms: any): string[] {
+  const active = novel?.active_entity_id
+    ? novel.entities instanceof Map
+      ? novel.entities.get(novel.active_entity_id)
+      : novel.entities?.[novel.active_entity_id]
+    : null;
+  const activeRoom = active && typeof active === "object" ? active.current_room ?? null : null;
+  const findings = validateRoomGraph(rooms, { startKey: worldGraphStartKey(novel?.scene_location, activeRoom, rooms) });
+  return formatWorldGraphFindings(findings).split("\n").filter(Boolean);
+}
 
 // Novel lifecycle (REQ-041, REQ-088, REQ-094, REQ-096, REQ-232, REQ-259, REQ-294, REQ-332, REQ-334, REQ-352, REQ-402, REQ-403) —
 const GENRE_CATALOG = ["noir", "high_fantasy", "sword_and_sorcery", "sci_fi_horror", "cosmic_horror", "gothic_horror", "historical", "western", "modern", "cyberpunk"];
@@ -117,7 +129,12 @@ register("manage_adventure", {
       // REQ-132c/d — spatial premises get a generated `## World` section: one
       // room per location, a starting room, and exits between them. A room
       // name already in the world gets a suffix rather than overwriting it.
-      const existingRooms = new Set<string>(novel ? [...novel.world.rooms.values()].map((r) => r.name.toLowerCase()) : []);
+      const existingRooms = new Set<string>(novel
+        ? [...novel.world.rooms.values()].flatMap((r) => {
+            const lower = r.name.toLowerCase();
+            return [lower, lower.replace(/^the\s+/, "")];
+          })
+        : []);
       const worldLocations = isSpatialPremise(args.premise)
         ? locations.map((l) => {
           const name = l.heading.replace(/^Location\s+\d+\s*:\s*/i, "").trim() || l.heading;
@@ -148,15 +165,22 @@ register("manage_adventure", {
       }
       if (tgt === "novel" || tgt === "both") {
         if (!novel) return err("INVALID_INPUT", "No active Novel — use target:'codex' without a Novel, or create a Novel first.");
+        let convertedWorld: WorldModel | null = null;
+        if (worldSection) {
+          convertedWorld = convertSource(worldSection, novel.world).world;
+          const findings = novelWorldGraphFindings(novel, convertedWorld.rooms);
+          if (findings.length > 0) {
+            return err("STATE_CONFLICT", `Adventure world graph validation failed:\n${findings.join("\n")}`);
+          }
+        }
         novelSnapshot();
         // REQ-132e — replace the prior generated rooms before materializing.
         if (novel.generated_adventure?.materialized_rooms) removeRoomsByName(novel, novel.generated_adventure.materialized_rooms);
         let materializedRooms: string[] = [];
-        if (worldSection) {
+        if (convertedWorld) {
           const before = new Set([...novel.world.rooms.values()].map((r) => r.name));
-          const { world } = convertSource(worldSection, novel.world);
-          novel.world = world;
-          materializedRooms = [...world.rooms.values()].map((r) => r.name).filter((n) => !before.has(n));
+          novel.world = convertedWorld;
+          materializedRooms = [...convertedWorld.rooms.values()].map((r) => r.name).filter((n) => !before.has(n));
         }
         scaffold.materialized_rooms = materializedRooms;
         novel.generated_adventure = scaffold;
@@ -275,6 +299,19 @@ register("manage_adventure", {
         return withContext(ok(`Codex adventure '${id}' stored (source: loaded:${slug}). Structural extraction: ${structure.locations.length} locations, ${structure.npcs.length} NPC references, ${structure.factions.length} factions. Novel state untouched.${provenanceSummary(provenance)}${provenanceNotes.length ? `\n\nWarnings: ${provenanceNotes.join("; ")}` : ""}`), contextFor("manage_adventure", "load", { explicit: { kind: "codex" } }));
       }
       if (!novel) return err("INVALID_INPUT", "No active Novel — load with target:'codex', or create a Novel first.");
+      const worldMatch = content.match(/## World\s*\n([\s\S]*?)(?=\n## |$)/);
+      if (worldMatch) {
+        const converted = convertSource(worldMatch[1], novel.world);
+        const preserveExisting = converted.result.rooms === 0 && novel.world.rooms.size > 0;
+        const generatedSection = novel.generated_adventure?.world_section;
+        const finalWorld = generatedSection
+          ? convertSource(generatedSection, preserveExisting ? novel.world : converted.world).world
+          : (preserveExisting ? novel.world : converted.world);
+        const findings = novelWorldGraphFindings(novel, finalWorld.rooms);
+        if (findings.length > 0) {
+          return err("STATE_CONFLICT", `Adventure world graph validation failed:\n${findings.join("\n")}`);
+        }
+      }
       novelSnapshot();
       // Pre-population runs after annotation materialization so an @npc-created
       // entity counts as existing state and is not created twice (REQ-079d).
@@ -302,7 +339,6 @@ register("manage_adventure", {
         const { world } = convertSource(generatedSection, novel.world);
         novel.world = world;
       };
-      const worldMatch = content.match(/## World\s*\n([\s\S]*?)(?=\n## |$)/);
       // REQ-079a/REQ-622 — annotations anywhere in the module materialize room
       // hazards (world state) and Novel NPCs and lore entries (Novel state) on
       // the world that actually survives the load.
@@ -622,6 +658,7 @@ Options: yes, cancel${driftWarn}`;
       }
       const playerReplace = manifest?.scope === "player" && m === "replace";
       const failures: string[] = [];
+      const graphFailures: string[] = [];
       // REQ-096d1 — resolve room references to canonical room ids on import.
       // Display-name and title-case references resolve by exact key, then
       // case-insensitive key, then unique display name; unresolved or
@@ -651,7 +688,7 @@ Options: yes, cancel${driftWarn}`;
         if ("canonical" in resolved) {
           holder[field] = resolved.canonical;
         } else {
-          failures.push(`${path}: ${resolved.error}`);
+          graphFailures.push(`${path}: ${resolved.error}`);
         }
       };
       if (flat && typeof flat === "object") {
@@ -724,6 +761,17 @@ Options: yes, cancel${driftWarn}`;
           }
         }
       }
+      if (flat && typeof flat === "object") {
+        const activeEntityId = flat.active_entity_id;
+        const activeEntity = activeEntityId && flat.entities && typeof flat.entities === "object"
+          ? flat.entities[activeEntityId]
+          : null;
+        const activeRoom = activeEntity && typeof activeEntity === "object" ? activeEntity.current_room ?? null : null;
+        const startKey = worldGraphStartKey(flat.scene_location, activeRoom, roomTable);
+        for (const finding of validateRoomGraph(roomTable, { startKey })) {
+          graphFailures.push(`${finding.pointer}: ${finding.detail}`);
+        }
+      }
       const validateRefs = (src: any) => {
         const entityIds = new Set<string>(Object.keys(src.entities ?? {}));
         const npcIds = new Set<string>(src.npcs ? Object.keys(src.npcs) : (src.npcs ?? []).map((n: any) => n.id));
@@ -753,7 +801,7 @@ Options: yes, cancel${driftWarn}`;
       const name = flat.name ?? manifest?.name ?? "unknown";
       const slug = flat.slug ?? manifest?.slug ?? "—";
       if (m === "dry-run") {
-        const reportFailures = [...integrityFailures, ...failures];
+        const reportFailures = [...integrityFailures, ...graphFailures, ...failures];
         if (playerReplace && strictMode) reportFailures.push("[player-scope-import] replace would clear GM-only tiers");
         if (reportFailures.length > 0) {
           const report = `Dry-run: novel '${name}' (${slug}) — ${reportFailures.length} failure(s):\n${reportFailures.map(f => `  - ${f}`).join("\n")}${integrityWarnings.length ? `\nWarnings:\n${integrityWarnings.map(w => `  - ${w}`).join("\n")}` : ""}`;
@@ -764,6 +812,9 @@ Options: yes, cancel${driftWarn}`;
         return ok(`Dry-run: novel '${name}' (${slug}) would be imported (valid manifest, no reference failures).${warningText}`);
       }
       const novel = requireNovel();
+      if (graphFailures.length > 0) {
+        return err("STATE_CONFLICT", `Import blocked by validation failures:\n${graphFailures.map(f => `  - ${f}`).join("\n")}`);
+      }
       if (strictMode && (integrityFailures.length > 0 || playerReplace)) {
         const blockList = [...integrityFailures, ...(playerReplace ? ["[player-scope-import] replace would clear GM-only tiers"] : [])];
         return err("STATE_CONFLICT", `Import blocked by validation failures:\n${blockList.map(f => `  - ${f}`).join("\n")}`);

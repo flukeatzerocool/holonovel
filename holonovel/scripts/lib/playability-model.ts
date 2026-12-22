@@ -12,13 +12,18 @@
 // REQ-091 (adventure/encounter content), REQ-622/REQ-622a (hazard balance).
 // Exit codes: n/a (library).
 
+import { validateRoomGraph } from "../../src/core/world-validation.js";
+
 export type FindingClass =
   | "unreachable_goal"
   | "soft_lock"
   | "countdown_target_invalid"
   | "economy_collapse"
   | "encounter_unsurvivable"
-  | "goal_unreached_dynamic";
+  | "goal_unreached_dynamic"
+  | "unresolved_exit"
+  | "unreachable_room"
+  | "non_reciprocal_exit";
 
 export interface Finding {
   class: FindingClass;
@@ -45,6 +50,7 @@ export interface Room {
   name: string;
   exits: Map<string, string>;
   doorRefs: Map<string, string>;
+  oneWayExits?: string[];
   annotations: { encounter?: HazardEncounter; trap?: HazardTrap };
 }
 
@@ -180,7 +186,16 @@ export function buildWorldModel(novel: NovelShape, goalOverride?: string): World
         ...(typeof trap.avoid === "number" ? { avoid: trap.avoid } : {}),
       };
     }
-    rooms.set(lower(name), { name, exits, doorRefs, annotations });
+    const oneWayExits = Array.isArray(room.oneWayExits)
+      ? room.oneWayExits.map(lower).filter(Boolean)
+      : [];
+    rooms.set(lower(name), {
+      name,
+      exits,
+      doorRefs,
+      ...(oneWayExits.length > 0 ? { oneWayExits } : {}),
+      annotations,
+    });
   }
 
   for (const [id, raw] of Object.entries(asRecord(novel.world?.things))) {
@@ -559,6 +574,16 @@ export function staticFindings(model: WorldModel, path: WinningPath | null, enco
   const novel = model.novel.slug ?? model.novel.name ?? "unknown";
   const findings: Finding[] = [];
   findings.push(...countdownFindings(model));
+  const graphFindings = validateRoomGraph(model.rooms, { startKey: model.start ?? undefined });
+  for (const finding of graphFindings) {
+    findings.push({
+      class: finding.class,
+      novel,
+      pointer: finding.pointer,
+      detail: finding.detail,
+      anchor: `${ANCHOR}:577`,
+    });
+  }
 
   if (!path) {
     const soft = softLock(model);

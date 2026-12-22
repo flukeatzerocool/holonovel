@@ -5,7 +5,7 @@
 // couplings, voice feedback, background knowledge, and the coherence surfaces.
 
 import { spawn, ChildProcess } from "node:child_process";
-import { mkdtempSync, rmSync, mkdirSync } from "node:fs";
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync } from "node:fs";
 import { resourceReader } from "./lib/jsonrpc.js";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -1640,6 +1640,140 @@ async function main() {
     });
 
     await kill(proc);
+  }
+
+  // ── Increment F: world-graph validation ──
+  {
+    const proc = await boot();
+    await call(proc, "manage_novel", { action: "create", name: "narrative-world-graph-oneway" });
+    await call(proc, "set_badge", { badge: "game_master" });
+    await call(proc, "manage_world", { action: "create_room", name: "Hall" });
+    await call(proc, "manage_world", { action: "create_room", name: "Cellar" });
+
+    await test("T820/REQ-198/REQ-198a: create_exit one_way records oneWayExits and omits the reverse across reload", async () => {
+      const created = await call(proc, "manage_world", {
+        action: "create_exit", direction: "north", room_a: "Hall", room_b: "Cellar", one_way: true,
+      });
+      assertContains(created, "[OK]");
+      let exported = JSON.parse(await call(proc, "manage_archive", { action: "export", format: "json" }));
+      let rooms = exported.novel.world.rooms;
+      if (String(rooms.hall.exits?.north ?? "").toLowerCase() !== "cellar") {
+        throw new Error(`forward one-way exit missing: ${JSON.stringify(rooms.hall.exits)}`);
+      }
+      if (rooms.cellar.exits?.south !== undefined) throw new Error(`one-way exit created a reverse: ${JSON.stringify(rooms.cellar.exits)}`);
+      if (!Array.isArray(rooms.hall.oneWayExits) || !rooms.hall.oneWayExits.includes("north")) {
+        throw new Error(`oneWayExits missing: ${JSON.stringify(rooms.hall.oneWayExits)}`);
+      }
+      await call(proc, "manage_world", { action: "create_room", name: "Garden" });
+      const normal = await call(proc, "manage_world", {
+        action: "create_exit", direction: "east", room_a: "Hall", room_b: "Garden",
+      });
+      assertContains(normal, "[OK]");
+      exported = JSON.parse(await call(proc, "manage_archive", { action: "export", format: "json" }));
+      rooms = exported.novel.world.rooms;
+      if (String(rooms.garden.exits?.west ?? "").toLowerCase() !== "hall") {
+        throw new Error(`default two-way exit has no reverse: ${JSON.stringify(rooms.garden.exits)}`);
+      }
+      if ((rooms.hall.oneWayExits ?? []).includes("east")) {
+        throw new Error(`default exit was annotated one-way: ${JSON.stringify(rooms.hall.oneWayExits)}`);
+      }
+      await kill(proc);
+      const proc2 = await boot();
+      try {
+        await call(proc2, "manage_novel", { action: "resume", slug: "narrative-world-graph-oneway" });
+        await call(proc2, "set_badge", { badge: "game_master" });
+        const reloaded = JSON.parse(await call(proc2, "manage_archive", { action: "export", format: "json" }));
+        const reloadedRooms = reloaded.novel.world.rooms;
+        if (reloadedRooms.cellar.exits?.south !== undefined) throw new Error(`one-way reverse reappeared after reload: ${JSON.stringify(reloadedRooms.cellar.exits)}`);
+        if (!Array.isArray(reloadedRooms.hall.oneWayExits) || !reloadedRooms.hall.oneWayExits.includes("north")) {
+          throw new Error(`oneWayExits lost after reload: ${JSON.stringify(reloadedRooms.hall.oneWayExits)}`);
+        }
+        if (String(reloadedRooms.garden.exits?.west ?? "").toLowerCase() !== "hall") {
+          throw new Error(`two-way reverse lost after reload: ${JSON.stringify(reloadedRooms.garden.exits)}`);
+        }
+      } finally {
+        await kill(proc2);
+      }
+    });
+  }
+
+  {
+    const WORLD_GRAPH_DATA = mkdtempSync(join(tmpdir(), "holonovel-world-graph-"));
+    mkdirSync(join(WORLD_GRAPH_DATA, "novels"), { recursive: true });
+    const now = new Date().toISOString();
+    writeFileSync(join(WORLD_GRAPH_DATA, "novels", "malformed-world.json"), JSON.stringify({
+      slug: "malformed-world",
+      name: "Malformed World",
+      badge: "game_master",
+      scene_location: "Hall",
+      entities: {},
+      npcs: {},
+      world: {
+        rooms: {
+          hall: { name: "Hall", description: "", exits: { north: "Cellar", south: "Gallery", west: "Missing Room" }, doorRefs: {}, annotations: {} },
+          cellar: { name: "Cellar", description: "", exits: { south: "Hall" }, doorRefs: {}, annotations: {} },
+          gallery: { name: "Gallery", description: "", exits: {}, doorRefs: {}, annotations: {} },
+          attic: { name: "Attic", description: "", exits: {}, doorRefs: {}, annotations: {} },
+        },
+        things: {},
+      },
+      metadata: { created: now, modified: now, session_count: 0 },
+    }));
+    const proc = await boot({ TTRPG_DATA_DIR: WORLD_GRAPH_DATA });
+    try {
+      await call(proc, "manage_novel", { action: "resume", slug: "malformed-world" });
+      await call(proc, "set_badge", { badge: "game_master" });
+
+      await test("T820/REQ-198a: persisted malformed graph warns, refuses non-repair edits, and permits strict-subset repairs", async () => {
+        const health = JSON.parse(await call(proc, "manage_diagnostics", { action: "health" }));
+        const warnings = (health.health_warnings ?? []) as string[];
+        const graphWarnings = warnings.filter((warning) => warning.startsWith("[world-graph]"));
+        if (graphWarnings.length === 0) throw new Error(`no [world-graph] warnings: ${JSON.stringify(warnings)}`);
+        const joined = graphWarnings.join("\n");
+        assertContains(joined, "unreachable");
+        assertContains(joined, "attic");
+        assertContains(joined, "unresolved");
+        assertContains(joined, "Missing Room");
+        assertContains(joined, "reverse");
+        assertContains(joined, "gallery");
+        if (health.healthy !== false) throw new Error("healthy must be false when world-graph warnings exist");
+
+        let exported = JSON.parse(await call(proc, "manage_archive", { action: "export", format: "json" }));
+        const loadedRooms = exported.novel.world.rooms;
+        if (!loadedRooms.attic || loadedRooms.hall.exits?.west !== "Missing Room" || !loadedRooms.hall.exits?.south) {
+          throw new Error(`persisted malformed graph was mutated on load: ${JSON.stringify(loadedRooms)}`);
+        }
+
+        const update = await call(proc, "manage_world", { action: "update_room", name: "Hall", description: "changed" });
+        assertContains(update, "STATE_CONFLICT");
+        const create = await call(proc, "manage_world", {
+          action: "create_exit", direction: "east", room_a: "Hall", room_b: "Cellar",
+        });
+        assertContains(create, "STATE_CONFLICT");
+        exported = JSON.parse(await call(proc, "manage_archive", { action: "export", format: "json" }));
+        if (exported.novel.world.rooms.hall.exits?.east !== undefined) {
+          throw new Error(`refused edit mutated the world: ${JSON.stringify(exported.novel.world.rooms.hall.exits)}`);
+        }
+
+        const fixReciprocal = await call(proc, "manage_world", {
+          action: "create_exit", direction: "north", room_a: "Gallery", room_b: "Hall",
+        });
+        assertContains(fixReciprocal, "[OK]");
+        const fixReachability = await call(proc, "manage_world", {
+          action: "create_exit", direction: "east", room_a: "Hall", room_b: "Attic",
+        });
+        assertContains(fixReachability, "[OK]");
+        const fixUnresolved = await call(proc, "manage_world", {
+          action: "remove_exit", direction: "west", room: "Hall",
+        });
+        assertContains(fixUnresolved, "[OK]");
+        const repaired = await call(proc, "manage_world", { action: "update_room", name: "Hall", description: "changed" });
+        assertContains(repaired, "[OK]");
+      });
+    } finally {
+      await kill(proc);
+      rmSync(WORLD_GRAPH_DATA, { recursive: true, force: true });
+    }
   }
 
   harnessComplete();

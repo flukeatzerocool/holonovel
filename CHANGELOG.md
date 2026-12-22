@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-22 — World graph validated on creation, edit, import, and load
+
+Validates the Novel room graph through one shared pure validator on creation/edit, import, adventure load, and generated-world apply, with warnings for already-persisted Novels.
+
+- Adds `holonovel/src/core/world-validation.ts` to report unresolved exit targets, unreachable rooms from a deterministic start, and non-reciprocal exits not annotated in `oneWayExits`; the runtime tools, diagnostics health warnings, generated-world validation, and the playability gate import it (REQ-198a).
+- Adds optional `WorldRoom.oneWayExits`, persisted by `worldToJSON`/`worldFromJSON`, a `manage_world (action: create_exit, one_way)` parameter that omits the reverse exit, and import acceptance of explicit `oneWayExits`; validates `manage_world` edits and convert, blocks malformed imports in every mode, refuses malformed adventure load/generate and generated-world apply, and lets a persisted malformed Novel be repaired only through strict-subset finding reductions (REQ-198, REQ-096d1/REQ-096e).
+- Fixes hybrid-source exit lookup and target naming for article-prefixed room declarations so generated adventure worlds form a connected reciprocal graph, and reorders incremental multi-room synthetic fixtures in `test-backfill.ts`, `test-output-contracts.ts`, and `test-adventure.ts`.
+- Amends REQ-198 and REQ-096e, adds REQ-198a with `_Check:_ T820` and Appendix E/F rows, and adds red/green `T820` cases in `test-adventure.ts` and `test-narrative.ts`.
+- Regenerates `holonovel.md`, `spec/build-phase-map.md`, contract fingerprints, G7 attestation, requirement index, tool definitions, surface baseline, starter artifact metadata, play-quality/performance baselines, holosuite predicate anchors, `holonovel/DECISIONS.md` surface budgets (31857 full tokens), and the `docs/goal-evidence.md` token claim.
+
 ## 2026-12-22 — Import room references normalized on strict import
 
 Resolves room references to canonical room ids during `manage_archive (action: import)` so display-name exports import strictly.

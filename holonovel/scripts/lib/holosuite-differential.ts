@@ -22,8 +22,8 @@ import { anchor } from "./eval-predicate.js";
 import type { TierResult } from "./eval-schema.js";
 
 // Real source anchors per finding class.
-const P_REPLAY = anchor("holonovel/src/core/state.ts", 3247, "saveNovel");
-const P_WORLD = anchor("holonovel/src/world/model.ts", 248, "rooms");
+const P_REPLAY = anchor("holonovel/src/core/state.ts", 3262, "saveNovel");
+const P_WORLD = anchor("holonovel/src/world/model.ts", 250, "rooms");
 
 /** Order- and id-independent projection of the world model (diagnostic). */
 function worldProjection(novel: Record<string, unknown>): string {

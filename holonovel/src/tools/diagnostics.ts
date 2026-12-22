@@ -34,6 +34,7 @@ import { synthesisCapStatus } from "../core/synthesis.js";
 import { APPENDIX_U_LICENSES, computeContentHash, rollDice } from "../rulesets.js";
 import { buildSurfaceReport } from "../surface-report.js";
 import { convertSource, verbCatalog } from "../world/model.js";
+import { formatWorldGraphFindings, validateRoomGraph, worldGraphStartKey } from "../core/world-validation.js";
 import { z } from "zod";
 import * as crypto from "crypto";
 import * as fs from "fs";
@@ -199,8 +200,15 @@ export function registerDiagnosticsTool(register: RegisterTool, name: string): v
       const payload = (pw as any).payload ?? {};
       if (opt === "apply") {
         if (!payload.assertions) return err("STATE_CONFLICT", "No generation payload to apply. Decline the workflow with 'discard' to close it.");
-        worldSnapshot();
         const { world, result } = convertSource(payload.assertions, novel.world);
+        const activeEntity = novel.active_entity_id ? novel.entities.get(novel.active_entity_id) : null;
+        const graphFindings = validateRoomGraph(world.rooms, {
+          startKey: worldGraphStartKey(novel.scene_location, activeEntity?.current_room ?? null, world.rooms),
+        });
+        if (graphFindings.length > 0) {
+          return err("STATE_CONFLICT", `Generated world validation failed:\n${formatWorldGraphFindings(graphFindings)}`);
+        }
+        worldSnapshot();
         novel.world = world;
         if (Array.isArray(payload.secrets)) {
           for (const secret of payload.secrets) {
@@ -2486,6 +2494,11 @@ export function buildSpecHealth(): Record<string, unknown> {
   if (novel && fileSize === 0) health_warnings.push("Novel file size is zero after write (durability failure).");
   if (isGM && novel) {
     for (const notice of factionFillNotices.get(novel.slug) ?? []) health_warnings.push(notice);
+    const activeEntity = novel.active_entity_id ? novel.entities.get(novel.active_entity_id) : null;
+    const graphFindings = validateRoomGraph(novel.world.rooms, {
+      startKey: worldGraphStartKey(novel.scene_location, activeEntity?.current_room ?? null, novel.world.rooms),
+    });
+    for (const finding of graphFindings) health_warnings.push(`[world-graph] ${finding.pointer}: ${finding.detail}`);
   }
   const healthy = health_warnings.length === 0;
   const rulesetConfidence = (() => {
