@@ -1551,6 +1551,64 @@ async function main() {
     await kill(proc);
   }
 
+  // ── Read-only parser undo/audit hygiene (Increment C) ──
+
+  {
+    const state = async (proc: ChildProcess) => {
+      const health = JSON.parse(await call(proc, "manage_diagnostics", { action: "health" }));
+      return { depth: health.snapshot_depth as number, audit: health.audit_log_entries as number };
+    };
+    const setupWorld = async (proc: ChildProcess, name: string) => {
+      await call(proc, "manage_novel", { action: "create", name });
+      await call(proc, "set_badge", { badge: "game_master" });
+      await call(proc, "manage_character", { action: "create", name: "Rogue" });
+      await call(proc, "manage_character", { action: "set_active", entity_id: "character_01" });
+      await call(proc, "manage_world", { action: "create_room", name: "Hall", description: "A quiet hall." });
+      await call(proc, "manage_scene", { action: "set", description: "A quiet hall.", location: "Hall" });
+      await call(proc, "manage_world", { action: "create_thing", name: "tablet", description: "A cracked tablet.", readable: true, read_text: "Beware the tide.", fixed: false, location: "Hall" });
+    };
+
+    await test("T-new/REQ-041: read-only parser commands leave undo stack and audit unchanged; mutating command snapshots", async () => {
+      const proc = await boot({ TTRPG_MAX_SNAPSHOT_DEPTH: "20" });
+      await setupWorld(proc, "narrative-readonly-parser");
+      const before = await state(proc);
+      for (const command of ["look", "examine tablet", "inventory", "read tablet"]) {
+        await call(proc, "run_command", { action: "execute", command });
+      }
+      const after = await state(proc);
+      assert(after.depth === before.depth, `read-only commands changed snapshot depth: ${before.depth} -> ${after.depth}`);
+      assert(after.audit === before.audit, `read-only commands changed audit length: ${before.audit} -> ${after.audit}`);
+      const take = await call(proc, "run_command", { action: "execute", command: "take tablet" });
+      assertContains(take, "[OK]");
+      const mutated = await state(proc);
+      assert(mutated.depth === before.depth + 1, `mutating command did not snapshot: depth ${before.depth} -> ${mutated.depth}`);
+      assert(mutated.audit > before.audit, `mutating command did not audit: audit ${before.audit} -> ${mutated.audit}`);
+      await kill(proc);
+    });
+
+    await test("T-new/REQ-041b: read-only parser commands never produce snapshot truncation entries", async () => {
+      const proc = await boot({ TTRPG_MAX_SNAPSHOT_DEPTH: "10" });
+      await setupWorld(proc, "narrative-readonly-parser-full");
+      let depth = (await state(proc)).depth;
+      for (let i = 1; i <= 20 && depth < 10; i++) {
+        await call(proc, "manage_scene", { action: "set", description: `Fill ${i}` });
+        depth = (await state(proc)).depth;
+      }
+      assert(depth === 10, `undo stack did not fill to 10: ${depth}`);
+      const truncations = (text: string) => text.split("\n").filter((line) => line.includes("[snapshot-truncated]")).length;
+      const before = await state(proc);
+      const truncBefore = truncations(await readResource(proc, "audit://novel"));
+      await call(proc, "run_command", { action: "execute", command: "look" });
+      await call(proc, "run_command", { action: "execute", command: "read tablet" });
+      const after = await state(proc);
+      const truncAfter = truncations(await readResource(proc, "audit://novel"));
+      assert(after.depth === 10, `read-only commands changed depth at full stack: ${after.depth}`);
+      assert(after.audit === before.audit, `read-only commands changed audit at full stack: ${before.audit} -> ${after.audit}`);
+      assert(truncAfter === truncBefore, `read-only commands added [snapshot-truncated] entries: ${truncBefore} -> ${truncAfter}`);
+      await kill(proc);
+    });
+  }
+
   harnessComplete();
   console.log(`\n${passed} passed, ${failed} failed`);
   rmSync(DATA_DIR, { recursive: true, force: true });

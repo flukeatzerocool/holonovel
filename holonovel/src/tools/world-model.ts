@@ -55,6 +55,11 @@ export interface WorldModelTools {
   expireSurvivalWithUnit(novel: NovelState, name: string, cd: Countdown): boolean;
 }
 
+// Read-only parser perception verbs: their handlers return no state effect, so
+// they take no undo snapshot and must never produce a [snapshot-truncated]
+// audit entry. Aliases `x` and `i` match the parser dispatch.
+const READ_ONLY_SNAPSHOT_VERBS = new Set(["look", "examine", "x", "search", "inventory", "i", "read", "listen", "smell", "touch"]);
+
 export function registerWorldModelTools(register: RegisterTool, ctx: ToolContext, p: WorldModelPorts): WorldModelTools {
 const { state, audit, ok, err, raw, rulesets, worldSnapshot } = ctx;
 const {
@@ -535,7 +540,8 @@ register("run_command", {
   // A read-only perception leaves no undo entry or audit mutation.
   const undoBadge = executeBadge;
   const undoDepthBefore = (novel.undo_stacks?.[undoBadge] ?? []).length;
-  if (!readOnlyBadge) worldSnapshot();
+  const commandVerb = command.trim().split(/\s+/)[0]?.toLowerCase() ?? "";
+  if (!readOnlyBadge && !READ_ONLY_SNAPSHOT_VERBS.has(commandVerb)) worldSnapshot();
   const entity = state.getActiveEntity();
 
   if (!state.worldHasRooms(novel)) {

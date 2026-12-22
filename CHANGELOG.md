@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-22 — Read-only parser undo/audit hygiene
+
+Skips undo snapshots and `[snapshot-truncated]` audit entries for read-only parser perception commands.
+
+- Adds a read-only snapshot-verb set (`look`, `examine`/`x`, `search`, `inventory`/`i`, `read`, `listen`, `smell`, and `touch`) to `run_command` so perception commands take no undo snapshot or truncation audit entry.
+- Leaves mutating parser commands, package verbs, badge permission surfaces, the declared-verb snapshot pop, and the existing player/observer read-only verb restrictions unchanged.
+- Adds two narrative regression cases asserting unchanged snapshot depth and audit length across read-only commands followed by a mutating snapshot, and full-stack truncation hygiene.
+
 ## 2026-12-22 — Scene set placement safety
 
 Guards scene set party placement on an explicit location so repeat sets that omit location preserve the stored scene location and party rooms.
