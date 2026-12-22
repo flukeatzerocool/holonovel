@@ -56,6 +56,8 @@ export interface GoalEvidenceInput {
   gates: string[];
   scripts: string[];
   repoPaths: string[];
+  serverSuiteCommands?: number;
+  fullSurfaceTokens?: number;
   defaultFindings: Array<Pick<ConfigDefaultFinding, "message">>;
 }
 
@@ -344,6 +346,14 @@ export function evaluateGoalEvidence(input: GoalEvidenceInput): string[] {
     }
     if (!scenarios?.trim()) findings.push(`goal ${goal} has an empty Scenarios cell`);
     if (!signal?.trim()) findings.push(`goal ${goal} has an empty Signal cell`);
+    const commandClaim = signal?.match(/(\d+)-command server suite/);
+    if (commandClaim && input.serverSuiteCommands !== undefined && Number(commandClaim[1]) !== input.serverSuiteCommands) {
+      findings.push(`goal ${goal} Signal claims ${commandClaim[1]}-command server suite but holonovel/scripts/run-test-suite.ts defines ${input.serverSuiteCommands}`);
+    }
+    const tokenClaim = signal?.match(/(\d+) full-surface tokens/);
+    if (tokenClaim && input.fullSurfaceTokens !== undefined && Number(tokenClaim[1]) !== input.fullSurfaceTokens) {
+      findings.push(`goal ${goal} Signal claims ${tokenClaim[1]} full-surface tokens but holonovel/tool-definitions.json records ${input.fullSurfaceTokens}`);
+    }
     if (status !== "verified" && status !== "pending") findings.push(`goal ${goal} has invalid Status '${String(status)}'`);
     const names = (gatesCell ?? "").split(",").map((name) => name.trim()).filter(Boolean);
     if (names.length === 0) findings.push(`goal ${goal} has an empty Gates cell`);
@@ -452,6 +462,20 @@ function packageTestScripts(path: string): string[] {
   }
 }
 
+function serverSuiteCommandCount(): number {
+  const text = readFileSync(join(ROOT, "holonovel", "scripts", "run-test-suite.ts"), "utf-8");
+  const match = text.match(/const TESTS = \[([\s\S]*?)\];/);
+  if (!match) return 0;
+  return [...match[1]!.matchAll(/"([^"]+)"/g)].length;
+}
+
+function fullSurfaceTokens(): number {
+  const definitions = JSON.parse(readFileSync(join(ROOT, "holonovel", "tool-definitions.json"), "utf-8")) as {
+    surface_footprint?: { profiles?: { full?: { tokens?: number } } };
+  };
+  return Number(definitions.surface_footprint?.profiles?.full?.tokens ?? 0);
+}
+
 async function main(): Promise<void> {
   const argv = process.argv.slice(2);
   handleHelp(argv, USAGE);
@@ -489,6 +513,8 @@ async function main(): Promise<void> {
     gates,
     scripts,
     repoPaths,
+    serverSuiteCommands: serverSuiteCommandCount(),
+    fullSurfaceTokens: fullSurfaceTokens(),
     defaultFindings,
   });
 

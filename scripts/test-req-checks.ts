@@ -12,7 +12,7 @@ import { extractReferenceProse, extractActionBindings, findDuplicateReqIds, extr
 import { extractAppendixM, decideGuardedRuleChange } from "./lib/guarded-rule.js";
 import { parseFindings, checkReviewFindings, checkProofreadDispositions } from "./lib/register-checks.js";
 import { auditDefaults, parseSpecDefault } from "./lib/config-defaults.js";
-import { auditBranchCoverage, branchSlug, type BranchCoverageBaseline, type BranchTag } from "./lib/clause-coverage.js";
+import { auditBranchCoverage, branchSlug, reqBodyHash, type BranchCoverageBaseline, type BranchTag } from "./lib/clause-coverage.js";
 
 let passed = 0;
 let failed = 0;
@@ -1193,6 +1193,72 @@ test("branch coverage: a conditional WHEN branch with no named test fails", () =
   }
 });
 
+test("branch coverage: an unchanged REQ with matching body-hash entries passes", () => {
+  const body = "The server SHALL accept `alpha` or `beta`. _Check:_ T900.";
+  const spec = `**REQ-900 — Branch fixture.** ${body}`;
+  const hash = reqBodyHash(body);
+  const baseline: BranchCoverageBaseline = {
+    version: 1,
+    entries: {
+      "REQ-900": [
+        { slug: "alpha", reason: "reviewed", bodyHash: hash },
+        { slug: "beta", reason: "reviewed", bodyHash: hash },
+      ],
+    },
+  };
+  const tags: BranchTag[] = [
+    { req: "REQ-900", slug: "alpha", testName: "T900: alpha path", file: "scripts/test-x.ts" },
+    { req: "REQ-900", slug: "beta", testName: "T900: beta path", file: "scripts/test-x.ts" },
+  ];
+  const result = auditBranchCoverage({ currentSpec: spec, baseSpec: spec, tags, baseline });
+  if (result.findings.length !== 0) throw new Error(`expected hash-matched baseline to pass: ${JSON.stringify(result.findings)}`);
+});
+
+test("branch coverage: a body hash differing from the baseline fails even when base ref equals HEAD", () => {
+  const body = "The server SHALL accept `alpha` or `beta`. _Check:_ T900.";
+  const spec = `**REQ-900 — Branch fixture.** ${body}`;
+  const staleHash = reqBodyHash("An older body text.");
+  const baseline: BranchCoverageBaseline = {
+    version: 1,
+    entries: {
+      "REQ-900": [
+        { slug: "alpha", reason: "old", bodyHash: staleHash },
+        { slug: "beta", reason: "old", bodyHash: staleHash },
+      ],
+    },
+  };
+  const tags: BranchTag[] = [
+    { req: "REQ-900", slug: "alpha", testName: "T900: alpha path", file: "scripts/test-x.ts" },
+    { req: "REQ-900", slug: "beta", testName: "T900: beta path", file: "scripts/test-x.ts" },
+  ];
+  const result = auditBranchCoverage({ currentSpec: spec, baseSpec: spec, tags, baseline });
+  if (!result.findings.some((finding) => /body hash|hash mismatch/i.test(finding))) {
+    throw new Error(`expected a body-hash finding: ${JSON.stringify(result.findings)}`);
+  }
+});
+
+test("branch coverage: a legacy baseline entry without a body hash fails", () => {
+  const body = "The server SHALL accept `alpha` or `beta`. _Check:_ T900.";
+  const spec = `**REQ-900 — Branch fixture.** ${body}`;
+  const baseline = {
+    version: 1,
+    entries: {
+      "REQ-900": [
+        { slug: "alpha", reason: "old" },
+        { slug: "beta", reason: "old" },
+      ],
+    },
+  } as unknown as BranchCoverageBaseline;
+  const tags: BranchTag[] = [
+    { req: "REQ-900", slug: "alpha", testName: "T900: alpha path", file: "scripts/test-x.ts" },
+    { req: "REQ-900", slug: "beta", testName: "T900: beta path", file: "scripts/test-x.ts" },
+  ];
+  const result = auditBranchCoverage({ currentSpec: spec, baseSpec: spec, tags, baseline });
+  if (!result.findings.some((finding) => /no body hash|missing body hash/i.test(finding))) {
+    throw new Error(`expected missing body-hash finding: ${JSON.stringify(result.findings)}`);
+  }
+});
+
 test("branch coverage: a stale baseline entry fails", () => {
   const body = "The server SHALL accept `alpha` or `beta`. _Check:_ T900.";
   const spec = `**REQ-900 — Branch fixture.** ${body}`;
@@ -1200,7 +1266,7 @@ test("branch coverage: a stale baseline entry fails", () => {
     currentSpec: spec,
     baseSpec: spec,
     tags: [],
-    baseline: { version: 1, entries: { "REQ-900": [{ slug: "gone-branch", reason: "old" }] } },
+    baseline: { version: 1, entries: { "REQ-900": [{ slug: "gone-branch", reason: "old", bodyHash: reqBodyHash(body) }] } },
   });
   if (!result.findings.some((finding) => finding.includes("stale") && finding.includes("gone-branch"))) {
     throw new Error(`expected stale baseline finding: ${JSON.stringify(result.findings)}`);

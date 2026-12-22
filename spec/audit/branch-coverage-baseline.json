@@ -4,705 +4,838 @@
     "REQ-040b": [
       {
         "slug": "when-the-server-detects-a-new-ttrpg-session-id-value-it-shal",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "bb4e33a916d3725a9b7956660bfa74081fe75075a9669de8d401b939c12f7bf0"
       }
     ],
     "REQ-055b": [
       {
         "slug": "when-manage-novel-action-resume-restores-a-novel-with-an-act",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "7df8de126587d1e845cf4ee61d95387d76600c31e4934583f6a6e3444ef3be27"
       }
     ],
     "REQ-066b": [
       {
         "slug": "manage-novel-action-create",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "3e459adc4109a9aa8d742994061b4afd32f25cbc0579ab6be98278dde29148d4"
       },
       {
         "slug": "open-session",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "3e459adc4109a9aa8d742994061b4afd32f25cbc0579ab6be98278dde29148d4"
       }
     ],
     "REQ-075k": [
       {
         "slug": "nudity",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "1ed50eee94264bcf6f76de024ea0ebe7547fbc351842666afc3136c69d55fe02"
       },
       {
         "slug": "sexual",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "1ed50eee94264bcf6f76de024ea0ebe7547fbc351842666afc3136c69d55fe02"
       }
     ],
     "REQ-076b5": [
       {
         "slug": "when-manage-scene-action-set-references-a-location-that-has-",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "57f45ed3f388900b622347647939d91ea2e4f83c0a46ba9f221a25d6879df078"
       }
     ],
     "REQ-076b6": [
       {
         "slug": "badge-scope-game-master",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "39a6f1a56d88d84434486933da563bd3f5735443ae386d3385b929288f0358ca"
       },
       {
         "slug": "shared",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "39a6f1a56d88d84434486933da563bd3f5735443ae386d3385b929288f0358ca"
       }
     ],
     "REQ-079a": [
       {
         "slug": "annotations-encounter",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "b04f4305840e8a8b0c2a08b9cd7650f200988f0badd99bb1f6e0dac1a8999aec"
       },
       {
         "slug": "annotations-trap",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "b04f4305840e8a8b0c2a08b9cd7650f200988f0badd99bb1f6e0dac1a8999aec"
       },
       {
         "slug": "encounter",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "b04f4305840e8a8b0c2a08b9cd7650f200988f0badd99bb1f6e0dac1a8999aec"
       },
       {
         "slug": "trap",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "b04f4305840e8a8b0c2a08b9cd7650f200988f0badd99bb1f6e0dac1a8999aec"
       }
     ],
     "REQ-083f": [
       {
         "slug": "gm-only",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "31e625a9da4ccd750b8796ec47c9c7e2921f5b5ed9834d80e3fcfb4330695123"
       },
       {
         "slug": "player-discovered",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "31e625a9da4ccd750b8796ec47c9c7e2921f5b5ed9834d80e3fcfb4330695123"
       },
       {
         "slug": "when-a-lore-entry-s-visibility-is-gm-only-or-player-discover",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "31e625a9da4ccd750b8796ec47c9c7e2921f5b5ed9834d80e3fcfb4330695123"
       }
     ],
     "REQ-088f": [
       {
         "slug": "when-ttrpg-novel-is-set-at-server-startup-the-system-shall-a",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "a796e0d72bb41fe8716c7de2cc64891046cb14ddf5f58f5b2c7729c758ef12f8"
       }
     ],
     "REQ-092g": [
       {
         "slug": "when-ttrpg-novel-compress-is-true-novel-json-and-backups-sha",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "56ee5047f5b68419342db3822392f57ca069520b2d53f2c4e25d50dc8eb181be"
       }
     ],
     "REQ-129b2": [
       {
         "slug": "manage-character-action-create",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "d6acb198d4eab2445915571d1ec881ccd50f2b4544c7b4cdcf3f770a241b3d41"
       },
       {
         "slug": "manage-character-action-import",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "d6acb198d4eab2445915571d1ec881ccd50f2b4544c7b4cdcf3f770a241b3d41"
       }
     ],
     "REQ-140": [
       {
         "slug": "when-the-respond-decision-handler-receives-a-decision-matchi",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "26b42a425547dea4998a8a1ef1f736ededc47b4126739c8ec785608a9c0775f8"
       }
     ],
     "REQ-156": [
       {
         "slug": "manage-character-action-personality-entity-id-description",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "7cff9ce1eafce3320965fbc5abc34ca085c286965589313f7d462d0b8847f69c"
       },
       {
         "slug": "manage-npc-action-create-description",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "7cff9ce1eafce3320965fbc5abc34ca085c286965589313f7d462d0b8847f69c"
       }
     ],
     "REQ-181a": [
       {
         "slug": "need-input",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "acdf1e4c00f1b3e4071622aad14fe5bad3c2041131599bbd4a23cb698dcaff0e"
       },
       {
         "slug": "ok",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "acdf1e4c00f1b3e4071622aad14fe5bad3c2041131599bbd4a23cb698dcaff0e"
       }
     ],
     "REQ-186a": [
       {
         "slug": "briefing",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "faf1baf22eb6120fcfa5b2d6b19e6313bb7b6c6fd002f92d4506c4357db48ef1"
       },
       {
         "slug": "section-ordering",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "faf1baf22eb6120fcfa5b2d6b19e6313bb7b6c6fd002f92d4506c4357db48ef1"
       }
     ],
     "REQ-190": [
       {
         "slug": "when-respond-decision-decision-option-drains-a-pending-workf",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "ff5f999d87686149f67e8ba44b6d325fcbd9159d860122ebcc20b06c2464eaa7"
       }
     ],
     "REQ-192": [
       {
         "slug": "when-two-respond-decision-calls-arrive-for-the-same-pending-",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "c0c17e277ff6f8c7ffb3b7801400fa782248910cb8d2de08d08ce8ac15911d6a"
       }
     ],
     "REQ-196g": [
       {
         "slug": "error",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "d2ddcbda237baabed408afe1137a13d0a6cdc6200bcdd827261f2cbec887fd4c"
       },
       {
         "slug": "warning",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "d2ddcbda237baabed408afe1137a13d0a6cdc6200bcdd827261f2cbec887fd4c"
       }
     ],
     "REQ-197a": [
       {
         "slug": "when-the-player-enters-a-room-or-issues-a-look-command-the-s",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "5c04bfc8309d564a6bce639bf807d8befade19126587b66ce2e41b58a4256126"
       }
     ],
     "REQ-207b": [
       {
         "slug": "when-the-build-operates-in-ruleset-free-mode-the-core-mechan",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "f03e24cc127f6e4f576f7e0afbfdf885464cc2d2c737552c34e7b4e4e248e101"
       }
     ],
     "REQ-210c": [
       {
         "slug": "game-master",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "ea978e88e76cf5665383115269651b9a58d3ae009ce8772dd0c7299b153992b8"
       },
       {
         "slug": "shared",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "ea978e88e76cf5665383115269651b9a58d3ae009ce8772dd0c7299b153992b8"
       }
     ],
     "REQ-214a": [
       {
         "slug": "generation",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "b187de9409da2f9d5ae80a4899a39b007c60bd286736990de24f5b08dd7b3822"
       },
       {
         "slug": "lookup",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "b187de9409da2f9d5ae80a4899a39b007c60bd286736990de24f5b08dd7b3822"
       }
     ],
     "REQ-218a": [
       {
         "slug": "when-the-build-workflow-is-selected-with-b1-set-to-none-the-",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "be31e170274fc2ae9eb24cf25a213226baf69beb0033257cad269f02a16abf97"
       }
     ],
     "REQ-221a": [
       {
         "slug": "when-combat-is-active-the-world-model-parser-commands-that-c",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "f4bb8e9813df1622afa821c9dc578e6a04106dbe749071b192c2b0170ec3217f"
       }
     ],
     "REQ-232c": [
       {
         "slug": "bond",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "608cb46ab63012b559c5253786f1f9fd13d3ba399da4462ed533b9c3f906b232"
       },
       {
         "slug": "decision",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "608cb46ab63012b559c5253786f1f9fd13d3ba399da4462ed533b9c3f906b232"
       }
     ],
     "REQ-233a1": [
       {
         "slug": "when-a-player-action-triggers-a-state-change-in-a-connected-",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "1f82fd5285b616144e6d6f44a01cbccfa59235edf7d6c9865c3a5d4a019a2a82"
       },
       {
         "slug": "when-scene-transition-req-125-fires-the-engine-shall-autonom",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "1f82fd5285b616144e6d6f44a01cbccfa59235edf7d6c9865c3a5d4a019a2a82"
       }
     ],
     "REQ-234d": [
       {
         "slug": "when-the-caller-reveals-a-secret-to-a-faction-and-the-secret",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "104f521f74decded1ae6f4a8f2d528c2d87821735784b4a9d60d55bf3fefea8c"
       }
     ],
     "REQ-236b": [
       {
         "slug": "when-manage-relationship-action-set-changes-a-relationship-t",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "bc21d5c33ae4b9a43becf834298b749d3536bbf754ceb9c7c8e7242e16794b4e"
       }
     ],
     "REQ-242a": [
       {
         "slug": "badge-scope",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "0d5b1a7f1f09cd09c168e433f2ddcebc619f644eb3a90c9dc3261beead81e4f4"
       },
       {
         "slug": "content",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "0d5b1a7f1f09cd09c168e433f2ddcebc619f644eb3a90c9dc3261beead81e4f4"
       },
       {
         "slug": "when-no-scope-is-provided-the-system-shall-default-to-game-m",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "0d5b1a7f1f09cd09c168e433f2ddcebc619f644eb3a90c9dc3261beead81e4f4"
       }
     ],
     "REQ-246b1": [
       {
         "slug": "consequence",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "3aea7eaee490a92caac361aa31572f3f25172a8a757ca16cb91b6fbc0977f1eb"
       },
       {
         "slug": "decision",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "3aea7eaee490a92caac361aa31572f3f25172a8a757ca16cb91b6fbc0977f1eb"
       }
     ],
     "REQ-282a": [
       {
         "slug": "when-badge-briefing-renders-the-entity-personality-group-req",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "558c37f4e521687c4c965e1214c7ce5b6849658a965852308616063ad8231cc0"
       }
     ],
     "REQ-282c": [
       {
         "slug": "tag",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "196ea9415547bb4d7bf6aa384e136bbea950c1ae88cf95886aeae588cd291bc6"
       },
       {
         "slug": "tag-neutral",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "196ea9415547bb4d7bf6aa384e136bbea950c1ae88cf95886aeae588cd291bc6"
       },
       {
         "slug": "when-badge-briefing-renders-voice-examples-for-entities-or-n",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "196ea9415547bb4d7bf6aa384e136bbea950c1ae88cf95886aeae588cd291bc6"
       }
     ],
     "REQ-284a": [
       {
         "slug": "when-a-parser-command-fails-because-the-world-does-not-meet-",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "1fd31a4f302a8046f1c0d60190bf213af434090b1370213c39d627e10f443c9c"
       }
     ],
     "REQ-284f": [
       {
         "slug": "run-command-action-execute-lock",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "298d310b45479f1f8b98ec5d22d13c7a46560af43fe418ee4e191fd21fcb7bfa"
       },
       {
         "slug": "run-command-action-execute-unlock",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "298d310b45479f1f8b98ec5d22d13c7a46560af43fe418ee4e191fd21fcb7bfa"
       }
     ],
     "REQ-285c": [
       {
         "slug": "when-the-player-badge-calls-any-server-note-tool-the-system-",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "9e8efa7d1f4f6e508965ae6e6749fb09e3734e19b4e18fec632b1850744e1d16"
       }
     ],
     "REQ-300": [
       {
         "slug": "when-any-pattern-buffer-sub-workflow-fails-the-builder-shall",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "fe20d84af62f1f8b15bcf8282cd4ddc3c625d65a03ba07cf7dc1c4844ef19a39"
       }
     ],
     "REQ-303": [
       {
         "slug": "when-extraction-is-incremental-per-req-302-pattern-buffer-su",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "8fdb1715589d91d6189c5b8ec26c3242ca9013e40ea121ef06079083a9061892"
       }
     ],
     "REQ-306f": [
       {
         "slug": "when-a-manage-staging-action-autonomy-call-raises-the-safety",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "782a8e93604523fd56dc60e48d37e1ed76b7126d73135109361276412c8ca515"
       }
     ],
     "REQ-310b": [
       {
         "slug": "when-badge-briefing-composes-gm-oriented-content-the-engine-",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "55732149831c2a79971cde821e82ba5ed5702143dc92fefe575f91b248ccc56e"
       }
     ],
     "REQ-311d": [
       {
         "slug": "when-a-player-entity-interacts-with-an-npc-via-combat-social",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "6ad6eb0c918865523f28d98e17f52fc5b10848631071539d88c212ad6b820fe6"
       },
       {
         "slug": "when-an-npc-is-present-in-the-current-scene-the-engine-shall",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "6ad6eb0c918865523f28d98e17f52fc5b10848631071539d88c212ad6b820fe6"
       }
     ],
     "REQ-312d1": [
       {
         "slug": "when-the-ai-narrator-proposes-narration-implying-a-mechanica",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "99849127752cfc51ff4e247b306ec5de45c7fb9a631b817a1d27150fe269540b"
       }
     ],
     "REQ-312e": [
       {
         "slug": "when-ttrpg-narration-validation-is-enabled-a-state-mutating-",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "42ad255a3d516d3914c0d596a228933a15ca7960c833e204eff0e93832048875"
       }
     ],
     "REQ-317d": [
       {
         "slug": "when-a-player-enters-a-vehicle-via-run-command-action-execut",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "c8f838f04af011cb29e6bc7b9c09146e1f2ca4f8add5ca8ab96ae606d07bf6f9"
       },
       {
         "slug": "when-the-player-exits-the-vehicle-a-vehicle-exit-entry-shall",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "c8f838f04af011cb29e6bc7b9c09146e1f2ca4f8add5ca8ab96ae606d07bf6f9"
       }
     ],
     "REQ-321h": [
       {
         "slug": "when-the-caller-invokes-manage-codex-action-capture-with-an-",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "8baa5842e5c53c8f7909fb789821469ce85f66e032a5ceeade8a12505842e24b"
       }
     ],
     "REQ-322a": [
       {
         "slug": "when-manage-vow-action-milestone-advances-a-vow-if-a-linked-",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "4957072db89aaca55bf5dc621f8a4a139aef54e3e511a150457ac3c1b91ba716"
       },
       {
         "slug": "when-manage-vow-action-set-creates-a-vow-req-289-the-engine-",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "4957072db89aaca55bf5dc621f8a4a139aef54e3e511a150457ac3c1b91ba716"
       }
     ],
     "REQ-326a": [
       {
         "slug": "when-manage-scene-action-set-provides-a-location-that-fuzzy-",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "d299a60002c3d0a28c058c1c72da8374771b614c3611cc72525360d664d58c31"
       }
     ],
     "REQ-330a": [
       {
         "slug": "when-an-entity-explores-rooms-via-parser-navigation-run-comm",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "798267030de28c43c5543f31f33ee596f1addc0a59eb63c136c418cb372321f1"
       }
     ],
     "REQ-332a": [
       {
         "slug": "when-manage-codex-action-import-creates-a-novel-artifact-npc",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "4c82f7c58a6acdf89c84fcf24c6e7dd78fcbb261648583a2dccc115287fd3462"
       }
     ],
     "REQ-332b": [
       {
         "slug": "when-a-codex-entry-s-modified-at-timestamp-is-newer-than-the",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "9151eee3fe80cdd791d43888fb7a4142fca6cbb8328540e18211d0ed71460aa1"
       }
     ],
     "REQ-333a": [
       {
         "slug": "moment",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "1513e5ed49fdccf2129ad1146ca72f092b175cc02424e4e72efd21ad97b9de01"
       },
       {
         "slug": "revelation",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "1513e5ed49fdccf2129ad1146ca72f092b175cc02424e4e72efd21ad97b9de01"
       }
     ],
     "REQ-333b": [
       {
         "slug": "consequence",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "944540e04cf9eac1f8ac7ddf1e1b4828ca5777be032a2456eec0543f93ec1b17"
       },
       {
         "slug": "decision",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "944540e04cf9eac1f8ac7ddf1e1b4828ca5777be032a2456eec0543f93ec1b17"
       }
     ],
     "REQ-339a": [
       {
         "slug": "when-an-npc-has-a-populated-goals-field-req-077-and-the-npc-",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "b2a0cb10500775403a3c8634be0076737c788909e1f40f855a41d15e3498a583"
       }
     ],
     "REQ-339d": [
       {
         "slug": "when-ttrpg-npc-mind-on-and-an-npc-carries-a-populated-direct",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "cf1158e28d13cf5a8ef23a6121bbc9c184601a9b7f9ff40704ccbe288d0a59ca"
       }
     ],
     "REQ-339e": [
       {
         "slug": "when-ttrpg-npc-autonomy-on-and-ttrpg-npc-proactive-boundary-",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "ad946bd2da75b49129e7cb3517b6a7f0c0b48ecbb4ec71a33a1922d560e3f1f6"
       }
     ],
     "REQ-355a": [
       {
         "slug": "direction",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "d355f8aa39bbd71a217aa94036922c38e0eb5c267c14deade2bb46b9b5e54466"
       },
       {
         "slug": "scope",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "d355f8aa39bbd71a217aa94036922c38e0eb5c267c14deade2bb46b9b5e54466"
       },
       {
         "slug": "when-the-gm-reveals-a-secret-to-an-entity-via-manage-lore-ac",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "d355f8aa39bbd71a217aa94036922c38e0eb5c267c14deade2bb46b9b5e54466"
       }
     ],
     "REQ-356a": [
       {
         "slug": "description",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "af97a7d466b8b19c09b084b4320fa209526120b6d26c1faa8b93e0d66f5033ed"
       },
       {
         "slug": "key",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "af97a7d466b8b19c09b084b4320fa209526120b6d26c1faa8b93e0d66f5033ed"
       },
       {
         "slug": "name",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "af97a7d466b8b19c09b084b4320fa209526120b6d26c1faa8b93e0d66f5033ed"
       },
       {
         "slug": "triggers",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "af97a7d466b8b19c09b084b4320fa209526120b6d26c1faa8b93e0d66f5033ed"
       },
       {
         "slug": "when-the-gm-sets-a-vow-via-manage-vow-action-set-req-289-and",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "af97a7d466b8b19c09b084b4320fa209526120b6d26c1faa8b93e0d66f5033ed"
       }
     ],
     "REQ-357a": [
       {
         "slug": "consequence",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "53355a1c38fd3947c6940f4224631b6aac6df8888bd19cacdf92733b29d882f4"
       },
       {
         "slug": "moment",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "53355a1c38fd3947c6940f4224631b6aac6df8888bd19cacdf92733b29d882f4"
       },
       {
         "slug": "when-the-gm-records-a-story-journal-entry-of-type-consequenc",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "53355a1c38fd3947c6940f4224631b6aac6df8888bd19cacdf92733b29d882f4"
       }
     ],
     "REQ-358a": [
       {
         "slug": "when-a-countdown-fires-via-manage-countdown-action-advance-o",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "066576641760c57eb1a6907ef912fa0a174994e1cc44a898de2c070bea0f09ea"
       }
     ],
     "REQ-359a": [
       {
         "slug": "direction",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "8fcf4e29986fe457d997de363fb771f5c2a914ddd0c0be06021de878c76040ec"
       },
       {
         "slug": "hostile",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "8fcf4e29986fe457d997de363fb771f5c2a914ddd0c0be06021de878c76040ec"
       },
       {
         "slug": "rival",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "8fcf4e29986fe457d997de363fb771f5c2a914ddd0c0be06021de878c76040ec"
       },
       {
         "slug": "scope",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "8fcf4e29986fe457d997de363fb771f5c2a914ddd0c0be06021de878c76040ec"
       },
       {
         "slug": "when-a-relationship-type-changes-from-ally-to-rival-or-hosti",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "8fcf4e29986fe457d997de363fb771f5c2a914ddd0c0be06021de878c76040ec"
       }
     ],
     "REQ-360a": [
       {
         "slug": "manage-lore-action-set",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "a5918a3744514443affb1f1638133e0eedc3f87e0b60fa4d448dffcf5b9d6eb0"
       },
       {
         "slug": "manage-lore-action-update",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "a5918a3744514443affb1f1638133e0eedc3f87e0b60fa4d448dffcf5b9d6eb0"
       },
       {
         "slug": "when-the-gm-creates-or-updates-a-lore-entry-via-manage-lore-",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "a5918a3744514443affb1f1638133e0eedc3f87e0b60fa4d448dffcf5b9d6eb0"
       }
     ],
     "REQ-362a": [
       {
         "slug": "when-a-faction-exists-with-a-populated-goals-array-req-233-a",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "079a797d1ee2a6a4de52078363c5867d88f50384a62fcca85c698a754b4c0494"
       }
     ],
     "REQ-367a": [
       {
         "slug": "when-a-container-or-vehicle-carries-a-property-that-affects-",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "cf5131deede275551a27e72ca01bbe86986c2def5f390a4c7f9f65161b4ad019"
       }
     ],
     "REQ-368a": [
       {
         "slug": "when-a-countdown-with-world-effect-fires-the-server-shall-ap",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "87cc420b7508947126369175ee99b4bda248fb5a6175a6c0389260334dc9e5fd"
       }
     ],
     "REQ-368c": [
       {
         "slug": "when-a-countdown-with-world-effect-fires-and-the-referenced-",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "ea5862b85ce00edecd484a850da4d59f69427f8bf10952d6b18744d61fa749c6"
       }
     ],
     "REQ-372b": [
       {
         "slug": "when-the-server-imports-a-supplementary-ruleset-the-server-s",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "657b728f6a05a62e0bcd77f73c37aa003ef7ae35345a2e53e2de0d33d44a7b8b"
       }
     ],
     "REQ-372d": [
       {
         "slug": "when-the-builder-s-build-does-not-register-supplementary-mec",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "dd6c3b7fa9c867bd02429ee964726b3141295ae8c314e487100f895b0f25fab1"
       }
     ],
     "REQ-381a": [
       {
         "slug": "null",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "4dedd70bb95e4fb5dbea7eba98aab1d6f04e753ef511e6a6f61e4fe2dc1273c7"
       },
       {
         "slug": "x",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "4dedd70bb95e4fb5dbea7eba98aab1d6f04e753ef511e6a6f61e4fe2dc1273c7"
       }
     ],
     "REQ-412": [
       {
         "slug": "when-the-ai-s-narrative-role-is-game-master-and-a-player-or-",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "3d5ba8e8580c9428639abf66a7108b70185e8b2a3b9f4c8741b827ed1b5884e0"
       }
     ],
     "REQ-457": [
       {
         "slug": "when-an-observation-replaces-an-earlier-one-the-server-shall",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "89156dd9c653df9e9e3e41b90b11dce0b3d6a1cde381a6dcd0a6bbb7d80cbf79"
       }
     ],
     "REQ-465": [
       {
         "slug": "when-its-configuration-setting-disables-belief-reconciliatio",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "78905d82ab9a597d48b4b0121a51e471d34944aa7a11373724fb9669f383f7b2"
       }
     ],
     "REQ-468": [
       {
         "slug": "when-the-server-admits-retracts-or-reclassifies-evidence-for",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "9779be43128442766f9a8308b81499ba4f32c30b1989a5dda88125107d2b9a26"
       }
     ],
     "REQ-469": [
       {
         "slug": "durable",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "9a1dda2f54c4223a94aee97eaca888c2a0a1081cdef0a37dd82eabaf619319e5"
       },
       {
         "slug": "volatile",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "9a1dda2f54c4223a94aee97eaca888c2a0a1081cdef0a37dd82eabaf619319e5"
       }
     ],
     "REQ-478": [
       {
         "slug": "when-the-server-accepts-a-facet-again-the-server-shall-repla",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "0526151bdca5bba1c2225de2eb19e6478b3a5746506f7d8119edcb30879a80df"
       }
     ],
     "REQ-481": [
       {
         "slug": "the",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "ce989d430e29b351ad2c1a40c56ef53a5a4488ec2a2fe5d102ab82b647d0d708"
       },
       {
         "slug": "tool",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "ce989d430e29b351ad2c1a40c56ef53a5a4488ec2a2fe5d102ab82b647d0d708"
       }
     ],
     "REQ-489": [
       {
         "slug": "when-a-proposal-carries-an-expected-version-that-does-not-ma",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "73a875b65feedf7203a07208e22e2c907fbf075e51ffb4892fb1820b87b00471"
       }
     ],
     "REQ-490": [
       {
         "slug": "when-the-server-enables-latent-transitions-and-a-proposal-co",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "e99a5e60ebafbe5b43aef3878a566536a60fd86b6fd6d819fea4eefbc7dca086"
       }
     ],
     "REQ-502": [
       {
         "slug": "when-a-consumed-document-contains-first-or-second-person-ref",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "7e4753630cdcaa855e083a6713c0189bb00779a2cf2bffb332c18179b03bfccc"
       }
     ],
     "REQ-548d": [
       {
         "slug": "when-a-pending-workflow-decision-presents-enumerable-options",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "f28e528023f918d0b27dc571c4ad3be2477b5b324020b3a28fbb07a72df9509f"
       }
     ],
     "REQ-551a": [
       {
         "slug": "when-independent-verification-req-275-req-276-re-extracts-ru",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "238902723d9de36e1b12d60f54193929526a3a92def1582ede8859e265c88f05"
       }
     ],
     "REQ-599b": [
       {
         "slug": "advisory",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "41fc787f74318749149c1a5db150d22f27990e4906056acf20c14ade31f76f4b"
       },
       {
         "slug": "strict",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "41fc787f74318749149c1a5db150d22f27990e4906056acf20c14ade31f76f4b"
       }
     ],
     "REQ-602": [
       {
         "slug": "when-the-server-appends-an-observation-the-entry-shall-recor",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "f7e5ce6920d9feac5f38f8e7872b187e42bdde7b84deec58da47897bf38bc187"
       }
     ],
     "REQ-613": [
       {
         "slug": "local-share-holonovel",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "ea37f73dfc15c8b0931ecb304c79c8560b98ff49429513946711d9106b101acb"
       },
       {
         "slug": "xdg-data-home-holonovel",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "ea37f73dfc15c8b0931ecb304c79c8560b98ff49429513946711d9106b101acb"
       }
     ],
     "REQ-626": [
       {
         "slug": "when-badge-briefing-composes-game-master-content-the-server-",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "f1c1dfd5427375a76208b68c59a5317d0e73b617764f470cd3acca748805298f"
       }
     ],
     "REQ-632": [
       {
         "slug": "when-the-game-master-briefing-renders-the-subjective-memory-",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "8640fe159010e708528582c9bd3f2dc32ce09d9309356e08d51a55bc50bc1e2a"
       }
     ],
     "REQ-634": [
       {
         "slug": "when-badge-briefing-composes-player-badge-content-the-server",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "b2ba431ee346dd2e8f8625ea585afdca521e8d66879df6017d2a7609e58879fc"
       }
     ],
     "REQ-644": [
       {
         "slug": "when-the-server-composes-the-subjective-memory-section-the-s",
-        "reason": "reviewed pre-existing corpus branches; J baseline"
+        "reason": "reviewed pre-existing corpus branches; J baseline",
+        "bodyHash": "212f83894548a1be51c92d0605dfaa5ea08d23e862cabaa2d9d4df1c8c630618"
       }
     ]
   }

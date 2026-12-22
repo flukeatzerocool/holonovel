@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-22 — Branch-baseline hardening and goal-evidence accuracy
+
+Branch-coverage exemptions now carry normalized body hashes that invalidate on any REQ edit, pre-push uses the upstream base, and goal-evidence Signal figures are pinned to live counts.
+
+- Adds `reqBodyHash` and required `bodyHash` entries with regenerate path.
+- Exports `HOLONOVEL_VALIDATE_BASE=origin/main` in the pre-push hook when resolvable.
+- Derives and checks the 67-command suite and 31823-token full surface in `check-goal-evidence.ts`.
+- Updates `docs/goal-evidence.md` and regenerates the branch-coverage baseline.
+
 ## 2026-12-22 — Play-quality gate integrity
 
 The deterministic play-quality gate derives examine coverage from the transcript, validates skipped-room claims, compares both against the baseline, and rejects the removed `--json` flag.

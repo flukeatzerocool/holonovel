@@ -68,6 +68,8 @@ function baseInput(overrides: FixtureOverrides = {}): GoalEvidenceInput {
     } as GoalEvidenceInput["baseline"]);
   return {
     goals: ["Fidelity"],
+    serverSuiteCommands: 67,
+    fullSurfaceTokens: 31823,
     readmeText,
     docText,
     defaultsGuideText: "## Storage and paths\n\nProse.\n\n## Mechanical limits\n\nProse.\n\n## Behavioral tuning\n\nProse.\n",
@@ -160,6 +162,48 @@ test("stale README claim is named", () => {
   });
   const findings = evaluateGoalEvidence(input);
   assert.ok(findings.some((finding) => /A claim missing from the README|not found in README|stale/i.test(finding)), `got: ${JSON.stringify(findings)}`);
+});
+
+test("stale server-suite command claim in a goal Signal fails", () => {
+  const input = baseInput({
+    docText: [
+      "## Goals",
+      "",
+      "| Goal | Failure modes | REQs | Gates | Scenarios | Signal | Status |",
+      "|---|---|---|---|---|---|---|",
+      "| Fidelity | F1 | REQ-001 | validate | deterministic walk | 65-command server suite | verified |",
+      "",
+      "## README claims",
+      "",
+      "| Claim | Evidence | Status |",
+      "|---|---|---|",
+      "| The server runs. | validate | verified |",
+      "",
+    ].join("\n"),
+  });
+  const findings = evaluateGoalEvidence(input);
+  assert.ok(findings.some((finding) => /65-command|server suite/i.test(finding)), `got: ${JSON.stringify(findings)}`);
+});
+
+test("stale full-surface token claim in a goal Signal fails", () => {
+  const input = baseInput({
+    docText: [
+      "## Goals",
+      "",
+      "| Goal | Failure modes | REQs | Gates | Scenarios | Signal | Status |",
+      "|---|---|---|---|---|---|---|",
+      "| Fidelity | F1 | REQ-001 | validate | deterministic walk | 30658 full-surface tokens | verified |",
+      "",
+      "## README claims",
+      "",
+      "| Claim | Evidence | Status |",
+      "|---|---|---|",
+      "| The server runs. | validate | verified |",
+      "",
+    ].join("\n"),
+  });
+  const findings = evaluateGoalEvidence(input);
+  assert.ok(findings.some((finding) => /30658|full-surface|token/i.test(finding)), `got: ${JSON.stringify(findings)}`);
 });
 
 console.log(`${passed} passed, ${failed} failed`);

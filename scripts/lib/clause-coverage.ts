@@ -1,6 +1,7 @@
 // clause-coverage.ts — branch-level coverage detector and tag-binding audit
 // for REQ bodies. Pure over supplied spec text, tag bindings, and baseline.
 
+import { createHash } from "node:crypto";
 import { extractReqBodies } from "./parse-spec.js";
 
 export interface BranchFinding {
@@ -19,6 +20,7 @@ export interface BranchTag {
 export interface BranchBaselineEntry {
   slug: string;
   reason: string;
+  bodyHash: string;
 }
 
 export interface BranchCoverageBaseline {
@@ -49,6 +51,11 @@ function cleanAlternative(text: string): string {
 
 export function normalizeReqBody(body: string): string {
   return body.replace(/\s+/g, " ").trim();
+}
+
+/** Normalized-body hash used to invalidate a baseline exemption on any REQ edit. */
+export function reqBodyHash(body: string): string {
+  return createHash("sha256").update(normalizeReqBody(body)).digest("hex");
 }
 
 function splitSentencesForBranches(body: string): string[] {
@@ -143,9 +150,15 @@ export function auditBranchCoverage(input: {
     const changed = baseBody === undefined || normalizeReqBody(baseBody) !== normalizeReqBody(body);
     const baseEntries = baselineEntries[reqId] ?? [];
     const branchSlugs = new Set(branches.map((branch) => branch.slug));
+    const bodyHash = reqBodyHash(body);
 
     for (const entry of baseEntries) {
       if (!entry.reason?.trim()) findings.push(`${reqId}: branch coverage baseline entry '${entry.slug}' has no reason`);
+      if (typeof entry.bodyHash !== "string" || entry.bodyHash.trim() === "") {
+        findings.push(`${reqId}: branch coverage baseline entry '${entry.slug}' has no body hash — regenerate with --write-branch-baseline`);
+      } else if (entry.bodyHash !== bodyHash) {
+        findings.push(`${reqId}: stale branch coverage baseline entry '${entry.slug}' — REQ body hash mismatch, add branch tags`);
+      }
       if (changed) {
         findings.push(`${reqId}: stale branch coverage baseline entry '${entry.slug}' — REQ changed or new, add branch tags`);
       } else if (branches.length === 0) {
@@ -209,6 +222,7 @@ export function buildBranchBaseline(input: {
       continue;
     }
     const checkIds = checkIdsForBody(body);
+    const bodyHash = reqBodyHash(body);
     const prior = new Map<string, string>();
     for (const entry of existing[reqId] ?? []) prior.set(entry.slug, entry.reason);
     const rows: BranchBaselineEntry[] = [];
@@ -217,7 +231,7 @@ export function buildBranchBaseline(input: {
       if (seen.has(branch.slug)) continue;
       seen.add(branch.slug);
       if (input.tags.some((tag) => tagCovers(tag, branch, checkIds))) continue;
-      rows.push({ slug: branch.slug, reason: prior.get(branch.slug) || input.reason });
+      rows.push({ slug: branch.slug, reason: prior.get(branch.slug) || input.reason, bodyHash });
     }
     if (rows.length > 0) {
       rows.sort((a, b) => a.slug.localeCompare(b.slug));

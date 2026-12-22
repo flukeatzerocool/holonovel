@@ -12,6 +12,12 @@
 # nothing, so a direct push always runs the full set.
 set -euo pipefail
 
+# Use the upstream base when it resolves so a direct push to main still has a
+# real comparison base; the body-hash check closes the push-to-main gap.
+if git rev-parse --verify --quiet origin/main >/dev/null 2>&1; then
+    export HOLONOVEL_VALIDATE_BASE=origin/main
+fi
+
 if ! command -v node >/dev/null 2>&1; then
     echo "ERROR: node is required to run pre-push checks but was not found in PATH"
     exit 1
