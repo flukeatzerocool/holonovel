@@ -4,7 +4,7 @@
 // scaffold generation (novel + codex targets), regeneration replacement, and
 // encounter batch generation with a single undo target.
 
-import { spawn, ChildProcess } from "node:child_process";
+import { spawn, spawnSync, ChildProcess } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { createHash, createHmac } from "node:crypto";
@@ -550,6 +550,135 @@ The Trap Hall is a room. "Stale air."
 
     rmSync(ADV, { recursive: true, force: true });
     rmSync(DATA, { recursive: true, force: true });
+  }
+
+  {
+    const REF_DATA = mkdtempSync(join(tmpdir(), "holonovel-refnorm-"));
+    const proc = await boot({ TTRPG_DATA_DIR: REF_DATA });
+    await call(proc, "set_badge", { badge: "game_master" });
+    await call(proc, "manage_novel", { action: "create", name: "refnorm" });
+
+    const basePayload = () => ({
+      name: "RefNorm",
+      slug: "refnorm",
+      world: {
+        rooms: {
+          "the hall": { name: "The Hall", exits: { north: "The Vault" } },
+          "the vault": { name: "The Vault", exits: { south: "The Hall" } },
+        },
+        things: {
+          torch: { name: "Torch", location: "The Hall", locationType: "room" },
+        },
+      },
+      entities: { hero: { id: "hero", name: "Hero", current_room: "The Hall" } },
+      npcs: { warden: { id: "warden", name: "Warden", room_id: "The Vault" } },
+      lore: { hall: { key: "hall", content: "The hall lore.", world_target: "The Hall" } },
+      secrets: [{ key: "s1", content: "The vault secret.", world_target: "The Vault" }],
+      story_journal: [{ index: 0, room_id: "The Vault", content: "A moment in the vault." }],
+      countdowns: {
+        "The Clock": {
+          name: "The Clock",
+          triggers: ["on_room_enter(The Vault)-1"],
+          world_effect: { type: "exit", target: "The Hall", direction: "north", destination: "The Vault", value: "x" },
+        },
+      },
+    });
+
+    await test("T100/REQ-096d1: strict import normalizes display-name room references", async () => {
+      const imported = await call(proc, "manage_archive", {
+        action: "import",
+        mode: "replace",
+        strict: true,
+        data: JSON.stringify(basePayload()),
+      });
+      assertNotContains(imported, "STATE_CONFLICT");
+      assertNotContains(imported, "[ERROR]");
+      assertContains(imported, "imported");
+      const exported = JSON.parse(await call(proc, "manage_archive", { action: "export", format: "json" }));
+      const n = exported.novel;
+      if (n.world.rooms["the hall"].exits.north !== "the vault") throw new Error(`exit not normalized: ${JSON.stringify(n.world.rooms["the hall"].exits)}`);
+      if (n.world.rooms["the vault"].exits.south !== "the hall") throw new Error(`exit not normalized: ${JSON.stringify(n.world.rooms["the vault"].exits)}`);
+      if (n.world.things.torch.location !== "the hall") throw new Error(`thing location not normalized: ${n.world.things.torch.location}`);
+      if (n.entities.hero.current_room !== "the hall") throw new Error(`entity current_room not normalized: ${n.entities.hero.current_room}`);
+      if (n.npcs.warden.room_id !== "the vault") throw new Error(`npc room_id not normalized: ${n.npcs.warden.room_id}`);
+      if (n.lore.hall.world_target !== "the hall") throw new Error(`lore world_target not normalized: ${n.lore.hall.world_target}`);
+      if (n.secrets[0].world_target !== "the vault") throw new Error(`secret world_target not normalized: ${n.secrets[0].world_target}`);
+      if (n.story_journal[0].room_id !== "the vault") throw new Error(`story_journal room_id not normalized: ${n.story_journal[0].room_id}`);
+      if (n.countdowns["The Clock"].world_effect.target !== "the hall") throw new Error(`countdown target not normalized: ${n.countdowns["The Clock"].world_effect.target}`);
+      if (n.countdowns["The Clock"].world_effect.destination !== "the vault") throw new Error(`countdown destination not normalized: ${n.countdowns["The Clock"].world_effect.destination}`);
+      const triggers = JSON.stringify(n.countdowns["The Clock"].triggers);
+      if (triggers !== JSON.stringify(["on_room_enter(the vault)-1"])) throw new Error(`countdown trigger not normalized: ${triggers}`);
+    });
+
+    await test("T100/REQ-096d1/REQ-096e: strict import rejects unresolved and ambiguous room references with exact JSON paths", async () => {
+      const unresolvedPayload = basePayload();
+      unresolvedPayload.world.rooms["the hall"].exits.north = "Nowhere";
+      unresolvedPayload.entities.hero.current_room = "The Missing Room";
+      const unresolved = await call(proc, "manage_archive", {
+        action: "import",
+        mode: "replace",
+        strict: true,
+        data: JSON.stringify(unresolvedPayload),
+      });
+      assertContains(unresolved, "STATE_CONFLICT");
+      assertContains(unresolved, `world.rooms["the hall"].exits.north`);
+      assertContains(unresolved, `entities["hero"].current_room`);
+      assertContains(unresolved, "unresolved");
+
+      const ambiguousPayload = basePayload() as any;
+      ambiguousPayload.world.rooms["gallery a"] = { name: "The Gallery" };
+      ambiguousPayload.world.rooms["gallery b"] = { name: "The Gallery" };
+      ambiguousPayload.npcs.warden.room_id = "The Gallery";
+      const ambiguous = await call(proc, "manage_archive", {
+        action: "import",
+        mode: "replace",
+        strict: true,
+        data: JSON.stringify(ambiguousPayload),
+      });
+      assertContains(ambiguous, "STATE_CONFLICT");
+      assertContains(ambiguous, `npcs["warden"].room_id`);
+      assertContains(ambiguous, "ambiguous");
+      assertContains(ambiguous, "gallery a");
+      assertContains(ambiguous, "gallery b");
+
+      const dry = await call(proc, "manage_archive", {
+        action: "import",
+        mode: "dry-run",
+        strict: true,
+        data: JSON.stringify(unresolvedPayload),
+      });
+      const dryReport = String(JSON.parse(dry).report ?? "");
+      assertContains(dryReport, `world.rooms["the hall"].exits.north`);
+      assertNotContains(dry, "STATE_CONFLICT");
+    });
+
+    await test("T100/REQ-096f: playability driver imports temp fixtures strictly with no non-strict retry", async () => {
+      const novelPath = join(REF_DATA, "novel.json");
+      const scriptPath = join(REF_DATA, "script.json");
+      writeFileSync(novelPath, JSON.stringify(basePayload()));
+      writeFileSync(scriptPath, JSON.stringify({ goalRooms: [], steps: [] }));
+      const run = spawnSync(
+        "npx",
+        ["tsx", join(import.meta.dirname!, "lib", "playability-run.ts"), "--novel", novelPath, "--script", scriptPath, "--seed", "1"],
+        { cwd: join(import.meta.dirname!, ".."), encoding: "utf8", timeout: 120000 },
+      );
+      if (run.status !== 0) throw new Error(`playability driver exited ${run.status}: ${run.stderr || run.stdout}`);
+      const jsonLines = (run.stdout ?? "").split("\n").map((line) => line.trim()).filter((line) => line.startsWith("{"));
+      if (jsonLines.length === 0) throw new Error(`no verdict JSON on stdout: ${run.stdout}`);
+      let verdict: any;
+      try {
+        verdict = JSON.parse(jsonLines[jsonLines.length - 1]);
+      } catch (e: any) {
+        throw new Error(`verdict not parseable: ${e.message}`);
+      }
+      const steps: any[] = Array.isArray(verdict.steps) ? verdict.steps : [];
+      if (steps.some((step) => step.tag === "novel_import_nonstrict")) throw new Error("driver retried non-strict import");
+      const imports = steps.filter((step) => step.tag === "novel_import");
+      if (imports.length !== 1 || imports[0].ok !== true) throw new Error(`expected one ok novel_import step, got: ${JSON.stringify(imports)}`);
+    });
+
+    await kill(proc);
+    rmSync(REF_DATA, { recursive: true, force: true });
   }
 
   harnessComplete();

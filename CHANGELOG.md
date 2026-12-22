@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-22 — Import room references normalized on strict import
+
+Resolves room references to canonical room ids during `manage_archive (action: import)` so display-name exports import strictly.
+
+- Normalizes exit targets, room-located thing locations, entity `current_room`, NPC `room_id`, lore/secret `world_target`, story-journal `room_id`, countdown `world_effect` targets/destinations, and `on_room_enter` trigger operands in `novel-archive.ts`, rejecting unresolved or ambiguous references with exact JSON paths under `strict` (REQ-096d1, REQ-096e, REQ-096f).
+- Removes the non-strict retry and `novel_import_nonstrict` step from `playability-run.ts` so the playability gate imports fixtures strictly, and repoints the evidence anchors.
+- Adds `test-adventure` red/green cases (27 passed, 3 failed before the fix; 30 passed, 0 failed after) and confirms the shipped `torre-nosferatu` fixture imports strictly with no content or specification edits.
+
 ## 2026-12-22 — Parser movement leaves faction clocks unchanged
 
 Stops parser room-to-room movement from advancing every faction clock while preserving true scene-transition ticks.

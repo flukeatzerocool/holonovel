@@ -141,7 +141,7 @@ function runChild(novelPath: string, scriptPath: string, seed: number): { reache
     novel: verdict.novel,
     pointer: "/",
     detail: finding.detail,
-    anchor: "holonovel/scripts/lib/playability-run.ts:132",
+    anchor: "holonovel/scripts/lib/playability-run.ts:115",
   }));
   return {
     reached: verdict.reached,

@@ -622,6 +622,108 @@ Options: yes, cancel${driftWarn}`;
       }
       const playerReplace = manifest?.scope === "player" && m === "replace";
       const failures: string[] = [];
+      // REQ-096d1 — resolve room references to canonical room ids on import.
+      // Display-name and title-case references resolve by exact key, then
+      // case-insensitive key, then unique display name; unresolved or
+      // ambiguous references fail with exact JSON paths and block strict
+      // imports.
+      const roomTable = flat && typeof flat === "object" && flat.world && typeof flat.world === "object" && flat.world.rooms && typeof flat.world.rooms === "object"
+        ? flat.world.rooms as Record<string, any>
+        : {};
+      const roomKeys = Object.keys(roomTable);
+      const resolveRoomRef = (ref: string): { canonical: string } | { error: string } => {
+        if (Object.hasOwn(roomTable, ref)) return { canonical: ref };
+        const fold = (value: string) => value.trim().toLowerCase();
+        const wanted = fold(ref);
+        const keyMatches = roomKeys.filter((key) => fold(key) === wanted);
+        const candidates = keyMatches.length > 0
+          ? keyMatches
+          : roomKeys.filter((key) => typeof roomTable[key]?.name === "string" && fold(roomTable[key].name) === wanted);
+        if (candidates.length === 1) return { canonical: candidates[0] };
+        if (candidates.length === 0) return { error: `room reference '${ref}' is unresolved` };
+        return { error: `room reference '${ref}' is ambiguous (matches ${[...candidates].sort().join(", ")})` };
+      };
+      const normalizeField = (holder: any, field: string, path: string): void => {
+        if (!holder || typeof holder !== "object") return;
+        const value = holder[field];
+        if (typeof value !== "string" || value.trim() === "") return;
+        const resolved = resolveRoomRef(value);
+        if ("canonical" in resolved) {
+          holder[field] = resolved.canonical;
+        } else {
+          failures.push(`${path}: ${resolved.error}`);
+        }
+      };
+      if (flat && typeof flat === "object") {
+        for (const [key, room] of Object.entries(roomTable)) {
+          const exits = room && typeof room === "object" ? room.exits : undefined;
+          if (!exits || typeof exits !== "object") continue;
+          for (const dir of Object.keys(exits)) {
+            normalizeField(exits, dir, `world.rooms["${key}"].exits.${dir}`);
+          }
+        }
+        const things = flat.world?.things;
+        if (things && typeof things === "object") {
+          for (const [key, thing] of Object.entries(things)) {
+            if ((thing as any)?.locationType === "room") {
+              normalizeField(thing, "location", `world.things["${key}"].location`);
+            }
+          }
+        }
+        if (flat.entities && typeof flat.entities === "object") {
+          for (const [id, entity] of Object.entries(flat.entities)) {
+            normalizeField(entity, "current_room", `entities["${id}"].current_room`);
+          }
+        }
+        if (flat.npcs && typeof flat.npcs === "object") {
+          for (const [id, npc] of Object.entries(flat.npcs)) {
+            normalizeField(npc, "room_id", `npcs["${id}"].room_id`);
+          }
+        }
+        if (flat.lore && typeof flat.lore === "object") {
+          for (const [key, entry] of Object.entries(flat.lore)) {
+            normalizeField(entry, "world_target", `lore["${key}"].world_target`);
+          }
+        }
+        if (Array.isArray(flat.secrets)) {
+          flat.secrets.forEach((secret: any, index: number) => {
+            normalizeField(secret, "world_target", `secrets[${index}].world_target`);
+          });
+        }
+        if (Array.isArray(flat.story_journal)) {
+          flat.story_journal.forEach((entry: any, index: number) => {
+            normalizeField(entry, "room_id", `story_journal[${index}].room_id`);
+          });
+        }
+        if (flat.countdowns && typeof flat.countdowns === "object") {
+          for (const [name, cd] of Object.entries(flat.countdowns)) {
+            if (!cd || typeof cd !== "object") continue;
+            const effect = (cd as any).world_effect;
+            if (effect && typeof effect === "object") {
+              if (effect.type === "describe" || effect.type === "exit") {
+                normalizeField(effect, "target", `countdowns["${name}"].world_effect.target`);
+              }
+              if (effect.type === "exit") {
+                normalizeField(effect, "destination", `countdowns["${name}"].world_effect.destination`);
+              }
+            }
+            const triggers = (cd as any).triggers;
+            if (Array.isArray(triggers)) {
+              triggers.forEach((trigger: unknown, index: number) => {
+                if (typeof trigger !== "string") return;
+                const match = trigger.match(/^on_room_enter\((.+?)\)([+-]\d+)?$/);
+                if (!match) return;
+                const resolved = resolveRoomRef(match[1]);
+                if ("canonical" in resolved) {
+                  triggers[index] = `on_room_enter(${resolved.canonical})${match[2] ?? ""}`;
+                } else {
+                  failures.push(`countdowns["${name}"].triggers[${index}]: ${resolved.error}`);
+                }
+              });
+            }
+          }
+        }
+      }
       const validateRefs = (src: any) => {
         const entityIds = new Set<string>(Object.keys(src.entities ?? {}));
         const npcIds = new Set<string>(src.npcs ? Object.keys(src.npcs) : (src.npcs ?? []).map((n: any) => n.id));
@@ -639,10 +741,6 @@ Options: yes, cancel${driftWarn}`;
         }
         for (const rel of (src.relationships ?? [])) {
           for (const t of [rel.source, rel.target]) if (t && !entityIds.has(t) && !npcIds.has(t) && !factionNames.has(t)) failures.push(`relationships: ${t} not present`);
-        }
-        const rooms = new Set<string>(Object.keys(src.world?.rooms ?? {}));
-        for (const [, room] of Object.entries(src.world?.rooms ?? {})) {
-          for (const target of Object.values((room as any).exits ?? {})) if (typeof target === "string" && !rooms.has(target)) failures.push(`world.rooms.${(room as any).name}.exits: ${target} not present`);
         }
         const cdNames = new Set<string>(Object.keys(src.countdowns ?? {}));
         for (const [name, cd] of Object.entries(src.countdowns ?? {})) {

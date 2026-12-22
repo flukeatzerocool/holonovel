@@ -8,11 +8,7 @@
 // REQ citations: REQ-565 (starter Novel), REQ-200 (world-model reachability),
 // REQ-073c2 / REQ-329a (countdown direction and trigger deltas).
 //
-// Import strictness: the shipped artifact's title-case exit targets do not
-// resolve against lowercase room keys, so a failed strict import is retried
-// non-strict. This is an accepted, documented fallback: the gate reads the
-// packaged form rather than rewriting content. Remove it once the starter
-// artifact is emitted with normalized references.
+// Import strictness: the fixture import is strict with no non-strict retry.
 // Exit codes: 0 = run completed, 1 = engine/tool failure, 2 = fatal.
 
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -115,21 +111,7 @@ async function main(): Promise<void> {
     if (isFailure(created)) throw new Error(`novel create failed: ${textOf(created)}`);
     const badge = await call("set_badge", { badge: "game_master" }, "set_badge");
     if (isFailure(badge)) throw new Error(`badge failed: ${textOf(badge)}`);
-    let imported = await call(
-      "manage_archive",
-      { action: "import", mode: "replace", strict: true, data: JSON.stringify(novel) },
-      "novel_import",
-    );
-    if (isFailure(imported)) {
-      // The shipped artifact carries title-case exit targets while import
-      // resolves references against lowercase room keys; retry non-strict so
-      // the gate reads the packaged form without rewriting content.
-      imported = await call(
-        "manage_archive",
-        { action: "import", mode: "replace", data: JSON.stringify(novel) },
-        "novel_import_nonstrict",
-      );
-    }
+    const imported = await call("manage_archive", { action: "import", mode: "replace", strict: true, data: JSON.stringify(novel) }, "novel_import");
     if (isFailure(imported)) throw new Error(`fixture import failed: ${textOf(imported)}`);
 
     for (const step of script.steps as ScriptStep[]) {
