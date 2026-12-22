@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-22 — Scene set placement safety
+
+Guards scene set party placement on an explicit location so repeat sets that omit location preserve the stored scene location and party rooms.
+
+- Restricts room matching and present-party placement in `manage_scene (action: set)` to calls that provide a truthy explicit `location`, keeping the existing REQ-326a case-insensitive substring match and closest-name-length resolution unchanged.
+- Leaves `scene_location` and every present entity's `current_room` untouched for beat-only, atmosphere-only, or description-only repeat sets, preserving stored fields per REQ-076b1.
+- Adds five narrative regression cases covering beat-only set, unknown location free text (REQ-326c), ambiguous explicit location, explicit location with a beat, and a description-only repeat set.
+
 ## 2026-12-22 — Scenario-driven session benchmark
 
 Extends the session benchmark to test novels with their own resolution conditions using temp copies of external saves and rulesets.

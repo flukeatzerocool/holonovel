@@ -637,8 +637,11 @@ register("manage_scene", {
           recordNpcAppearance(novel, npc);
         }
       }
-      const sceneRoomName = location || plan.panels.description;
-      if (sceneRoomName) {
+      // REQ-326a / REQ-076b1 — place the party only when the call provides an
+      // explicit location; a repeat set that omits location preserves the
+      // stored scene location and party placement.
+      if (location) {
+        const sceneRoomName = location;
         const bareRoomName = (s: string) => s.toLowerCase().replace(/^the\s+/, "");
         const wanted = sceneRoomName.toLowerCase();
         // REQ-326a — case-insensitive substring match; when several rooms match,

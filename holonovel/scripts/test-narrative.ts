@@ -1494,6 +1494,63 @@ async function main() {
     await kill(proc);
   });
 
+  // ── Scene set placement safety (Increment B) ──
+
+  {
+    const proc = await boot();
+    await call(proc, "manage_novel", { action: "create", name: "narrative-scene-placement" });
+    await call(proc, "set_badge", { badge: "game_master" });
+    await call(proc, "manage_character", { action: "create", name: "Rogue" });
+    await call(proc, "manage_character", { action: "set_active", entity_id: "character_01" });
+    await call(proc, "manage_world", { action: "create_room", name: "Throne Room", description: "A grand hall." });
+    await call(proc, "manage_world", { action: "create_room", name: "Anteroom", description: "A small chamber." });
+    await call(proc, "manage_world", { action: "create_room", name: "Tower" });
+    await call(proc, "manage_world", { action: "create_room", name: "East Tower" });
+    const currentRoom = async () => JSON.parse(await readResource(proc, "entity://current?format=json")).current_room as string | null;
+    const sceneLocation = async () => JSON.parse(await readResource(proc, "scene://current?format=json")).location as string | null;
+
+    await test("T-new/REQ-326a/REQ-076b1: beat-only scene set leaves the party and scene location unchanged", async () => {
+      await call(proc, "manage_scene", { action: "set", description: "The throne room door stands open.", location: "Anteroom" });
+      assert((await currentRoom()) === "Anteroom", `expected party in Anteroom, got ${await currentRoom()}`);
+      assert((await sceneLocation()) === "Anteroom", `expected scene location Anteroom, got ${await sceneLocation()}`);
+      await call(proc, "manage_scene", { action: "set", beat: "escalation" });
+      assert((await currentRoom()) === "Anteroom", `beat-only set moved the party to ${await currentRoom()}`);
+      assert((await sceneLocation()) === "Anteroom", `beat-only set changed scene location to ${await sceneLocation()}`);
+    });
+
+    await test("T-new/REQ-326c: an unknown explicit location is a free-text label and leaves the party in place", async () => {
+      await call(proc, "manage_scene", { action: "set", description: "The vault", location: "Anteroom" });
+      const before = await currentRoom();
+      await call(proc, "manage_scene", { action: "set", description: "The void", location: "Nowhere" });
+      assert((await currentRoom()) === before, `unknown location moved the party from ${before} to ${await currentRoom()}`);
+      assert((await sceneLocation()) === "Nowhere", `expected scene location Nowhere, got ${await sceneLocation()}`);
+    });
+
+    await test("T-new/REQ-326a: an ambiguous explicit location resolves to the closest room name", async () => {
+      await call(proc, "manage_scene", { action: "set", description: "A windswept tower", location: "Tower" });
+      assert((await currentRoom()) === "Tower", `expected party in Tower, got ${await currentRoom()}`);
+      assert((await sceneLocation()) === "Tower", `expected scene location Tower, got ${await sceneLocation()}`);
+    });
+
+    await test("T-new/REQ-326a: an explicit location with a beat places the party", async () => {
+      const reply = await call(proc, "manage_scene", { action: "set", location: "Anteroom", beat: "escalation" });
+      assertContains(reply, "beat escalation");
+      assert((await currentRoom()) === "Anteroom", `expected party in Anteroom, got ${await currentRoom()}`);
+      assert((await sceneLocation()) === "Anteroom", `expected scene location Anteroom, got ${await sceneLocation()}`);
+    });
+
+    await test("T-new/REQ-076b1: a repeat set changing only description preserves location and party placement", async () => {
+      await call(proc, "manage_scene", { action: "set", description: "A quiet chamber", location: "Throne Room" });
+      assert((await currentRoom()) === "Throne Room", `expected party in Throne Room, got ${await currentRoom()}`);
+      assert((await sceneLocation()) === "Throne Room", `expected scene location Throne Room, got ${await sceneLocation()}`);
+      await call(proc, "manage_scene", { action: "set", description: "The anteroom lies quiet beyond the door." });
+      assert((await currentRoom()) === "Throne Room", `description-only set moved the party to ${await currentRoom()}`);
+      assert((await sceneLocation()) === "Throne Room", `description-only set changed scene location to ${await sceneLocation()}`);
+    });
+
+    await kill(proc);
+  }
+
   harnessComplete();
   console.log(`\n${passed} passed, ${failed} failed`);
   rmSync(DATA_DIR, { recursive: true, force: true });
