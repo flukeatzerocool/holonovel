@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-22 — Play-quality gate integrity
+
+The deterministic play-quality gate derives examine coverage from the transcript, validates skipped-room claims, compares both against the baseline, and rejects the removed `--json` flag.
+
+- Derives `examine_count` and validates `skipped_rooms` in `playtest-quality.ts`.
+- Compares exact `examine_count` and sorted `skipped_rooms` in `scripts/lib/play-quality.ts`.
+- Regenerates the baseline with derived coverage data and drops the unused driver flag.
+
 ## 2026-12-22 — Compressed Novel reconciliation and future-format handling
 
 Compressed Novels now decode by gzip magic bytes, reconcile and re-stamp while preserving compression, and defer future-format saves with the refusal contract and unchanged bytes.

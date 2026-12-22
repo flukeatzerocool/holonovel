@@ -1,8 +1,11 @@
 {
   "version": 1,
   "artifact_sha256": "522117d67c3ce977ff4a984430d8316ca735a19cecf074fef9dedd2cb91a2dd3",
-  "reason": "refresh artifact hash after REQ-092g data-format bump",
+  "reason": "derive examine coverage and skipped rooms",
   "examine_count": 29,
+  "skipped_rooms": [
+    "beyond the threshold"
+  ],
   "metrics": {
     "escape_completion": {
       "value": true,

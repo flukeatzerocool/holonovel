@@ -6,7 +6,7 @@
  * copy of the bundled tower and prints the stable JSON metric sheet consumed
  * by scripts/check-play-quality.ts. No model calls and no timestamps.
  *
- * Usage: tsx scripts/playtest-quality.ts [--artifact <path>] [--walk <path>] [--json]
+ * Usage: tsx scripts/playtest-quality.ts [--artifact <path>] [--walk <path>]
  * Exit codes: 0 = sheet emitted, 1 = bad input/walk error, 2 = fatal error.
  */
 import { spawn, type ChildProcess } from "node:child_process";
@@ -36,7 +36,7 @@ const DEFAULT_ARTIFACT = join(ROOT, "content", "torre-nosferatu.json");
 const DEFAULT_WALK = join(ROOT, "..", "scripts", "fixtures", "quality", "deterministic-walk.json");
 const SERVER_SCRIPT = join(ROOT, "src", "index.ts");
 
-const USAGE = `Usage: tsx scripts/playtest-quality.ts [--artifact <path>] [--walk <path>] [--json] [--help]
+const USAGE = `Usage: tsx scripts/playtest-quality.ts [--artifact <path>] [--walk <path>] [--help]
 
 Exit codes: 0 = sheet emitted, 1 = bad input/walk error, 2 = fatal error.
 `;
@@ -124,14 +124,13 @@ async function call(proc: ChildProcess, name: string, args: Record<string, unkno
   return { text, isError: response?.result?.isError === true };
 }
 
-function parseArgs(argv: string[]): { artifact: string; walk: string; json: boolean } {
+function parseArgs(argv: string[]): { artifact: string; walk: string } {
   if (argv.includes("--help") || argv.includes("-h")) {
     console.log(USAGE);
     process.exit(0);
   }
   let artifact = DEFAULT_ARTIFACT;
   let walk = DEFAULT_WALK;
-  let json = false;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
     if (arg === "--artifact" || arg === "--walk") {
@@ -142,13 +141,12 @@ function parseArgs(argv: string[]): { artifact: string; walk: string; json: bool
       }
       if (arg === "--artifact") artifact = value;
       else walk = value;
-    } else if (arg === "--json") json = true;
-    else {
+    } else {
       console.error(`playtest-quality: unknown argument ${arg}`);
       process.exit(1);
     }
   }
-  return { artifact: resolve(artifact), walk: resolve(walk), json };
+  return { artifact: resolve(artifact), walk: resolve(walk) };
 }
 
 function readJson(path: string): any {
@@ -170,7 +168,7 @@ function dispositions(novel: any): Record<string, string> | null {
 }
 
 async function main(): Promise<void> {
-  const { artifact: artifactPath, walk: walkPath, json } = parseArgs(process.argv.slice(2));
+  const { artifact: artifactPath, walk: walkPath } = parseArgs(process.argv.slice(2));
   let artifact: any;
   let walk: WalkFixture;
   try {
@@ -180,8 +178,8 @@ async function main(): Promise<void> {
     console.error(`playtest-quality: unreadable input: ${(error as Error).message}`);
     process.exit(1);
   }
-  if (!Array.isArray(walk.steps) || typeof walk.examine_count !== "number") {
-    console.error("playtest-quality: walk fixture is missing steps or examine_count");
+  if (!Array.isArray(walk.steps) || typeof walk.examine_count !== "number" || !Array.isArray(walk.skipped_rooms)) {
+    console.error("playtest-quality: walk fixture is missing steps, examine_count, or skipped_rooms");
     process.exit(1);
   }
   const artifactSha = createHash("sha256").update(readFileSync(artifactPath)).digest("hex");
@@ -255,14 +253,36 @@ async function main(): Promise<void> {
       });
     }
 
+    const examineRecords = transcript.filter(
+      (record) => record.tool === "run_command" && /^examine\b/i.test(String(record.args?.command ?? "")),
+    );
+    const examineCount = examineRecords.length;
+    if (examineCount !== walk.examine_count) {
+      console.error(`playtest-quality: walk examine_count ${walk.examine_count} does not match transcript examine count ${examineCount}`);
+      process.exitCode = 1;
+      return;
+    }
     const examinedRooms = [
       ...new Set(
-        transcript
-          .filter((record) => record.tool === "run_command" && /^examine\b/i.test(String(record.args?.command ?? "")))
+        examineRecords
           .map((record) => record.active_room)
           .filter((room): room is string => typeof room === "string" && room.length > 0),
       ),
     ].sort();
+    const roomNames = new Set(roomSet(artifact).map((room) => room.toLowerCase()));
+    const examinedLower = new Set(examinedRooms.map((room) => room.toLowerCase()));
+    for (const skipped of walk.skipped_rooms) {
+      if (typeof skipped !== "string" || !roomNames.has(skipped.toLowerCase())) {
+        console.error(`playtest-quality: skipped_rooms entry '${String(skipped)}' is not a room in the artifact`);
+        process.exitCode = 1;
+        return;
+      }
+      if (examinedLower.has(skipped.toLowerCase())) {
+        console.error(`playtest-quality: skipped_rooms entry '${skipped}' was examined in the transcript`);
+        process.exitCode = 1;
+        return;
+      }
+    }
     const probes = probeSample(transcript, artifact, examinedRooms);
     const sheet = runSheet(transcript, roomSet(artifact), artifact);
     const lookups = transcript.filter((record) => record.lookup);
@@ -284,11 +304,10 @@ async function main(): Promise<void> {
     );
     const output = {
       artifact_sha256: artifactSha,
-      examine_count: walk.examine_count,
+      examine_count: examineCount,
       skipped_rooms: [...walk.skipped_rooms].sort(),
       metrics: orderedMetrics,
     };
-    void json;
     console.log(JSON.stringify(output, null, 2));
     harnessComplete();
   } finally {

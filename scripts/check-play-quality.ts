@@ -92,7 +92,7 @@ async function main(): Promise<void> {
 
   const driver = spawnSync(
     "npx",
-    ["tsx", "holonovel/scripts/playtest-quality.ts", "--artifact", artifactPath, "--walk", walkPath, "--json"],
+    ["tsx", "holonovel/scripts/playtest-quality.ts", "--artifact", artifactPath, "--walk", walkPath],
     { cwd: ROOT, encoding: "utf-8", timeout: 180_000, maxBuffer: 32 * 1024 * 1024 },
   );
   if (driver.status !== 0) {

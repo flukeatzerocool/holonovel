@@ -86,6 +86,56 @@ try {
     assert.match(result.output, /unrecovered_defect_turns/);
   });
 
+  test("a walk fixture with a mismatched examine_count fails", () => {
+    const walk = JSON.parse(readFileSync(join(ROOT, "scripts", "fixtures", "quality", "deterministic-walk.json"), "utf-8"));
+    walk.examine_count = 28;
+    const tempWalk = join(dir, "mismatched-examine-walk.json");
+    writeFileSync(tempWalk, `${JSON.stringify(walk, null, 2)}\n`);
+    const result = spawnSync("npx", ["tsx", "holonovel/scripts/playtest-quality.ts", "--artifact", ARTIFACT, "--walk", tempWalk], {
+      cwd: ROOT,
+      encoding: "utf-8",
+      timeout: 180_000,
+    });
+    assert.equal(result.status, 1, `expected exit 1, got ${result.status}\n${result.stdout}${result.stderr}`);
+    assert.match(`${result.stdout}${result.stderr}`, /examine_count/);
+  });
+
+  test("a skipped room that was actually examined fails", () => {
+    const walk = JSON.parse(readFileSync(join(ROOT, "scripts", "fixtures", "quality", "deterministic-walk.json"), "utf-8"));
+    const artifact = JSON.parse(readFileSync(ARTIFACT, "utf-8"));
+    walk.skipped_rooms = Object.keys(artifact.world.rooms);
+    const tempWalk = join(dir, "examined-skip-walk.json");
+    writeFileSync(tempWalk, `${JSON.stringify(walk, null, 2)}\n`);
+    const result = spawnSync("npx", ["tsx", "holonovel/scripts/playtest-quality.ts", "--artifact", ARTIFACT, "--walk", tempWalk], {
+      cwd: ROOT,
+      encoding: "utf-8",
+      timeout: 180_000,
+    });
+    assert.equal(result.status, 1, `expected exit 1, got ${result.status}\n${result.stdout}${result.stderr}`);
+    assert.match(`${result.stdout}${result.stderr}`, /skipped_rooms/);
+  });
+
+  test("a baseline with a different examine_count fails naming that field", () => {
+    const baseline = JSON.parse(readFileSync(BASELINE, "utf-8"));
+    baseline.artifact_sha256 = sha256File(ARTIFACT);
+    baseline.examine_count += 1;
+    const tempBaseline = join(dir, "examine-count-baseline.json");
+    writeFileSync(tempBaseline, `${JSON.stringify(baseline, null, 2)}\n`);
+    const result = runGate(["--baseline", tempBaseline]);
+    assert.equal(result.status, 1, `expected exit 1, got ${result.status}\n${result.output}`);
+    assert.match(result.output, /examine_count/);
+  });
+
+  test("the removed --json driver flag is rejected as unknown", () => {
+    const result = spawnSync("npx", ["tsx", "holonovel/scripts/playtest-quality.ts", "--json"], {
+      cwd: ROOT,
+      encoding: "utf-8",
+      timeout: 180_000,
+    });
+    assert.equal(result.status, 1, `expected exit 1, got ${result.status}\n${result.stdout}${result.stderr}`);
+    assert.match(`${result.stdout}${result.stderr}`, /unknown argument.*--json|--json.*unknown/);
+  });
+
   test("a stale artifact hash fails naming the stale baseline", () => {
     const baseline = JSON.parse(readFileSync(BASELINE, "utf-8"));
     baseline.artifact_sha256 = "0".repeat(64);

@@ -53,6 +53,7 @@ export interface PlayQualityBaseline {
   artifact_sha256: string;
   reason: string;
   examine_count: number;
+  skipped_rooms: string[];
   metrics: Record<string, BaselineMetric>;
 }
 
@@ -107,6 +108,7 @@ export function buildBaseline(sheet: PlayQualitySheet, reason: string): PlayQual
     artifact_sha256: sheet.artifact_sha256,
     reason,
     examine_count: sheet.examine_count,
+    skipped_rooms: [...sheet.skipped_rooms].sort(),
     metrics,
   };
 }
@@ -124,6 +126,27 @@ export function compareSheet(
       metric: "artifact_sha256",
       measured: artifactSha256,
       baseline: baseline.artifact_sha256,
+      direction: "exact",
+      tolerance: null,
+    });
+  }
+
+  if (sheet.examine_count !== baseline.examine_count) {
+    violations.push({
+      metric: "examine_count",
+      measured: sheet.examine_count,
+      baseline: baseline.examine_count,
+      direction: "exact",
+      tolerance: null,
+    });
+  }
+  const measuredSkipped = [...sheet.skipped_rooms].sort();
+  const baselineSkipped = Array.isArray(baseline.skipped_rooms) ? [...baseline.skipped_rooms].sort() : null;
+  if (baselineSkipped === null || JSON.stringify(measuredSkipped) !== JSON.stringify(baselineSkipped)) {
+    violations.push({
+      metric: "skipped_rooms",
+      measured: measuredSkipped,
+      baseline: baselineSkipped,
       direction: "exact",
       tolerance: null,
     });
