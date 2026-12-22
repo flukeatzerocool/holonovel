@@ -57,3 +57,21 @@ export function configNumber(name: string, dflt: number): number {
   }
   return value;
 }
+
+/** Read a string setting. Absent or empty returns `dflt`. */
+export function configString(name: string, dflt: string): string {
+  const raw = process.env[name];
+  if (raw === undefined || raw.trim() === "") return dflt;
+  return raw;
+}
+
+/** Read one of a fixed set of tokens. Absent or empty returns `dflt`. */
+export function configEnum<T extends string>(name: string, allowed: readonly T[], dflt: T): T {
+  const raw = process.env[name];
+  if (raw === undefined || raw.trim() === "") return dflt;
+  const value = raw.trim().toLowerCase();
+  const match = allowed.find((entry) => entry.toLowerCase() === value);
+  if (match !== undefined) return match;
+  warnOnce(name, raw, dflt, allowed.join("/"));
+  return dflt;
+}

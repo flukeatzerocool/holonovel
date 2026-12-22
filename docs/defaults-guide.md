@@ -9,7 +9,8 @@ Storage settings choose where campaigns, rulesets, backups, imports, and audit
 records live and how long they are kept. The safe default keeps everything under
 one user-data directory outside the source tree, so upgrades and rulebook changes
 leave campaigns intact. Point the data directory at a mounted volume when the
-server runs in a container, and treat retention caps of zero as unlimited.
+server runs in a container. The retention caps default to unlimited unless a
+§7.6 row says otherwise, and a cap of zero means no eviction.
 
 ## Mechanical limits
 
@@ -23,6 +24,10 @@ also bounds save size and synchronous save time.
 
 Behavioral tuning changes how the engine responds during play, including pacing,
 autonomy, world reactivity, belief reconciliation, narration validation, and
-memory scoring. Defaults favor a deterministic, rules-grounded table. Set these
-deliberately per deployment or per Novel and record before/after measurements
-when changing a timing, token, recall, or quality default.
+memory scoring. Defaults favor a deterministic, rules-grounded table. Safety gates keep their
+documented §7.6 defaults; changing one is a measured change. Seat labels are
+campaign-scoped: the Editor seat (`none`) remains the default authoring seat on
+Novel creation and resume, and play assumes a human Player with an AI Game
+Master unless the user says otherwise. Set these deliberately per deployment or
+per Novel and record before/after measurements when changing a timing, token,
+recall, or quality default.

@@ -8,7 +8,7 @@ import { REQ022_URI_CATALOG, briefingConsistency } from "../tools/diagnostics.js
 import { appendsAuditEntry } from "./audit-gate.js";
 import { badgeRefusalFor, toolObserverVisible } from "./badge-gate.js";
 import { stripCofConsent } from "./cof.js";
-import { configBool, configInt } from "./config.js";
+import { configBool, configInt, configEnum } from "./config.js";
 import { allocateContextBudget, buildContextLedger } from "./context-ledger.js";
 import { compileKernel, renderWhoTheyAre } from "./identity.js";
 import { evaluateLoreCondition } from "./lore-condition.js";
@@ -25,7 +25,7 @@ import { getBadge } from "./server.js";
 import { Badge, LoreEntry, NovelState } from "./state.js";
 import { disclosureScanTargets } from "./subjective.js";
 import { hiddenAliasNames, retiredAliasRefusal } from "./surface-aliases.js";
-import { SURFACE_GLOBALS, normalizeProfile, projectToolList as projectSurfaceTools, toolGroups as surfaceToolGroups } from "./surface-projection.js";
+import { SURFACE_GLOBALS, projectToolList as projectSurfaceTools, toolGroups as surfaceToolGroups } from "./surface-projection.js";
 import { SYNTHESIS_MODULES } from "./synthesis.js";
 import { type ToolDefinition } from "./tdqs.js";
 import { conformanceReport } from "./tdqs.js";
@@ -1157,7 +1157,7 @@ export function toolResultText(result: any): string {
   return (result?.content ?? []).map((part: any) => part?.text ?? "").join("\n");
 }
 export function surfaceProfile(): "full" | "standard" | "small" {
-  return normalizeProfile(process.env.TTRPG_SURFACE_PROFILE);
+  return configEnum<"full" | "standard" | "small">("TTRPG_SURFACE_PROFILE", ["full", "standard", "small"], "full");
 }
 export function activeSurfaceGroup(): string {
   const novel = state.activeNovel;

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-22 — Configuration defaults parity and documentation
+
+The §7.6 defaults audit now recognizes enum, string, nested, and local-reader shapes, reports conflicting or unparsed defaults, and matches expanded explicit defaults.
+
+- Adds `configString` and `configEnum`; migrates limits, surface profile, and badge readers.
+- Extends `scripts/lib/config-defaults.ts` to parse balanced/nested reader calls and report conflicts and unparsed defaults.
+- Adds explicit §7.6 defaults for badge, snapshot depth, and briefing tokens with three reviewed exemptions.
+- Updates the defaults guide for retention caps, safety defaults, and campaign-scoped seat labels.
+
 ## 2026-12-21 — Split combat, diagnostics, and the remaining helper pool from the entry point
 
 Completes the entry-point split: `index.ts` drops from 12,391 to 2,853 lines while preserving the full tool surface and behavior.

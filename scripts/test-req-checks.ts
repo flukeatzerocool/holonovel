@@ -4,13 +4,14 @@
 // Exercises checkEmptyReqBodies / checkTruncatedReqBodies against synthetic
 // fixtures, including the `---`-terminated empty-body case (the F1 finding).
 
+import { readFileSync } from "node:fs";
 import type { LinkageFinding, SurfaceRegistryEntry } from "./lib/req-checks.js";
 import { checkNewBucketB, CHECK_MARKERS, extractCheckCitations, checkReqEvidenceLinkage, checkEvidenceRecordContract, diffLinkageBaseline, LINKAGE_CLASSES, labelsFromContent } from "./lib/req-checks.js";
 import { checkEmptyReqBodies, checkTruncatedReqBodies, checkReqIdGrammar, checkDecisionsCitations, checkPropertyGroupCount, checkBuildPhaseMapCounts, checkFamilyCheckCoverage, checkReqProceduralContent, checkReqDefaultClauses, checkReqWorkedExamples, checkReqThresholds, checkBaseCapabilityDefaults, checkIndependentVerificationCoverage, checkLicenseSourceParity, checkToolTokenDrift, checkReqSentenceCount, checkHarnessTitleIds, checkHarnessCommentIds, unresolvedPatternRuleTokens, parseSurfaceRegistry, unresolvedArchetypeExamples, unresolvedCouplingTokens, unresolvedRegistryLifecycle } from "./lib/req-checks.js";
 import { extractReferenceProse, extractActionBindings, findDuplicateReqIds, extractReqBodiesWithSentences } from "./lib/parse-spec.js";
 import { extractAppendixM, decideGuardedRuleChange } from "./lib/guarded-rule.js";
 import { parseFindings, checkReviewFindings, checkProofreadDispositions } from "./lib/register-checks.js";
-import { auditDefaults } from "./lib/config-defaults.js";
+import { auditDefaults, parseSpecDefault } from "./lib/config-defaults.js";
 import { auditBranchCoverage, branchSlug, type BranchCoverageBaseline, type BranchTag } from "./lib/clause-coverage.js";
 
 let passed = 0;
@@ -1080,6 +1081,73 @@ test("default parity: missing explicit default passes only when exempted with a 
   if (!unlisted.some((f) => f.kind === "missing_spec_default" && f.variable === "TTRPG_PROBE_FLAG")) {
     throw new Error(`expected missing_spec_default; got: ${JSON.stringify(unlisted)}`);
   }
+});
+
+test("default parity: an envInt-style reader is audited", () => {
+  const findings = auditDefaults({
+    sources: { "fixture.ts": 'const limit = envInt("TTRPG_PROBE_LIMIT", 7);' },
+    runtimeSpec: runtimeSpecRow("TTRPG_PROBE_LIMIT", "Maximum probe items (default 9)."),
+    exemptions: { version: 1, entries: {} },
+  });
+  if (!findings.some((f) => f.kind === "default_mismatch" && f.variable === "TTRPG_PROBE_LIMIT")) {
+    throw new Error(`expected envInt-style reader mismatch; got: ${JSON.stringify(findings)}`);
+  }
+});
+
+test("default parity: a nested configInt call resolves its fallback default", () => {
+  const findings = auditDefaults({
+    sources: { "fixture.ts": 'const budget = configInt("TTRPG_OUTER_BUDGET", configInt("TTRPG_INNER_BUDGET", 10));' },
+    runtimeSpec: [
+      "### 7.6 Configuration surface",
+      "",
+      "| Environment variable | Required | Meaning |",
+      "| -------------------- | -------- | ------- |",
+      "| `TTRPG_OUTER_BUDGET` | No | Outer budget (default 11). |",
+      "| `TTRPG_INNER_BUDGET` | No | Inner budget (default 10). |",
+      "",
+      "### 7.7 State model",
+    ].join("\n"),
+    exemptions: { version: 1, entries: { TTRPG_INNER_BUDGET: { reason: "legacy fallback" } } },
+  });
+  if (!findings.some((f) => f.kind === "default_mismatch" && f.variable === "TTRPG_OUTER_BUDGET")) {
+    throw new Error(`expected nested default mismatch; got: ${JSON.stringify(findings)}`);
+  }
+});
+
+test("default parity: conflicting code defaults are reported", () => {
+  const findings = auditDefaults({
+    sources: {
+      "a.ts": 'const a = configInt("TTRPG_PROBE_LIMIT", 5);',
+      "b.ts": 'const b = configInt("TTRPG_PROBE_LIMIT", 6);',
+    },
+    runtimeSpec: runtimeSpecRow("TTRPG_PROBE_LIMIT", "Maximum probe items (default 5)."),
+    exemptions: { version: 1, entries: {} },
+  });
+  if (!findings.some((f) => f.kind === "conflicting_code_defaults" && f.variable === "TTRPG_PROBE_LIMIT")) {
+    throw new Error(`expected conflicting_code_defaults; got: ${JSON.stringify(findings)}`);
+  }
+});
+
+test("default parity: a parenthetical default token is parsed, not skipped as dead code", () => {
+  if (parseSpecDefault("A switch (default active) for the probe.") !== "active") {
+    throw new Error("expected parenthetical default 'active' to parse");
+  }
+});
+
+test("default parity: live §7.6 carries parseable defaults for badge, snapshot depth, and briefing tokens", () => {
+  const findings = auditDefaults({
+    sources: {
+      "fixture.ts": [
+        'const badge = configEnum("TTRPG_BADGE", ["player", "game_master", "observer", "none"], "none");',
+        'const depth = configInt("TTRPG_MAX_SNAPSHOT_DEPTH", 10);',
+        'const briefing = configInt("TTRPG_MAX_BRIEFING_TOKENS", configInt("TTRPG_PROMPT_BUDGET", 16000));',
+      ].join("\n"),
+    },
+    runtimeSpec: readFileSync("spec/04-runtime.md", "utf-8"),
+    exemptions: { version: 1, entries: { TTRPG_PROMPT_BUDGET: { reason: "legacy fallback" } } },
+  });
+  const missing = findings.filter((f) => ["TTRPG_BADGE", "TTRPG_MAX_SNAPSHOT_DEPTH", "TTRPG_MAX_BRIEFING_TOKENS"].includes(f.variable));
+  if (missing.length !== 0) throw new Error(`live §7.6 defaults missing: ${JSON.stringify(missing)}`);
 });
 
 

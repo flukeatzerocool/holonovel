@@ -15,7 +15,7 @@ import * as path from "path";
 import * as crypto from "crypto";
 import * as zlib from "zlib";
 import { createRng } from "./rng.js";
-import { configBool } from "./config.js";
+import { configBool, configEnum } from "./config.js";
 import { snapshotDepth } from "./limits.js";
 import { DATA_FORMAT } from "../generated/contract-fingerprints.js";
 import { stateHash, STATE_HASH_PROJECTION_VERSION } from "./state-hash.js";
@@ -932,9 +932,7 @@ export function autoRecordDefaultFromEnv(): boolean {
 }
 
 export function initialBadgeFromEnv(): Badge {
-  const raw = process.env.TTRPG_BADGE;
-  if (raw === "player" || raw === "game_master" || raw === "observer" || raw === "none") return raw;
-  return "none";
+  return configEnum<Badge>("TTRPG_BADGE", ["player", "game_master", "observer", "none"], "none");
 }
 
 export const DIFFICULTY_TRACKS: Record<string, number> = {

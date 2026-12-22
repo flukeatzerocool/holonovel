@@ -29,7 +29,11 @@ export interface ConfigDefaultAuditInput {
   exemptions?: ConfigDefaultExemptions;
 }
 
-export type ConfigDefaultFindingKind = "missing_spec_default" | "default_mismatch";
+export type ConfigDefaultFindingKind =
+  | "missing_spec_default"
+  | "default_mismatch"
+  | "conflicting_code_defaults"
+  | "unparsed_code_default";
 
 export interface ConfigDefaultFinding {
   kind: ConfigDefaultFindingKind;
@@ -54,33 +58,132 @@ function readExemptions(path: string): ConfigDefaultExemptions {
   return { version: parsed.version ?? 1, entries: parsed.entries ?? {} };
 }
 
+function skipQuoted(text: string, index: number): number {
+  const quote = text[index]!;
+  let i = index + 1;
+  while (i < text.length) {
+    if (text[i] === "\\") {
+      i += 2;
+      continue;
+    }
+    if (text[i] === quote) return i + 1;
+    i++;
+  }
+  return text.length;
+}
+
+function findCallClose(text: string, openIndex: number): number {
+  let depth = 0;
+  let i = openIndex;
+  while (i < text.length) {
+    const ch = text[i]!;
+    if (ch === '"' || ch === "'" || ch === "`") {
+      i = skipQuoted(text, i);
+      continue;
+    }
+    if (ch === "(") depth++;
+    else if (ch === ")") {
+      depth--;
+      if (depth === 0) return i;
+    }
+    i++;
+  }
+  return -1;
+}
+
+function splitTopLevelArgs(inner: string): string[] {
+  const args: string[] = [];
+  let start = 0;
+  let depth = 0;
+  let i = 0;
+  while (i < inner.length) {
+    const ch = inner[i]!;
+    if (ch === '"' || ch === "'" || ch === "`") {
+      i = skipQuoted(inner, i);
+      continue;
+    }
+    if (ch === "(" || ch === "[" || ch === "{") depth++;
+    else if (ch === ")" || ch === "]" || ch === "}") depth--;
+    else if (ch === "," && depth === 0) {
+      args.push(inner.slice(start, i).trim());
+      start = i + 1;
+    }
+    i++;
+  }
+  args.push(inner.slice(start).trim());
+  return args;
+}
+
+function defaultArgFor(reader: string, args: string[]): string | null {
+  if (/Enum$/.test(reader)) return args[2] ?? null;
+  return args[1] ?? null;
+}
+
 function literalValue(expr: string): string | null {
   const trimmed = expr.trim().replace(/;+$/, "");
   if (trimmed === "true" || trimmed === "false") return trimmed;
   if (/^-?\d+(?:\.\d+)?$/.test(trimmed)) return String(Number(trimmed));
-  const quoted = trimmed.match(/^(["'])(.*)\1$/);
+  const quoted = trimmed.match(/^(["'])(.*)\1$/s);
   if (quoted) return quoted[2]!;
+  const nested = trimmed.match(/^([A-Za-z_$][A-Za-z0-9_$]*(?:Int|Bool|Number|String|Enum|Locale))\(/);
+  if (nested) {
+    const open = trimmed.indexOf("(");
+    const close = findCallClose(trimmed, open);
+    if (close === -1) return null;
+    const args = splitTopLevelArgs(trimmed.slice(open + 1, close));
+    const inner = defaultArgFor(nested[1]!, args);
+    return inner === null ? null : literalValue(inner);
+  }
   return null;
 }
 
-function collectCodeDefaults(sources: Record<string, string>): Map<string, Set<string>> {
-  const defaults = new Map<string, Set<string>>();
-  const add = (name: string, expr: string): void => {
+interface CollectedDefaults {
+  values: Set<string>;
+  unparsed: boolean;
+}
+
+function collectCodeDefaults(sources: Record<string, string>): Map<string, CollectedDefaults> {
+  const defaults = new Map<string, CollectedDefaults>();
+  const entry = (name: string): CollectedDefaults => {
+    const existing = defaults.get(name);
+    if (existing) return existing;
+    const created: CollectedDefaults = { values: new Set<string>(), unparsed: false };
+    defaults.set(name, created);
+    return created;
+  };
+  const add = (name: string, expr: string, markUnparsed: boolean): void => {
     const value = literalValue(expr);
-    if (value === null) return;
-    const set = defaults.get(name) ?? new Set<string>();
-    set.add(value);
-    defaults.set(name, set);
+    const target = entry(name);
+    if (value === null) {
+      if (markUnparsed) target.unparsed = true;
+      return;
+    }
+    target.values.add(value);
   };
 
   for (const text of Object.values(sources)) {
-    for (const match of text.matchAll(/\bconfig(?:Int|Bool|Number)\(\s*["'](TTRPG_[A-Z0-9_]+)["']\s*,\s*([^)\n]+)\)/g)) {
-      add(match[1]!, match[2]!);
+    const reader = /\b([A-Za-z_$][A-Za-z0-9_$]*(?:Int|Bool|Number|String|Enum|Locale))\(\s*["'](TTRPG_[A-Z0-9_]+)["']\s*,/g;
+    for (const match of text.matchAll(reader)) {
+      const fn = match[1]!;
+      const start = match.index ?? 0;
+      const open = text.indexOf("(", start + fn.length);
+      if (open === -1) continue;
+      const close = findCallClose(text, open);
+      if (close === -1) continue;
+      const args = splitTopLevelArgs(text.slice(open + 1, close));
+      const variable = (args[0] ?? "").trim().replace(/^["']|["']$/g, "");
+      if (!/^TTRPG_[A-Z0-9_]+$/.test(variable)) continue;
+      const expr = defaultArgFor(fn, args);
+      if (expr === null) continue;
+      add(variable, expr, true);
     }
     for (const match of text.matchAll(
       /\bprocess\.env(?:\.(TTRPG_[A-Z0-9_]+)|\[["'](TTRPG_[A-Z0-9_]+)["']\])\s*\?\?\s*([^,;\n)]+)/g,
     )) {
-      add((match[1] ?? match[2])!, match[3]!);
+      const variable = (match[1] ?? match[2])!;
+      const expr = match[3]!.trim();
+      const simpleIdentifier = /^[A-Za-z_$][A-Za-z0-9_$]*(?:\.[A-Za-z_$][A-Za-z0-9_$]*)*$/.test(expr);
+      add(variable, expr, simpleIdentifier);
     }
   }
   return defaults;
@@ -118,9 +221,6 @@ export function parseSpecDefault(description: string): string | null {
     if (!match?.[1]) continue;
     const token = firstToken(match[1]);
     if (!token) continue;
-    if (/^(active|slug|autonomy|resolves|on|off|true|false)$/i.test(token) && pattern === patterns[0] && /^default\s+(active|slug|autonomy|resolves)/i.test(match[0])) {
-      continue;
-    }
     return token;
   }
   return null;
@@ -151,12 +251,39 @@ export function auditDefaults(input: ConfigDefaultAuditInput = {}): ConfigDefaul
   const specDefaults = parseSpecDefaults(runtimeSpec);
   const findings: ConfigDefaultFinding[] = [];
 
-  for (const [variable, values] of [...codeDefaults.entries()].sort(([a], [b]) => a.localeCompare(b))) {
-    const codeDefault = [...values].sort()[0]!;
+  const hasExemption = (variable: string): boolean => {
+    const exemption = exemptions.entries[variable];
+    return Boolean(exemption && typeof exemption.reason === "string" && exemption.reason.trim() !== "");
+  };
+  for (const [variable, collected] of [...codeDefaults.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+    const values = [...collected.values].sort();
     const specDefault = specDefaults.has(variable) ? specDefaults.get(variable)! : null;
+    if (values.length > 1) {
+      findings.push({
+        kind: "conflicting_code_defaults",
+        variable,
+        codeDefault: values.join(", "),
+        specDefault,
+        message: `${variable} has conflicting code defaults: ${values.map((value) => `'${value}'`).join(", ")}`,
+      });
+      continue;
+    }
+    if (values.length === 0) {
+      if (!collected.unparsed) continue;
+      if (specDefault === null || specDefault === undefined) continue;
+      if (hasExemption(variable)) continue;
+      findings.push({
+        kind: "unparsed_code_default",
+        variable,
+        codeDefault: "(unparsed)",
+        specDefault,
+        message: `${variable} has an unparsed code default while §7.6 states '${specDefault}' and no exemption reason exists`,
+      });
+      continue;
+    }
+    const codeDefault = values[0]!;
     if (specDefault === null || specDefault === undefined) {
-      const exemption = exemptions.entries[variable];
-      if (exemption && typeof exemption.reason === "string" && exemption.reason.trim() !== "") continue;
+      if (hasExemption(variable)) continue;
       findings.push({
         kind: "missing_spec_default",
         variable,
@@ -164,7 +291,7 @@ export function auditDefaults(input: ConfigDefaultAuditInput = {}): ConfigDefaul
         specDefault: null,
         message:
           `${variable} has code default '${codeDefault}' but no explicit default in §7.6` +
-          (exemption ? " and its exemption has no reason" : " and no exemption"),
+          (exemptions.entries[variable] ? " and its exemption has no reason" : " and no exemption"),
       });
       continue;
     }

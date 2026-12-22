@@ -7702,7 +7702,7 @@ default; an unrecognized value keeps that default and is reported once on stderr
 
 | Environment variable | Required | Meaning                                            |
 | -------------------- | -------- | -------------------------------------------------- |
-| `TTRPG_BADGE`      | No       | Default active badge on startup (`player`, `game_master`, `observer`, `none`). `none` is the Editor badge — full access, default on Novel creation and resume. |
+| `TTRPG_BADGE`      | No       | Default active badge on startup (default `none`; one of `player`, `game_master`, `observer`, `none`). `none` is the Editor badge — full access, default on Novel creation and resume. |
 | `TTRPG_AI_ROLE`   | No       | AI narrative role — `counterpart` (default, opposite of active badge), `game_master`, or `player`. Determines orientation content in `badge_briefing` per REQ-304. Read at startup, applies to all connections. |
 | `TTRPG_AUTONOMY`   | No       | Launch-time seed for new-Novel autonomy slider defaults, comma-separated `level,confirmation,safety,creativity` (e.g. `mechanical_prompt,prompt,safe,standard`). Read at startup; overridable per-Novel via `manage_staging (action: autonomy)` (REQ-306). The four slider defaults are `mechanical_prompt`, `prompt`, `safe`, `standard` when absent. Behavioral — couples per P45. |
 | `TTRPG_GUIDANCE_PROFILE` | No | Runtime guidance and presentation posture — `full` (default) or `lean`. `lean` prioritizes orientation scaffolding, terse enumeration defaults, and summary-first catalogs for constrained narrators (REQ-388, REQ-412a). Behavioral — couples per P58. |
@@ -7718,7 +7718,7 @@ default; an unrecognized value keeps that default and is reported once on stderr
 | `TTRPG_PACKAGE_TOOL_BUDGET` | No | Estimated-token ceiling for a ruleset package's aggregate declared tools (default 4000). The host flags an over-budget package and `check-ruleset-package` refuses it (REQ-430). |
 | `TTRPG_MAX_LORE_ENTRIES` | No   | Maximum lore entries per Novel (default 500)  |
 | `TTRPG_SCENE_HISTORY_MAX` | No | Maximum scene entries returned by `scene://history` (default 50). The cap applies at read time; excess entries are reported as a suppressed count with a `[truncated]` marker, and the audit log keeps the full record (REQ-076b2). Presentation — non-behavioral; it bounds a read surface, not story state. |
-| `TTRPG_MAX_SNAPSHOT_DEPTH` | No | Maximum undo stack depth (minimum 10 per REQ-041)        |
+| `TTRPG_MAX_SNAPSHOT_DEPTH` | No | Maximum undo stack depth (default 10; minimum 10 per REQ-041) |
 | `TTRPG_SYNTHESIS_STALE_DAYS` | No   | Days before inactive synthesis items are flagged stale (default 90) |
 | `TTRPG_ADVENTURE`   | No       | Comma-separated paths to adventure Markdown files    |
 | `TTRPG_RULESETS`    | No       | Comma-separated list of ruleset slugs the host hydrates eagerly at startup (opting out of lazy hydration per REQ-390). When set, the server SHALL validate that every slug in this list matches an installed package. When absent, all packages hydrate lazily on first activation of a Novel bound to their slug. |
@@ -7735,7 +7735,7 @@ default; an unrecognized value keeps that default and is reported once on stderr
 | `TTRPG_MAX_CHECKPOINTS` | No | Maximum checkpoints per Novel before oldest is discarded (default 25; 0 = unlimited; REQ-241b) |
 | `TTRPG_WORLD_GEN_MAX_ROOMS` | No | Maximum rooms produced by `manage_world (action: generate)` in one call (default 20; REQ-431c) |
 | `TTRPG_MAX_VOICE_CORRECTIONS_PER_SESSION` | No | Maximum `manage_character (action: signal)` voice corrections accepted per session (default 3) |
-| `TTRPG_MAX_BRIEFING_TOKENS` | No | Maximum token budget for `badge_briefing` output. The legacy `TTRPG_PROMPT_BUDGET` is honored as a fallback. Presentation. |
+| `TTRPG_MAX_BRIEFING_TOKENS` | No | Maximum token budget for `badge_briefing` output (default 16000). The legacy `TTRPG_PROMPT_BUDGET` is honored as a fallback. Presentation. |
 | `TTRPG_NARRATOR_VISIBILITY` | No | Draft visibility scan mode — `advisory` (default, redact matched GM-only disclosure) or `strict` (refuse with `[RULE_VIOLATION]`); an unknown value falls back to `advisory` with a startup warning (REQ-599b). Presentation — non-behavioral; it gates narration output admission, not story state. |
 | `TTRPG_SEARCH_MAX_TOKENS` | No | Maximum context returned by one `manage_ruleset (action: search)` call (default 20000); excess results are suppressed and counted (REQ-588). Presentation — non-behavioral; it bounds output volume, not story state. |
 | `TTRPG_DESCRIPTION_BUDGET` | No | Byte budget applied to a ruleset-derived tool description at load (default 1000, matching the REQ-024c recorded budget); a description over budget is flagged in `spec_health` (REQ-430). |

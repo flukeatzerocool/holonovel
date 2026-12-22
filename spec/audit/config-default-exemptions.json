@@ -6,6 +6,15 @@
     },
     "TTRPG_RULESETS": {
       "reason": "Absent means every installed package hydrates lazily; the empty-string fallback is behaviorally identical to the documented optional surface."
+    },
+    "TTRPG_AUTONOMY": {
+      "reason": "The launch preset parses a comma-separated four-field list in state.ts rather than a scalar literal; its documented slider defaults are seeded by the autonomy normalizer."
+    },
+    "TTRPG_STARTER_NOVEL": {
+      "reason": "The reader falls back to the build's bundled starter slug (this.starterStatus.slug), not a literal in the call site."
+    },
+    "TTRPG_PROMPT_BUDGET": {
+      "reason": "Legacy fallback read only inside TTRPG_MAX_BRIEFING_TOKENS; it has no separate §7.6 row."
     }
   }
 }

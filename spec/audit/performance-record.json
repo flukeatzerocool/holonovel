@@ -1,20 +1,20 @@
 {
   "environment": "Linux x64; Node v24.18.0; ruleset-free measurement; default surface 127292 bytes / 31823 tokens",
   "hash_method": "spec_hash is the SHA-256 of the assembled holonovel.md (host SPEC_HASH); ruleset_content_hash is the SHA-256 of the empty string (ruleset-free)",
-  "measured_at": "2026-12-21",
+  "measured_at": "2026-12-22",
   "measurement": {
     "install_dir": null,
     "ruleset_scope": "ruleset-free",
     "slug": null
   },
-  "reason": "refresh after empty-result contract",
+  "reason": "explicit §7.6 defaults and audit expansion",
   "ruleset_content_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "schema_version": 1,
   "scope": "reference-host",
-  "spec_hash": "1c72dbba14d939bc2fd323bb0fe0044aa186c569a4766de6b27cc65999d4b5ab",
+  "spec_hash": "7661d1101725c64cb246fccd620eada18602d5c5a47dfd9066310e55a7386e73",
   "terms": {
     "catalog_tokens": 31823,
-    "cold_start_ms": 593,
+    "cold_start_ms": 619,
     "conversion_fidelity": {
       "waived": "build-stage term; the record scope is the reference host and the dnd2024 package source is authored Markdown"
     },
