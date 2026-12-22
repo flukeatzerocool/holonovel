@@ -29,6 +29,7 @@ import { relationshipEdgesFor, relationshipEndpoints, relationshipPairKey, relat
 import { seedConflictWarning } from "../core/rng.js";
 import { presentEntityIds, presentIdsForLedger as presentIdsForLedgerDerivation } from "../core/scene-ledger.js";
 import { getBadge, novelSnapshot, requireGM, requireNovel } from "../core/server.js";
+import { formatNovelValidationFindings, validateVowMilestones } from "../core/novel-validation.js";
 import { STATE_HASH_PROJECTION_VERSION } from "../core/state-hash.js";
 import { Badge, Countdown, DIFFICULTY_TRACKS, LoreEntry, NovelEntity, NovelState, NpcState, Relationship, appendStoryMoment, applyNovelState, exportNovelJSON, importNovelJSON } from "../core/state.js";
 
@@ -673,6 +674,19 @@ export function registerCombatStatesTool(register: RegisterTool, name: string): 
         const novel = requireNovel();
         const { name, description, parties, difficulty, scope } = args;
         const existingVow = novel.vows.find(v => v.name === name);
+        const prospective = existingVow
+          ? {
+              name,
+              description: description !== undefined ? description : existingVow.description,
+              rank_track: difficulty !== undefined && difficulty !== existingVow.difficulty
+                ? (DIFFICULTY_TRACKS[difficulty] ?? existingVow.rank_track)
+                : existingVow.rank_track,
+            }
+          : { name, description, rank_track: DIFFICULTY_TRACKS[difficulty] ?? 10 };
+        const vowFindings = validateVowMilestones(prospective);
+        if (vowFindings.length > 0) {
+          return err("STATE_CONFLICT", `Vow content validation failed:\n${formatNovelValidationFindings(vowFindings)}`);
+        }
         novelSnapshot();
         if (existingVow) {
           const difficultyChanged = difficulty !== undefined && difficulty !== existingVow.difficulty;

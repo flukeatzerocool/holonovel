@@ -2945,6 +2945,107 @@ async function main() {
     await kill(p);
   });
 
+  // ── T823/REQ-232e — derived context consistency ──
+  {
+    const CTX_DATA = mkdtempSync(join(tmpdir(), "holonovel-context-consistency-"));
+    mkdirSync(join(CTX_DATA, "novels"), { recursive: true });
+    const now = "2026-12-22T00:00:00.000Z";
+    writeFileSync(join(CTX_DATA, "novels", "ctx-consistency.json"), JSON.stringify({
+      slug: "ctx-consistency",
+      name: "Context Consistency",
+      badge: "game_master",
+      scene_location: "",
+      entities: {},
+      npcs: {},
+      world: { rooms: {}, things: {} },
+      metadata: { created: now, modified: now, session_count: 0 },
+      countdowns: {
+        "Halcyon Instruments": { name: "Halcyon Instruments", ticks: 10, total: 10, type: "narrative", scope: "game_master" },
+        "File the story": { name: "File the story", ticks: 2, total: 6, type: "narrative", scope: "game_master", direction: "increment" },
+      },
+      factions: [{ id: "faction_01", name: "Halcyon Instruments", description: "", goals: [], resources: "", clock: 10, clock_max: 10, status: "Recover the protocol records" }],
+      gm_context: {
+        saved_at: "2026-12-21T00:00:00.000Z",
+        current_scene: "In the hall",
+        countdown_positions: [{ name: "Halcyon Instruments", ticks: 8, total: 10 }],
+        faction_clocks: [{ name: "Halcyon Instruments", clock: 7, clock_max: 10, status: "stale" }],
+      },
+    }));
+    writeFileSync(join(CTX_DATA, "novels", "ctx-empty.json"), JSON.stringify({
+      slug: "ctx-empty",
+      name: "Context Empty",
+      badge: "game_master",
+      scene_location: "",
+      entities: {},
+      npcs: {},
+      world: { rooms: {}, things: {} },
+      metadata: { created: now, modified: now, session_count: 0 },
+      gm_context: {},
+    }));
+    const proc = await boot({ TTRPG_DATA_DIR: CTX_DATA });
+    try {
+      await test("T823/REQ-232e: persisted gm_context derived clocks recompute from canonical state", async () => {
+        assertContains(await call(proc, "manage_novel", { action: "resume", slug: "ctx-consistency" }), "[OK]");
+        await call(proc, "set_badge", { badge: "game_master" });
+
+        const ctx = JSON.parse(await call(proc, "manage_novel", { action: "get_context" }));
+        const positions = ctx.gm_context?.countdown_positions ?? [];
+        const halcyon = positions.find((p: any) => p.name === "Halcyon Instruments");
+        const file = positions.find((p: any) => p.name === "File the story");
+        if (!halcyon || halcyon.ticks !== 10 || halcyon.total !== 10) {
+          throw new Error(`countdown_positions stale: ${JSON.stringify(positions)}`);
+        }
+        if (!file || file.ticks !== 2 || file.total !== 6) {
+          throw new Error(`countdown_positions missing canonical File the story: ${JSON.stringify(positions)}`);
+        }
+        const clocks = ctx.gm_context?.faction_clocks ?? [];
+        const faction = clocks.find((c: any) => c.name === "Halcyon Instruments");
+        if (!faction || faction.clock !== 10 || faction.clock_max !== 10 || faction.status !== "Recover the protocol records") {
+          throw new Error(`faction_clocks stale: ${JSON.stringify(clocks)}`);
+        }
+
+        const exported = JSON.parse(await call(proc, "manage_archive", { action: "export", format: "json" }));
+        const exPositions = exported.novel.gm_context?.countdown_positions ?? [];
+        const exHalcyon = exPositions.find((p: any) => p.name === "Halcyon Instruments");
+        if (!exHalcyon || exHalcyon.ticks !== 10 || exHalcyon.total !== 10) {
+          throw new Error(`export countdown_positions stale: ${JSON.stringify(exPositions)}`);
+        }
+        const exClocks = exported.novel.gm_context?.faction_clocks ?? [];
+        const exFaction = exClocks.find((c: any) => c.name === "Halcyon Instruments");
+        if (!exFaction || exFaction.clock !== 10 || exFaction.status !== "Recover the protocol records") {
+          throw new Error(`export faction_clocks stale: ${JSON.stringify(exClocks)}`);
+        }
+
+        await call(proc, "manage_countdown", { action: "advance", name: "File the story" });
+        const exportedAdv = JSON.parse(await call(proc, "manage_archive", { action: "export", format: "json" }));
+        const advPositions = exportedAdv.novel.gm_context?.countdown_positions ?? [];
+        const advFile = advPositions.find((p: any) => p.name === "File the story");
+        if (!advFile || advFile.ticks !== 3 || advFile.total !== 6) {
+          throw new Error(`export countdown_positions did not advance: ${JSON.stringify(advPositions)}`);
+        }
+        const onDisk = JSON.parse(readFileSync(join(CTX_DATA, "novels", "ctx-consistency.json"), "utf-8"));
+        const diskPositions = onDisk.gm_context?.countdown_positions ?? [];
+        const diskFile = diskPositions.find((p: any) => p.name === "File the story");
+        if (!diskFile || diskFile.ticks !== 3 || diskFile.total !== 6) {
+          throw new Error(`on-disk countdown_positions did not advance: ${JSON.stringify(diskPositions)}`);
+        }
+
+        assertContains(await call(proc, "manage_novel", { action: "resume", slug: "ctx-empty" }), "[OK]");
+        const emptyCtx = JSON.parse(await call(proc, "manage_novel", { action: "get_context" }));
+        if (Object.hasOwn(emptyCtx.gm_context ?? {}, "countdown_positions") || Object.hasOwn(emptyCtx.gm_context ?? {}, "faction_clocks")) {
+          throw new Error(`empty gm_context gained derived fields: ${JSON.stringify(emptyCtx.gm_context)}`);
+        }
+        const emptyExport = JSON.parse(await call(proc, "manage_archive", { action: "export", format: "json" }));
+        if (Object.hasOwn(emptyExport.novel.gm_context ?? {}, "countdown_positions") || Object.hasOwn(emptyExport.novel.gm_context ?? {}, "faction_clocks")) {
+          throw new Error(`empty gm_context export gained derived fields: ${JSON.stringify(emptyExport.novel.gm_context)}`);
+        }
+      });
+    } finally {
+      await kill(proc);
+      rmSync(CTX_DATA, { recursive: true, force: true });
+    }
+  }
+
   harnessComplete();
   console.log(`\n${passed} passed, ${failed} failed`);
   rmSync(DATA_DIR, { recursive: true, force: true });

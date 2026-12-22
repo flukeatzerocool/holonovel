@@ -2116,6 +2116,7 @@ export class StateManager {
     };
     // REQ-092e/092g — retain unknown top-level fields across a load-and-save.
     (novel as any).future_fields = captureFutureFields(data, novel);
+    syncDerivedGmContext(novel);
     migrateStateDigestProjection(novel);
     // REQ-092f — a v1 Novel with no usable audit sidecar keeps an empty log and
     // records why, so an operator can see the gap (never a silent discard).
@@ -3273,6 +3274,7 @@ ${turnOrder}`;
     novel.metadata.modified = new Date().toISOString();
     // REQ-603 — record the committed-state digest with every save so verify can
     // compare live state against the last write without a mutation journal.
+    syncDerivedGmContext(novel);
     novel.metadata.state_hash = this.stateDigest(novel);
     novel.metadata.state_hash_projection = STATE_HASH_PROJECTION_VERSION;
 
@@ -3601,6 +3603,39 @@ ${turnOrder}`;
 
 // ── Serialization helpers ──────────────────────────────────────────
 
+// REQ-232e — derived gm_context summaries from canonical countdown and
+// faction state. Pure shape helper shared by save_context and recomputation.
+export function deriveGmContextFields(novel: Pick<NovelState, "factions" | "countdowns">): {
+  faction_clocks: { name: string; clock: number | null; clock_max: number | null; status: string }[];
+  countdown_positions: { name: string; ticks: number; total: number }[];
+} {
+  return {
+    faction_clocks: (Array.isArray(novel.factions) ? novel.factions : []).map((f) => ({
+      name: f.name,
+      clock: f.clock ?? null,
+      clock_max: f.clock_max ?? null,
+      status: f.status,
+    })),
+    countdown_positions: [...novel.countdowns.entries()].map(([name, cd]) => ({
+      name,
+      ticks: cd.ticks,
+      total: cd.total,
+    })),
+  };
+}
+
+// REQ-232e — canonical state wins over a persisted gm_context summary on
+// load/resume and before serialization. A never-saved empty context stays {}.
+export function syncDerivedGmContext(novel: NovelState): void {
+  const context = novel.gm_context;
+  if (!context || typeof context !== "object") return;
+  const hasDerivedField = Object.hasOwn(context, "countdown_positions") || Object.hasOwn(context, "faction_clocks");
+  if (!Object.hasOwn(context, "saved_at") && !hasDerivedField) return;
+  const derived = deriveGmContextFields(novel);
+  context.faction_clocks = derived.faction_clocks;
+  context.countdown_positions = derived.countdown_positions;
+}
+
 function novelToJSON(novel: NovelState): any {
   return {
     // Unknown fields from a newer format version ride along at the top level;
@@ -3909,6 +3944,7 @@ function novelFromJSON(data: any): NovelState {
   // REQ-092e/092g — retain unknown top-level fields as inert data so a newer
   // format version survives a load-and-save. Prototype keys are never copied.
   out.future_fields = captureFutureFields(data, out);
+  syncDerivedGmContext(out as NovelState);
   migrateStateDigestProjection(out as NovelState);
   return out as NovelState;
 }
@@ -3918,6 +3954,7 @@ function novelFromJSON(data: any): NovelState {
 // npcs, countdowns, audit log, checkpoints, notes, and vows — so that
 // export → import → export is byte-identical after a no-op import.
 export function exportNovelJSON(novel: NovelState): any {
+  syncDerivedGmContext(novel);
   const out = novelToJSON(novel);
   // A reverted Novel keeps a cleared store on disk so the marker survives a
   // restart; the interchange form still presents it as absent (no synthesis).

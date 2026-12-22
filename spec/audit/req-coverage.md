@@ -207,7 +207,7 @@ Bucket legend: A = certain gap (no source citation) · B = needs review (cited, 
 | REQ-229 | Adventure synthesis linkage (Part a) (4 sub-parts) | 5.6 State, Lifecycle, Entities, and Adventure Content | C | T288, T305 | — |
 | REQ-230 | Synthesis status dashboard (Part a) (2 sub-parts) | 5.8 Synthesis, Lore, and Macros | C | T327, T306 | — |
 | REQ-231 | Per-module synthesis toggle (Part a) (2 sub-parts) | 5.8 Synthesis, Lore, and Macros | C | T307 | — |
-| REQ-232 | Pause/resume context (Part a) (4 sub-parts) | 5.6 State, Lifecycle, Entities, and Adventure Content | C | T268 | — |
+| REQ-232 | Pause/resume context (Part a) (5 sub-parts) | 5.6 State, Lifecycle, Entities, and Adventure Content | C | T268, T823 | — |
 | REQ-233 | Factions (Part b1) (6 sub-parts) | 5.6 State, Lifecycle, Entities, and Adventure Content | C | T269, T358, T408, T413, T415 | — |
 | REQ-234 | Secrets and knowledge (Part a) (5 sub-parts) | 5.8 Synthesis, Lore, and Macros | C | T274, T406, T414 | — |
 | REQ-235 | Structured player choices (Part a) (3 sub-parts) | 5.4 Decision workflows | C | T273 | — |
@@ -259,7 +259,7 @@ Bucket legend: A = certain gap (no source citation) · B = needs review (cited, 
 | REQ-284 | Implicit action hints (Part a) (6 sub-parts) | 5.10 World-Model Layer | C | T354, T553 | — |
 | REQ-285 | Server notes (Part a) (3 sub-parts) | 5.6 State, Lifecycle, Entities, and Adventure Content | C | T334, T416 | — |
 | REQ-286 | Knowledge-state section token (Part a) (3 sub-parts) | 5.5 Badges and Access | C | T336, T399 | — |
-| REQ-289 | Vow tracking (Part a) (5 sub-parts) | 5.6 State, Lifecycle, Entities, and Adventure Content | C | T335, T407, T412, T413 | — |
+| REQ-289 | Vow tracking (Part a) (6 sub-parts) | 5.6 State, Lifecycle, Entities, and Adventure Content | C | T335, T407, T412, T413, T822 | — |
 | REQ-291 | Oracle tool (Part a) (4 sub-parts) | 5.7 Determinism, Safety, and Performance | C | T481, T337 | — |
 | REQ-292 | Adventure catalog (Part a) (4 sub-parts) | 5.6 State, Lifecycle, Entities, and Adventure Content | C | T338 | — |
 | REQ-294 | Genre declaration | 5.9 Novel Persistence and Transport | C | T339 | — |

@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "artifact_sha256": "ef1ac4cb3ceedc219c803c2587b05b847b0b333b28d6fd6233aca618e41655dd",
-  "reason": "REQ-242e structured endings validation starter artifact refresh",
+  "artifact_sha256": "6e3c0939ce9ba9c2c41b90410a373b87feb99abc2e7f7c5eda37b83734bf19eb",
+  "reason": "REQ-289f vow milestone description and REQ-232e derived context consistency",
   "examine_count": 29,
   "skipped_rooms": [
     "beyond the threshold"

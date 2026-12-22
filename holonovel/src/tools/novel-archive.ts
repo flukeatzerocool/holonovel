@@ -15,11 +15,12 @@ import { withContext } from "../core/context.js";
 import { isSafeSlug, resolveInboxDir, resolveWithin } from "../core/data-dir.js";
 import { withNoResultsReason } from "../core/empty-result.js";
 import { formatEndingFindings, validateEndingNotes } from "../core/endings.js";
+import { formatNovelValidationFindings, validateNovelContent } from "../core/novel-validation.js";
 import { sliceThrough } from "../core/event-log.js";
 import { createRng } from "../core/rng.js";
 import { getBadge, novelSnapshot, requireGM, requireNotObserver, requireNovel } from "../core/server.js";
 import { deriveSlug, fitSlug, isReservedSlugStem, SLUG_PATH_CEILING } from "../core/slug.js";
-import { applyNovelState, exportNovelJSON, importNovelJSON, NOVEL_FORMAT_VERSION } from "../core/state.js";
+import { applyNovelState, deriveGmContextFields, exportNovelJSON, importNovelJSON, NOVEL_FORMAT_VERSION } from "../core/state.js";
 import { STATE_HASH_PROJECTION_VERSION, stateHash } from "../core/state-hash.js";
 import { convertSource, linkAnnotations, type WorldModel } from "../world/model.js";
 import { formatWorldGraphFindings, validateRoomGraph, worldGraphStartKey } from "../core/world-validation.js";
@@ -802,10 +803,13 @@ Options: yes, cancel${driftWarn}`;
       const endingFailures = flat && typeof flat === "object" && Array.isArray((flat as any).notes)
         ? formatEndingFindings(validateEndingNotes((flat as any).notes)).split("\n").filter(Boolean)
         : [];
+      const vowFailures = flat && typeof flat === "object"
+        ? formatNovelValidationFindings(validateNovelContent(flat)).split("\n").filter(Boolean)
+        : [];
       const name = flat.name ?? manifest?.name ?? "unknown";
       const slug = flat.slug ?? manifest?.slug ?? "—";
       if (m === "dry-run") {
-        const reportFailures = [...integrityFailures, ...graphFailures, ...endingFailures, ...failures];
+        const reportFailures = [...integrityFailures, ...graphFailures, ...endingFailures, ...vowFailures, ...failures];
         if (playerReplace && strictMode) reportFailures.push("[player-scope-import] replace would clear GM-only tiers");
         if (reportFailures.length > 0) {
           const report = `Dry-run: novel '${name}' (${slug}) — ${reportFailures.length} failure(s):\n${reportFailures.map(f => `  - ${f}`).join("\n")}${integrityWarnings.length ? `\nWarnings:\n${integrityWarnings.map(w => `  - ${w}`).join("\n")}` : ""}`;
@@ -821,6 +825,9 @@ Options: yes, cancel${driftWarn}`;
       }
       if (graphFailures.length > 0) {
         return err("STATE_CONFLICT", `Import blocked by validation failures:\n${graphFailures.map(f => `  - ${f}`).join("\n")}`);
+      }
+      if (vowFailures.length > 0) {
+        return err("STATE_CONFLICT", `Import blocked by vow validation failures:\n${vowFailures.map(f => `  - ${f}`).join("\n")}`);
       }
       if (strictMode && (integrityFailures.length > 0 || playerReplace)) {
         const blockList = [...integrityFailures, ...(playerReplace ? ["[player-scope-import] replace would clear GM-only tiers"] : [])];
@@ -1072,8 +1079,7 @@ Options: yes, cancel${driftWarn}`;
         current_scene: args.current_scene, immediate_situation: args.immediate_situation,
         pending_player_action: args.pending_player_action, short_term_plans: args.short_term_plans,
         long_term_plans: args.long_term_plans, player_goals: args.player_goals,
-        faction_clocks: novel.factions.map(x => ({ name: x.name, clock: x.clock ?? null, clock_max: x.clock_max ?? null, status: x.status })),
-        countdown_positions: [...novel.countdowns.entries()].map(([name, cd]) => ({ name, ticks: cd.ticks, total: cd.total })),
+        ...deriveGmContextFields(novel),
         npc_dispositions: [...novel.npcs.values()].map(n => ({ name: n.name, disposition: n.disposition, location: n.location })),
         relationships: novel.relationships,
         // REQ-232c — only decision and bond entries are captured, newest last.

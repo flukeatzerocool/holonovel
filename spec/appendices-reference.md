@@ -431,6 +431,7 @@ date-stamps matching CHANGELOG entries.
 | REQ-289c | Vow tracking (Part c) | 2026-08-11 |
 | REQ-289d | Vow tracking (Part d) | 2026-08-11 |
 | REQ-289e | Vow tracking (Part e) | 2026-08-11 |
+| REQ-289f | Vow milestone description consistency | 2026-12-22 |
 | REQ-322a | Vow-countdown coupling (Part a) | 2026-08-11 |
 | REQ-322b | Vow-countdown coupling (Part b) | 2026-08-11 |
 | REQ-322c | Vow-countdown coupling (Part c) | 2026-08-11 |
@@ -590,6 +591,7 @@ date-stamps matching CHANGELOG entries.
 | REQ-232b | Pause/resume context (Part b) | 2026-08-11 |
 | REQ-232c | Pause/resume context (Part c) | 2026-08-11 |
 | REQ-232d | Pause/resume context (Part d) | 2026-08-11 |
+| REQ-232e | Derived context consistency | 2026-12-22 |
 | REQ-233b1 | Factions (Part b1) | 2026-08-11 |
 | REQ-233b2 | Factions (Part b2) | 2026-08-11 |
 | REQ-233b3 | Factions (Part b3) | 2026-08-11 |
@@ -2277,6 +2279,8 @@ diet.
 | T819 | Automated | Output language: the default `spec_health.language` is `en-US` and leaves prompt output unchanged; `TTRPG_LANGUAGE=fr-FR` reports `fr-FR` and appends the directive to `badge_briefing`, `narrate`, and `intro`; an invalid tag falls back to `en-US` with one stderr warning; built-in error text stays English. | REQ-669 |
 | T820 | Automated | World-graph validation: import, create_exit/update, adventure load, and generated-world apply refuse unresolved exits, unreachable rooms, and unannotated non-reciprocal exits; explicit `oneWayExits` passes; already-persisted malformed Novels warn without mutation and accept strict-subset repairs. | REQ-198, REQ-198a |
 | T821 | Automated | Structured endings validation: multi-ending `endings` declarations validate and import; prose-only `ending_contract` flags without matching `endings` ids are refused with exact note/flag details on creation and import; persisted prose-only Novels load and warn through `manage_diagnostics (action: verify)`; authoring guidance names the `endings` note. | REQ-242e |
+| T822 | Automated | Vow milestone description consistency: `manage_vow (action: set)` create and update refuse a description with an explicit `Milestones:` list whose count differs from `rank_track`, naming the vow and counts; matching lists and prose without the marker pass; import refuses mismatches in every mode and reports them in dry-run; persisted Novels load unchanged and warn through `manage_diagnostics (action: verify)`. | REQ-289f |
+| T823 | Automated | Derived context consistency: a persisted Novel whose `gm_context.countdown_positions` or `faction_clocks` disagree with canonical countdown or faction state recomputes both from canonical state on load, resume, and before serialization; `save_context` captures the same values; entries added or removed canonically appear or drop from the summary; a Novel without saved context keeps `gm_context` empty. | REQ-232e |
 
 ---
 

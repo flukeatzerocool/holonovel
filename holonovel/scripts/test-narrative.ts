@@ -1874,6 +1874,143 @@ async function main() {
     }
   }
 
+  // ── T822/REQ-289f — vow milestone description consistency ──
+  {
+    const proc = await boot();
+    try {
+      await call(proc, "manage_novel", { action: "create",  name: "vow-milestones" });
+      await call(proc, "set_badge", { badge: "game_master" });
+
+      await test("T822/REQ-289f: manage_vow set refuses Milestones description count mismatch on create and update", async () => {
+        const refused = await call(proc, "manage_vow", {
+          action: "set", name: "File the story",
+          description: "Get a version of the night into print. Milestones: assemble the evidence; write the draft; file it.",
+          difficulty: "dangerous",
+        });
+        assertContains(refused, "STATE_CONFLICT");
+        assertContains(refused, "File the story");
+        assertContains(refused, "3");
+        assertContains(refused, "20");
+        const listed = await call(proc, "manage_vow", { action: "list" });
+        assertNotContains(listed, "File the story");
+
+        const ten = await call(proc, "manage_vow", {
+          action: "set", name: "Ten Step Oath",
+          description: "Milestones:\n- one\n- two\n- three\n- four\n- five\n- six\n- seven\n- eight\n- nine\n- ten",
+          difficulty: "troublesome",
+        });
+        assertContains(ten, "[OK]");
+        const badUpdate = await call(proc, "manage_vow", {
+          action: "set", name: "Ten Step Oath",
+          description: "Milestones:\n- one\n- two\n- three",
+        });
+        assertContains(badUpdate, "STATE_CONFLICT");
+        assertContains(badUpdate, "Ten Step Oath");
+        assertContains(badUpdate, "3");
+        assertContains(badUpdate, "10");
+        const listAfter = await call(proc, "manage_vow", { action: "list" });
+        assertContains(listAfter, "Ten Step Oath");
+        const exported = JSON.parse(await call(proc, "manage_archive", { action: "export", format: "json" }));
+        const stored = (exported.novel.vows ?? []).find((v: any) => v.name === "Ten Step Oath");
+        if (!stored || stored.description !== "Milestones:\n- one\n- two\n- three\n- four\n- five\n- six\n- seven\n- eight\n- nine\n- ten") {
+          throw new Error(`rejected update mutated vow description: ${JSON.stringify(stored)}`);
+        }
+        const prose = await call(proc, "manage_vow", {
+          action: "set", name: "Ten Step Oath",
+          description: "Track milestones as the story unfolds",
+        });
+        assertContains(prose, "[OK]");
+      });
+
+      await test("T822/REQ-289f: manage_archive import refuses vow milestone mismatch and reports it in dry-run", async () => {
+        const activeBefore = await call(proc, "manage_vow", { action: "list" });
+        const payload = {
+          novel: {
+            slug: "import-vow-mismatch",
+            name: "Import Vow Mismatch",
+            badge: "game_master",
+            world: { rooms: {}, things: {} },
+            entities: {},
+            npcs: {},
+            vows: [{
+              name: "File the story",
+              description: "Get a version of the night into print. Milestones: assemble the evidence; write the draft; file it.",
+              parties: [], difficulty: "dangerous", scope: "shared", milestones: 0, rank_track: 20, state: "active",
+            }],
+            metadata: { created: "2026-12-22T00:00:00.000Z", modified: "2026-12-22T00:00:00.000Z", session_count: 0 },
+          },
+        };
+        const text = JSON.stringify(payload);
+        const dry = await call(proc, "manage_archive", { action: "import", mode: "dry-run", data: text });
+        assertContains(dry, "File the story");
+        assertContains(dry, "3");
+        assertContains(dry, "20");
+        const replaced = await call(proc, "manage_archive", { action: "import", mode: "replace", data: text });
+        assertContains(replaced, "STATE_CONFLICT");
+        assertContains(replaced, "File the story");
+        assertContains(replaced, "3");
+        assertContains(replaced, "20");
+        const activeAfter = await call(proc, "manage_vow", { action: "list" });
+        if (activeAfter !== activeBefore) throw new Error(`failed import changed active vows: ${activeAfter}`);
+        const importable = await call(proc, "manage_vow", {
+          action: "set", name: "File the story",
+          description: "Get a version of the night into print before first light.",
+          difficulty: "dangerous",
+        });
+        assertContains(importable, "[OK]");
+        const cleanBundle = await call(proc, "manage_archive", { action: "export", format: "json" });
+        const importedOk = await call(proc, "manage_archive", { action: "import", mode: "replace", data: cleanBundle });
+        assertContains(importedOk, "[OK]");
+      });
+    } finally {
+      await kill(proc);
+    }
+  }
+
+  {
+    const MISMATCH_DATA = mkdtempSync(join(tmpdir(), "holonovel-vow-mismatch-"));
+    mkdirSync(join(MISMATCH_DATA, "novels"), { recursive: true });
+    const now = new Date().toISOString();
+    const mismatchDescription = "Get a version of the night into print. Milestones: assemble the evidence; write the draft; file it.";
+    writeFileSync(join(MISMATCH_DATA, "novels", "vow-mismatch.json"), JSON.stringify({
+      slug: "vow-mismatch",
+      name: "Vow Mismatch",
+      badge: "game_master",
+      scene_location: "",
+      entities: {},
+      npcs: {},
+      world: { rooms: {}, things: {} },
+      metadata: { created: now, modified: now, session_count: 0 },
+      vows: [{
+        name: "File the story",
+        description: mismatchDescription,
+        parties: [], difficulty: "dangerous", scope: "shared", milestones: 0, rank_track: 20, state: "active",
+      }],
+    }));
+    const proc = await boot({ TTRPG_DATA_DIR: MISMATCH_DATA });
+    try {
+      const resumed = await call(proc, "manage_novel", { action: "resume", slug: "vow-mismatch" });
+      assertContains(resumed, "[OK]");
+      await call(proc, "set_badge", { badge: "game_master" });
+      await test("T822/REQ-289f: persisted milestone mismatch loads unchanged with verify warning", async () => {
+        const exported = JSON.parse(await call(proc, "manage_archive", { action: "export", format: "json" }));
+        const vow = (exported.novel.vows ?? []).find((v: any) => v.name === "File the story");
+        if (!vow || vow.description !== mismatchDescription) {
+          throw new Error(`persisted vow description changed: ${JSON.stringify(vow)}`);
+        }
+        const verified = await call(proc, "manage_diagnostics", { action: "verify" });
+        assertContains(verified, "Vow content: 1 finding(s)");
+        assertContains(verified, "[vow-validation]");
+        assertContains(verified, "File the story");
+        assertContains(verified, "3");
+        assertContains(verified, "20");
+      });
+    } finally {
+      await kill(proc);
+      rmSync(MISMATCH_DATA, { recursive: true, force: true });
+    }
+  }
+
   harnessComplete();
   console.log(`\n${passed} passed, ${failed} failed`);
   rmSync(DATA_DIR, { recursive: true, force: true });

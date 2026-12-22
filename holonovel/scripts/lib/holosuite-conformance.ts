@@ -189,7 +189,7 @@ export async function runConformance(opts: { serverDir: string; artifactPath?: s
       classified.prefix === "[?]" ? `negative probe returned unclassified output: ${probe.text.slice(0, 80)}` : `negative probe returned ${classified.prefix}`,
       step,
       ["REQ-001", "REQ-002"],
-      anchor("holonovel/src/tools/combat-states.ts", 50, "err"),
+      anchor("holonovel/src/tools/combat-states.ts", 51, "err"),
     );
   } finally {
     await client.close();

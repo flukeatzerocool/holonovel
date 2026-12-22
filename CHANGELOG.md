@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-22 — Vow milestone claims and derived context made consistent
+
+Adds pure vow description validation for explicit `Milestones:` lists and recomputes derived `gm_context` clock summaries from canonical countdown and faction state on load, resume, and serialization.
+
+- Adds `holonovel/src/core/novel-validation.ts` with a deterministic explicit `Milestones:` list counter and vow validator (`vow_milestone_count_mismatch`); `manage_vow (action: set)` refuses mismatched creates and updates before snapshot or mutation, and `manage_archive (action: import)` blocks mismatches in every mode while reporting them in dry-run (REQ-289f).
+- Adds `deriveGmContextFields` and `syncDerivedGmContext` in `holonovel/src/core/state.ts` so `gm_context.countdown_positions` and `gm_context.faction_clocks` recompute from canonical countdown and faction state on load, resume, and before serialization; `save_context` shares the same canonical shape (REQ-232e).
+- Reports persisted vow mismatch findings read-only through `manage_diagnostics (action: verify)` (`Vow content` and `[vow-validation]` lines) without rejecting or mutating persisted Novels.
+- Adds red/green `T822` cases in `holonovel/scripts/test-narrative.ts` and `T823` in `holonovel/scripts/test-backfill.ts`; the report-only corpus dry run records 0 in-repo findings, one Ruined Hour `File the story` finding (3 claims vs 20), and 0 Another Bug Hunt findings.
+- Adds REQ-289f (`_Check:_ T822`) and REQ-232e (`_Check:_ T823`), amends REQ-096e, updates the §5.6 section map and Appendix E/F rows, and updates the P17 coupling row.
+- Regenerates `holonovel.md`, `spec/build-phase-map.md`, requirement index and `holonovel/DECISIONS.md`, G7 attestation, contract fingerprints, starter artifact metadata, play-quality/performance baselines, coverage register, and holosuite predicate anchors.
+
 ## 2026-12-22 — Structured endings validated from the endings GM note
 
 Adds a pure structured ending declaration validator over existing engine state and refuses unbacked prose-only ending contracts on creation and import while persisted Novels load with read-only warnings.

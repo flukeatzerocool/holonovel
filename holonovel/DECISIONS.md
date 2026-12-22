@@ -4145,7 +4145,7 @@ specification cites nothing. This index reports the specification's citations, n
 record's evidence inventory. Checked by `npm run check-req-index` against T29's row and
 test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is H6's scope.
 
-1355 requirements; 746 name a test id, 4 name a non-test surface, 605 name nothing.
+1357 requirements; 748 name a test id, 4 name a non-test surface, 605 name nothing.
 
 | REQ | Title | Appendix E date | Evidence |
 | --- | --- | --- | --- |
@@ -4480,6 +4480,7 @@ test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is 
 | REQ-289c | Vow tracking (Part c) | 2026-08-11 | — |
 | REQ-289d | Vow tracking (Part d) | 2026-08-11 | — |
 | REQ-289e | Vow tracking (Part e) | 2026-08-11 | T335 |
+| REQ-289f | Vow milestone description consistency | 2026-12-22 | T822 |
 | REQ-322a | Vow-countdown coupling (Part a) | 2026-08-11 | — |
 | REQ-322b | Vow-countdown coupling (Part b) | 2026-08-11 | — |
 | REQ-322c | Vow-countdown coupling (Part c) | 2026-08-11 | — |
@@ -4639,6 +4640,7 @@ test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is 
 | REQ-232b | Pause/resume context (Part b) | 2026-08-11 | — |
 | REQ-232c | Pause/resume context (Part c) | 2026-08-11 | — |
 | REQ-232d | Pause/resume context (Part d) | 2026-08-11 | T268 |
+| REQ-232e | Derived context consistency | 2026-12-22 | T823 |
 | REQ-233b1 | Factions (Part b1) | 2026-08-11 | — |
 | REQ-233b2 | Factions (Part b2) | 2026-08-11 | T269 |
 | REQ-233b3 | Factions (Part b3) | 2026-08-11 | T269 |

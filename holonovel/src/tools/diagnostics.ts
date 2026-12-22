@@ -16,6 +16,7 @@ import { configBool, configInt } from "../core/config.js";
 import { isSafeSlug, resolveInboxDir, resolveWithin } from "../core/data-dir.js";
 import { type EventSource } from "../core/event-log.js";
 import { validateEndingNotes } from "../core/endings.js";
+import { formatNovelValidationFindings, validateNovelContent } from "../core/novel-validation.js";
 import { describeEntry, sliceThrough, supersedeEvent } from "../core/event-log.js";
 
 import { groupCaps } from "../core/limits.js";
@@ -1841,6 +1842,15 @@ Options: yes, cancel`;
         lines.push(`Ending declarations: ${endingFindings.length} finding(s)`);
         for (const finding of endingFindings) {
           lines.push(`[ending-validation] ${finding.pointer}: ${finding.detail}`);
+        }
+      }
+      const vowFindings = validateNovelContent(novel);
+      if (vowFindings.length === 0) {
+        lines.push("Vow content: clean");
+      } else {
+        lines.push(`Vow content: ${vowFindings.length} finding(s)`);
+        for (const line of formatNovelValidationFindings(vowFindings).split("\n")) {
+          lines.push(`[vow-validation] ${line}`);
         }
       }
       return ok(lines.join("\n"));
