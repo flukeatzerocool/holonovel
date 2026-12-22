@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-21 — Split lore, corpus, story, note, and codex registrations from the entry point
+
+Moves five content-family tool registrations into `lore-codex.ts`, tightens context-audit attribution for the shared context handler, and keeps the tool surface unchanged.
+
+- Adds `holonovel/src/tools/lore-codex.ts` (895 lines) with one `registerManage*Tool` entry per original site and typed helper/map fields on `ToolContext`.
+- Moves lore schemas into the module and uses the lazy `knowledgeTools` accessor at call time.
+- Attributes `handleContextTool` to `manage_context`, re-keys the 10 affected context-audit rows, and regenerates the audit page.
+- Updates the L3 ceiling to 12,513 (`index.ts` at 12,391 lines), refreshes anchors, and passes `test:all` 66/66 with `tool-definitions.json` unchanged.
+
 ## 2026-12-21 — Split novel, archive, artifact, and adventure registrations from the entry point
 
 Moves the four save-lifecycle and registry tool registrations into a dedicated module behind the shared context seam, preserving the tool surface byte-for-byte.

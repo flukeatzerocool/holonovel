@@ -34,6 +34,7 @@ const FILES = [
   "src/tools/knowledge.ts",
   "src/tools/scene-character.ts",
   "src/tools/novel-archive.ts",
+  "src/tools/lore-codex.ts",
   "src/tools/ruleset-packages.ts",
   "src/tools/world-crud.ts",
   "src/tools/world-model.ts",
@@ -46,6 +47,7 @@ const DISPOSITIONS = new Set(["keep", "A2-fix", "A3", "A4", "A5"]);
 const REG_TOOL = /server\.registerTool\("([a-z_]+)"/;
 const REG_LOCAL = /^\s*register\("([a-z_]+)"/;
 const CASE_LABEL = /^\s*case "([a-z_0-9]+)":/;
+const CONTEXT_HANDLER = /^const handleContextTool\b/;
 
 export interface ObservedSite {
   key: string;
@@ -63,6 +65,14 @@ export function observeSources(sources: Array<{ file: string; text: string }>): 
       const reg = REG_TOOL.exec(line) ?? REG_LOCAL.exec(line);
       if (reg) {
         tool = reg[1];
+        action = "guard";
+        continue;
+      }
+      // `handleContextTool` is the shared implementation behind manage_context
+      // and its retired manage_session alias; it is not tied to whichever
+      // registration happened to precede it in file order.
+      if (CONTEXT_HANDLER.test(line)) {
+        tool = "manage_context";
         action = "guard";
         continue;
       }

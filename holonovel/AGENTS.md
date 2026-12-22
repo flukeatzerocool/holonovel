@@ -124,6 +124,13 @@ src/tools/novel-archive.ts
                         registration order. The shared ToolContext carries the index-local
                         helpers; the module owns GENRE_CATALOG, MANAGE_NOVEL_SCHEMA, and
                         MANAGE_NOVEL_SCHEMA_ACTIONS.
+src/tools/lore-codex.ts
+                        Lore, corpus, story, note, and codex tools — manage_lore,
+                        manage_corpus, manage_story, manage_note, and manage_codex, moved
+                        from index.ts (split stage 10 / L3) behind one register*Tool(register,
+                        ctx) per tool at its original index.ts registration order. The
+                        shared ToolContext carries the index-local helpers; the module owns
+                        MANAGE_LORE_SCHEMA, CORPUS_PARAMS, and MANAGE_LORE_SCHEMA_ACTIONS.
 src/tools/ruleset-packages.ts
                         The `manage_ruleset` surface — search, install, remove, list, bind,
                         roll, import_supplementary, and remove_supplementary — moved from
@@ -144,9 +151,10 @@ src/index.ts            McpServer adapter: 37 action-discriminator tools, 6 host
                         surface from src/tools/ruleset-surface.ts, and the package-management
                         surface from src/tools/ruleset-packages.ts, the scene/character/NPC surface
                         from src/tools/scene-character.ts, and the novel/archive/artifact/
-                        adventure surface from src/tools/novel-archive.ts; index.ts is
-                        13,218 lines after the stage-9 split (L2 ceiling 13,333; target:
-                        no file above 3,000).
+                        adventure surface from src/tools/novel-archive.ts, and the
+                        lore/corpus/story/note/codex surface from src/tools/lore-codex.ts;
+                        index.ts is 12,391 lines after the stage-10 split (L3 ceiling
+                        12,513; target: no file above 3,000).
                         Entry point for STDIO transport, guarded by
                         HOLONOVEL_NO_AUTOSTART. Badge gating via
                         requireGM()/requirePlayer()/requireNotObserver().

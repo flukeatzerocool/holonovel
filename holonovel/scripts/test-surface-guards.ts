@@ -13,9 +13,9 @@ import { installHarnessGuard, harnessComplete } from "./lib/harness-guard.js";
 installHarnessGuard();
 
 const SERVER = join(import.meta.dirname, "..", "src", "index.ts");
-// Entry-point split ceiling (L2): max(1000, 14484 - 1251 + 100) = 13333.
-const ENTRY_SPLIT_CEILING = 13333;
-const ENTRY_SPLIT_MODULES = ["src/tools/scene-character.ts", "src/tools/novel-archive.ts"];
+// Entry-point split ceiling (L3): max(1000, 13218 - 805 + 100) = 12513.
+const ENTRY_SPLIT_CEILING = 12513;
+const ENTRY_SPLIT_MODULES = ["src/tools/scene-character.ts", "src/tools/novel-archive.ts", "src/tools/lore-codex.ts"];
 const DATA_DIR = mkdtempSync(join(tmpdir(), "holonovel-surface-guards-"));
 
 let passed = 0;

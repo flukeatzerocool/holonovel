@@ -14,7 +14,7 @@
 
 import type { AdventureStructure } from "../core/adventure.js";
 import type { ArtifactEntry } from "../core/artifact-registry.js";
-import type { Badge, NovelState, StateManager } from "../core/state.js";
+import type { Badge, LoreEntry, NovelState, StateManager } from "../core/state.js";
 import type { Rng } from "../core/rng.js";
 import type { RulesetManager } from "../rulesets.js";
 import type { WorldKind, WorldModel, AnnotationDirective } from "../world/model.js";
@@ -208,6 +208,17 @@ export interface ToolContext {
   rulesetSurface: any;
   readonly worldModelTools: any;
   server: any;
+
+  // ── Lore, corpus, story, notes, and codex surface (entry-point split L3) ──
+  appendPerceptionRecord: (...args: any[]) => any;
+  badgeCanSeeWisdom: (item: any) => boolean;
+  effectiveWisdomItems: (module: string) => any[];
+  enqueueWorldChange: (...args: any[]) => any;
+  loreVisible: (entry: LoreEntry, badge: Badge) => boolean;
+  resolveSecretHolder: (novel: NovelState, id: string) => { id: string; kind: "entity" | "faction" } | null;
+  turnHandles: Map<string, { intent: string; created: number }>;
+  codexImportPrecheck: (...args: any[]) => any;
+  materializeCodexEntry: (...args: any[]) => any;
 }
 
 
