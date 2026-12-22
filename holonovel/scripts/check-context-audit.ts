@@ -33,6 +33,7 @@ const FILES = [
   "src/tools/synthesis.ts",
   "src/tools/knowledge.ts",
   "src/tools/scene-character.ts",
+  "src/tools/novel-archive.ts",
   "src/tools/ruleset-packages.ts",
   "src/tools/world-crud.ts",
   "src/tools/world-model.ts",

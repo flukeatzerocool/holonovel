@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-21 — Split novel, archive, artifact, and adventure registrations from the entry point
+
+Moves the four save-lifecycle and registry tool registrations into a dedicated module behind the shared context seam, preserving the tool surface byte-for-byte.
+
+- Adds `holonovel/src/tools/novel-archive.ts` (1,343 lines) and extends `ToolContext` with typed helper, server, ruleset-surface, and lazy world-model ports.
+- Moves the Novel genre catalog and schemas with the registrations; keeps one `toolCtx` literal in `index.ts`.
+- Updates the L2 ceiling to 13,333; `index.ts` lands at 13,218 lines and `test-surface-guards` stays green.
+- Includes the module in the context-audit scanner and repairs holosuite anchors; `tool-definitions.json` stays unchanged and `test:all` passes 66/66.
+
 ## 2026-12-21 — Split scene, staging, character, and NPC registrations from the entry point
 
 Moves four tool registrations out of `holonovel/src/index.ts` behind a shared context seam, with an enforced entry-point ceiling and unchanged tool definitions.

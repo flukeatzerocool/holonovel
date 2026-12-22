@@ -12,6 +12,8 @@
 // result, and forbidden-audit wrappers. Passing the unpatched SDK method would
 // silently drop all of them.
 
+import type { AdventureStructure } from "../core/adventure.js";
+import type { ArtifactEntry } from "../core/artifact-registry.js";
 import type { Badge, NovelState, StateManager } from "../core/state.js";
 import type { Rng } from "../core/rng.js";
 import type { RulesetManager } from "../rulesets.js";
@@ -171,7 +173,43 @@ export interface ToolContext {
   setPlayerRegister(register: "character" | "meta"): void;
   getWorldReactivityOverride(): boolean | null;
   setWorldReactivityOverride(value: boolean | null): void;
+
+  // ── Novel, archive, artifact, and adventure surface (entry-point split L2) ──
+  DATA_DIR: string;
+  INTERCHANGE_FORMATS: readonly string[];
+  adventureAugmentation: (...args: any[]) => any;
+  adventureFiles: () => Array<{ slug: string; file: string; dir: string }>;
+  adventureIndexSnapshot: () => Record<string, any>;
+  adventureStructureFor: (slug: string) => { structure: AdventureStructure; content: string; filePath: string } | null;
+  assessGenerationGuard: (...args: any[]) => any;
+  findAdventureFile: (...args: any[]) => any;
+  prepopulateAdventure: (...args: any[]) => any;
+  removeRoomsByName: (...args: any[]) => any;
+  skippedAdventureSlugs: () => Set<string>;
+  slugifyPremise: (...args: any[]) => any;
+  badgeDisplayLabel: (...args: any[]) => any;
+  composeBadgeBriefing: (...args: any[]) => any;
+  computeBundleIntegrity: (...args: any[]) => any;
+  embeddedAdventureContent: (...args: any[]) => any;
+  forgetPacingSession: (...args: any[]) => any;
+  materializeEmbeddedAdventure: (...args: any[]) => any;
+  populatedPropertyGroups: (...args: any[]) => any;
+  redactNovelForPlayer: (...args: any[]) => any;
+  renamePacingSession: (...args: any[]) => any;
+  shareLicenseRefusal: (...args: any[]) => any;
+  stateDriftBlockMessage: (...args: any[]) => any;
+  stateDriftWarning: (...args: any[]) => any;
+  artifactDependencyError: (...args: any[]) => any;
+  artifactRegistry: () => ArtifactEntry[];
+  bundleHashes: (...args: any[]) => any;
+  inboxSourcePath: (...args: any[]) => any;
+  isGmView: (...args: any[]) => any;
+  reloadPackagePrompts: (...args: any[]) => any;
+  rulesetSurface: any;
+  readonly worldModelTools: any;
+  server: any;
 }
+
 
 /** Re-exported for module signatures that name the badge. */
 export type { Badge, NovelState, StateManager };
