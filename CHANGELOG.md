@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-22 — Scenario-driven session benchmark
+
+Extends the session benchmark to test novels with their own resolution conditions using temp copies of external saves and rulesets.
+
+- Adds `--novel-file` and `--ruleset-dir` to copy external saves/packages into the temp data dir before boot, leaving source content untouched and out of git.
+- Adds `--scenario-file` for declarative setup, measured turns, and win predicates over terminal beats, vow resolution, inventory, countdowns, and living PCs; reports a resolution verdict and failing checks.
+- Snapshots the ruleset-scoped tool surface after resume, classifies package tools as read-only from MCP annotations, accepts raw JSON results, and tracks package-prefixed ruleset tools in the ruleset lane.
+
 ## 2026-12-22 — Per-turn session benchmark harness
 
 Adds an informational benchmark that drives the bundled Novel's derived winning route through one persistent MCP session and reports per-turn server activity and correctness.

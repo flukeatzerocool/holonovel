@@ -3,14 +3,18 @@
  * benchmark-session.ts — per-turn in-session instrumentation benchmark. [informational; gate with --strict]
  *
  * Boots ONE Holonovel server against the local project tree with a temporary
- * data directory, resumes the bundled Novel, derives its winning route, and
- * measures every turn in one persistent MCP session. Per turn it records:
+ * data directory and measures every turn in one persistent MCP session. The
+ * default mode resumes the bundled Novel and derives its escape route;
+ * `--scenario-file` instead runs a declarative setup/turns/win script for
+ * novels with their own resolution conditions. `--novel-file` and
+ * `--ruleset-dir` copy external saves/packages into the temp data directory so
+ * source content is never modified or committed. Per turn it records:
  * latency, result envelope, persisted state effects, the audit entries
  * appended (parsed from `audit://novel`), which engine lanes fired or stayed
  * idle, and correctness anomalies (bad envelope, missing/unexpected audit,
  * broken audit hash chain, missing persistence, read-only mutation, missing
- * expected effect). Ends with a goal-reached and `manage_diagnostics verify`
- * check.
+ * expected effect). Ends with a resolution predicate (or escape goal) and a
+ * `manage_diagnostics verify` check.
  *
  * Usage: npx tsx holonovel/scripts/benchmark-session.ts [options]
  *   --server-dir <dir>  Holonovel project tree under test (default: this repo's holonovel/)
@@ -27,9 +31,9 @@
  * REQ citations: none — informational benchmark, not wired into a gate.
  */
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { arch, cpus, platform } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
 import { handleHelp, parseFlag, parseValueFlag, rejectUnknown } from "../../scripts/lib/args.js";
 import { MUTATING_READ_ACTIONS } from "../src/core/badge-gate.js";
@@ -42,14 +46,18 @@ import { mkTempRoot } from "./lib/temp.js";
 import {
   actionKey,
   analyzeTurn,
+  evaluateWin,
   extractFeatures,
   parseAuditLog,
+  parseScenarioFile,
   summarizeLanes,
   summarizeLatency,
   verifyAuditChain,
   type AnalyzeInput,
   type MutationClass,
+  type ScenarioFile,
   type TurnRecord,
+  type WinResult,
 } from "./lib/session-benchmark.js";
 
 installHarnessGuard();
@@ -61,13 +69,20 @@ const DEFAULT_SLUG = "torre-nosferatu";
 
 const USAGE = `Usage: npx tsx holonovel/scripts/benchmark-session.ts [options]
 
-  --server-dir <dir>  Holonovel project tree under test (default: ${DEFAULT_SERVER_DIR})
-  --novel <slug>      Bundled Novel slug to resume (default: ${DEFAULT_SLUG})
-  --seed <n>          Server seed (default: 1)
-  --json              Emit the machine-readable report only
-  --out <path>        Write the JSON report to <path>
-  --strict            Exit 1 when any correctness anomaly is found
-  -h, --help          Show this message.
+  --server-dir <dir>    Holonovel project tree under test (default: ${DEFAULT_SERVER_DIR})
+  --novel <slug>        Novel slug to resume (default: ${DEFAULT_SLUG}, or the loaded file's slug)
+  --novel-file <path>   External Novel save to copy into a temp data dir (read-only at source)
+  --ruleset-dir <path>  Ruleset package directory to copy into the temp data dir
+  --scenario-file <path> Declarative scenario: setup steps, turns, and win predicate
+  --seed <n>            Server seed (default: 1)
+  --json                Emit the machine-readable report only
+  --out <path>          Write the JSON report to <path>
+  --strict              Exit 1 when any correctness anomaly is found
+  -h, --help            Show this message.
+
+Without --scenario-file the benchmark derives an escape-route walk from the
+Novel's room graph (the bundled Torre Nosferatu baseline). With one, it runs
+the scenario's turns and checks its declared resolution predicate.
 
 Exit codes: 0 = report emitted, 1 = usage/state failure or --strict anomaly,
 2 = fatal runtime error.`;
@@ -95,16 +110,19 @@ interface ReportAnomaly {
 
 interface Options {
   serverDir: string;
-  slug: string;
+  slug: string | null;
   seed: number;
   json: boolean;
   strict: boolean;
   out: string | null;
+  novelFile: string | null;
+  rulesetDir: string | null;
+  scenarioFile: string | null;
 }
 
 function parseOptions(argv: string[]): Options {
   handleHelp(argv, USAGE);
-  const valueFlags = new Set(["--server-dir", "--novel", "--seed", "--out"]);
+  const valueFlags = new Set(["--server-dir", "--novel", "--seed", "--out", "--novel-file", "--ruleset-dir", "--scenario-file"]);
   rejectUnknown(argv, new Set([...valueFlags, "--json", "--strict", "--help", "-h"]), USAGE, valueFlags);
   const seedRaw = parseValueFlag(argv, "--seed") ?? "1";
   const seed = Number(seedRaw);
@@ -117,18 +135,36 @@ function parseOptions(argv: string[]): Options {
     process.stderr.write(`benchmark-session: not a Holonovel project tree (missing src/index.ts): ${serverDir}\n`);
     process.exit(1);
   }
-  const slug = parseValueFlag(argv, "--novel") ?? DEFAULT_SLUG;
-  if (!slug.trim()) {
+  const novel = parseValueFlag(argv, "--novel");
+  if (novel !== null && !novel.trim()) {
     process.stderr.write("benchmark-session: --novel must be non-empty\n");
+    process.exit(1);
+  }
+  const novelFile = parseValueFlag(argv, "--novel-file");
+  if (novelFile !== null && !existsSync(novelFile)) {
+    process.stderr.write(`benchmark-session: novel file not found: ${novelFile}\n`);
+    process.exit(1);
+  }
+  const rulesetDir = parseValueFlag(argv, "--ruleset-dir");
+  if (rulesetDir !== null && !existsSync(rulesetDir)) {
+    process.stderr.write(`benchmark-session: ruleset directory not found: ${rulesetDir}\n`);
+    process.exit(1);
+  }
+  const scenarioFile = parseValueFlag(argv, "--scenario-file");
+  if (scenarioFile !== null && !existsSync(scenarioFile)) {
+    process.stderr.write(`benchmark-session: scenario file not found: ${scenarioFile}\n`);
     process.exit(1);
   }
   return {
     serverDir,
-    slug,
+    slug: novel,
     seed,
     json: parseFlag(argv, "--json"),
     strict: parseFlag(argv, "--strict"),
     out: parseValueFlag(argv, "--out"),
+    novelFile,
+    rulesetDir,
+    scenarioFile,
   };
 }
 
@@ -154,11 +190,22 @@ function snapshot(dataDir: string, slug: string): Snapshot {
   throw new Error(`Novel '${slug}' is not persisted under ${dir}`);
 }
 
-function mutationClassFor(registry: SurfaceRegistry, tool: string, args: Record<string, unknown>): MutationClass {
-  const decl = registry.actions?.[actionKey(tool, args)];
-  if (!decl) return "unknown";
-  if (decl.mutation_class === "read" && !MUTATING_READ_ACTIONS.has(actionKey(tool, args))) return "read";
-  return "write";
+function mutationClassFor(
+  registry: SurfaceRegistry,
+  catalogAnnotations: Map<string, Record<string, boolean> | undefined>,
+  tool: string,
+  args: Record<string, unknown>,
+): MutationClass {
+  const key = actionKey(tool, args);
+  const decl = registry.actions?.[key];
+  if (decl) {
+    if (decl.mutation_class === "read" && !MUTATING_READ_ACTIONS.has(key)) return "read";
+    return "write";
+  }
+  const readOnly = catalogAnnotations.get(tool)?.readOnlyHint;
+  if (readOnly === true) return "read";
+  if (readOnly === false) return "write";
+  return "unknown";
 }
 
 function requireOk(label: string, result: { text: string; isError: boolean }): void {
@@ -195,6 +242,15 @@ function commandVerb(record: TurnRecord): string {
 
 async function main(): Promise<void> {
   const opts = parseOptions(process.argv.slice(2));
+  let scenario: ScenarioFile | null = null;
+  if (opts.scenarioFile) {
+    try {
+      scenario = parseScenarioFile(JSON.parse(readFileSync(opts.scenarioFile, "utf-8")));
+    } catch (error) {
+      process.stderr.write(`benchmark-session: invalid scenario file: ${error instanceof Error ? error.message : String(error)}\n`);
+      process.exit(1);
+    }
+  }
   const registryPath = join(opts.serverDir, "tool-surface-registry.json");
   if (!existsSync(registryPath)) {
     throw new Error(`surface registry not found: ${registryPath}`);
@@ -210,45 +266,103 @@ async function main(): Promise<void> {
   const turns: TurnRecord[] = [];
   let verification: TurnRecord | null = null;
   let catalog: string[] = [];
+  let catalogAnnotations = new Map<string, Record<string, boolean> | undefined>();
   let goalRooms: string[] = [];
   let finalRoom: string | null = null;
+  let finalNovel: any = null;
   let verifyClean = false;
   let excludedProbeSteps = 0;
   let baselineAuditEntries = 0;
   let chainOk = true;
   let scenarioName = "";
   let novelName = "";
-  let initialAuditRows: ReturnType<typeof parseAuditLog> = [];
+  let slug = opts.slug ?? scenario?.slug ?? DEFAULT_SLUG;
+  const setupActions: string[] = [];
   let lastAuditHash = "00000000";
 
   try {
+    if (opts.novelFile) {
+      const raw = readFileSync(opts.novelFile, "utf-8");
+      let parsedFile: any;
+      try {
+        parsedFile = JSON.parse(raw);
+      } catch {
+        throw new Error(`novel file is not valid JSON: ${opts.novelFile}`);
+      }
+      const fileSlug =
+        typeof parsedFile?.slug === "string" && parsedFile.slug.trim()
+          ? parsedFile.slug.trim()
+          : typeof parsedFile?.name === "string" && parsedFile.name.trim()
+            ? parsedFile.name.trim()
+            : null;
+      if (!fileSlug) throw new Error(`novel file has no slug or name: ${opts.novelFile}`);
+      if (opts.slug !== null && opts.slug !== fileSlug) {
+        throw new Error(`--novel '${opts.slug}' does not match the loaded file slug '${fileSlug}'`);
+      }
+      if (scenario?.slug && scenario.slug !== fileSlug) {
+        throw new Error(`scenario slug '${scenario.slug}' does not match the loaded file slug '${fileSlug}'`);
+      }
+      slug = opts.slug ?? fileSlug;
+      mkdirSync(join(dataDir, "novels"), { recursive: true });
+      writeFileSync(join(dataDir, "novels", `${fileSlug}.json`), raw);
+    }
+    if (opts.rulesetDir) {
+      mkdirSync(join(dataDir, "rulesets"), { recursive: true });
+      cpSync(opts.rulesetDir, join(dataDir, "rulesets", basename(opts.rulesetDir)), { recursive: true });
+    }
+
     client = await bootServer({ serverDir: opts.serverDir, dataDir, seed: opts.seed });
 
-    catalog = (await client.listTools()).map((tool) => tool.name).sort();
     const listed = await client.call("manage_novel", { action: "list" });
     const listedCls = classifyResult(listed.text, listed.isError);
-    if (listedCls.error_class === "defect" || listed.isError || !listed.text.includes(opts.slug)) {
-      throw new Error(`setup step 'manage_novel list' did not list '${opts.slug}': ${listed.text.slice(0, 200)}`);
+    if (listedCls.error_class === "defect" || listed.isError || !listed.text.includes(slug)) {
+      throw new Error(`setup step 'manage_novel list' did not list '${slug}': ${listed.text.slice(0, 200)}`);
     }
-    requireOk("manage_novel resume", await client.call("manage_novel", { action: "resume", slug: opts.slug }));
-    // Drain the starter opening decision so badge switching and state writes are legal.
-    requireOk("respond_decision", await client.call("respond_decision", { decision: "present_choices", option: "takestair" }));
+    requireOk("manage_novel resume", await client.call("manage_novel", { action: "resume", slug }));
+    const afterResume = snapshot(dataDir, slug);
+    // A freshly seeded starter Novel opens with a pending decision; drain it so
+    // badge switching and state writes are legal. External saves rarely have one.
+    if (afterResume.parsed?.pending_workflow) {
+      requireOk("respond_decision", await client.call("respond_decision", { decision: "present_choices", option: "takestair" }));
+    }
     requireOk("set_badge", await client.call("set_badge", { badge: "game_master" }));
+    // Ruleset-scoped tools (e.g. mothership_roll_dice) appear only once a
+    // ruleset-bound Novel is active; snapshot the surface after resume.
+    const toolInfos = await client.listTools();
+    catalog = toolInfos.map((tool) => tool.name).sort();
+    catalogAnnotations = new Map(toolInfos.map((tool) => [tool.name, tool.annotations]));
+    if (scenario) {
+      for (let i = 0; i < (scenario.setup ?? []).length; i++) {
+        const step = scenario.setup![i]!;
+        const res = await client.call(step.tool, step.args);
+        requireOk(`scenario setup ${i + 1} (${step.tool})`, res);
+        setupActions.push(`${step.tool} ${JSON.stringify(step.args)}`);
+      }
+    }
 
-    const baseline = snapshot(dataDir, opts.slug);
-    novelName = String(baseline.parsed.name ?? opts.slug);
-    const model = buildWorldModel(loadNovel(baseline.parsed));
-    const path = findWinningPath(model);
-    if (!path) throw new Error(`no winning route found for Novel '${opts.slug}' under model goals`);
-    const script = deriveScript(model, path, [], opts.seed);
-    goalRooms = script.goalRooms.map((room) => room.toLowerCase());
-    const finalLook = script.steps.findIndex((step) => step.tag === "final_look");
-    const gameSteps = finalLook >= 0 ? script.steps.slice(0, finalLook + 1) : script.steps;
-    excludedProbeSteps = script.steps.length - gameSteps.length;
-    scenarioName = `${novelName} derived winning route`;
+    const baseline = snapshot(dataDir, slug);
+    novelName = String(baseline.parsed.name ?? slug);
+    let gameSteps: Array<{ tool: string; args: Record<string, unknown> }>;
+    if (scenario) {
+      scenarioName = scenario.name;
+      gameSteps = scenario.turns.map((step) => ({ tool: step.tool, args: step.args }));
+    } else {
+      const model = buildWorldModel(loadNovel(baseline.parsed));
+      const path = findWinningPath(model);
+      if (!path) {
+        throw new Error(`no winning room-route found for Novel '${slug}'; supply --scenario-file for a novel with a different resolution`);
+      }
+      const script = deriveScript(model, path, [], opts.seed);
+      goalRooms = script.goalRooms.map((room) => room.toLowerCase());
+      const finalLook = script.steps.findIndex((step) => step.tag === "final_look");
+      const routeSteps = finalLook >= 0 ? script.steps.slice(0, finalLook + 1) : script.steps;
+      excludedProbeSteps = script.steps.length - routeSteps.length;
+      gameSteps = routeSteps.map((step) => ({ tool: step.tool, args: step.args as Record<string, unknown> }));
+      scenarioName = `${novelName} derived winning route`;
+    }
 
     const baselineAuditText = await client.readResource("audit://novel");
-    initialAuditRows = parseAuditLog(baselineAuditText);
+    const initialAuditRows = parseAuditLog(baselineAuditText);
     const baselineChain = verifyAuditChain(initialAuditRows, "00000000");
     baselineAuditEntries = initialAuditRows.length;
     lastAuditHash = baselineChain.lastHash;
@@ -261,16 +375,17 @@ async function main(): Promise<void> {
 
     if (!opts.json) {
       process.stdout.write(`Session benchmark — ${novelName} (${gameSteps.length} game turns, seed ${opts.seed})\n`);
+      process.stdout.write(`Scenario: ${scenarioName}${scenario ? " (scenario-file)" : " (winning-route)"}\n`);
       process.stdout.write(`Server: ${opts.serverDir}${opts.strict ? " (strict)" : ""}\n`);
     }
 
     for (let i = 0; i < gameSteps.length; i++) {
       const step = gameSteps[i]!;
-      const args = step.args as Record<string, unknown>;
+      const args = step.args;
       const t0 = performance.now();
       const result = await client.call(step.tool, args);
       const ms = performance.now() - t0;
-      const after = snapshot(dataDir, opts.slug);
+      const after = snapshot(dataDir, slug);
       const rows = parseAuditLog(await client.readResource("audit://novel"));
       const appended = rows.slice(auditCount);
       const chain = verifyAuditChain(appended, lastAuditHash);
@@ -293,7 +408,7 @@ async function main(): Promise<void> {
         persistedChanged: before.rawSha !== after.rawSha,
         auditEntries: appended,
         chainAnomalies: chain.anomalies,
-        mutationClass: mutationClassFor(registry, step.tool, args),
+        mutationClass: mutationClassFor(registry, catalogAnnotations, step.tool, args),
         room: after.features.activeRoom ?? after.features.sceneLocation,
         persistedBytes: after.bytes,
       };
@@ -308,7 +423,7 @@ async function main(): Promise<void> {
     const vt0 = performance.now();
     const verifyResult = await client.call("manage_diagnostics", verifyArgs);
     const vms = performance.now() - vt0;
-    const verifyAfter = snapshot(dataDir, opts.slug);
+    const verifyAfter = snapshot(dataDir, slug);
     const verifyRows = parseAuditLog(await client.readResource("audit://novel"));
     const verifyAppended = verifyRows.slice(auditCount);
     const verifyChain = verifyAuditChain(verifyAppended, lastAuditHash);
@@ -331,7 +446,7 @@ async function main(): Promise<void> {
       persistedChanged: before.rawSha !== verifyAfter.rawSha,
       auditEntries: verifyAppended,
       chainAnomalies: verifyChain.anomalies,
-      mutationClass: mutationClassFor(registry, "manage_diagnostics", verifyArgs),
+      mutationClass: mutationClassFor(registry, catalogAnnotations, "manage_diagnostics", verifyArgs),
       room: verifyAfter.features.activeRoom ?? verifyAfter.features.sceneLocation,
       persistedBytes: verifyAfter.bytes,
     });
@@ -340,6 +455,7 @@ async function main(): Promise<void> {
       verification.anomalies.push({ code: "verify_not_clean", detail: verifyResult.text.split("\n")[0]?.slice(0, 200) ?? "(empty)" });
     }
     finalRoom = verifyAfter.features.activeRoom ?? verifyAfter.features.sceneLocation;
+    finalNovel = verifyAfter.parsed;
     if (!opts.json) process.stdout.write(`${displayLine(verification)}\n`);
   } finally {
     if (client) await client.close();
@@ -355,14 +471,29 @@ async function main(): Promise<void> {
     ...turns.flatMap((t) => t.anomalies.map((a) => ({ turn: t.turn, kind: "game" as const, code: a.code, detail: a.detail }))),
     ...(verification ? verification.anomalies.map((a) => ({ turn: null, kind: "verification" as const, code: a.code, detail: a.detail })) : []),
   ];
-  const goalReached = finalRoom !== null && goalRooms.includes(finalRoom.toLowerCase());
-  if (!goalReached) {
-    allAnomalies.push({
-      turn: null,
-      kind: "run",
-      code: "goal_unreached",
-      detail: `final room '${finalRoom ?? "(none)"}' is not an escape goal room (${goalRooms.join(", ") || "(none)"})`,
-    });
+  let resolution: WinResult;
+  if (scenario) {
+    resolution = evaluateWin(scenario.win, finalNovel ?? {});
+    for (const check of resolution.checks) {
+      if (!check.ok) {
+        allAnomalies.push({ turn: null, kind: "run", code: `win_check_failed:${check.id}`, detail: check.detail });
+      }
+    }
+  } else {
+    const goalReached = finalRoom !== null && goalRooms.includes(finalRoom.toLowerCase());
+    resolution = {
+      description: `reach an escape goal room (${goalRooms.join(", ") || "none"})`,
+      passed: goalReached,
+      checks: [{ id: "goal_room", ok: goalReached, detail: finalRoom ? `final room '${finalRoom}'` : "no final room" }],
+    };
+    if (!goalReached) {
+      allAnomalies.push({
+        turn: null,
+        kind: "run",
+        code: "goal_unreached",
+        detail: `final room '${finalRoom ?? "(none)"}' is not an escape goal room (${goalRooms.join(", ") || "(none)"})`,
+      });
+    }
   }
   const clean = allAnomalies.length === 0;
 
@@ -381,13 +512,18 @@ async function main(): Promise<void> {
     schema_version: 1,
     scenario: {
       name: scenarioName,
-      slug: opts.slug,
+      kind: scenario ? "scenario-file" : "winning-route",
+      slug,
       seed: opts.seed,
       route_turns: turns.length,
       excluded_probe_steps: excludedProbeSteps,
-      goal_rooms: goalRooms,
+      setup_actions: setupActions,
+      source_novel_file: opts.novelFile,
+      source_ruleset_dir: opts.rulesetDir,
+      source_scenario_file: opts.scenarioFile,
+      ...(goalRooms.length > 0 ? { goal_rooms: goalRooms } : {}),
       final_room: finalRoom,
-      goal_reached: goalReached,
+      resolution,
     },
     environment: {
       node: process.version,
@@ -416,7 +552,7 @@ async function main(): Promise<void> {
         persistence_ok: turns.filter((t) => t.checks.persistence_ok).length,
         effects_ok: turns.filter((t) => t.checks.effect_ok).length,
         verify_clean: verifyClean,
-        goal_reached: goalReached,
+        resolution_ok: resolution.passed,
       },
       audit: {
         baseline_entries: baselineAuditEntries,
@@ -450,8 +586,12 @@ async function main(): Promise<void> {
     process.stdout.write(
       `  checks: results ${checks.results_ok}/${checks.game_turns} [OK], audit ${checks.audit_ok}/${checks.game_turns}, ` +
       `chain intact=${checks.chain_ok}, persistence ${checks.persistence_ok}/${checks.game_turns}, ` +
-      `effects ${checks.effects_ok}/${checks.game_turns}, verify clean=${checks.verify_clean}, goal reached=${checks.goal_reached} (${finalRoom ?? "none"})\n`,
+      `effects ${checks.effects_ok}/${checks.game_turns}, verify clean=${checks.verify_clean}, resolution=${checks.resolution_ok}\n`,
     );
+    process.stdout.write(`Resolution: ${resolution.passed ? "PASSED" : "FAILED"} — ${resolution.description}\n`);
+    for (const check of resolution.checks) {
+      process.stdout.write(`  [${check.ok ? "ok" : "FAIL"}] ${check.id}: ${check.detail}\n`);
+    }
     process.stdout.write(
       `  audit: ${baselineAuditEntries} setup entries + ${allAuditEntries.length} measured entries; markers: ` +
       `${Object.entries(markerCounts).map(([k, v]) => `${k}=${v}`).join(" ") || "(none)"}\n`,

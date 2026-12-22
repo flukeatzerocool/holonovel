@@ -19,9 +19,11 @@ import {
   expectsPersistence,
   extractFeatures,
   parseAuditLog,
+  parseScenarioFile,
   summarizeLanes,
   summarizeLatency,
   verifyAuditChain,
+  evaluateWin,
   type AnalyzeInput,
   type AuditRow,
 } from "./lib/session-benchmark.js";
@@ -275,6 +277,79 @@ test("summarizeLatency uses nearest-rank percentiles and handles empty input", (
   const summary = summarizeLatency([10, 20, 30, 40, 50, 60, 70, 80, 90, 100]);
   assert(summary.count === 10 && summary.total === 550 && summary.mean === 55, "totals mismatch");
   assert(summary.p50 === 50 && summary.p95 === 100 && summary.p99 === 100 && summary.max === 100, "percentiles mismatch");
+});
+
+test("parseScenarioFile accepts a valid scenario and rejects missing win checks", () => {
+  const valid = parseScenarioFile({
+    schema_version: 1,
+    name: "synthetic ending",
+    slug: "synthetic",
+    setup: [{ tool: "manage_character", args: { action: "create", name: "Tester" } }],
+    turns: [{ tool: "run_command", args: { action: "execute", command: "look" } }],
+    win: { description: "reach resolution", terminal_beats: ["resolution"] },
+  });
+  assert(valid.name === "synthetic ending" && valid.slug === "synthetic", "name/slug mismatch");
+  assert(valid.setup?.length === 1 && valid.turns.length === 1, "step count mismatch");
+  assert(valid.win.terminal_beats?.[0] === "resolution", "win spec mismatch");
+  let threw = false;
+  try {
+    parseScenarioFile({ schema_version: 1, name: "bad", turns: [{ tool: "x", args: {} }], win: { description: "nothing" } });
+  } catch {
+    threw = true;
+  }
+  assert(threw, "a win spec with no checks should be rejected");
+  threw = false;
+  try {
+    parseScenarioFile({ schema_version: 1, name: "bad", turns: [], win: { description: "x", terminal_beats: ["resolution"] } });
+  } catch {
+    threw = true;
+  }
+  assert(threw, "empty turns should be rejected");
+});
+
+test("evaluateWin checks terminal beat, vow outcome, inventory, countdowns, and living PCs", () => {
+  const novel = {
+    story_beats: [{ beat: "setup" }, { beat: "resolution" }],
+    vows: [{ name: "File the story", state: "resolved", milestones: 20, outcome: "e_publish", consequences: "filed with evidence" }],
+    entities: { character_01: { name: "Reporter", inventory: ["Study vial", "Notebook"], conditions: [] } },
+    countdowns: { "First light": { name: "First light", ticks: 4, total: 6 } },
+  };
+  const passed = evaluateWin(
+    {
+      description: "e_publish",
+      terminal_beats: ["resolution", "denouement"],
+      vows: [{ name: "File the story", outcome_contains: "e_publish", consequences_contains: "filed", milestones_at_least: 20 }],
+      inventory_contains: ["Study vial"],
+      inventory_absent: ["Station jeep"],
+      countdowns: [{ name: "First light", min_ticks: 1, max_ticks: 6 }],
+      all_pcs_alive: true,
+    },
+    novel,
+  );
+  assert(passed.passed, `expected pass: ${JSON.stringify(passed.checks)}`);
+  assert(passed.checks.length === 6, `expected 6 checks, got ${passed.checks.length}`);
+  const failed = evaluateWin(
+    {
+      description: "missing evidence",
+      terminal_beats: ["denouement"],
+      vows: [{ name: "File the story", outcome_contains: "e_leave" }],
+      inventory_contains: ["Telex file"],
+      inventory_absent: ["Study vial"],
+      countdowns: [{ name: "First light", max_ticks: 1 }, { name: "File the story", present: false }],
+    },
+    novel,
+  );
+  assert(!failed.passed, "expected failure");
+  assert(failed.checks.filter((check) => !check.ok).length >= 4, "expected multiple failed checks");
+});
+
+test("parseAuditLog + audit hash chain parse an escaped resource row and a read verb is read-only", () => {
+  const text = "2026-12-22T00:00:00.000Z | game_master | command | - | " + auditHash("00000000", "command", '{"command":"read Telex file"}') + ' | {"command":"read Telex file"}';
+  const rows = parseAuditLog(text);
+  assert(rows.length === 1, "expected one row");
+  assert(verifyAuditChain(rows, "00000000").ok, "resource row should verify");
+  assert(!expectedAudit("run_command", { action: "execute", command: "read Telex file" }, "write"), "read should be read-only for audit");
+  assert(!expectsPersistence("run_command", { action: "execute", command: "read Telex file" }, "write"), "read should not persist");
 });
 
 test("summarizeLanes reports called and uncalled lanes across turns", () => {

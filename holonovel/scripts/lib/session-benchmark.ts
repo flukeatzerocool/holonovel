@@ -8,6 +8,7 @@
 // REQ citations: none — informational benchmark support.
 
 import { createHash } from "node:crypto";
+import { pcAlive } from "./playtest-lib.js";
 
 export type MutationClass = "read" | "write" | "unknown";
 
@@ -83,7 +84,7 @@ export function actionKey(tool: string, args: Record<string, unknown>): string {
 
 /** Parser verbs that are read-only inside `run_command (action: execute)`. */
 export const READ_ONLY_PARSER_VERBS: ReadonlySet<string> = new Set([
-  "look", "l", "examine", "x", "inventory", "i", "status", "search", "help", "verbs", "commands",
+  "look", "l", "examine", "x", "inventory", "i", "status", "search", "read", "help", "verbs", "commands",
 ]);
 
 export function parserVerb(tool: string, args: Record<string, unknown>): string | null {
@@ -247,7 +248,7 @@ export const LANES: readonly Lane[] = [
   { id: "persistence", label: "State persistence", scenario: true, fires: (t) => t.effects.persistedChanged },
   { id: "audit", label: "Audit chain", scenario: true, fires: (t) => t.auditDelta > 0 },
   { id: "combat", label: "Combat", scenario: false, fires: (t) => t.tool === "manage_combat" || t.markers.some((m) => /^(combat|roll_|damage|apply_condition|remove_condition)/.test(m)) },
-  { id: "ruleset", label: "Ruleset lookup / mechanics", scenario: false, fires: (t) => t.tool === "manage_ruleset" || t.tool.startsWith("lookup_") || /^resolve_/.test(t.tool) || t.markers.some((m) => m.startsWith("rule")) },
+  { id: "ruleset", label: "Ruleset lookup / mechanics", scenario: false, fires: (t) => t.tool === "manage_ruleset" || t.tool === "roll_dice" || t.tool === "search_rules" || t.tool === "core_mechanic" || t.tool.startsWith("lookup_") || /_roll_dice$|_search_rules$|_core_mechanic$|_lookup_/.test(t.tool) || /^resolve_/.test(t.tool) || t.markers.some((m) => m.startsWith("rule")) },
   { id: "belief", label: "Belief / evidence", scenario: false, fires: (t) => t.tool === "manage_belief" || t.markers.some((m) => /belief|evidence|verdict|divergence|world-in-motion|visib/.test(m)) },
   { id: "knowledge", label: "Knowledge index", scenario: false, fires: (t) => t.tool === "manage_knowledge" || t.markers.some((m) => /knowledge|explor/.test(m)) },
   { id: "authoring", label: "World / story authoring", scenario: false, fires: (t) => AUTHORING_TOOLS.has(t.tool) },
@@ -325,9 +326,9 @@ export function analyzeTurn(input: AnalyzeInput): TurnRecord {
   const auditDelta = input.auditEntries.length;
   const mutationAuditDelta = input.auditEntries.filter((entry) => !BOOKKEEPING_AUDIT_TOOLS.has(entry.tool)).length;
 
-  const resultOk = input.errorClass === "ok" && input.prefix === "[OK]" && !input.mcpError;
+  const resultOk = input.errorClass === "ok" && !input.mcpError && (input.prefix === "[OK]" || input.prefix === "[?]");
   if (!resultOk) {
-    anomalies.push({ code: "result_not_ok", detail: `expected [OK], got ${input.prefix} (${input.errorClass}${input.mcpError ? ", mcp_error" : ""})` });
+    anomalies.push({ code: "result_not_ok", detail: `expected [OK] or raw JSON, got ${input.prefix} (${input.errorClass}${input.mcpError ? ", mcp_error" : ""})` });
   }
 
   const auditExpected = expectedAudit(tool, args, mutationClass);
@@ -453,4 +454,191 @@ export function summarizeLanes(turns: Array<{ fired: string[] }>): LaneSummary[]
       status: calls > 0 ? "called" : "not-called",
     };
   });
+}
+
+export interface ScenarioStep {
+  tool: string;
+  args: Record<string, unknown>;
+  label?: string;
+}
+
+export interface VowWinCheck {
+  name: string;
+  state?: string;
+  outcome_contains?: string;
+  consequences_contains?: string;
+  milestones_at_least?: number;
+}
+
+export interface CountdownWinCheck {
+  name: string;
+  present?: boolean;
+  min_ticks?: number;
+  max_ticks?: number;
+}
+
+export interface ScenarioWinSpec {
+  description: string;
+  terminal_beats?: string[];
+  vows?: VowWinCheck[];
+  inventory_contains?: string[];
+  inventory_absent?: string[];
+  countdowns?: CountdownWinCheck[];
+  all_pcs_alive?: boolean;
+}
+
+export interface ScenarioFile {
+  schema_version: 1;
+  name: string;
+  slug?: string;
+  setup?: ScenarioStep[];
+  turns: ScenarioStep[];
+  win: ScenarioWinSpec;
+}
+
+export interface WinCheck {
+  id: string;
+  ok: boolean;
+  detail: string;
+}
+
+export interface WinResult {
+  description: string;
+  passed: boolean;
+  checks: WinCheck[];
+}
+
+function asObject(value: unknown, where: string): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error(`${where} must be an object`);
+  return value as Record<string, unknown>;
+}
+
+function parseStep(raw: unknown, where: string): ScenarioStep {
+  const obj = asObject(raw, where);
+  if (typeof obj.tool !== "string" || obj.tool.trim().length === 0) throw new Error(`${where}.tool must be a non-empty string`);
+  const args = obj.args === undefined ? {} : asObject(obj.args, `${where}.args`);
+  if (obj.label !== undefined && typeof obj.label !== "string") throw new Error(`${where}.label must be a string`);
+  return { tool: obj.tool.trim(), args, ...(typeof obj.label === "string" ? { label: obj.label } : {}) };
+}
+
+/** Validate and normalize a declarative scenario file (no content files in-repo). */
+export function parseScenarioFile(raw: unknown): ScenarioFile {
+  const root = asObject(raw, "scenario");
+  if (root.schema_version !== 1) throw new Error("scenario.schema_version must be 1");
+  if (typeof root.name !== "string" || root.name.trim().length === 0) throw new Error("scenario.name must be a non-empty string");
+  if (root.slug !== undefined && (typeof root.slug !== "string" || !root.slug.trim())) throw new Error("scenario.slug must be a non-empty string when present");
+  const setup = root.setup === undefined ? [] : root.setup;
+  if (!Array.isArray(setup)) throw new Error("scenario.setup must be an array");
+  if (!Array.isArray(root.turns) || root.turns.length === 0) throw new Error("scenario.turns must be a non-empty array");
+  const winObj = asObject(root.win, "scenario.win");
+  if (typeof winObj.description !== "string" || !winObj.description.trim()) throw new Error("scenario.win.description must be a non-empty string");
+  const win = winObj as unknown as ScenarioWinSpec;
+  const hasCheck =
+    (Array.isArray(win.terminal_beats) && win.terminal_beats.length > 0) ||
+    (Array.isArray(win.vows) && win.vows.length > 0) ||
+    (Array.isArray(win.inventory_contains) && win.inventory_contains.length > 0) ||
+    (Array.isArray(win.inventory_absent) && win.inventory_absent.length > 0) ||
+    (Array.isArray(win.countdowns) && win.countdowns.length > 0) ||
+    win.all_pcs_alive === true;
+  if (!hasCheck) throw new Error("scenario.win declares no checks");
+  return {
+    schema_version: 1,
+    name: root.name.trim(),
+    ...(typeof root.slug === "string" ? { slug: root.slug.trim() } : {}),
+    setup: setup.map((step, i) => parseStep(step, `scenario.setup[${i}]`)),
+    turns: root.turns.map((step, i) => parseStep(step, `scenario.turns[${i}]`)),
+    win,
+  };
+}
+
+function inventoryNames(novel: any): string[] {
+  const names: string[] = [];
+  for (const entity of Object.values(novel?.entities ?? {}) as any[]) {
+    for (const item of entity?.inventory ?? []) names.push(String(item?.name ?? item).toLowerCase());
+  }
+  return names;
+}
+
+function listOf(value: unknown): any[] {
+  if (Array.isArray(value)) return value;
+  if (value && typeof value === "object") return Object.values(value);
+  return [];
+}
+
+/** Evaluate a scenario's declared win conditions against the persisted Novel. */
+export function evaluateWin(spec: ScenarioWinSpec, novel: any): WinResult {
+  const checks: WinCheck[] = [];
+  if (spec.terminal_beats && spec.terminal_beats.length > 0) {
+    const wanted = spec.terminal_beats.map((b) => b.toLowerCase());
+    const beats = listOf(novel?.story_beats).map((b: any) => String(b?.beat ?? "").toLowerCase());
+    const hit = beats.find((b) => wanted.includes(b));
+    checks.push({
+      id: "terminal_beat",
+      ok: hit !== undefined,
+      detail: hit ? `terminal beat '${hit}' recorded` : `story beats [${beats.join(", ") || "none"}] contain none of [${spec.terminal_beats.join(", ")}]`,
+    });
+  }
+  for (const check of spec.vows ?? []) {
+    const vow = listOf(novel?.vows).find((v: any) => String(v?.name ?? "").toLowerCase() === check.name.toLowerCase());
+    const stateOk = vow !== undefined && String(vow.state ?? "") === (check.state ?? "resolved");
+    const outcomeOk = check.outcome_contains === undefined || (vow !== undefined && String(vow.outcome ?? "").includes(check.outcome_contains));
+    const consequenceOk =
+      check.consequences_contains === undefined ||
+      (vow !== undefined && String(vow.consequences ?? "").includes(check.consequences_contains));
+    const milestoneOk = check.milestones_at_least === undefined || (vow !== undefined && Number(vow.milestones ?? 0) >= check.milestones_at_least);
+    const ok = stateOk && outcomeOk && consequenceOk && milestoneOk;
+    checks.push({
+      id: `vow:${check.name}`,
+      ok,
+      detail: vow
+        ? `state=${vow.state ?? "?"} milestones=${vow.milestones ?? 0} outcome=${JSON.stringify(vow.outcome ?? null)}`
+        : `vow '${check.name}' not present`,
+    });
+  }
+  if (spec.inventory_contains && spec.inventory_contains.length > 0) {
+    const owned = inventoryNames(novel);
+    const missing = spec.inventory_contains.filter((n) => !owned.includes(n.toLowerCase()));
+    checks.push({
+      id: "inventory_contains",
+      ok: missing.length === 0,
+      detail: missing.length === 0 ? `carrying [${spec.inventory_contains.join(", ")}]` : `missing [${missing.join(", ")}]; carrying [${owned.join(", ") || "none"}]`,
+    });
+  }
+  if (spec.inventory_absent && spec.inventory_absent.length > 0) {
+    const owned = inventoryNames(novel);
+    const present = spec.inventory_absent.filter((n) => owned.includes(n.toLowerCase()));
+    checks.push({
+      id: "inventory_absent",
+      ok: present.length === 0,
+      detail: present.length === 0 ? `not carrying [${spec.inventory_absent.join(", ")}]` : `unexpectedly carrying [${present.join(", ")}]`,
+    });
+  }
+  for (const check of spec.countdowns ?? []) {
+    const cd = listOf(novel?.countdowns).find((c: any) => String(c?.name ?? c?.key ?? "").toLowerCase() === check.name.toLowerCase());
+    let ok: boolean;
+    let detail: string;
+    if (check.present === false) {
+      ok = cd === undefined;
+      detail = cd ? `countdown '${check.name}' is still present at ${cd.ticks}/${cd.total}` : `countdown '${check.name}' is absent`;
+    } else if (!cd) {
+      ok = false;
+      detail = `countdown '${check.name}' not present`;
+    } else {
+      const minOk = check.min_ticks === undefined || Number(cd.ticks) >= check.min_ticks;
+      const maxOk = check.max_ticks === undefined || Number(cd.ticks) <= check.max_ticks;
+      ok = minOk && maxOk;
+      detail = `countdown '${check.name}' ticks=${cd.ticks}/${cd.total}`;
+    }
+    checks.push({ id: `countdown:${check.name}`, ok, detail });
+  }
+  if (spec.all_pcs_alive === true) {
+    const pcs = Object.values(novel?.entities ?? {}) as any[];
+    const dead = pcs.filter((e) => !pcAlive(e)).map((e) => String(e?.name ?? e?.id ?? "?"));
+    checks.push({
+      id: "all_pcs_alive",
+      ok: pcs.length > 0 && dead.length === 0,
+      detail: pcs.length === 0 ? "no entities present" : dead.length === 0 ? `${pcs.length} PC(s) alive` : `dead: ${dead.join(", ")}`,
+    });
+  }
+  return { description: spec.description, passed: checks.every((c) => c.ok), checks };
 }
