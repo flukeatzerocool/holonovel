@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-21 — Split combat, diagnostics, and the remaining helper pool from the entry point
+
+Completes the entry-point split: `index.ts` drops from 12,391 to 2,853 lines while preserving the full tool surface and behavior.
+
+- Adds `tools/combat-states.ts`, `tools/diagnostics.ts`, and `core/server-helpers.ts` (all ≤2,998 lines) with registrations called in original order.
+- Keeps host state, `toolCtx`, resources/prompts, startup, and `createEngine` in `index.ts`; shared mutable state crosses through value-returning setter hooks.
+- Updates context-audit attribution and T205 briefing-registry scanning, refreshes anchors, and regenerates the coverage register.
+- Passes `test:all` 66/66, `tool-definitions.json` byte-identical, `check-tool-surface`, `check-fingerprint-sync`, `build-order`, and `check:fast`.
+
 ## 2026-12-21 — Split lore, corpus, story, note, and codex registrations from the entry point
 
 Moves five content-family tool registrations into `lore-codex.ts`, tightens context-audit attribution for the shared context handler, and keeps the tool surface unchanged.

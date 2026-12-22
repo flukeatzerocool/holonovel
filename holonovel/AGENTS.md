@@ -131,6 +131,24 @@ src/tools/lore-codex.ts
                         ctx) per tool at its original index.ts registration order. The
                         shared ToolContext carries the index-local helpers; the module owns
                         MANAGE_LORE_SCHEMA, CORPUS_PARAMS, and MANAGE_LORE_SCHEMA_ACTIONS.
+src/tools/combat-states.ts
+                        Combat, condition, countdown, faction, vow, and relationship
+                        registrations plus their state helpers, moved from index.ts (split
+                        stage 11 / L4) behind registerCombatStatesTool(register, name), called
+                        at each original registration site.
+src/tools/diagnostics.ts
+                        Diagnostics, context, resolution, and session registrations plus the
+                        context handler, recap/verify/replay, and health/artifact helpers,
+                        moved from index.ts (split stage 11 / L4) behind
+                        registerDiagnosticsTool(register, name), called at each original
+                        registration site.
+src/core/server-helpers.ts
+                        Shared non-tool helper pool (config readers, formatting, visibility,
+                        briefing composition, surface/catalog measurement, generation and
+                        adventure helpers), moved from index.ts (split stage 11 / L4). It
+                        imports the host state bindings it reads live from index.ts; entry
+                        state, toolCtx, registration order, resources, prompts, and startup
+                        composition stay in index.ts.
 src/tools/ruleset-packages.ts
                         The `manage_ruleset` surface — search, install, remove, list, bind,
                         roll, import_supplementary, and remove_supplementary — moved from
@@ -152,9 +170,13 @@ src/index.ts            McpServer adapter: 37 action-discriminator tools, 6 host
                         surface from src/tools/ruleset-packages.ts, the scene/character/NPC surface
                         from src/tools/scene-character.ts, and the novel/archive/artifact/
                         adventure surface from src/tools/novel-archive.ts, and the
-                        lore/corpus/story/note/codex surface from src/tools/lore-codex.ts;
-                        index.ts is 12,391 lines after the stage-10 split (L3 ceiling
-                        12,513; target: no file above 3,000).
+                        lore/corpus/story/note/codex surface from src/tools/lore-codex.ts,
+                        the combat/condition/countdown/faction/vow/relationship surface
+                        from src/tools/combat-states.ts, and the diagnostics/context/
+                        resolution/session surface from src/tools/diagnostics.ts; helpers
+                        come from src/core/server-helpers.ts. index.ts is 2,853 lines after
+                        the stage-11 split (L4 recomputed ceiling 2,967; target: no file
+                        above 3,000).
                         Entry point for STDIO transport, guarded by
                         HOLONOVEL_NO_AUTOSTART. Badge gating via
                         requireGM()/requirePlayer()/requireNotObserver().

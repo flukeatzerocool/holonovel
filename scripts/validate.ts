@@ -2426,8 +2426,10 @@ function checkBriefingTokenRegistry(): string[] {
   }
 
   let src = "";
-  try { src = fs.readFileSync(path.join(serverDir, "src", "index.ts"), "utf-8"); }
-  catch { return [...issues, "ERROR: T205 — holonovel/src/index.ts unreadable"]; }
+  try {
+    const root = path.join(serverDir, "src");
+    src = fs.readFileSync(path.join(root, "index.ts"), "utf-8") + "\n" + fs.readFileSync(path.join(root, "core", "server-helpers.ts"), "utf-8") + "\n" + fs.readFileSync(path.join(root, "tools", "diagnostics.ts"), "utf-8");
+  } catch { return [...issues, "ERROR: T205 — holonovel/src/index.ts or src/core/server-helpers.ts unreadable"]; }
   const sectionsAt = src.indexOf("const BRIEFING_SECTIONS");
   const viewAt = src.indexOf("const BRIEFING_VIEW_TOKENS");
   const byTokenAt = src.indexOf("const BRIEFING_BY_TOKEN");

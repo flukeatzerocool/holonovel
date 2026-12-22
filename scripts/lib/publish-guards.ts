@@ -179,6 +179,7 @@ export function collectStagedGuards(root: string): StagedGuardResult {
       cwd: root,
       encoding: "utf-8",
       stdio: ["ignore", "pipe", "pipe"],
+      maxBuffer: 64 * 1024 * 1024,
     });
   };
 

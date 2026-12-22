@@ -35,6 +35,8 @@ const FILES = [
   "src/tools/scene-character.ts",
   "src/tools/novel-archive.ts",
   "src/tools/lore-codex.ts",
+  "src/tools/combat-states.ts",
+  "src/tools/diagnostics.ts",
   "src/tools/ruleset-packages.ts",
   "src/tools/world-crud.ts",
   "src/tools/world-model.ts",
@@ -47,7 +49,7 @@ const DISPOSITIONS = new Set(["keep", "A2-fix", "A3", "A4", "A5"]);
 const REG_TOOL = /server\.registerTool\("([a-z_]+)"/;
 const REG_LOCAL = /^\s*register\("([a-z_]+)"/;
 const CASE_LABEL = /^\s*case "([a-z_0-9]+)":/;
-const CONTEXT_HANDLER = /^const handleContextTool\b/;
+const CONTEXT_HANDLER = /^(?:export\s+)?const handleContextTool\b/;
 
 export interface ObservedSite {
   key: string;

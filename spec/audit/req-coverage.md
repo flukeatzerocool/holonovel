@@ -108,15 +108,15 @@ Bucket legend: A = certain gap (no source citation) · B = needs review (cited, 
 | REQ-125 | Scene transition hook (Part a) (2 sub-parts) | 5.8 Synthesis, Lore, and Macros | C | T474, T136, T284, T312, T404 | — |
 | REQ-126 | Voice examples rendering (Part a) (2 sub-parts) | 5.6 State, Lifecycle, Entities, and Adventure Content | C | T202, T140 | — |
 | REQ-127 | Ruleset-native personality mapping (Part a) (2 sub-parts) | 5.6 State, Lifecycle, Entities, and Adventure Content | E | T141 | — |
-| REQ-128 | Signal briefing surface (Part a) (2 sub-parts) | 5.6 State, Lifecycle, Entities, and Adventure Content | C | T211, T142, T314 | — |
+| REQ-128 | Signal briefing surface (Part a) (2 sub-parts) | 5.6 State, Lifecycle, Entities, and Adventure Content | A | T211, T142, T314 | — |
 | REQ-129 | Property group cardinality (Part a) (5 sub-parts) | 5.6 State, Lifecycle, Entities, and Adventure Content | C | T218, T143, T790 | — |
 | REQ-130 | Synthesis rebuild contract (Part a) (3 sub-parts) | 5.8 Synthesis, Lore, and Macros | E | T144 | — |
 | REQ-131 | Novel initialization order (Part a) (3 sub-parts) | 5.9 Novel Persistence and Transport | E | — | — |
 | REQ-132 | Adventure generation lifecycle (Part a) (5 sub-parts) | 5.6 State, Lifecycle, Entities, and Adventure Content | C | T146 | — |
 | REQ-133 | Forbidden-call audit (Part a) (2 sub-parts) | 5.5 Badges and Access | C | T203, T147, S6 | — |
-| REQ-134 | Minimum Player tool surface | 5.5 Badges and Access | C | T148, S6 | — |
+| REQ-134 | Minimum Player tool surface | 5.5 Badges and Access | A | T148, S6 | — |
 | REQ-135 | Badge briefing size budget (Part a) (3 sub-parts) | 5.5 Badges and Access | C | T461, T469, T470, T476, T149 | — |
-| REQ-136 | Editor-badge briefing (Part a) (2 sub-parts) | 5.5 Badges and Access | C | T150 | — |
+| REQ-136 | Editor-badge briefing (Part a) (2 sub-parts) | 5.5 Badges and Access | A | T150 | — |
 | REQ-137 | Gate classification auditability (Part a) (2 sub-parts) | 5.5 Badges and Access | C | T151, S6 | — |
 | REQ-138 | Prompt health reporting (Part a) (2 sub-parts) | 5.3 Tools, Resources, and Lookups | C | T152, T167 | — |
 | REQ-139 | Resource URI completeness reporting | 5.3 Tools, Resources, and Lookups | C | T153 | — |
@@ -165,9 +165,9 @@ Bucket legend: A = certain gap (no source citation) · B = needs review (cited, 
 | REQ-185 | Section token vocabulary (Part a) (3 sub-parts) | 5.8 Synthesis, Lore, and Macros | C | T94, T300 | — |
 | REQ-186 | Section token discoverability (Part a) (2 sub-parts) | 5.8 Synthesis, Lore, and Macros | C | T225, T813 | — |
 | REQ-187 | Spec content hash computation (Part a) (2 sub-parts) | 5.3 Tools, Resources, and Lookups | E | T226 | — |
-| REQ-190 | Respond drain result | 5.4 Decision workflows | C | T138 | — |
+| REQ-190 | Respond drain result | 5.4 Decision workflows | A | T138 | — |
 | REQ-191 | Option display-label pairs | 5.4 Decision workflows | C | T32 | — |
-| REQ-192 | Batch-respond collision | 5.4 Decision workflows | C | S22 | — |
+| REQ-192 | Batch-respond collision | 5.4 Decision workflows | A | S22 | — |
 | REQ-193 | Pending workflow staleness detection (Part a) (2 sub-parts) | 5.4 Decision workflows | C | T494 | — |
 | REQ-194 | Anchor derivation (Part a) (2 sub-parts) | 5.1 Output and Error Contracts | C | T236 | — |
 | REQ-195 | World-model state tier (Part a) (2 sub-parts) | 5.10 World-Model Layer | C | T238, T414, T415 | — |
@@ -198,7 +198,7 @@ Bucket legend: A = certain gap (no source citation) · B = needs review (cited, 
 | REQ-220 | Narrative point of view (Part a) (4 sub-parts) | 5.5 Badges and Access | C | T262 | — |
 | REQ-221 | Combat-navigation interaction (Part a) (2 sub-parts) | 5.6 State, Lifecycle, Entities, and Adventure Content | C | T263 | — |
 | REQ-222 | Parser command vocabulary extension (Part a) (7 sub-parts) | 5.10 World-Model Layer | C | T264, T803, T804, T805, T806 | — |
-| REQ-223 | POV mode control (Part a) (3 sub-parts) | 5.5 Badges and Access | C | T265 | — |
+| REQ-223 | POV mode control (Part a) (3 sub-parts) | 5.5 Badges and Access | A | T265 | — |
 | REQ-224 | Workflow staleness detection (Part a) (3 sub-parts) | 5.4 Decision workflows | C | T266 | — |
 | REQ-225 | Ruleset Wisdom extraction (Part a) (2 sub-parts) | 5.2 Extraction and Confidence | E | — | — |
 | REQ-226 | Narrative voice profiles (Part a) (3 sub-parts) | 5.8 Synthesis, Lore, and Macros | C | T302 | — |
@@ -381,7 +381,7 @@ Bucket legend: A = certain gap (no source citation) · B = needs review (cited, 
 | REQ-412 | Turn-handoff directive (1 sub-part) | 5.20 Narrative Turn Conventions | C | T482, T640 | — |
 | REQ-413 | Action-discriminator tool surface | 5.3 Tools, Resources, and Lookups | C | T486, T675 | — |
 | REQ-414 | Schema-surface economy | 5.3 Tools, Resources, and Lookups | C | T487 | — |
-| REQ-415 | Summary-first tool catalog | 5.3 Tools, Resources, and Lookups | C | T488 | — |
+| REQ-415 | Summary-first tool catalog | 5.3 Tools, Resources, and Lookups | A | T488 | — |
 | REQ-416 | Config default inheritance | 5.7 Determinism, Safety, and Performance | E | — | — |
 | REQ-417 | Non-blocking startup probes | 5.7 Determinism, Safety, and Performance | C | T490 | — |
 | REQ-418 | Deployment verification | 5.18 Workflow Entry Points | E | T491 | — |
@@ -524,7 +524,7 @@ Bucket legend: A = certain gap (no source citation) · B = needs review (cited, 
 | REQ-566 | Starter freshness and provenance | 5.9 Novel Persistence and Transport | C | T659 | — |
 | REQ-567 | Tool surface declaration | 5.3 Tools, Resources, and Lookups | C | T660 | — |
 | REQ-568 | Surface conformance report | 5.3 Tools, Resources, and Lookups | C | T661, T678 | — |
-| REQ-569 | Surface baseline evaluation | 5.3 Tools, Resources, and Lookups | C | T662, T682 | — |
+| REQ-569 | Surface baseline evaluation | 5.3 Tools, Resources, and Lookups | A | T662, T682 | — |
 | REQ-570 | Projected catalog | 5.3 Tools, Resources, and Lookups | C | T663, T676, T677 | — |
 | REQ-571 | Catalog budgets | 5.3 Tools, Resources, and Lookups | C | T664, T678 | — |
 | REQ-572 | Group directory | 5.3 Tools, Resources, and Lookups | C | T665 | — |
@@ -542,7 +542,7 @@ Bucket legend: A = certain gap (no source citation) · B = needs review (cited, 
 | REQ-584 | Derived routing text | 5.3 Tools, Resources, and Lookups | E | T684 | — |
 | REQ-585 | Converted-table tool fidelity | 5.2 Extraction and Confidence | E | T685 | — |
 | REQ-586 | Pipeline performance record | 5.7 Determinism, Safety, and Performance | C | T686 | — |
-| REQ-587 | Stable catalog prefix | 5.3 Tools, Resources, and Lookups | C | T687 | — |
+| REQ-587 | Stable catalog prefix | 5.3 Tools, Resources, and Lookups | A | T687 | — |
 | REQ-588 | Search result budget | 5.3 Tools, Resources, and Lookups | C | T688 | — |
 | REQ-589 | Ruling ledger | 5.8 Synthesis, Lore, and Macros | C | T696 | — |
 | REQ-590 | Compression ladder tiers | 5.34 Compression Ladder and Recall | C | T697 | — |
@@ -555,7 +555,7 @@ Bucket legend: A = certain gap (no source citation) · B = needs review (cited, 
 | REQ-597 | Audibility query | 5.10 World-Model Layer | C | T703 | — |
 | REQ-598 | Narrator clearance (1 sub-part) | 5.5 Badges and Access | C | T707, T708, T729, T788 | — |
 | REQ-599 | Draft visibility scan (Part a) (2 sub-parts) | 5.5 Badges and Access | C | T709, T710, T757 | — |
-| REQ-600 | Visibility audit | 5.5 Badges and Access | C | T711 | — |
+| REQ-600 | Visibility audit | 5.5 Badges and Access | A | T711 | — |
 | REQ-601 | Canonical state hash | 5.24 Temporal Event Log and Branching | C | T712 | — |
 | REQ-602 | Per-event state hash | 5.24 Temporal Event Log and Branching | C | T713 | — |
 | REQ-603 | Divergence verification | 5.24 Temporal Event Log and Branching | C | T714 | — |

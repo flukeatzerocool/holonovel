@@ -9,85 +9,38 @@
 
 import { McpServer, ResourceTemplate } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { CallToolRequestSchema, McpError, } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import * as fs from "fs";
 import * as path from "path";
-import * as crypto from "crypto";
-
-import { expandMacros } from "./core/macros.js";
-import { evaluateLoreCondition, validConditionRoots } from "./core/lore-condition.js";
-import { summaryEntries } from "./core/enumeration.js";
-import { buildSurfaceReport } from "./surface-report.js";
-import { composeBadgeOrientation, composeIntro, composeNarrativeTone, composeNovelSetup, composeRunWorkflow, composeSessionZero, type PromptInputs, type ToolCategory } from "./core/prompt-composition.js";
-import { buildContextLedger, allocateContextBudget } from "./core/context-ledger.js";
-import { hiddenAliasNames, retiredAliasRefusal, surfaceAliasList } from "./core/surface-aliases.js";
-import {
-  SURFACE_GLOBALS,
-  normalizeProfile,
-  projectToolList as projectSurfaceTools,
-  toolGroups as surfaceToolGroups,
-} from "./core/surface-projection.js";
-import {
-  actionKey,
-  badgeRefusalFor,
-  toolObserverVisible,
-} from "./core/badge-gate.js";
-import { AUDIT_APPEND_HEADROOM, AUDIT_CAP_EXEMPT_ACTIONS, appendsAuditEntry, capacityRefusal } from "./core/audit-gate.js";
-import { validateParams } from "./core/param-contract.js";
-import { configBool, configInt } from "./core/config.js";
-import { StateManager, AUDIT_CAP_CORRECTIVE, Badge, NovelState, NovelEntity, NpcState, LoreEntry, Countdown, Relationship, WorldChange, DIFFICULTY_TRACKS, applyNovelState, exportNovelJSON, importNovelJSON, FATE_REFRESH, IRONSWORN_MOMENTUM_DEFAULT, IRONSWORN_MOMENTUM_MIN, IRONSWORN_MOMENTUM_MAX, IRONSWORN_TRACK_BOXES, FORGED_STRESS_MAX, resolveDataDir, locateStateDir, reconcileUserData, backupInventory, appendStoryMoment, autoMigrateEnabled } from "./core/state.js";
-import { personalityFieldsFor, hasPersonalityData, voiceExamplesFor, renderPersonalityBlock, renderVoiceExample, npcRole, avoidLine } from "./core/personality.js";
-import { renderRecapLonelog, renderCompressLonelog } from "./core/lonelog.js";
-import { presentEntityIds, isPresent, presentIdsForLedger as presentIdsForLedgerDerivation, sessionsSince, } from "./core/scene-ledger.js";
-import { appendEvent, supersedeEvent, sliceThrough, describeEntry, evictToCap, type EventSource } from "./core/event-log.js";
-import { stateHash, canonicalJson, STATE_HASH_PROJECTION_VERSION } from "./core/state-hash.js";
+import { surfaceAliasList } from "./core/surface-aliases.js";
+import { configInt } from "./core/config.js";
+import { StateManager, resolveDataDir, locateStateDir, reconcileUserData, autoMigrateEnabled } from "./core/state.js";
+import { personalityFieldsFor, voiceExamplesFor, } from "./core/personality.js";
+import { isPresent, } from "./core/scene-ledger.js";
 import { EventHub } from "./core/event-hub.js";
-import { deriveRecentTier, deriveSessionTier, deriveArcTier, deriveCampaignTier, assembleByBudget, traverse, type TierCandidate } from "./core/memory.js";
-import { compileKernel, playerIdentityProjection, renderWhoTheyAre, } from "./core/identity.js";
-import { fmtCofMetadata, stripCofConsent } from "./core/cof.js";
-import { fingerprintItems, } from "./core/semantic.js";
-import { fingerprintGraph, } from "./core/graph.js";
-import { dedupeRelationships, isRelationshipInvolving, relationshipEdgesFor, relationshipEndpoints, relationshipPairKey, relationshipTokenPairKey, resolveRelationshipParty, secretRelationshipRecommendations } from "./core/relationships.js";
-import { nextPerceptionId, type PerceptionRecord, type PerceptionKind, type WitnessKind, type PerceptionSense } from "./core/perception.js";
-// REQ-623–REQ-628 — subjective memory: what an entity remembers, GM-only.
-import { selectForBriefing, assembleMemorySection, eventState, playerProjection, disclosureScanTargets, normalizeSubjectiveRecord, deriveValidityWindows, claimChainKey, type SubjectiveMemoryRecord, type ReinforcementEntry, type ValidityWindow } from "./core/subjective.js";
-// REQ-196h — declared state-claim class per host action, reported in health.
-import { claimClassHealth } from "./core/claim-classes.js";
-// REQ-629–REQ-633 — divergence: what the Novel recorded, checked against a memory.
-import { projectTruthFacts, checkRecord, buildAliases, type DivergenceResult } from "./core/divergence.js";
+import { compileKernel, playerIdentityProjection, } from "./core/identity.js";
 import {
-  initServer, getBadge, requireGM, requireNotObserver, requireNovel, novelSnapshot,
+  initServer, getBadge, 
   withForbiddenAudit, 
 } from "./core/server.js";
-// REQ-661 — context resolution: pure precedence, the audit descriptor, and the
-// raw-safe response carrier.
-import { resolveContext, } from "./core/context.js";
-import type { ContextRequest, ResolvedContext } from "./core/context.js";
-import { descriptorFor } from "./core/context-audit.js";
-import { DEFAULT_WISDOM, withWisdomKeys } from "./core/wisdom.js";
 import {
   SYNTHESIS_MODULES,
   synthesisCapStatus,
 } from "./core/synthesis.js";
-import {
-  WorldModel, WorldRoom, WorldThing, WorldKind, Direction, ROOM_DIRECTIONS,convertSource, annotationName, worldMap, worldKinds, containmentChain, verbCatalog,oppositeDirection, type AnnotationDirective, deriveClock, formatClock,
+import {worldMap, worldKinds, containmentChain, deriveClock, 
 } from "./world/model.js";
 import { createParserState, type ParserState, type ToolContext } from "./tools/context.js";
 import { registerWorldCrudTools } from "./tools/world-crud.js";
 import { registerWorldModelTools, type WorldModelPorts } from "./tools/world-model.js";
 import { registerSynthesisTools, type SynthesisPorts } from "./tools/synthesis.js";
 import { createTransportSurface, type TransportPorts } from "./tools/transport.js";
-import { createRulesetSurface, renderDeclaredCreateReply, } from "./tools/ruleset-surface.js";
+import { createRulesetSurface, } from "./tools/ruleset-surface.js";
 import { registerRulesetPackageTool } from "./tools/ruleset-packages.js";
-import type { WorldGenRole, GeneratedSecret, GeneratedWitness, WorldGenTable, WorldGenRoll } from "./world/generation-types.js";
-import { roomIsLit, isAudibleFrom, thingRoom, bareName } from "./world/parser.js";
+import { bareName } from "./world/parser.js";
 import {
-  RulesetManager, rollDice, computeContentHash, APPENDIX_U_LICENSES,
-  RulesetToolSchema, RulesetPrompt, RulesetCreationDeclaration, RulesetCreationWorkflowState,
+  RulesetManager, 
 } from "./rulesets.js";
-import { conformanceReport, type ToolDefinition } from "./core/tdqs.js";
-import { ToolRegistry, bindMcp, type RegisteredTool, type ToolAnnotations } from "./tool-registry.js";
+import { ToolRegistry, bindMcp, type ToolAnnotations } from "./tool-registry.js";
 import { registerKnowledgeTools } from "./tools/knowledge.js";
 import {
   registerManageCharacterTool,
@@ -108,58 +61,48 @@ import {
   registerManageNoteTool,
   registerManageStoryTool,
 } from "./tools/lore-codex.js";
-import {ClassLevel, CharacterBuildInput,
-  CharacterRules, EquipmentItem,getClassData, abilityNames,
-  computeDerived, startingEquipmentFor, creationSteps, CreationWorkflowState,
-  creationStepPrompt, applySpeciesAdjustments,
-} from "./core/character-creation.js";
-import { createRng, sessionRoll, rollNotationWithRng, seedConflictWarning, type Rng } from "./core/rng.js";
-import { deriveAnchor } from "./core/anchors.js";
-import { extractAdventureStructure, adventureKey, type AdventureStructure } from "./core/adventure.js";
-import { groupCaps, capRefusal } from "./core/limits.js";
-import { buildArtifactRegistry, registryCounts, type ArtifactKind } from "./core/artifact-registry.js";
-import { parseAdventureProvenance, ADVENTURE_PROVENANCE_KEYS, type AdventureProvenance } from "./core/adventure-provenance.js";
-import { resolveInboxDir, resolveWithin, isSafeSlug } from "./core/data-dir.js";
+import { extractAdventureStructure, } from "./core/adventure.js";
+import { parseAdventureProvenance, type AdventureProvenance } from "./core/adventure-provenance.js";
 import { deriveSlug, fitSlug, } from "./core/slug.js";
-import { parseSection512, narrativeCoherence, type NarrativeCoherenceReport, type Section512Req } from "./narrative-coherence.js";
-import { ATTESTED_PARENTS, ATTESTATION_RECORDED, SPEC_HASH as G7_SPEC_HASH } from "./generated/g7-attestation.js";
+import { type NarrativeCoherenceReport, } from "./narrative-coherence.js";
+
+import { type AdventureIndexEntry, type TurnHandle } from "./tools/combat-states.js";
+import { INTERCHANGE_FORMATS, OUTPUT_NOT_FOUND, STATBLOCK_FORMATS, advanceSceneTransitionCountdowns, adventureAugmentation, adventureFiles, adventureIndexSnapshot, adventureStructureFor, annotateRulesetScope, antiSlopFor, appendBoundaryWarning, appendPerceptionRecord, applyPromptBudget, appsNegotiated, audit, badgeDisplayLabel, buildCharacterStats, capGuard, closestMatch, codexEntryMarkdown, contextFor, countReport, creationError, deriveSceneDescription, discoverCrossRefs, effectiveRoomDescriptionMode, enqueueWorldChange, entityHp, entitySheetJson, err, factionAutonomousAdvance, factionProjection, findAdventureFile, fireCountdown, firstSentence, fmtEntitySheet, getCharacterRules, getCharacterRulesForSlug, installSurfaceGuards, materializeAnnotations, memoryScoreInputs, mergeScopedArgs, needInput, normId, npcIdentitySummary, ok, outputReadable, outputStore, packagePromptList, packageSlugForTool, packageToolVisible, parseAbilityScores, parseClassLevels, prepopulateAdventure, presentIdsForLedger, raiseWorkflow, raw, recordBeatTransition, recordCampaignMemory, recordEvent, recordNpcAppearance, recordNpcInteraction, recordStoryMoment, reloadPackagePrompts, removeEntity, removeRoomsByName, resetPacing, resolveEntity, resolveEntityOrNpc, resolveFormat, resolveIntentWorld, resolvePendingDiscoveries, resolveSecretHolder, resolvedSceneTypes, resourceFormat, resourceKey, rosterListingFields, runWorldReactivityCycle, seedWarningSuffix, setNpcDescription, skippedAdventureSlugs, sourceAnchor, sourceBlock, stateDriftWarning, toHtml, truncateHandler, uiResourceResult, visibleConstraintOverrides, wantsDetail, warmAdventureIndex, warn, windowAwareVerdict, withCapacityAbort, withSeedWarning, withUiLinkage, worldSnapshot } from "./tools/combat-states.js";
+import { adventureIsActive, adventureStructureBySlug, artifactDependencyError, artifactRegistry, assessGenerationGuard, bundleHashes, computeBundleIntegrity, embeddedAdventureContent, generatedAdventureStructure, inboxSourcePath, isGmView, materializeEmbeddedAdventure, populatedPropertyGroups, redactNovelForPlayer, renderAdventureHit, searchAdventureProse, shareLicenseRefusal, slugifyPremise, stateDriftBlockMessage } from "./tools/diagnostics.js";
+import { type EventListener, type MeasuredSurface, type MetadataCache, type PacingSession, type PackagePromptEntry, type RelationshipMarker, type SurfaceRegistry, type ToolAnnotation } from "./core/server-helpers.js";
+import { MUTATING, PLAYER_READONLY_VERBS, READ_ONLY, WORLD_GEN_ROLES, activeLoreKeys, auditArgsForBadge, badgeCanSeeWisdom, buildNovelGraph, bumpPacing, cachedMetadata, codexEntryId, codexImportPrecheck, composeBadgeBriefing, computeSpecHash, computeTdqsHealth, currentBeat, declaredCreateWorkflow, effectiveWisdomItems, emitEvent, engineToolMeta, ensureStructured, escapeRegExpLiteral, forgetPacingSession, generationObjectKind, groupDirectory, guardToolCall, guidanceViewText, isModuleEnabled, isWisdomItemActive, loreVisible, materializeCodexEntry, maxVoiceCorrections, moduleItemKeys, nextRulingId, normalizeRefusal, normalizeToolSchema, npcAutonomyOn, npcProactiveBoundaryOn, npcTalkativeness, pickParams, projectToolList, promptMessage, provenanceTag, putCodexEntry, renamePacingSession, renderHostPromptText, rollGenerationTable, roomVisibleThings, rosterTypeGroups, rulingCap, rulingConfidence, sanitizeGenerationName, sanitizeGenerationText, sanitizeNpcForBadge, scopedCatalog, searchMaxTokens, surfaceProfile, surfaceRegistry, synthesisCitationItems, synthesisModuleCounts, systemError, toolsVisibleToBadge, uriSegment, validateGeneratedWorld, withSystemEnvelope, worldGenMaxRooms, worldGenRoleOf } from "./core/server-helpers.js";
+import { registerCombatStatesTool } from "./tools/combat-states.js";
+import { registerDiagnosticsTool } from "./tools/diagnostics.js";
 
 // ── Constants ──────────────────────────────────────────────────────
 //
 // REQ-051 — no runtime network access: the server performs no outbound network
 // calls; all content is drawn from indexed ruleset data and vendor Ruleset Wisdom.
 
-const __filename = import.meta.filename;
-const __dirname = path.dirname(__filename);
+export const __filename = import.meta.filename;
+export const __dirname = path.dirname(__filename);
 
 // REQ-052 — path containment: all filesystem access resolves under the data
 // dir or the server's own install dir, never an arbitrary caller-supplied path.
-const DATA_DIR = resolveDataDir(path.join(__dirname, ".."));
+export const DATA_DIR = resolveDataDir(path.join(__dirname, ".."));
 
 // REQ-397 — state placed inside a git work tree survives an ordinary run, but a
 // `git clean -fdx` or `git reset --hard` can delete it. The warning is
 // informational and never blocks startup; `spec_health.state_location` carries
 // the same fact for the GM.
-const STATE_LOCATION = locateStateDir(path.join(__dirname, ".."));
-const STATE_IN_TREE_WARNING = STATE_LOCATION.inGitWorkTree
+export const STATE_LOCATION = locateStateDir(path.join(__dirname, ".."));
+export const STATE_IN_TREE_WARNING = STATE_LOCATION.inGitWorkTree
   ? `[state-in-tree] state directory ${STATE_LOCATION.dir} is inside git work tree ${STATE_LOCATION.workTreeRoot}; git clean or reset can delete it (REQ-397)`
   : null;
 if (STATE_IN_TREE_WARNING) process.stderr.write(`[holonovel] ${STATE_IN_TREE_WARNING}\n`);
 
-function computeSpecHash(): string {
-  try {
-    const specPath = path.join(__dirname, "..", "holonovel.md");
-    if (!fs.existsSync(specPath)) return "unknown";
-    return crypto.createHash("sha256").update(fs.readFileSync(specPath)).digest("hex");
-  } catch { return "unknown"; }
-}
 
-const SPEC_HASH = computeSpecHash();
+export const SPEC_HASH = computeSpecHash();
 
 // REQ-586 — an installed pipeline performance record is reported by
 // spec_health as the most recent measurement. A malformed record is treated as
 // absent rather than failing startup.
-let performanceRecord: Record<string, any> | null = null;
+export let performanceRecord: Record<string, any> | null = null;
 try {
   const recordPath = path.join(DATA_DIR, "performance-record.json");
   if (fs.existsSync(recordPath)) performanceRecord = JSON.parse(fs.readFileSync(recordPath, "utf-8"));
@@ -183,7 +126,7 @@ if (autoMigrateEnabled()) {
   }
 }
 
-const state = new StateManager(DATA_DIR);
+export const state = new StateManager(DATA_DIR);
 state.loadRoster();
 state.loadServerNotes();
 state.seedStarterNovel();
@@ -193,7 +136,7 @@ state.buildFingerprint.lastSpecReview = new Date().toISOString();
 
 // ── Server ─────────────────────────────────────────────────────────
 
-const server = new McpServer({
+export const server = new McpServer({
   name: "holonovel",
   version: "2026.12.21",
 }, {
@@ -224,10 +167,7 @@ server.server.registerCapabilities({ extensions: { "io.modelcontextprotocol/ui":
 // class across their actions (command overrides state-reading, hybrid overrides
 // generation): only `help` is read-only — every other tool has at least one
 // mutating action and is classified command/hybrid.
-type ToolAnnotation = { readOnlyHint: boolean; destructiveHint: boolean; idempotentHint: boolean; openWorldHint: boolean };
-const READ_ONLY: ToolAnnotation = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
-const MUTATING: ToolAnnotation = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false };
-const TOOL_ANNOTATIONS: Record<string, ToolAnnotation> = {
+export const TOOL_ANNOTATIONS: Record<string, ToolAnnotation> = {
   set_badge: MUTATING,
   respond_decision: MUTATING,
   manage_history: MUTATING,
@@ -285,61 +225,14 @@ const OUTPUT_SCHEMA = z.looseObject({
 // REQ-548a/REQ-548c — the declared status vocabulary. A machine-readable body
 // (Appendix T.1 `json`) keeps its text verbatim and reports its status here
 // instead of in a text prefix (REQ-001).
-const DECLARED_STATUSES = ["OK", "NEED_INPUT", "WARNING", "PARTIAL", "ERROR"] as const;
-type DeclaredStatus = (typeof DECLARED_STATUSES)[number];
-function classifyStatus(text: string): DeclaredStatus {
-  const first = text.split("\n").find((line) => line.trim().length > 0) ?? "";
-  for (const status of ["WARNING", "PARTIAL", "NEED_INPUT", "ERROR"] as const) {
-    if (first.trimStart().startsWith(`[${status}]`)) return status;
-  }
-  return "OK";
-}
-function ensureStructured(handler: any) {
-  return async (...args: any[]) => {
-    const result = await handler(...args);
-    if (result && typeof result === "object" && Array.isArray(result.content) && result.structuredContent === undefined) {
-      const text = result.content.map((c: any) => c?.text ?? "").join("\n");
-      result.structuredContent = { status: classifyStatus(text), text };
-    }
-    return result;
-  };
-}
 // REQ-001/REQ-002b1/REQ-548c — a handler that throws a categorical refusal is
 // converted into the standard envelope: `[ERROR] [CODE]`, a standalone
 // `Corrective action:` line, `isError: true`, and a structured result. The
 // StateManager gates throw one canonical shape; any other error propagates
 // unchanged and keeps the SDK's tool-result shape.
-function normalizeRefusal(handler: any) {
-  return async (...args: any[]) => {
-    try {
-      return await handler(...args);
-    } catch (e: any) {
-      const message = String(e?.message ?? "");
-      const match = message.match(/^\[(?:ERROR\]\s*\[)?([A-Z_]+)\]\s*([\s\S]*)$/);
-      if (!match) throw e;
-      const [, code, rest] = match;
-      const parts = rest.split(/\s*Corrective action:\s*/);
-      const body = parts[0].trim();
-      const action = parts.length > 1 ? parts[parts.length - 1].trim() : undefined;
-      return err(code, body, action);
-    }
-  };
-}
 // The SDK normalizes a raw parameter shape into a Zod object at registration.
 // The registry stores the same normalized form so introspection over the
 // registry matches what the MCP adapter advertises.
-export function normalizeToolSchema(schema: any): any {
-  if (!schema || typeof schema !== "object" || "_zod" in schema || "_def" in schema) return schema;
-  // A JSON Schema object (or a bare JSON-Schema map) is not a Zod raw shape;
-  // wrapping it would advertise a schema the SDK cannot validate against.
-  const looksJsonSchema = typeof schema.$schema === "string"
-    || typeof schema.type === "string"
-    || (schema.properties && typeof schema.properties === "object" && !("_def" in schema.properties));
-  if (looksJsonSchema) {
-    throw new Error("Tool schema must be a Zod raw shape or Zod schema; a JSON Schema object is not supported.");
-  }
-  return z.object(schema);
-}
 server.registerTool = ((name: string, config: any, handler: any) => {
   const annotations = config.annotations ?? TOOL_ANNOTATIONS[name];
   if (!annotations) throw new Error(`Tool '${name}' has no REQ-450 mutation-class annotation; add it to TOOL_ANNOTATIONS.`);
@@ -366,36 +259,15 @@ server.registerTool = ((name: string, config: any, handler: any) => {
 
 // Registry view in the shape the MCP SDK exposes, so introspection and
 // cross-tool dispatch read one source rather than the SDK's private map.
-function registeredToolMap(): Record<string, any> {
-  const out: Record<string, any> = {};
-  for (const tool of toolRegistry.list()) {
-    out[tool.name] = { ...tool.config, name: tool.name, handler: tool.handler };
-  }
-  return out;
-}
 
 // REQ-137a/REQ-137b — gate classification. The DECISIONS.md gate table records
 // un-gated / GM-only / Player for every registered tool; these sets mirror it
 // and drive badge-filtered tools/list. T151 asserts the two agree.
-const GM_ONLY_TOOLS = new Set(["manage_world", "manage_causality", "manage_relationship", "manage_story"]);
-const PLAYER_ONLY_TOOLS = new Set<string>([]);
-function toolGate(name: string): "un-gated" | "GM-only" | "Player" {
-  if (GM_ONLY_TOOLS.has(name)) return "GM-only";
-  if (PLAYER_ONLY_TOOLS.has(name)) return "Player";
-  return "un-gated";
-}
+export const GM_ONLY_TOOLS = new Set(["manage_world", "manage_causality", "manage_relationship", "manage_story"]);
+export const PLAYER_ONLY_TOOLS = new Set<string>([]);
 // REQ-137b/REQ-032c — Game Master and no-badge see every tool; Player sees
 // un-gated and Player-only tools, never GM-only tools; Observer sees only tools
 // holding at least one state-reading action (REQ-032c, `badge-gate.ts`).
-function toolsVisibleToBadge(
-  name: string,
-  badge: Badge,
-  annotations?: { readOnlyHint?: boolean },
-): boolean {
-  if (badge === "game_master" || badge === "none") return true;
-  if (badge === "observer") return toolObserverVisible(surfaceRegistry(), name, annotations);
-  return toolGate(name) !== "GM-only";
-}
 
 // ── §5.12 Narrative Architecture helpers (REQ-335 through REQ-366) ──
 
@@ -404,105 +276,42 @@ function toolsVisibleToBadge(
 // generated attestation data (coverage register at build time). A spec the
 // attestation was not generated against reports `stale`, so `pass` is
 // unreachable when the two disagree. See `narrative-coherence.ts`.
-let narrativeCoherenceCache: NarrativeCoherenceReport | null = null;
-function narrativeCoherenceReport(): NarrativeCoherenceReport {
-  if (narrativeCoherenceCache) return narrativeCoherenceCache;
-  let reqs: Section512Req[] = [];
-  try {
-    const specPath = path.join(__dirname, "..", "holonovel.md");
-    if (fs.existsSync(specPath)) reqs = parseSection512(fs.readFileSync(specPath, "utf-8"));
-  } catch { /* unreadable spec — REQ-346b reports `fail` below */ }
-  narrativeCoherenceCache = narrativeCoherence(reqs, ATTESTED_PARENTS, {
-    recorded: ATTESTATION_RECORDED,
-    specCurrent: SPEC_HASH === G7_SPEC_HASH,
-  });
-  return narrativeCoherenceCache;
-}
+export let narrativeCoherenceCache: NarrativeCoherenceReport | null = null;
 
 // REQ-335 — fixed beat vocabulary; the six values are the only valid beats.
 // REQ-309h — read-only parser commands the Player badge MAY issue on a
 // ruleset-bound Novel; navigation and mutating commands stay Game Master only.
 // The set mirrors the parser's read-only dispatch (src/world/parser.ts):
 // `look`, `inventory` (alias `i`), and `examine` (aliases `x`, `search`).
-const PLAYER_READONLY_VERBS = new Set(["look", "examine", "x", "search", "inventory", "i"]);
-const DEFAULT_BEAT = "mid_scene";
 
 // §7.6 / REQ-336/338/339/344/353 — behavioral TTRPG_* readers live in
 // `core/config.ts`; the locals below keep the call sites readable.
 
 // Schema-object subset helper. The parent schemas are plain validator maps, so
 // split tools select only the parameters their actions use.
-function pickParams<T extends Record<string, unknown>>(schema: T, keys: readonly string[]): Partial<T> {
-  const picked: Record<string, unknown> = {};
-  for (const key of keys) {
-    if (key in schema) picked[key] = schema[key];
-  }
-  return picked as Partial<T>;
-}
 
 // REQ-106 — spec repository URL: recorded at intake, surfaced in spec_health
 // (`spec_repo_url`) and the intro prompt. Informational — the embedded spec
 // copy (REQ-105) is authoritative.
-function specRepoUrl(): string {
-  return process.env.TTRPG_SPEC_REPO_URL ?? "https://git.gay/flukeatzerocool/Holonovel";
-}
-function pacingWindow(): number { return configInt("TTRPG_PACING_WINDOW", 21); }
-function climaxAcceleration(): number { return configInt("TTRPG_CLIMAX_ACCELERATION", 2); }
-function factionAutonomyInterval(): number { return configInt("TTRPG_FACTION_AUTONOMY_INTERVAL", 0); }
-function npcAutonomyOn(): boolean { return configBool("TTRPG_NPC_AUTONOMY", false); }
-function npcMindOn(): boolean { return configBool("TTRPG_NPC_MIND", false); }
 // REQ-339e — session-boundary proactive NPC beats (default off).
-function npcProactiveBoundaryOn(): boolean { return configBool("TTRPG_NPC_PROACTIVE_BOUNDARY", false); }
 if (npcProactiveBoundaryOn() && !npcAutonomyOn()) {
   process.stderr.write("[holonovel] TTRPG_NPC_PROACTIVE_BOUNDARY=on has no effect unless TTRPG_NPC_AUTONOMY=on (REQ-339e)\n");
 }
 // REQ-075g — talkativeness defaults to the neutral midpoint when unset.
-function npcTalkativeness(npc: any): number {
-  const value = Number(npc?.talkativeness);
-  return Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 50;
-}
 // REQ-233a — World in Motion reactivity master switch (default active). A
 // narrative directive carrying reactivity keywords overrides it for the
 // session (P46: "the world reacts" enables, "freeze the world" disables).
-let worldReactivityOverride: boolean | null = null;
-function worldReactivityOn(): boolean {
-  if (worldReactivityOverride !== null) return worldReactivityOverride;
-  // REQ-233a2/a3 — the setting defaults to active; the documented "off" value
-  // (and the conventional false forms) disable the cycle.
-  return configBool("TTRPG_WORLD_REACTIVITY", true);
-}
-function worldGenMaxRooms(): number { return configInt("TTRPG_WORLD_GEN_MAX_ROOMS", 20); }
+export let worldReactivityOverride: boolean | null = null;
 
 // REQ-431 — generation tables carry no role marker. Roles come from an explicit
 // options.roles override, else from documented name/title tokens. Unmatched
 // tables are ignored rather than repurposed, so generation never fabricates a
 // mechanic the ruleset did not define (REQ-431b).
-const WORLD_GEN_ROLES: WorldGenRole[] = ["room", "objects", "persons", "hazards", "secrets"];
-const WORLD_GEN_ROLE_TOKENS: Record<WorldGenRole, string[]> = {
-  room: ["dungeon", "room", "chamber", "site", "location", "crypt", "hall"],
-  objects: ["treasure", "trinket", "loot", "item", "equipment", "container", "supporter", "vehicle"],
-  persons: ["encounter", "npc", "monster", "inhabitant", "creature", "person"],
-  hazards: ["trap", "hazard", "quirk"],
-  secrets: ["secret", "rumor", "clue", "mystery"],
-};
 
 // REQ-431d — object draws resolve to a kind from the rolled text or table
 // title, so containment follows the kind contracts (REQ-200). Unmatched draws
 // stay plain things.
-const GENERATION_KIND_TOKENS: Array<{ kind: WorldKind; tokens: string[] }> = [
-  { kind: "vehicle", tokens: ["wagon", "cart", "boat", "ship", "carriage"] },
-  { kind: "container", tokens: ["chest", "box", "crate", "coffer", "barrel", "urn", "pouch", "bag", "case"] },
-  { kind: "supporter", tokens: ["table", "altar", "shelf", "rack", "pedestal", "bench", "desk"] },
-  { kind: "door", tokens: ["door", "gate", "portal"] },
-];
 
-function generationObjectKind(result: string, title: string): WorldKind {
-  const hay = `${result} ${title}`.toLowerCase();
-  for (const { kind, tokens } of GENERATION_KIND_TOKENS) {
-    if (tokens.some((token) => new RegExp(`\\b${token}s?\\b`).test(hay))) return kind;
-  }
-  return "thing";
-}
 
 // REQ-431d — a generated secret carries its discovery path and the room it
 // links to (REQ-363).
@@ -512,110 +321,15 @@ function generationObjectKind(result: string, title: string): WorldKind {
 // exits, containment references, secret reachability/discovery, and witness
 // perceivability. A failure refuses the batch rather than offering a broken
 // world for apply.
-function validateGeneratedWorld(
-  world: WorldModel,
-  secrets: GeneratedSecret[],
-  witness: GeneratedWitness | null,
-  personTablePresent: boolean,
-): string[] {
-  const failures: string[] = [];
-  const roomKeys = [...world.rooms.keys()];
-  if (roomKeys.length === 0) return ["no rooms generated"];
-  const visited = new Set<string>();
-  const queue: string[] = [roomKeys[0]];
-  visited.add(roomKeys[0]);
-  while (queue.length > 0) {
-    const key = queue.shift()!;
-    const room = world.rooms.get(key)!;
-    for (const [, dest] of room.exits) {
-      const destKey = dest.toLowerCase();
-      if (!world.rooms.has(destKey)) { failures.push(`exit from '${room.name}' targets missing room '${dest}'`); continue; }
-      if (!visited.has(destKey)) { visited.add(destKey); queue.push(destKey); }
-    }
-  }
-  for (const key of roomKeys) {
-    if (!visited.has(key)) failures.push(`room '${world.rooms.get(key)!.name}' is unreachable`);
-  }
-  for (const key of roomKeys) {
-    const room = world.rooms.get(key)!;
-    for (const [dir, dest] of room.exits) {
-      const destRoom = world.rooms.get(dest.toLowerCase());
-      if (!destRoom) continue;
-      const reciprocal = [...destRoom.exits.values()].some((back) => back.toLowerCase() === key);
-      if (!reciprocal) failures.push(`exit ${dir} of '${room.name}' has no reverse exit`);
-    }
-  }
-  for (const thing of world.things.values()) {
-    if (!thing.location) continue;
-    const loc = thing.location.toLowerCase();
-    if (world.rooms.has(loc) || world.things.has(loc)) continue;
-    failures.push(`thing '${thing.name}' is placed in missing location '${thing.location}'`);
-  }
-  for (const secret of secrets) {
-    const targetKey = secret.world_target.toLowerCase();
-    if (!world.rooms.has(targetKey)) { failures.push(`secret '${secret.key}' targets missing room '${secret.world_target}'`); continue; }
-    if (!visited.has(targetKey)) failures.push(`secret '${secret.key}' targets unreachable room '${secret.world_target}'`);
-    const clue = world.things.get(secret.clue.toLowerCase());
-    if (!clue) { failures.push(`secret '${secret.key}' clue '${secret.clue}' was not placed`); continue; }
-    if ((thingRoom(world, clue) ?? "").toLowerCase() !== targetKey) failures.push(`secret '${secret.key}' clue is not in '${secret.world_target}'`);
-    if (!clue.readable) failures.push(`secret '${secret.key}' clue has no readable discovery path`);
-    const container = world.things.get(secret.container.toLowerCase());
-    if (!container) { failures.push(`secret '${secret.key}' container '${secret.container}' was not placed`); continue; }
-    if (container.locked) failures.push(`secret '${secret.key}' container is locked`);
-  }
-  if (secrets.length > 0 && personTablePresent) {
-    if (!witness) failures.push("secret placed but no witness was generated");
-    else if (!isAudibleFrom(world, secrets[0].world_target, witness.room)) failures.push(`witness '${witness.name}' cannot perceive the secret room`);
-  }
-  return failures;
-}
 
 
 
-function worldGenRoleOf(key: string, title: string): WorldGenRole | null {
-  const hay = `${key} ${title}`.toLowerCase();
-  for (const role of WORLD_GEN_ROLES) {
-    if (WORLD_GEN_ROLE_TOKENS[role].some((token) => new RegExp(`\\b${token}s?\\b`).test(hay))) return role;
-  }
-  return null;
-}
 
-function sanitizeGenerationText(value: unknown): string {
-  return String(value ?? "")
-    .replace(/["\u201c\u201d]/g, "")
-    .replace(/[\u0000-\u001f\u007f]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 240)
-    .trim();
-}
 
-function sanitizeGenerationName(value: unknown): string {
-  const text = sanitizeGenerationText(value).split(/\.\s+/)[0].replace(/\.+$/, "").trim();
-  return text.replace(/\s+is\s+(?:in|on)\s+/gi, " near ").slice(0, 60).trim();
-}
 
 // Rolls the table's dice expression and returns the matched row. A roll outside
 // every defined range yields null so the caller can fall back to the table's
 // title, never to an invented result.
-function rollGenerationTable(rng: Rng, table: WorldGenTable): WorldGenRoll | null {
-  const expr = table.dice_expression;
-  let die: number;
-  if (/^\d+d\d+([+-]\d+)?$/i.test(expr)) {
-    die = rollNotationWithRng(rng, expr).total;
-  } else if (/^d\d+$/i.test(expr)) {
-    die = rng.roll(parseInt(expr.slice(1), 10));
-  } else {
-    die = rng.roll(100);
-  }
-  const range = table.ranges.find((r) => die >= r.min && die <= r.max);
-  if (!range) return null;
-  const result = sanitizeGenerationText(range.result);
-  if (!result) return null;
-  return { table: table.title, die: String(die), range: `${range.min}-${range.max}`, result };
-}
-function maxVoiceCorrections(): number { return configInt("TTRPG_MAX_VOICE_CORRECTIONS_PER_SESSION", 3); }
-function vowSuggestionMinChars(): number { return configInt("TTRPG_VOW_SUGGESTION_GOAL_MIN_CHARS", 20); }
 
 // REQ-433 — event notification surface: a session-scoped subscription set. The
 // server emits read-only echoes of already-recorded audit events as
@@ -625,8 +339,7 @@ function vowSuggestionMinChars(): number { return configInt("TTRPG_VOW_SUGGESTIO
 // REQ-433 — per-consumer event subscriptions. The MCP notification channel and
 // each in-process façade hold their own topic set, so subscribing or closing
 // one consumer never clears another's subscriptions.
-type EventListener = (topic: string, payload: Record<string, unknown>) => void;
-const eventHub = new EventHub();
+export const eventHub = new EventHub();
 let transportConnected = false;
 let engineSequence = 0;
 eventHub.add("mcp", [], (topic, payload) => {
@@ -635,667 +348,138 @@ eventHub.add("mcp", [], (topic, payload) => {
     void (server.server as any).notification({ method: "notifications/holonovel/event", params: { topic, ...payload } });
   } catch { /* notification delivery is best-effort — never affects tool results */ }
 });
-function emitEvent(topic: string, payload: Record<string, unknown>): void {
-  eventHub.dispatch(topic, payload);
-}
-function notifyForBadge(topic: string, payload: Record<string, unknown>, badge: Badge | undefined, gmOnly: boolean): void {
-  // REQ-433b — Player-badge connections receive no GM-only notification content.
-  if (gmOnly && badge !== "game_master" && badge !== "none") return;
-  emitEvent(topic, payload);
-}
 
 // REQ-075f — NPC mind content is GM-only: every Player-badge surface strips the
 // `mind` object before serialization. GM surfaces include it verbatim.
-function sanitizeNpcForBadge(npc: any, isGM: boolean): any {
-  if (isGM) return npc;
-  // REQ-075f — mind is GM-only. REQ-075g — talkativeness is GM-only on read.
-  const { mind, talkativeness, ...rest } = npc;
-  return stripCofConsent(rest);
-}
 
-const DISPOSITION_SCALE = ["hostile", "suspicious", "neutral", "friendly"];
 
-function shiftDisposition(current: string, toward: "hostile" | "friendly"): string {
-  const idx = DISPOSITION_SCALE.indexOf(current);
-  const base = idx === -1 ? DISPOSITION_SCALE.indexOf("neutral") : idx;
-  if (toward === "hostile") return DISPOSITION_SCALE[Math.max(0, base - 1)];
-  return DISPOSITION_SCALE[Math.min(DISPOSITION_SCALE.length - 1, base + 1)];
-}
 
 // P48 — shift one step toward a target disposition. An NPC already at or
 // beyond the target is not softened.
-function shiftDispositionToward(current: string, target: "hostile" | "suspicious"): string {
-  const idx = DISPOSITION_SCALE.indexOf(current);
-  const targetIdx = DISPOSITION_SCALE.indexOf(target);
-  const base = idx === -1 ? DISPOSITION_SCALE.indexOf("neutral") : idx;
-  if (base <= targetIdx) return DISPOSITION_SCALE[base];
-  return DISPOSITION_SCALE[base - 1];
-}
 
 // The pacing counter increments on every read of a scene-affecting surface;
 // the transition hook (REQ-125, REQ-336) resets it. Counted in badge_briefing.
-function currentBeat(novel: NovelState): string {
-  return novel.scene_beat || DEFAULT_BEAT;
-}
 
 // REQ-336 — the pacing counter counts tool calls, not briefing renders. It is
 // session-scoped in memory: incrementing a persisted Novel field on every
 // read-only call would change the live state hash (REQ-601) and make
 // `manage_diagnostics (action: verify)` report divergence (REQ-605).
-interface PacingSession { count: number; fired: boolean }
-const pacingSessions = new Map<string, PacingSession>();
+export const pacingSessions = new Map<string, PacingSession>();
 
 // REQ-236b — scene-scoped relationship-change markers. The list lives for the
 // current scene and is cleared on the next scene transition, matching the
 // pacing session. It is deliberately in memory: a persisted Novel field would
 // need a §7.7 class contract for a transient briefing line.
-interface RelationshipMarker { text: string; entity_ids: string[] }
-const relationshipMarkers = new Map<string, RelationshipMarker[]>();
+export const relationshipMarkers = new Map<string, RelationshipMarker[]>();
 
 // REQ-236a — an ally↔rival flip prompts the GM to consider a lore entry. Like
 // the marker list, the prompt lives for the current scene and is deliberately
 // in memory (a persisted Novel field would need a §7.7 class contract).
-const relationshipLorePrompts = new Map<string, RelationshipMarker[]>();
+export const relationshipLorePrompts = new Map<string, RelationshipMarker[]>();
 
-function pacingSession(novel: NovelState): PacingSession {
-  let session = pacingSessions.get(novel.slug);
-  if (!session) {
-    session = { count: novel.pacing_counter, fired: novel.pacing_autonomy_fired };
-    pacingSessions.set(novel.slug, session);
-  }
-  return session;
-}
 
 // Called by the tool-registry wrapper after every completed tool call.
-function bumpPacing(novel: NovelState): void {
-  pacingSession(novel).count++;
-}
 
 // Drop the in-memory pacing session when a Novel leaves its slug: end,
 // archive, or artifact removal. Prevents a stale counter from being inherited
 // by a later Novel that reuses the slug.
-function forgetPacingSession(slug: string): void {
-  pacingSessions.delete(slug);
-}
 
 // Rename keeps the same Novel, so its pacing session moves with it; only the
 // stale map key is dropped.
-function renamePacingSession(oldSlug: string, newSlug: string): void {
-  const session = pacingSessions.get(oldSlug);
-  if (!session) return;
-  pacingSessions.delete(oldSlug);
-  pacingSessions.set(newSlug, session);
-}
 
 // REQ-336 — pacing signal fires when the tool-call counter exceeds the window.
 // Called by badge_briefing (a read surface); the counter increments in the
 // tool-registry wrapper.
-function pacingSignalText(novel: NovelState): string | null {
-  const window = pacingWindow();
-  if (window <= 0) return null;
-  const count = pacingSession(novel).count;
-  return count > window ? `[pacing] Scene stabilized — ${count} actions since last transition.` : null;
-}
 
 // REQ-351 — the whole transition a firing pacing window performs: the faction
 // clocks to advance and the goal suggestions to add. Built before anything is
 // mutated so the caller can commit, audit, and save it before rendering.
-interface PacingAutonomyPlan {
-  count: number;
-  factionIds: string[];
-  suggestions: Array<{ npcId: string; name: string; goal: string }>;
-  suppressed: Array<{ npcId: string; goal: string }>;
-}
 
 // REQ-351 — build the once-per-window autonomy plan. Returns null when the
 // pacing signal is quiet or the window already fired; mutates nothing.
 // REQ-348 — faction-NPC coordination suppresses a suggestion whose goal
 // overlaps the faction's advanced goal; the suppression is recorded in the plan
 // so the commit can audit it before the save.
-function triggerPacingAutonomy(novel: NovelState): PacingAutonomyPlan | null {
-  if (pacingSignalText(novel) === null) return null;
-  const session = pacingSession(novel);
-  if (session.fired) return null;
-
-  const factionIds: string[] = [];
-  for (const f of novel.factions) {
-    if (hasFactionClock(f)) factionIds.push(f.id);
-  }
-  const suggestions: PacingAutonomyPlan["suggestions"] = [];
-  const suppressed: PacingAutonomyPlan["suppressed"] = [];
-  for (const [, npc] of novel.npcs) {
-    const goal = npc.personality?.goals;
-    if (!goal) continue;
-    if (novel.factions.some((f) => goalsOverlap(f.goals, goal))) {
-      suppressed.push({ npcId: npc.id, goal });
-      continue;
-    }
-    suggestions.push({ npcId: npc.id, name: npc.name, goal });
-  }
-  return { count: session.count, factionIds, suggestions, suppressed };
-}
 
 // REQ-351 — commit a built plan, audit it, then persist. The caller saves before
 // the briefing renders so the response reports clocks and suggestions that are
 // already stored, and a restart sees the fired marker and stays quiet.
-function commitPacingAutonomy(novel: NovelState, plan: PacingAutonomyPlan): void {
-  const session = pacingSession(novel);
-  session.fired = true;
-  novel.pacing_autonomy_fired = true;
-  novel.pacing_counter = plan.count;
-
-  const affectedFactions: string[] = [];
-  for (const id of plan.factionIds) {
-    const f = novel.factions.find((x) => x.id === id);
-    if (!f) continue;
-    advanceFactionClock(novel, f, 1);
-    affectedFactions.push(f.id);
-  }
-  for (const s of plan.suppressed) {
-    audit("faction-npc-coordination", { npc: s.npcId, goal: s.goal, factions: novel.factions.map((f) => f.id) });
-  }
-  const affectedNpcs: string[] = [];
-  for (const s of plan.suggestions) {
-    ensureGoalSuggestion(novel, s.npcId, s.name, s.goal);
-    affectedNpcs.push(s.npcId);
-  }
-  audit("pacing-autonomy", { factions: affectedFactions, npcs: affectedNpcs });
-}
 
 // DISPOSITION / goal-overlap helpers shared by REQ-348 / REQ-338 / REQ-339.
-function goalsOverlap(factionGoals: string[], npcGoal: string): boolean {
-  const tokens = npcGoal.toLowerCase().split(/\s+/).filter((t) => t.length > 3);
-  return factionGoals.some((g) => {
-    const gt = g.toLowerCase();
-    return tokens.some((t) => gt.includes(t) || gt.split(/\s+/).includes(t));
-  });
-}
 
 // REQ-339 — generate/fetch a goal-pursuit suggestion for a goal-carrying NPC.
-function ensureGoalSuggestion(novel: NovelState, npcId: string, name: string, goal: string): void {
-  const existing = novel.npc_goal_suggestions.find((s) => s.npc_id === npcId);
-  if (existing) return;
-  novel.npc_goal_suggestions.push({ npc_id: npcId, text: `${name} pursues "${goal}" off-screen`, state: "pending" });
-}
 
 // REQ-339e — a session-boundary beat fires once per session. Prior surfacing
 // is derived from the audit log rather than a new persisted marker.
-function boundaryBeatFiredThisSession(novel: NovelState): boolean {
-  let boundary = -1;
-  let beat = -1;
-  for (let i = 0; i < novel.audit_log.length; i++) {
-    const tool = novel.audit_log[i].tool;
-    if (tool === "[session-boundary]") boundary = i;
-    else if (tool === "npc-boundary-beat") beat = i;
-  }
-  return boundary >= 0 && beat > boundary;
-}
 
 // REQ-355 through REQ-365 — navigational coupling advisories surfaced in
 // narrative_threads. Each is advisory: the server suggests; the GM decides.
-function collectCouplingAdvisories(novel: NovelState, _entity: any): string[] {
-  const out: string[] = [];
-  const sceneLoc = (novel.scene_location ?? "").toLowerCase();
-
-  // REQ-355 — secret-countdown: revealed secret whose key appears in a countdown scope/direction.
-  for (const s of novel.secrets) {
-    if (!s.known_by.length) continue;
-    for (const [name, cd] of novel.countdowns) {
-      const hay = `${cd.scope ?? ""} ${cd.direction ?? ""}`.toLowerCase();
-      if (hay.includes(s.key.toLowerCase())) {
-        out.push(`Countdown-advancement advisory: secret "${s.key}" relates to countdown "${name}" — advance or ignore.`);
-      }
-    }
-  }
-
-  // REQ-356 — vow-lore: vow name/description intersects lore triggers/keys.
-  for (const v of novel.vows) {
-    if (v.state !== "active") continue;
-    for (const [, entry] of novel.lore) {
-      const _hay = `${entry.triggers.join(" ")} ${entry.key}`.toLowerCase();
-      const vowText = `${v.name} ${v.description}`.toLowerCase();
-      if (entry.triggers.some((t) => vowText.includes(t.toLowerCase())) || vowText.includes(entry.key.toLowerCase())) {
-        out.push(`[vow-relevant] ${entry.key}`);
-      }
-    }
-  }
-
-  // REQ-357 — story journal-faction: consequence/moment referencing faction goal text.
-  for (const s of novel.story_journal) {
-    if (s.type !== "consequence" && s.type !== "moment") continue;
-    for (const f of novel.factions) {
-      for (const g of f.goals) {
-        const gTokens = g.toLowerCase().split(/\s+/).filter((t) => t.length > 3);
-        if (gTokens.some((t) => s.entry.toLowerCase().includes(t))) {
-          out.push(`Faction-clock-advancement advisory: ${f.name} (goal "${g}") — advance or ignore.`);
-        }
-      }
-    }
-  }
-
-  // REQ-359 — relationship-countdown: ally → rival/hostile flip referencing matched countdown.
-  for (const [name, cd] of novel.countdowns) {
-    const hay = `${cd.scope ?? ""} ${cd.direction ?? ""}`.toLowerCase();
-    if (hay.length < 3) continue;
-    for (const r of novel.relationships) {
-      if (r.type === "rival" || (r.type as string) === "hostile") {
-        if (hay.includes(r.entity_a.toLowerCase()) || hay.includes(r.entity_b.toLowerCase())) {
-          out.push(`Relationship-countdown advisory: ${r.entity_a} -> ${r.entity_b} (${r.type}) relates to countdown "${name}".`);
-        }
-      }
-    }
-  }
-
-  // REQ-360 — lore-countdown: lore with temporal urgency triggers suggests countdown creation.
-  const urgencyWords = ["imminent", "approaching", "deadline", "ticking", "countdown"];
-  for (const [, entry] of novel.lore) {
-    if (!entry.enabled) continue;
-    const matches = entry.triggers.filter((t) => urgencyWords.includes(t.toLowerCase()));
-    if (!matches.length) continue;
-    const existing = [...novel.countdowns.keys()].some((n) => n.toLowerCase().includes(entry.key.toLowerCase()) || (entry.key && n.toLowerCase().includes(entry.key.toLowerCase())));
-    if (!existing) out.push(`Countdown-creation advisory: lore "${entry.key}" mentions urgency ("${matches.join(", ")}") — create a countdown or ignore.`);
-  }
-
-  // REQ-361 — NPC-vow: goal-carrying NPC suggests vow creation.
-  for (const [, npc] of novel.npcs) {
-    const goal = npc.personality?.goals;
-    if (!goal || goal.length < vowSuggestionMinChars()) continue;
-    const alreadyVowed = novel.vows.some((v) => v.state === "active" && (v.description ?? "").toLowerCase().includes(goal.toLowerCase()));
-    if (!alreadyVowed) out.push(`Vow-creation suggestion: ${npc.name} seeks "${goal}" — create a vow via manage_vow (action: set) or ignore.`);
-  }
-
-  // REQ-077 / §7.7.1a P4 (NPC → Countdown) — goal-carrying NPCs in the current
-  // scene produce a countdown-advancement advisory when their goal-text length
-  // is at or above TTRPG_NPC_URGENCY_THRESHOLD.
-  const urgencyThreshold = configInt("TTRPG_NPC_URGENCY_THRESHOLD", 40);
-  const currentSceneLoc = (novel.scene_location ?? "").toLowerCase();
-  for (const [, npc] of novel.npcs) {
-    const goal = npc.personality?.goals;
-    if (!goal || goal.length < urgencyThreshold) continue;
-    const inScene = !currentSceneLoc || (npc.location ?? "").toLowerCase() === currentSceneLoc || (npc.room_id ?? "") === currentSceneLoc;
-    if (!inScene) continue;
-    out.push(`Countdown-advancement advisory: ${npc.name}'s urgent goal "${goal}" — advance a countdown or ignore.`);
-  }
-
-  // REQ-362 — faction-vow: faction goal intersecting known entities/locations prompts vow.
-  for (const f of novel.factions) {
-    for (const g of f.goals) {
-      const knownText = `${[...novel.lore.values()].map((l) => l.content).join(" ")} ${novel.story_journal.map((s) => s.entry).join(" ")}`.toLowerCase();
-      const gTokens = g.toLowerCase().split(/\s+/).filter((t) => t.length > 3);
-      const intersects = gTokens.some((t) => knownText.includes(t));
-      if (!intersects) continue;
-      const alreadyVowed = novel.vows.some((v) => v.state === "active" && (v.description ?? "").toLowerCase().includes(g.toLowerCase()));
-      if (!alreadyVowed) out.push(`Faction-vow suggestion: ${f.name} seeks "${g}" — create a vow or ignore.`);
-    }
-  }
-
-  // REQ-363 — secret-world: world_target secret surfaces [world-linked] when scene resolves.
-  for (const s of novel.secrets) {
-    if (!s.world_target) continue;
-    const targetRoom = [...novel.world.rooms.keys()].find((k) => k.toLowerCase() === s.world_target!.toLowerCase());
-    if (targetRoom && sceneLoc && sceneLoc.startsWith(targetRoom.toLowerCase())) {
-      out.push(`[world-linked] ${s.key}`);
-    }
-  }
-
-  // REQ-364 — faction-world: territorial factions surface when scene matches territory.
-  for (const f of novel.factions) {
-    if (!f.territory?.length) continue;
-    for (const t of f.territory) {
-      if (sceneLoc && sceneLoc.startsWith(t.toLowerCase())) {
-        out.push(hasFactionClock(f) ? `[territorial] ${f.name} (clock ${f.clock ?? 0}/${f.clock_max})` : `[territorial] ${f.name}`);
-      }
-    }
-  }
-
-  return out;
-}
 
 // REQ-083d/083e — `visibility` gates lore read access; `badge_scope` remains
 // the briefing presentation priority. The GM and Editor badges see every
 // entry; Player and Observer see shared and player-discovered entries
 // (REQ-366 keeps Observer out of GM-only surfaces).
-function loreVisible(entry: LoreEntry, badge: Badge): boolean {
-  if (badge === "game_master" || badge === "none") return true;
-  return entry.visibility === "shared" || entry.visibility === "player_discovered";
-}
 
 // REQ-083f — gm_only/player_discovered entries fire only when a knowing entity
 // attends the scene; shared entries fire on keyword match regardless.
-function lorePresenceSatisfied(novel: NovelState, entry: LoreEntry, badge: Badge): boolean {
-  if (badge === "game_master" || badge === "none") return true;
-  if (entry.visibility === "shared") return true;
-  return (entry.known_by ?? []).some((id) => isPresent(novel, id));
-}
 
 // REQ-083a/REQ-083g/REQ-083h/REQ-155a/REQ-328a — activation for the briefing
 // lore section, in order: enabled, constant, keyword, sticky, world target,
 // then the state condition (a positive signal; OR, not a keyword gate).
-function loreActiveForSection(novel: NovelState, entry: LoreEntry): boolean {
-  if (!entry.enabled) return false;
-  // REQ-083h — a constant entry is active regardless of the four signals.
-  if (entry.constant === true) return true;
-  const scene = (novel.scene_description ?? "").toLowerCase();
-  if ((entry.triggers ?? []).some((t: string) => scene.includes(String(t).toLowerCase()))) return true;
-  if ((entry as any).sticky_remaining > 0) return true;
-  if ((entry as any).world_target) {
-    const target = String((entry as any).world_target).toLowerCase();
-    const activeId = novel.active_entity_id;
-    const actor: any = activeId ? (novel.entities.get(activeId) ?? novel.npcs.get(activeId)) : null;
-    const room = String(actor?.current_room ?? novel.scene_location ?? "").toLowerCase();
-    if (target && room && (room === target || room.includes(target) || target.includes(room))) return true;
-    for (const thing of novel.world.things.values()) {
-      const names = [String((thing as any).name ?? ""), String((thing as any).id ?? "")].map((s) => s.toLowerCase());
-      if (names.includes(target) && String((thing as any).location ?? "").toLowerCase() === room) return true;
-    }
-  }
-  // REQ-083g — condition is the fourth positive signal. An unresolved path is
-  // inert and is reported by spec_health, never an error here.
-  if (entry.condition) return evaluateLoreCondition(entry.condition, novel).ok;
-  return false;
-}
 
 // REQ-083a/REQ-328b — rendered budget accounting, read by spec_health.
-let recordedLoreBudget: { max_tokens: number | null; used_tokens: number; omitted_entries: number } | null = null;
+export let recordedLoreBudget: { max_tokens: number | null; used_tokens: number; omitted_entries: number } | null = null;
 
-type LoreLine = { key: string; text: string; constant: boolean };
 
 // REQ-083a/REQ-083f/REQ-083g/REQ-083h/REQ-186a/REQ-328b — the single pure
 // selector behind both the rendered lore section and its `has_content`
 // predicate: visibility, presence, activation, then the token budget.
-function selectLoreLines(novel: NovelState, badge: Badge): { lines: LoreLine[]; usedChars: number; omitted: number } {
-  const active = [...novel.lore.values()]
-    .filter((e) => loreVisible(e, badge) && lorePresenceSatisfied(novel, e, badge) && loreActiveForSection(novel, e))
-    .sort((a, b) => ((b as any).priority ?? 0) - ((a as any).priority ?? 0) || a.key.localeCompare(b.key));
-  const budget = state.maxLoreTokens;
-  const lines: LoreLine[] = [];
-  let usedChars = 0;
-  let omitted = 0;
-  for (const entry of active) {
-    const world = (entry as any).world_target ? ` [world] ${(entry as any).world_target}` : "";
-    const text = `- [${entry.key}]${world} ${entry.content}`;
-    if (budget !== null && Math.ceil((usedChars + text.length) / 4) > budget) { omitted++; continue; }
-    usedChars += text.length;
-    lines.push({ key: entry.key, text, constant: entry.constant === true });
-  }
-  return { lines, usedChars, omitted };
-}
 
 // REQ-083a/REQ-083f/REQ-155a/REQ-328b — triggered lore section. Entries render
 // in priority order (key breaks ties), world-targeted rows carry `[world]
 // <target>`, and TTRPG_MAX_LORE_TOKENS caps the rendered set.
-function composeLoreSection(novel: NovelState, badge: Badge): string {
-  const { lines, usedChars, omitted } = selectLoreLines(novel, badge);
-  recordedLoreBudget = { max_tokens: state.maxLoreTokens, used_tokens: Math.ceil(usedChars / 4), omitted_entries: omitted };
-  if (lines.length === 0) return "";
-  return `\n\n### Lore\n${lines.map((l) => l.text).join("\n")}`;
-}
 
 // REQ-197c — the set of lore entries active for the current badge; `rich`
 // detail reports newly active keys by diffing this set around a command.
-function activeLoreKeys(novel: NovelState): Set<string> {
-  const badge = getBadge();
-  const keys = new Set<string>();
-  for (const entry of novel.lore.values()) {
-    if (loreVisible(entry, badge) && loreActiveForSection(novel, entry) && lorePresenceSatisfied(novel, entry, badge)) keys.add(entry.key);
-  }
-  return keys;
-}
 
 // REQ-286 — knowledge_state section: revealed secrets, participant relationships,
 // presence-scoped lore, background knowledge, discovered consequences. Badge-filtered.
-function composeKnowledgeState(novel: NovelState, entity: any, _badge: Badge): string {
-  let section = "";
-  if (!entity) {
-    section += `\n\n### Knowledge state\n[No active entity — knowledge state unavailable.]`;
-    return section;
-  }
-  const activeId = entity.id;
-  const present = isPresent(novel, activeId);
-
-  const lines: string[] = [];
-  // Revealed secrets (REQ-234/286).
-  const knownSecrets = novel.secrets.filter((s) => s.known_by.includes(activeId));
-  for (const s of knownSecrets) lines.push(`Secret: ${s.key} — ${s.content}`);
-
-  // Participant relationships (REQ-236/286).
-  const rels = dedupeRelationships(novel).filter((r) => isRelationshipInvolving(novel, r, activeId));
-  for (const r of rels) {
-    const { a, b } = relationshipEndpoints(novel, r);
-    lines.push(`Relationship: ${a.name} -> ${b.name} (${r.type})`);
-  }
-
-  // Presence-scoped shared lore (REQ-286/308): lore triggered while entity present.
-  for (const [, entry] of novel.lore) {
-    if (!entry.enabled || entry.visibility !== "shared") continue;
-    const triggered = entry.triggers.some((t) => novel.scene_description.toLowerCase().includes(t.toLowerCase()));
-    if (triggered && present) lines.push(`Lore: [${entry.key}] ${entry.content}`);
-  }
-
-  // REQ-083d/083f — discovered lore is per-entity knowledge. It renders only
-  // for an entity recorded by reveal, and only while that entity attends.
-  for (const [, entry] of novel.lore) {
-    if (!entry.enabled || entry.visibility !== "player_discovered") continue;
-    if (!(entry.known_by ?? []).includes(activeId)) continue;
-    const triggered = entry.triggers.some((t) => novel.scene_description.toLowerCase().includes(t.toLowerCase()));
-    if (triggered && present) lines.push(`Lore: [${entry.key}] ${entry.content}`);
-  }
-
-  // Discovered consequences (REQ-340/349): [discovered] entries populate knowledge
-  // only for the entities recorded as discoverers. Legacy entries with no
-  // attribution fail closed; the GM story-journal surface still shows them.
-  const discovered = novel.story_journal.filter((s) =>
-    s.type === "consequence" && s.discovered && Array.isArray(s.entity_ids) && s.entity_ids.includes(activeId));
-  for (const s of discovered) {
-    // REQ-349a — the knowledge entry carries its source and countdown name.
-    const source = s.countdown_name
-      ? ` (source: discovered_consequence, countdown: ${s.countdown_name})`
-      : ` (source: discovered_consequence)`;
-    lines.push(`[discovered] ${s.entry}${source}`);
-  }
-
-  // REQ-345 — background knowledge directive when entity has a background.
-  const background = entity.personality?.background;
-  if (background) {
-    lines.push(`Background knowledge: ${background} — the character may know things their background implies (regional geography, academic knowledge, underworld contacts) without having witnessed them in a scene.`);
-    // REQ-350 — background lore triggering: match background tokens against shared lore triggers.
-    const bgTokens = background.toLowerCase().split(/\s+/).filter((t: string) => t.length > 3);
-    for (const [, entry] of novel.lore) {
-      if (!entry.enabled || entry.visibility !== "shared") continue;
-      const matched = entry.triggers.find((t: string) => bgTokens.some((bt: string) => bt.includes(t.toLowerCase()) || t.toLowerCase().includes(bt)));
-      if (matched) lines.push(`[background-relevant] ${entry.key} (matched "${matched}")`);
-    }
-  }
-
-  // REQ-330 — exploration-derived knowledge (rooms visited, things taken),
-  // retained regardless of current presence; grouped as "Explored".
-  const explored = (entity.knowledge?.explored ?? []) as Array<{ type: string; name: string; at: string }>;
-  if (explored.length > 0) {
-    const rooms = explored.filter((e) => e.type === "room").map((e) => e.name);
-    const things = explored.filter((e) => e.type === "thing").map((e) => e.name);
-    const exploredLines = [`Explored: ${rooms.join(", ") || "(none)"}`];
-    if (things.length > 0) exploredLines.push(`Seen things: ${things.join(", ")}`);
-    lines.push(exploredLines.join(" | "));
-  }
-
-  // REQ-594/REQ-595 — POV overlay: the active entity's derived perceptions,
-  // each carrying how it was witnessed and its event provenance. Only the
-  // active entity's own records are read here (REQ-545).
-  const perceptions = novel.perception_ledger.filter((p) => p.entity_id === activeId).slice(-10);
-  for (const p of perceptions) {
-    const ordinal = p.event_ordinal !== null ? ` [#${p.event_ordinal}]` : "";
-    lines.push(`Perceived (${p.witness}${p.sense ? `/${p.sense}` : ""}): ${p.summary}${ordinal}`);
-  }
-
-  section += `\n\n### Knowledge state`;
-  if (!present) section += `\n[Entity not present in this scene]`;
-  if (lines.length === 0) {
-    section += `\n[No known information.]`;
-  } else {
-    section += `\n${lines.join("\n")}`;
-  }
-  return section;
-}
 
 // REQ-242b — notes reach badge_briefing under the `notes` token: the Game
 // Master (and the Editor) see every scope; the Player and Observer see only
 // `player` and `shared` entries. Empty notes render no section.
-function composeNotesSection(novel: NovelState, badge: Badge): string {
-  const allScopes = badge === "game_master" || badge === "none";
-  const visible = novel.notes.filter((n) => allScopes || n.badge_scope !== "game_master");
-  if (visible.length === 0) return "";
-  const lines = visible.map((n) => `- ${n.key} [${n.badge_scope}]: ${n.content.length > 100 ? n.content.slice(0, 100) + "…" : n.content}`);
-  return `\n\n### Notes (notes)\n${lines.join("\n")}`;
-}
 
 // REQ-236b — the transition set: ally ↔ rival, ally ↔ suspicious,
 // rival ↔ suspicious, and any change involving neutral. A new row's previous
 // type reads as neutral.
-function shouldMarkRelationshipChange(previous: string | undefined, next: string | undefined): boolean {
-  if (!next || previous === next) return false;
-  if (!previous || previous === "neutral" || next === "neutral") return true;
-  // REQ-236b — any change to or from hostile is an escalation worth marking.
-  if (previous === "hostile" || next === "hostile") return true;
-  const pair = [previous, next].sort().join("|");
-  return pair === "ally|rival" || pair === "ally|suspicious" || pair === "rival|suspicious";
-}
 
-function recordRelationshipMarker(novel: NovelState, row: Relationship, type: string, previousType?: string): void {
-  const { a, b } = relationshipEndpoints(novel, row);
-  const text = `Relationship changed: ${a.name} and ${b.name} are now ${type}.`;
-  const list = relationshipMarkers.get(novel.slug) ?? [];
-  if (!list.some((marker) => marker.text === text)) {
-    list.push({ text, entity_ids: [a.id, b.id] });
-    relationshipMarkers.set(novel.slug, list);
-  }
-  // REQ-233a1/a3 — the state change traces one hop immediately: the connected
-  // endpoint records a campaign-memory fact naming the shift. The GM-facing
-  // pending entry is enqueued from the scene's markers at the next transition.
-  recordCampaignMemory(novel, "threads", `${b.name} now regards ${a.name} as ${type}.`, "game_master");
-  enqueueWorldChange(novel, "relationship", `Relationship shift: ${a.name} and ${b.name} are now ${type}.`, [a.id, b.id]);
 
-  // REQ-236a — a flip involving hostile, or between ally and rival (either
-  // direction), prompts the lore consideration.
-  const pair = [previousType ?? "neutral", type].sort().join("|");
-  if (pair === "ally|rival" || previousType === "hostile" || type === "hostile") {
-    const promptText = `Consider recording a lore entry for the shift between ${a.name} and ${b.name}.`;
-    const prompts = relationshipLorePrompts.get(novel.slug) ?? [];
-    if (!prompts.some((p) => p.text === promptText)) {
-      prompts.push({ text: promptText, entity_ids: [a.id, b.id] });
-      relationshipLorePrompts.set(novel.slug, prompts);
-    }
-  }
-}
-
-function relationshipMarkerLines(novel: NovelState, badge: Badge, activeId?: string): string[] {
-  const list = relationshipMarkers.get(novel.slug) ?? [];
-  if (badge === "game_master" || badge === "none") {
-    // REQ-236a — the lore consideration follows the marker it belongs to.
-    return [...list.map((marker) => marker.text), ...(relationshipLorePrompts.get(novel.slug) ?? []).map((p) => p.text)];
-  }
-  if (badge === "player" && activeId) {
-    return list.filter((marker) => marker.entity_ids.includes(activeId)).map((marker) => marker.text);
-  }
-  return [];
-}
 
 // P48 — each involved NPC shifts one step toward the new type on a rival or
 // hostile flip. Characters and factions are skipped; a more-hostile NPC is not
 // softened.
-function shiftRelationshipDispositions(novel: NovelState, row: Relationship): void {
-  const target = row.type === "hostile" ? "hostile" : "suspicious";
-  for (const token of [row.entity_a, row.entity_b]) {
-    const party = resolveRelationshipParty(novel, token);
-    if (!party) continue;
-    const npc = novel.npcs.get(party.id);
-    if (!npc) continue;
-    const previous = npc.disposition ?? "neutral";
-    const next = shiftDispositionToward(previous, target);
-    if (next === previous) continue;
-    npc.disposition = next;
-    audit("relationship_disposition", {
-      npc: npc.id,
-      relationship: `${row.entity_a} -> ${row.entity_b}`,
-      from: previous,
-      to: next,
-    });
-  }
-}
 
 // REQ-598 — narrator clearance follows the AI's narrative role (REQ-304), not
 // the human's badge. Under the counterpart setting the two diverge: the human
 // may wear the Game Master badge while the AI inhabits a Player character, and
 // the reverse. Clearance keyed to the badge would leak GM-only facts into the
 // Player-role narrator's context.
-type NarrativeRole = "game_master" | "player";
 
-function narrativeRole(novel: NovelState): NarrativeRole | null {
-  const setting = (process.env.TTRPG_AI_ROLE ?? "counterpart").toLowerCase();
-  if (setting === "game_master" || setting === "player") return setting;
-  if (novel.badge === "none") return null;
-  return novel.badge === "game_master" ? "player" : "game_master";
-}
 
 // REQ-599 — visibility mode. An unknown value falls back to advisory once.
-let visibilityModeWarned = false;
-function narratorVisibilityMode(): "strict" | "advisory" {
-  const raw = (process.env.TTRPG_NARRATOR_VISIBILITY ?? "advisory").toLowerCase();
-  if (raw === "strict" || raw === "advisory") return raw;
-  if (!visibilityModeWarned) {
-    visibilityModeWarned = true;
-    process.stderr.write(`[holonovel] unknown TTRPG_NARRATOR_VISIBILITY '${raw}'; using advisory\n`);
-  }
-  return "advisory";
-}
+export let visibilityModeWarned = false;
 
-interface ClearedFacts {
-  role: NarrativeRole;
-  audience: Badge;
-  pov: { entity_id: string | null; entity_name: string | null; mode: "character" | "omniscient" };
-  scene: string;
-  knowledge: string;
-  npcs: Array<Record<string, any>>;
-  gm_only: string[];
-}
 
 // REQ-598 — derive narration facts from the existing knowledge-state composer
 // (REQ-286) and NPC mind stripper (REQ-075f). Only the role gate is new; no
 // parallel knowledge system is introduced.
-function composeClearedFacts(novel: NovelState, role: NarrativeRole): ClearedFacts {
-  const entity = state.getActiveEntity();
-  const isGM = role === "game_master";
-  const knowledge = composeKnowledgeState(novel, entity, isGM ? "game_master" : "player");
-  const npcs = [...novel.npcs.values()].map((npc) => sanitizeNpcForBadge(npc, isGM));
-  const gm_only: string[] = [];
-  if (isGM) {
-    for (const s of novel.secrets) gm_only.push(`Secret: ${s.key} — ${s.content}`);
-    for (const [, entry] of novel.lore) {
-      if (entry.enabled && entry.visibility !== "shared") gm_only.push(`Lore: [${entry.key}] ${entry.content}`);
-    }
-    for (const note of novel.notes) {
-      if (note.badge_scope === "game_master") gm_only.push(`Note: [${note.key}] ${note.content}`);
-    }
-    for (const [, npc] of novel.npcs) {
-      if (npc.mind) gm_only.push(`NPC mind (${npc.name}): ${JSON.stringify(npc.mind)}`);
-    }
-  }
-  return {
-    role,
-    audience: novel.badge,
-    pov: { entity_id: entity?.id ?? null, entity_name: entity?.name ?? null, mode: novel.pov_mode },
-    scene: novel.scene_description ?? "",
-    knowledge,
-    npcs,
-    gm_only,
-  };
-}
 
 // REQ-598 — narrator-facing contract. The tool surface hands the host raw
 // state (counters, exits, inventory); this contract keeps that state out of
 // the prose and out of unvisited-place spoilers.
-const NARRATION_CONTRACT_SHORT =
+export const NARRATION_CONTRACT_SHORT =
   "Prose only: never state counters, dials, resource numbers, dispositions, inventory or exit lists, or tool output in the narration; name no floor, room, or destination the character has not entered or been told about, and no authorial theme; keep any permitted numeric status on a separate line after the prose.";
-const NARRATION_CONTRACT =
+export const NARRATION_CONTRACT =
   `${NARRATION_CONTRACT_SHORT} Tool output lines beginning "You can see:" and "Exits:" are UI state, not narration.`;
 
 // REQ-598 — the narrator prompt. `badge_briefing` stays the human-badge
@@ -1305,164 +489,23 @@ const NARRATION_CONTRACT =
 // every render, the directive persists for the scene's duration without a
 // second stored surface. Scene types outside this table (ruleset-extracted
 // tags) contribute no directive of their own.
-const SCENE_TONE: Record<string, string> = {
+export const SCENE_TONE: Record<string, string> = {
   combat: "danger and momentum — short sentences, physical stakes, no comic relief",
   social: "interpersonal tension — subtext, posture, and what characters avoid saying",
   exploration: "discovery — unfamiliar detail, distance, and the cost of moving",
   neutral: "observational — steady pacing, no dramatic emphasis",
 };
 
-function sceneToneLines(sceneTypes: readonly string[] | undefined): string[] {
-  const active = (sceneTypes ?? []).map((t) => String(t).toLowerCase());
-  const directives = active
-    .map((t) => SCENE_TONE[t])
-    .filter((d): d is string => Boolean(d));
-  const chosen = directives.length > 0 ? directives : [SCENE_TONE.neutral];
-  return [`### Scene tone`, ...chosen.map((d) => `- ${d}`)];
-}
 
-function composeNarrationClearance(novel: NovelState, role: NarrativeRole): string {
-  const facts = composeClearedFacts(novel, role);
-  const lines: string[] = [
-    `## Narration clearance`,
-    `**Narrative role:** ${role === "game_master" ? "Game Master" : "Player"}`,
-    `**Audience:** ${badgeLabel(facts.audience)}`,
-    `**Scene:** ${facts.scene || "[no scene set]"}`,
-    ...sceneToneLines(novel.scene_type),
-    `### Point of view`,
-    facts.pov.mode === "character" && facts.pov.entity_name
-      ? `Describe the scene through ${facts.pov.entity_name}'s eyes — what they see, hear, and feel.`
-      : "POV: none — narration is omniscient.",
-    `### Cleared knowledge`,
-    facts.knowledge.trim() || "[No known information.]",
-  ];
-  if (facts.npcs.length > 0) {
-    lines.push(`### Present characters`);
-    for (const npc of facts.npcs) {
-      const desc = npc.description ? ` — ${npc.description}` : "";
-      lines.push(`- ${npc.name}${npc.disposition ? ` (${npc.disposition})` : ""}${desc}`);
-    }
-  }
-  if (role === "game_master" && facts.gm_only.length > 0) {
-    lines.push(`### GM-only facts`);
-    lines.push(...facts.gm_only);
-  }
-  // REQ-611/612 — name the deterministic speaker first, then ensemble direction.
-  if (facts.npcs.length > 0) {
-    const cast = novel.social_cast;
-    const selected = cast.selected ? facts.npcs.find((n: any) => n.id === cast.selected) : undefined;
-    const unspoken = facts.npcs.find((n: any) => !cast.spoken.includes(n.id));
-    const speaker = selected ?? unspoken ?? facts.npcs[0];
-    lines.push(`### Speaker this turn`);
-    lines.push(`- ${speaker.name}${selected ? " (manual selection)" : ""}.`);
-    if (role === "game_master" && facts.npcs.length >= 2) {
-      const ordered = [...facts.npcs].sort((a: any, b: any) => (Number(b.talkativeness) || 50) - (Number(a.talkativeness) || 50));
-      lines.push(`- Talkativeness order: ${ordered.map((n: any) => `${n.name} ${Number(n.talkativeness) || 50}`).join(", ")}.`);
-    }
-  }
-  // REQ-598 — ensemble cast direction prevents monologue and voice bleed.
-  if (facts.npcs.length >= 2) {
-    lines.push(`### Cast direction`);
-    lines.push(`- Name the speaker for this turn before their dialogue.`);
-    lines.push(`- Never speak for the player character or decide the player's actions.`);
-    lines.push(`- Render each NPC from its voice and voice examples; keep voices distinct.`);
-  }
-  lines.push(`### Narration contract`);
-  lines.push(NARRATION_CONTRACT);
-  if (novel.narrative_directive) {
-    lines.push(`### Narrative directive`);
-    lines.push(novel.narrative_directive);
-  }
-  // REQ-598 — active narrative-voice profiles are standing directives; the
-  // profile description must reach the narrator, not just its name.
-  const voiceProfiles = effectiveWisdomItems("narrative_voices").filter(badgeCanSeeWisdom);
-  if (voiceProfiles.length > 0) {
-    lines.push(`### Narrative voices`);
-    for (const v of voiceProfiles.slice(0, 3)) {
-      lines.push(`- ${v.name}${v.description ? ` — ${String(v.description).slice(0, 320)}` : ""}`);
-    }
-  }
-  lines.push(`### Narration instruction`);
-  lines.push(`Narrate only from the cleared facts above. Do not state, hint at, or imply anything absent from them. Before emitting prose for a Player or Observer audience, call manage_diagnostics (action: visibility_check, text: "<draft>") and use the returned text.`);
-  return applyPromptBudget(lines.join("\n"));
-}
 
 // REQ-599 — verbatim visibility scan. Only exact key or content disclosure is
 // matched; paraphrase and implication are out of scope. Common-noun keys are
 // suppressed so a generic key such as "trap" does not redact ordinary prose.
-const VISIBILITY_KEY_ALLOWLIST = new Set([
-  "trap", "door", "key", "secret", "treasure", "gold", "map", "clue",
-  "tower", "dragon", "murder", "room", "chest", "guard", "king", "queen",
-]);
 
-function escapeRegExpLiteral(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
 
-function visibilityAudienceScans(audience: Badge): boolean {
-  return audience === "player" || audience === "observer";
-}
 
-interface VisibilityTarget { kind: string; phrase: string; key: boolean }
 
-function collectVisibilityTargets(novel: NovelState): VisibilityTarget[] {
-  const targets: VisibilityTarget[] = [];
-  const activeId = state.getActiveEntity()?.id;
-  for (const s of novel.secrets) {
-    if (s.badge_scope !== "game_master") continue;
-    // A secret already revealed to the active entity is legitimately visible
-    // through the knowledge-state section (REQ-286), so it is not a leak.
-    if (activeId && s.known_by.includes(activeId)) continue;
-    targets.push({ kind: "secret key", phrase: s.key, key: true });
-    targets.push({ kind: "secret content", phrase: s.content, key: false });
-  }
-  for (const [, entry] of novel.lore) {
-    if (!entry.enabled) continue;
-    // REQ-083d/083f — GM-only lore is always a leak target; player-discovered
-    // lore is a target for an entity that did not learn it.
-    const gmOnly = entry.visibility === "gm_only";
-    const undiscovered = entry.visibility === "player_discovered" && !(activeId && entry.known_by.includes(activeId));
-    if (!gmOnly && !undiscovered) continue;
-    const kind = gmOnly ? "GM-only lore" : "undiscovered lore";
-    targets.push({ kind: `${kind} key`, phrase: entry.key, key: true });
-    targets.push({ kind: `${kind} content`, phrase: entry.content, key: false });
-  }
-  for (const note of novel.notes) {
-    if (note.badge_scope !== "game_master") continue;
-    targets.push({ kind: "GM-only note key", phrase: note.key, key: true });
-    targets.push({ kind: "GM-only note content", phrase: note.content, key: false });
-  }
-  for (const [, npc] of novel.npcs) {
-    const directive = (npc as any)?.mind?.directive;
-    if (typeof directive === "string" && directive.length > 0) targets.push({ kind: "NPC mind directive", phrase: directive, key: false });
-  }
-  // REQ-599b — a `secret` memory is a leak target in full; a `guarded` memory
-  // withholds its gist from its owner but never its claim or affect.
-  for (const r of novel.subjective_memory ?? []) {
-    targets.push(...disclosureScanTargets(r, activeId ?? null));
-  }
-  return targets;
-}
 
-function scanDraft(draft: string, targets: VisibilityTarget[]): { text: string; kinds: string[] } {
-  let text = draft;
-  const kinds: string[] = [];
-  for (const target of targets) {
-    const phrase = (target.phrase ?? "").trim();
-    if (phrase.length < 4) continue;
-    if (target.key && VISIBILITY_KEY_ALLOWLIST.has(phrase.toLowerCase())) continue;
-    if (!target.key && phrase.length < 12) continue;
-    const escaped = escapeRegExpLiteral(phrase);
-    const pattern = target.key
-      ? new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, "giu")
-      : new RegExp(escaped, "gi");
-    if (!pattern.test(text)) continue;
-    pattern.lastIndex = 0;
-    kinds.push(target.kind);
-    text = text.replace(pattern, "[redacted]");
-  }
-  return { text, kinds };
-}
 
 // ── Helpers ────────────────────────────────────────────────────────
 // Badge gating and snapshot helpers provided by core/server.ts
@@ -1478,782 +521,145 @@ initServer(state);
 // evaluated per action — against the tool's *required* parameters (the action
 // discriminator plus any required fields of a single operation), not the union
 // of every optional field the tool may accept across actions.
-const PARAMETER_CEILING = 8;
 
 // REQ-411 — stable-metadata caching. Rendered listings (tool schemas, prompt
 // scaffolding) are derived from live registrations and re-render only when the
 // registration set changes (registration fingerprint). Cache entries hold the
 // rendered bytes plus the fingerprint they were rendered from.
-interface MetadataCache {
-  fingerprint: string;
-  toolsListBytes: number;
-  toolParameterCounts: Record<string, number>;
-  toolRequiredParamCounts: Record<string, number>;
-  actionToolNames: Set<string>;
-  promptBytes: number;
-}
-interface PackagePromptEntry { slug: string; prompt: RulesetPrompt }
-const packagePrompts = new Map<string, PackagePromptEntry>();
-const packagePromptErrors: Array<{ slug: string; reason: string }> = [];
+export const packagePrompts = new Map<string, PackagePromptEntry>();
+export const packagePromptErrors: Array<{ slug: string; reason: string }> = [];
 
-function registrationFingerprint(): string {
-  const tools = registeredToolMap();
-  const prompts = (server as any)._registeredPrompts ?? {};
-  return crypto.createHash("sha1")
-    .update([...Object.keys(tools)].sort().join(","))
-    .update("|")
-    .update([...Object.keys(prompts)].sort().join(","))
-    .update("|")
-    .update([...packagePrompts.keys()].sort().join(","))
-    .update("|")
-    // REQ-389c — the served surface follows the install set, so every cache
-    // keyed on this fingerprint must too.
-    .update([...rulesets.installedSlugs()].sort().join(","))
-    .digest("hex");
-}
-let metadataCache: MetadataCache | null = null;
-let cacheHits = 0;
-let cacheMisses = 0;
+export let metadataCache: MetadataCache | null = null;
+export let cacheHits = 0;
+export let cacheMisses = 0;
 
 // REQ-392 — tool-description budget: descriptions fit a recorded budget;
   // spec_health reports `tools_list_bytes` (aggregate default tools/list size).
-function isOptionalShape(schema: any, key: string): boolean {
-  const field = schema?.shape?.[key];
-  if (!field) return true;
-  const def = field._def ?? field._zod?.def ?? {};
-  const typeName = def.typeName ?? field.constructor?.name ?? "";
-  if (typeName === "ZodOptional") return true;
-  return !!def.innerType || !!field.isOptional?.();
-}
-function computeToolMetrics() {
-  const tools: Record<string, any> = registeredToolMap();
-  let bytes = 0;
-  const counts: Record<string, number> = {};
-  const requiredCounts: Record<string, number> = {};
-  const actionToolNames = new Set<string>();
-  for (const [name, tool] of Object.entries(tools)) {
-    const desc = (tool?.description ?? "");
-    const schema = tool?.inputSchema;
-    const shape = (schema && (schema as any).shape) ? Object.keys((schema as any).shape) : [];
-    counts[name] = shape.length;
-    let required = 0;
-    for (const key of shape) {
-      if (!isOptionalShape(schema, key)) required++;
-    }
-    requiredCounts[name] = required;
-    if (shape.includes("action")) actionToolNames.add(name);
-    bytes += Buffer.byteLength(desc, "utf-8") + 64; // name overhead + description
-    for (const key of shape) bytes += Buffer.byteLength(key, "utf-8") + 16;
-  }
-  return { bytes, counts, requiredCounts, actionToolNames };
-}
 
 // REQ-414 — schema-surface economy: count advertised inputs using nested
 // structural form (union/array/object) vs. compact scalar form. REQ-413 —
 // action-discriminator surface: tools that carry an `action`/`mode`/`kind`
 // discriminator parameter are reported with their per-action contracts.
-function schemaSurfaceMetrics() {
-  const tools: Record<string, any> = registeredToolMap();
-  const nestedCount: Record<string, number> = {};
-  const discriminators: Record<string, { param: string; type: string }> = {};
-  for (const [name, tool] of Object.entries(tools)) {
-    const schema = tool?.inputSchema;
-    const shape = (schema && (schema as any).shape) ? Object.keys((schema as any).shape) : [];
-    const nested = shape.filter((k: string) => {
-      const t = (schema as any).shape[k];
-      return t && ["ZodUnion", "ZodArray", "ZodObject"].some((s) => t._zod?.constructor?.name === s || t.constructor?.name === s);
-    });
-    if (nested.length > 0) nestedCount[name] = nested.length;
-    for (const d of ["action", "mode", "kind"]) {
-      if (shape.includes(d)) {
-        discriminators[name] = { param: d, type: String((schema as any).shape[d]?.constructor?.name ?? "enum") };
-        break;
-      }
-    }
-  }
-  return { nested_input_counts: nestedCount, action_discriminators: discriminators };
-}
 
 // REQ-025/REQ-450 — deterministic host-tool quality signals (report-only):
 // three-clause structure, non-tautological opening, sibling disambiguation, and
 // title length. Mirrors scripts/tool-definitions-lint.ts so definition drift is
 // visible at runtime as well as at build time.
-function hostToolQuality() {
-  const tools: Record<string, any> = registeredToolMap();
-  // REQ-430 — ruleset-derived tools are validated separately by
-  // rulesets.toolQualityCounts(); this check covers host tools only.
-  const hostNames = Object.keys(TOOL_ANNOTATIONS).filter((n) => n in tools);
-  const names = new Set(hostNames);
-  const defects: Record<string, string[]> = {};
-  for (const name of hostNames) {
-    const tool = tools[name];
-    const desc = typeof tool?.description === "string" ? tool.description : "";
-    const lower = desc.toLowerCase();
-    const list: string[] = [];
-    if (!lower.includes("use when") || !lower.includes("do not use when")) list.push("missing three-clause structure");
-    const title = typeof tool?.title === "string" ? tool.title : "";
-    if (title.length < name.length) list.push("title shorter than name");
-    const notIdx = lower.indexOf("do not use when");
-    if (notIdx !== -1) {
-      const clause = desc.slice(notIdx);
-      if (![...names].some((n) => n !== name && clause.includes(n))) list.push("no sibling tool named in Do-NOT clause");
-    }
-    if (list.length > 0) defects[name] = list;
-  }
-  return { checked: hostNames.length, defective: Object.keys(defects).length, defects };
-}
 
 // REQ-552/REQ-553/REQ-554/REQ-555 — deterministic TDQS conformance report over
 // the live registered surface. The graded TDQS is external; this reports the
 // build-contract proxies: hard gates, dimension proxies, coherence, shadowing.
-function zodBaseType(value: any): any {
-  let current = value;
-  for (let i = 0; i < 4 && current; i++) {
-    if (current.type === "optional" || current.type === "default" || current.type === "nullable") {
-      current = current.unwrap?.() ?? current._def?.innerType ?? null;
-      continue;
-    }
-    break;
-  }
-  return current;
-}
-function zodToJsonSchema(schema: any, depth = 0): any {
-  if (!schema || typeof schema !== "object" || depth > 4) return { type: "string" };
-  const base = zodBaseType(schema);
-  const description =
-    typeof schema?.description === "string" ? schema.description
-    : typeof base?.description === "string" ? base.description
-    : undefined;
-  const shape = base?.shape;
-  if (shape && typeof shape === "object") {
-    const properties: Record<string, any> = {};
-    const required: string[] = [];
-    for (const [key, value] of Object.entries(shape)) {
-      if (!isOptionalShape(base, key)) required.push(key);
-      properties[key] = zodToJsonSchema(value, depth + 1);
-    }
-    return { type: "object", properties, required, ...(description ? { description } : {}) };
-  }
-  if (base?.type === "array") {
-    const element = base._def?.element ?? base.element;
-    const items = element ? zodToJsonSchema(element, depth + 1) : { type: "string" };
-    return { type: "array", items, ...(description ? { description } : {}) };
-  }
-  if (base?.type === "enum") {
-    const values = base.options ?? Object.values(base.enum ?? {});
-    return { type: "string", enum: [...values], ...(description ? { description } : {}) };
-  }
-  const type = base?.type === "number" || base?.type === "bigint" ? "number"
-    : base?.type === "boolean" ? "boolean"
-    : base?.type === "object" ? "object"
-    : "string";
-  return { type, ...(description ? { description } : {}) };
-}
 
-function registeredToolDefinitions(): ToolDefinition[] {
-  const tools: Record<string, any> = registeredToolMap();
-  const hidden = hiddenAliasNames(surfaceRegistry());
-  return Object.entries(tools).filter(([name]) => !hidden.has(name) && packageToolVisible(name)).map(([name, tool]) => ({
-    name,
-    title: typeof tool?.title === "string" ? tool.title : "",
-    description: typeof tool?.description === "string" ? tool.description : "",
-    inputSchema: zodToJsonSchema(tool?.inputSchema),
-    outputSchema: tool?.outputSchema ?? null,
-    annotations: tool?.annotations ?? null,
-    // REQ-379b — the same ruleset annotation the served `tools/list` carries,
-    // so the measured footprint and the served catalog cannot drift.
-    _meta: { ruleset: packageSlugForTool(name) ?? null },
-  }));
-}
 
-interface CatalogSize { bytes: number; tokens: number; }
-interface MeasuredSurface { full: CatalogSize; standard: CatalogSize; small: CatalogSize; active: CatalogSize; }
 // REQ-391a/REQ-391c — the default listing is scoped to infrastructure plus the
 // active Novel's ruleset. Package tools are slug-namespaced (REQ-430). With no
 // Novel active, no package tools appear, so the default size does not grow with
 // the installed-package count.
-function scopedCatalog<T extends { name: string }>(tools: T[], all = false): T[] {
-  if (all) return tools;
-  const slugs = rulesets.installedSlugs();
-  if (slugs.length === 0) return tools;
-  const active = state.activeNovel?.ruleset;
-  return tools.filter((tool) => {
-    const pkg = slugs.find((slug) => tool.name.startsWith(`${slug}_`));
-    return pkg === undefined || pkg === active;
-  });
-}
-let surfaceMeasurementCache: { fingerprint: string; activeGroup: string; activeSlug: string; result: MeasuredSurface } | null = null;
-function catalogSize(tools: unknown[]): CatalogSize {
-  const bytes = Buffer.byteLength(JSON.stringify(tools), "utf-8");
-  return { bytes, tokens: Math.ceil(bytes / 4) };
-}
-let liveToolCache: any[] | null = null;
-function measuredSurface(): MeasuredSurface {
-  const fingerprint = registrationFingerprint();
-  const activeGroup = activeSurfaceGroup();
-  const activeSlug = state.activeNovel?.ruleset ?? "";
-  if (surfaceMeasurementCache
-    && surfaceMeasurementCache.fingerprint === fingerprint
-    && surfaceMeasurementCache.activeGroup === activeGroup
-    && surfaceMeasurementCache.activeSlug === activeSlug) {
-    return surfaceMeasurementCache.result;
-  }
-  const registry = surfaceRegistry();
-  const definitions = scopedCatalog((liveToolCache ?? registeredToolDefinitions()) as any[]);
-  const sizeFor = (profile: "full" | "standard" | "small", group: string | null = null): CatalogSize =>
-    catalogSize(projectSurfaceTools(definitions as any, { profile, group, activeGroup, registry }) as unknown[]);
-  const full = sizeFor("full");
-  const standard = sizeFor("standard");
-  let small: CatalogSize = { bytes: 0, tokens: 0 };
-  for (const group of registry?.taxonomy.groups ?? []) {
-    const measured = sizeFor("small", group);
-    if (measured.bytes > small.bytes) small = measured;
-  }
-  const result = { full, standard, small, active: { full, standard, small }[surfaceProfile()] };
-  surfaceMeasurementCache = { fingerprint, activeGroup, activeSlug, result };
-  return result;
-}
+export let surfaceMeasurementCache: { fingerprint: string; activeGroup: string; activeSlug: string; result: MeasuredSurface } | null = null;
+export let liveToolCache: any[] | null = null;
 
 // REQ-606, REQ-607 — the serialized active catalog is the stable naming surface
 // the ledger hashes. It uses the same projection as measuredSurface so the
 // prefix and the reported catalog size cannot describe different payloads.
-function activeCatalogText(): string {
-  const registry = surfaceRegistry();
-  const definitions = scopedCatalog((liveToolCache ?? registeredToolDefinitions()) as any[]);
-  return JSON.stringify(
-    projectSurfaceTools(definitions as any, {
-      profile: surfaceProfile(),
-      group: null,
-      activeGroup: activeSurfaceGroup(),
-      registry,
-    }) as unknown[],
-  );
-}
 
 // REQ-606 — side-effect-free section text. `badge_briefing` is deliberately not
 // rendered here: it advances the pacing counter (REQ-336/351), and a read-only
 // ledger must not mutate Novel state.
-function contextSectionTexts(): Record<string, string> {
-  const novel = state.activeNovel;
-  const isGM = getBadge() === "game_master" || getBadge() === "none";
-  const prompts: Record<string, any> = (server as any)._registeredPrompts ?? {};
-  const promptText = Object.entries(prompts)
-    .map(([name, prompt]) => `${name} ${prompt?.description ?? ""}`.trim())
-    .sort()
-    .join("\n");
-  const resourceText = REQ022_URI_CATALOG.map(({ template, title }) => `${template} ${title}`).join("\n");
-  const sceneText = novel
-    ? JSON.stringify({
-      location: novel.scene_location ?? null,
-      description: novel.scene_description ?? "",
-      entities: novel.entities.size,
-      npcs: novel.npcs.size,
-    })
-    : "";
-  const memoryText = novel
-    ? deriveRecentTier(
-      isGM ? novel.event_log : novel.event_log.filter((e) => e.source !== "game_master"),
-      configInt("TTRPG_MEMORY_RECENT_EVENTS", 10),
-    ).text
-    : "";
-  // REQ-179c — the ledger is the store's second reader: it carries the newest
-  // payload the active badge may see, or an empty section.
-  let lastOutputKey: string | undefined;
-  for (const [key, payload] of outputStore) if (outputReadable(payload)) lastOutputKey = key;
-  return {
-    tool_catalog: activeCatalogText(),
-    registered_prompts: promptText,
-    resource_directory: resourceText,
-    scene_state: sceneText,
-    memory_tiers: memoryText,
-    last_tool_output: lastOutputKey ? outputStore.get(lastOutputKey)!.pointer : "",
-  };
-}
 
 // REQ-606, REQ-607, REQ-610 — the ledger shared by `context_report` and
 // `spec_health`; an optional budget adds the allocator's packing decision.
-function contextLedgerReport(budgetTokens?: number) {
-  const report = buildContextLedger({ profile: surfaceProfile(), sections: contextSectionTexts() });
-  if (budgetTokens === undefined) return report;
-  return { ...report, allocation: allocateContextBudget(report, budgetTokens) };
-}
 
 // REQ-554 — the coherence proxies bind the host tool surface. Ruleset-derived
 // tools are namespaced per package and governed by REQ-430 (reported under
 // ruleset_tool_quality), so they are excluded here rather than blended into the
 // host's verb_noun and tool-count proxies.
-function hostToolDefinitions(): ToolDefinition[] {
-  const slugs = rulesets.installedSlugs();
-  return registeredToolDefinitions().filter(
-    (d) => !slugs.some((slug) => d.name.startsWith(`${slug}_`)),
-  );
-}
 
-let tdqsHealthCache: { fingerprint: string; result: ReturnType<typeof computeTdqsHealth> } | null = null;
-function recordedDisambiguationAxes(): Record<string, string[]> | undefined {
-  try {
-    const data = JSON.parse(fs.readFileSync(path.join(path.dirname(__filename), "..", "tool-disambiguation.json"), "utf-8"));
-    const axes: Record<string, string[]> = {};
-    for (const [name, entry] of Object.entries(data.axes ?? {})) {
-      axes[name] = Array.isArray((entry as any)?.resolves) ? (entry as any).resolves : [];
-    }
-    return axes;
-  } catch {
-    // The record is a build artifact; a missing copy leaves the proxy at its
-    // conservative default rather than blocking health reporting.
-    return undefined;
-  }
-}
-function computeTdqsHealth() {
-  const report = conformanceReport(hostToolDefinitions(), undefined, recordedDisambiguationAxes());
-  return {
-    scope: "host" as const,
-    tool_count: report.toolCount,
-    mean_tdqs: report.meanTdqs,
-    min_tdqs: report.minTdqs,
-    description_quality: report.descriptionQuality,
-    description_quality_tier: report.descriptionQualityTier,
-    below_passing: report.belowPassing,
-    hard_gate_defects: report.hardGateDefects,
-    coherence: report.coherence,
-    shadowing_risks: report.shadowingRisks,
-  };
-}
+export let tdqsHealthCache: { fingerprint: string; result: ReturnType<typeof computeTdqsHealth> } | null = null;
 
-function tdqsHealth() {
-  const fingerprint = registrationFingerprint();
-  if (tdqsHealthCache?.fingerprint === fingerprint) return tdqsHealthCache.result;
-  const result = computeTdqsHealth();
-  tdqsHealthCache = { fingerprint, result };
-  return result;
-}
 
-function promptScaffoldBytes() {
-  const prompts: any[] = (server as any)._registeredPrompts ? Object.values((server as any)._registeredPrompts) : [];
-  const hostBytes = prompts.reduce((n, p) => n + Buffer.byteLength(p?.description ?? "", "utf-8") + Buffer.byteLength(p?.name ?? "", "utf-8") + 32, 0);
-  const packageBytes = packagePromptList().reduce((n, p) => n + Buffer.byteLength(p.description, "utf-8") + Buffer.byteLength(p.name, "utf-8") + 32, 0);
-  return hostBytes + packageBytes;
-}
 
 // Return cached metadata when registrations are unchanged; recompute otherwise.
-function cachedMetadata(): MetadataCache {
-  const fp = registrationFingerprint();
-  if (metadataCache && metadataCache.fingerprint === fp) {
-    cacheHits++;
-    return metadataCache;
-  }
-  cacheMisses++;
-  const { bytes, counts, requiredCounts, actionToolNames } = computeToolMetrics();
-  metadataCache = {
-    fingerprint: fp,
-    toolsListBytes: bytes,
-    toolParameterCounts: counts,
-    toolRequiredParamCounts: requiredCounts,
-    actionToolNames,
-    promptBytes: promptScaffoldBytes(),
-  };
-  return metadataCache;
-}
 // ── Tool Surface Contract (REQ-567, REQ-568, REQ-570, REQ-571, REQ-572, REQ-580) ──
-interface SurfaceDeclaration {
-  group: string;
-  phases: string[];
-  entry: boolean;
-  mutation_class: string;
-  ruleset: string | null;
-  preconditions: string[];
-  successors: string[];
-  edges: string[];
-  compatibility?: { replacement: string; retired?: boolean };
-}
-interface SurfaceRegistry {
-  schema_version: number;
-  taxonomy: { groups: string[]; phases: string[]; mutation_classes: string[] };
-  actions: Record<string, SurfaceDeclaration>;
-}
-let surfaceRegistryCache: SurfaceRegistry | null | undefined;
-function surfaceRegistry(): SurfaceRegistry | null {
-  if (surfaceRegistryCache !== undefined) return surfaceRegistryCache;
-  try {
-    const file = path.join(__dirname, "..", "tool-surface-registry.json");
-    surfaceRegistryCache = JSON.parse(fs.readFileSync(file, "utf8")) as SurfaceRegistry;
-  } catch {
-    // The registry is a build artifact; a missing copy degrades to the full
-    // catalog rather than failing server startup.
-    surfaceRegistryCache = null;
-  }
-  return surfaceRegistryCache;
-}
-let surfaceOverrideCount = 0;
+export let surfaceRegistryCache: SurfaceRegistry | null | undefined;
+export let surfaceOverrideCount = 0;
 
 // REQ-583 — observed selection signals, accumulated since startup from the
 // refusal and dispatch paths. Reported in spec_health beside the static surface
 // report; no outbound inference is involved.
-const selectionTelemetry = {
+export const selectionTelemetry = {
   projection_refusals: 0,
   undeclared_cross_group_calls: 0,
   unknown_tool_calls: 0,
   discovery_to_call: 0,
 };
-let discoveryPendingCall = false;
+export let discoveryPendingCall = false;
 
 // REQ-588 — search result budget. Presentation-only: bounds the context one
 // search call returns; excess results are suppressed and counted.
-function searchMaxTokens(): number {
-  const raw = process.env.TTRPG_SEARCH_MAX_TOKENS;
-  const n = raw === undefined ? NaN : Number(raw);
-  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 20000;
-}
-let searchBudgetStats = { max_tokens: searchMaxTokens(), last_returned: 0, last_suppressed: 0 };
+export let searchBudgetStats = { max_tokens: searchMaxTokens(), last_returned: 0, last_suppressed: 0 };
 
 // REQ-574/577 — composite turn handles. A handle is minted by `take_turn` and
 // consumed by `manage_story (action: record)`; it is session-scoped, bounded,
 // and never persisted.
-interface TurnHandle { intent: string; created: number; }
-const turnHandles = new Map<string, TurnHandle>();
-function mintTurnHandle(intent: string): string {
-  const id = crypto.randomUUID();
-  turnHandles.set(id, { intent, created: Date.now() });
-  while (turnHandles.size > 64) {
-    const oldest = turnHandles.keys().next().value;
-    if (oldest) turnHandles.delete(oldest);
-  }
-  return id;
-}
-function toolResultText(result: any): string {
-  return (result?.content ?? []).map((part: any) => part?.text ?? "").join("\n");
-}
-function surfaceProfile(): "full" | "standard" | "small" {
-  return normalizeProfile(process.env.TTRPG_SURFACE_PROFILE);
-}
-function activeSurfaceGroup(): string {
-  const novel = state.activeNovel;
-  if (!novel) return "table";
-  if (novel.combat?.active) return "resolve";
-  return "explore";
-}
-function toolGroupSet(name: string): Set<string> {
-  return surfaceToolGroups(surfaceRegistry(), name);
-}
-function projectToolList<T extends { name: string }>(
-  tools: T[],
-  group?: string,
-  profile?: string,
-): T[] {
-  const requested =
-    profile === "full" || profile === "standard" || profile === "small" ? profile : surfaceProfile();
-  return projectSurfaceTools(tools as any, {
-    profile: requested,
-    group: group ?? null,
-    activeGroup: activeSurfaceGroup(),
-    registry: surfaceRegistry(),
-  }) as T[];
-}
-interface GroupDirectoryEntry {
-  group: string;
-  entry: string | null;
-  tools: string[];
-  actions: number;
-}
-function groupDirectory(): GroupDirectoryEntry[] {
-  const reg = surfaceRegistry();
-  if (!reg) return [];
-  const badge = getBadge();
-  const out: GroupDirectoryEntry[] = [];
-  for (const group of reg.taxonomy.groups) {
-    const members = Object.entries(reg.actions).filter(([key, decl]) => {
-      if (decl.compatibility) return false;
-      if (decl.group !== group) return false;
-      const tool = key.includes(".") ? key.slice(0, key.indexOf(".")) : key;
-      return toolsVisibleToBadge(tool, badge, toolRegistry.get(tool)?.config.annotations);
-    });
-    if (members.length === 0) continue;
-    const entry = members.find(([, decl]) => decl.entry)?.[0] ?? null;
-    const tools = new Set(
-      members.map(([key]) => (key.includes(".") ? key.slice(0, key.indexOf(".")) : key)),
-    );
-    out.push({ group, entry, tools: [...tools].sort(), actions: members.length });
-  }
-  return out;
-}
-function liveSurfaceActions(): Set<string> {
-  const live = new Set<string>();
-  for (const [name, tool] of Object.entries(registeredToolMap())) {
-    const action = (tool as { inputSchema?: { shape?: Record<string, any> } })?.inputSchema?.shape?.action;
-    const values =
-      action?._def?.values ?? action?._def?.innerType?._def?.values ?? action?._def?.type?._def?.values;
-    if (Array.isArray(values) && values.length) {
-      for (const value of values) live.add(`${name}.${String(value)}`);
-    } else {
-      live.add(name);
-    }
-  }
-  return live;
-}
+export const turnHandles = new Map<string, TurnHandle>();
 
 // REQ-573/575 — mechanical refusal before a tool handler runs. Returns a
 // refusal envelope or null. The Editor bypass lives in surfaceGuard.
-function surfaceRefusal(name: string, args: Record<string, unknown>): string | null {
-  const reg = surfaceRegistry();
-  if (!reg) return null;
-  const action = typeof args?.action === "string" ? args.action : null;
-  const key = action ? `${name}.${action}` : name;
-  const decl = reg.actions[key] ?? reg.actions[name];
-  if (!decl) return null;
-
-  // Always-visible globals are callable from every group (REQ-570).
-  if (SURFACE_GLOBALS.has(name)) return null;
-
-  for (const precondition of decl.preconditions ?? []) {
-    if (precondition === "combat_active" && !state.activeNovel?.combat?.active) {
-      selectionTelemetry.projection_refusals++;
-      return `[ERROR] [STATE_CONFLICT] ${name} (${action}) requires an active combat. Next: manage_combat (action: init).`;
-    }
-  }
-
-  // REQ-575 — cross-group refusal applies only to the small discovery
-  // catalog. Standard is call-complete, so it never costs a group switch.
-  if (surfaceProfile() !== "small") return null;
-  const active = activeSurfaceGroup();
-  if (decl.group === active) return null;
-  if (decl.group === "lookup" || decl.group === "maintain") return null;
-  if (decl.entry) return null;
-  if ((decl.edges ?? []).includes(active)) return null;
-  selectionTelemetry.projection_refusals++;
-  selectionTelemetry.undeclared_cross_group_calls++;
-  return `[ERROR] [STATE_CONFLICT] ${name} (${action}) belongs to group '${decl.group}'. Next: activate group '${decl.group}' or set TTRPG_SURFACE_PROFILE=full.`;
-}
 
 // REQ-576 — only a refusal that the Editor badge actually bypasses is counted
 // and audited; ordinary Editor calls do not inflate the override surface.
-function surfaceGuard(name: string, args: Record<string, unknown>): string | null {
-  const refusal = surfaceRefusal(name, args);
-  if (!refusal) return null;
-  if (getBadge() === "none") {
-    surfaceOverrideCount++;
-    audit(
-      "surface_override",
-      { tool: name, action: args?.action ?? null, reason: "editor-badge" },
-      "[override]",
-    );
-    return null;
-  }
-  return refusal;
-}
 
-type GuardRefusal = { content: { type: "text"; text: string }[]; isError: true; structuredContent: Record<string, any> };
 
 // REQ-548c — a dispatcher refusal keeps its exact text and gains a structured
 // result: the category, plus the corrective action its text already names
 // (`Next: …`, a closing `Use …` sentence, or the category default).
-function dispatcherRefusal(code: string, text: string): GuardRefusal {
-  const action = text.match(/Next:\s*(.+)$/i)?.[1]?.trim()
-    ?? text.match(/(Use .+)$/)?.[1]?.trim()
-    ?? CORRECTIVE_ACTIONS[code]
-    ?? null;
-  const body = text.replace(/^\s*\[ERROR\]\s*\[[A-Z_]+\]\s*/, "").trim();
-  return {
-    content: [{ type: "text", text }],
-    isError: true,
-    structuredContent: structured("ERROR", body, { category: code, corrective_action: action }),
-  };
-}
 
 // REQ-573/575/576/581 — one refusal path shared by the MCP request handler and
 // the in-process façade. Returns a refusal envelope or null to proceed.
-function guardToolCall(name: unknown, callArgs: Record<string, any>): GuardRefusal | null {
-  const toolName = typeof name === "string" ? name : "";
-  const registered = toolRegistry.names();
-  if (toolName && registered.length > 0 && !registered.includes(toolName)) {
-    selectionTelemetry.unknown_tool_calls++;
-  }
-  if (toolName === "manage_context" && callArgs?.action === "discover") {
-    discoveryPendingCall = true;
-  } else if (discoveryPendingCall && toolName !== "manage_context") {
-    selectionTelemetry.discovery_to_call++;
-    discoveryPendingCall = false;
-  }
-  const retired = retiredAliasRefusal(surfaceRegistry(), toolName, callArgs);
-  if (retired) return dispatcherRefusal("NOT_FOUND", retired);
-  // REQ-381a/REQ-380c — ruleset scope is enforced at dispatch, not only in
-  // tools/list. A package tool whose slug differs from the active Novel's
-  // ruleset is refused, naming both scopes.
-  const activeRuleset = state.activeNovel?.ruleset;
-  if (toolName && activeRuleset) {
-    const callee = packageSlugForTool(toolName);
-    if (callee && callee !== activeRuleset) {
-      return err(
-        "INVALID_INPUT",
-        `Tool '${toolName}' belongs to ruleset '${callee}'; the active Novel uses '${activeRuleset}'.`,
-        `Call a '${activeRuleset}' tool, or create or switch to a Novel bound to '${callee}'.`,
-      );
-    }
-  }
-  // REQ-001/REQ-002 — an action whose own required parameters are absent is
-  // refused before any handler runs, so it can never store `undefined` or throw
-  // a raw TypeError. The parameter names are already public in the tool schema,
-  // so this refusal discloses nothing badge-scoped. Ordered before badge
-  // authorization per the approved plan.
-  const missingParam = validateParams(toolName, callArgs);
-  if (missingParam) {
-    return err(missingParam.category, missingParam.message, missingParam.correctiveAction);
-  }
-  // REQ-032a/REQ-032c — badge authorization at dispatch. The handler-local
-  // guards stay as the backstop; this gate refuses before any handler runs and
-  // records the boundary entry itself, because `withForbiddenAudit` only sees
-  // results a handler returns or throws (REQ-133a).
-  const badgeDenial = registered.includes(toolName)
-    ? badgeRefusalFor(
-        getBadge(),
-        toolName,
-        callArgs,
-        surfaceRegistry(),
-        toolRegistry.get(toolName)?.config.annotations,
-        toolGate(toolName) === "GM-only",
-      )
-    : null;
-  if (badgeDenial) {
-    state.auditForbidden(getBadge(), toolName, callArgs);
-    return dispatcherRefusal("FORBIDDEN", badgeDenial);
-  }
-  // REQ-092g — a Novel whose on-disk format is newer than the host is read-only.
-  const futureNovel = state.activeNovel;
-  if (
-    futureNovel &&
-    state.formatFuture.has(futureNovel.slug) &&
-    appendsAuditEntry(surfaceRegistry(), toolName, callArgs, toolRegistry.get(toolName)?.config.annotations)
-  ) {
-    return dispatcherRefusal("STATE_CONFLICT", state.formatFutureRefusal(futureNovel.slug));
-  }
-  // REQ-447 — the audit cap is enforced before the handler runs, so a refused
-  // call cannot persist a mutation whose entry the chain cannot hold.
-  const atCapacity = capacityRefusalFor(toolName, callArgs);
-  if (atCapacity) return dispatcherRefusal("STATE_CONFLICT", atCapacity);
-  const refusal = surfaceGuard(toolName, callArgs);
-  if (refusal) return dispatcherRefusal("STATE_CONFLICT", refusal);
-  return null;
-}
 
 // REQ-447/REQ-040a — audit durability: a call that cannot record its audit
 // entry must not run. At capacity the dispatcher refuses an audit-appending
 // call before the handler mutates; the compaction path is exempt because it is
 // the corrective action and appends nothing before freeing space.
-function capacityRefusalFor(name: string, args: Record<string, any>): string | null {
-  const novel = state.activeNovel;
-  if (!novel || !state.auditLogAtCapacity(novel)) return null;
-  const annotations = toolRegistry.get(name)?.config.annotations;
-  if (!appendsAuditEntry(surfaceRegistry(), name, args, annotations)) return null;
-  if (AUDIT_CAP_EXEMPT_ACTIONS.has(actionKey(name, args))) return null;
-  if (name === "respond_decision" && (novel.pending_workflow?.decision ?? "").startsWith("compress_audit:")) return null;
-  return capacityRefusal(state.auditLogCapacity(), AUDIT_CAP_CORRECTIVE);
-}
 
 // REQ-447/REQ-040a — a call can still cross the cap mid-handler (a first call
 // also writes the REQ-237 session-boundary marker; a confirmation workflow
 // appends several entries). The pre-call capture is restored so a refusal
 // never leaves a persisted mutation behind.
-function withCapacityAbort(handler: any, name: string) {
-  return async (...handlerArgs: any[]) => {
-    const novel = state.activeNovel;
-    const args = handlerArgs[0] ?? {};
-    // The capture costs one interchange serialization, so it is taken only
-    // while the call could actually cross the cap (REQ-447).
-    const cap = state.auditLogCapacity();
-    const nearCap = novel && cap > 0 && cap - novel.audit_log.length <= AUDIT_APPEND_HEADROOM;
-    const capture = nearCap && appendsAuditEntry(surfaceRegistry(), name, args, toolRegistry.get(name)?.config.annotations)
-      ? JSON.stringify(exportNovelJSON(novel))
-      : null;
-    try {
-      return await handler(...handlerArgs);
-    } catch (e: any) {
-      if (!novel || !capture || !/Audit log at capacity/.test(String(e?.message ?? ""))) throw e;
-      const restored = importNovelJSON(JSON.parse(capture));
-      // `replace` keeps the live undo/redo stacks (an import must not lose
-      // them), so the refused call's snapshot push is reverted explicitly.
-      applyNovelState(novel, restored, "replace");
-      novel.undo_stacks = restored.undo_stacks;
-      novel.redo_stacks = restored.redo_stacks;
-      state.saveNovel(novel);
-      throw e;
-    }
-  };
-}
 
-function installSurfaceGuards(): void {
-  const low = (server as unknown as { server?: any }).server;
-  const original = low?._requestHandlers?.get?.("tools/call");
-  if (typeof original !== "function") {
-    process.stderr.write("[holonovel] surface guards unavailable; serving unguarded calls\n");
-    return;
-  }
-  low.setRequestHandler(CallToolRequestSchema, async (req: any, extra: any) => {
-    const refusal = guardToolCall(req?.params?.name, req?.params?.arguments ?? {});
-    if (refusal) return refusal;
-    try {
-      return await original(req, extra);
-    } catch (e) {
-      return systemError(req?.params?.name ?? "unknown", e);
-    }
-  });
-}
 
 // REQ-409 — enumeration verbosity, session-scoped. Lean (summary) is the
 // default; a per-call `detail: true` requests full entries for a single call.
-let enumerationVerbosity: "summary" | "detail" = "summary";
+export let enumerationVerbosity: "summary" | "detail" = "summary";
 
 // REQ-197c/d — session detail level. `normal` is the default; `terse` and
 // `rich` are evaluation-time overrides over the player's chosen room mode
 // (`roomDescriptionMode`, set only by brief/verbose/normal), so leaving an
 // override always falls back to what the player actually chose.
-let detailLevel: "terse" | "normal" | "rich" = "normal";
+export let detailLevel: "terse" | "normal" | "rich" = "normal";
 // REQ-064c/d/f — the player register is session presentation state: it is
 // discarded on connection close and does NOT survive a restart, so it lives
 // beside detailLevel rather than in Novel state.
-let playerRegister: "character" | "meta" = "character";
-function effectiveRoomDescriptionMode(): "brief" | "verbose" | "normal" {
-  if (detailLevel === "terse") return "brief";
-  if (detailLevel === "rich") return "verbose";
-  return roomDescriptionMode;
-}
+export let playerRegister: "character" | "meta" = "character";
 // REQ-197 — room description mode, session-scoped (brief/verbose/normal).
-let roomDescriptionMode: "brief" | "verbose" | "normal" = "normal";
+export let roomDescriptionMode: "brief" | "verbose" | "normal" = "normal";
 // REQ-197b / REQ-319 / REQ-196e — session-local command-parser state, shared
 // with the world-model tool module by reference (one object, not five `let`s).
 const parserState: ParserState = createParserState();
-function terseMode(terse?: boolean): boolean {
-  return terse === true || detailLevel === "terse";
-}
-function _terseOutput(_tool: string, args: any, normal: string, terse: string): any {
-  return terseMode(args?.terse) ? raw(terse) : ok(normal);
-}
 
 // REQ-409 — normalize the per-call detail request: absent → summary (lean
 // default); explicit `true` → full entries; explicit `false` → summary.
 // REQ-427 — every advertised input parameter carries a JSON Schema description
 // (verified by T509); REQ-024 — three-clause tool descriptions ("Use when" /
 // "Do NOT use when").
-const _detailZod = { detail: z.boolean().optional().describe("When true, return full schema and description instead of a summary.") };
-function wantsDetail(detail?: boolean): boolean {
-  return detail === true;
-}
 
 // ── Ruleset packages (REQ-389, REQ-390, REQ-379) ───────────────────
 
-const rulesets = new RulesetManager(RULESET_DIR);
+export const rulesets = new RulesetManager(RULESET_DIR);
 // REQ-389c — package tools registered at startup remain in the SDK registry
 // after removal (the SDK has no unregister), so visibility is filtered by this
 // set plus the current install set.
-const registeredPackageSlugs = new Set<string>();
-function packageSlugForTool(name: string): string | undefined {
-  for (const slug of registeredPackageSlugs) {
-    if (name.startsWith(`${slug}_`)) return slug;
-  }
-  return undefined;
-}
-function packageToolVisible(name: string): boolean {
-  const slug = packageSlugForTool(name);
-  return slug === undefined || rulesets.isInstalled(slug);
-}
+export const registeredPackageSlugs = new Set<string>();
 
 // Prime the metadata cache once the install set is known, so the first
 // tools/list read is warm without the fingerprint touching `rulesets` in TDZ.
@@ -2264,15 +670,6 @@ cachedMetadata();
 // `tools/list(scope=all)` a tool whose scope differs from the active Novel's
 // is annotated `_meta.inapplicable: true` rather than filtered, so discovery
 // survives (REQ-381b). No active Novel means no marks.
-function annotateRulesetScope<T extends { name: string; _meta?: Record<string, any> }>(tools: T[], all: boolean): T[] {
-  const active = state.activeNovel?.ruleset ?? null;
-  return tools.map((tool) => {
-    const slug = packageSlugForTool(tool.name) ?? null;
-    const meta: Record<string, any> = { ...(tool._meta ?? {}), ruleset: slug };
-    if (all && slug !== null && active !== null && slug !== active) meta.inapplicable = true;
-    return { ...tool, _meta: meta };
-  });
-}
 const scanErrors = rulesets.scan();
 // REQ-420 — incompatible packages are held inactive and surfaced on stderr and
 // in spec_health.ruleset_package_alerts, never silently dropped (REQ-393).
@@ -2301,49 +698,6 @@ for (const slug of eagerSlugs) {
 // REQ-023a/REQ-389c — package prompts are host-served at runtime. The map is
 // rebuilt from installed packages so install/remove and name collisions resolve
 // deterministically without restarting the server.
-function reloadPackagePrompts(): void {
-  packagePrompts.clear();
-  packagePromptErrors.length = 0;
-  const hostPrompts = new Set(Object.keys((server as any)._registeredPrompts ?? {}));
-  for (const slug of [...rulesets.installedSlugs()].sort()) {
-    let declarations: RulesetPrompt[];
-    try {
-      declarations = rulesets.promptDeclarations(slug);
-    } catch (e: any) {
-      packagePromptErrors.push({ slug, reason: e?.message ?? String(e) });
-      continue;
-    }
-    for (const prompt of declarations) {
-      const name = typeof prompt?.name === "string" ? prompt.name.trim() : "";
-      const text = typeof prompt?.text === "string" ? prompt.text : "";
-      if (!name || !text.trim()) {
-        packagePromptErrors.push({ slug, reason: `prompt '${name || "(unnamed)"}' needs a non-empty name and text` });
-        continue;
-      }
-      if (hostPrompts.has(name)) {
-        packagePromptErrors.push({ slug, reason: `prompt '${name}' collides with a host prompt` });
-        continue;
-      }
-      if (packagePrompts.has(name)) {
-        packagePromptErrors.push({ slug, reason: `prompt '${name}' collides with package '${packagePrompts.get(name)!.slug}'` });
-        continue;
-      }
-      packagePrompts.set(name, { slug, prompt });
-    }
-  }
-  for (const error of packagePromptErrors) {
-    process.stderr.write(`[holonovel] package prompt skipped (${error.slug}): ${error.reason}\n`);
-  }
-}
-function packagePromptList(): Array<{ name: string; title: string; description: string }> {
-  return [...packagePrompts.entries()]
-    .map(([name, entry]) => ({
-      name,
-      title: entry.prompt.title ?? name,
-      description: `Ruleset prompt from ${entry.slug}.`,
-    }))
-    .sort((a, b) => a.name.localeCompare(b.name));
-}
 
 // ── REQ-065a / REQ-187a — build-fingerprint persistence and drift ───
 // Persist the build fingerprint into the state directory at first start, then
@@ -2397,7 +751,7 @@ if (startupNovel) {
 // tool/resource registration live in `tools/ruleset-surface.ts`. `index.ts`
 // keeps the manager and the shared slug registry; the surface owns the package
 // resource maps and the load-error list it exposes to spec_health.
-const rulesetSurface = createRulesetSurface(server, {
+export const rulesetSurface = createRulesetSurface(server, {
   rulesets, registeredPackageSlugs,
   ok, err, raw, normId, closestMatch, sourceAnchor, sourceBlock,
   discoverCrossRefs, countReport, seedWarningSuffix, withSeedWarning,
@@ -2408,134 +762,24 @@ rulesetSurface.registerInstalledPackages();
 // REQ-310 — campaign memory: engine-recorded facts derived from state-changing
 // tool calls, per-NPC/thread/location, prioritized by scene relevance in
 // badge_briefing; per-category counts in spec_health.
-function recordCampaignMemory(novel: NovelState, category: "npcs" | "threads" | "locations", text: string, badge_scope: "game_master" | "shared" | "discovered" = "game_master"): void {
-  novel.campaign_memory = novel.campaign_memory ?? [];
-  novel.campaign_memory.push({ category, text, at: new Date().toISOString(), badge_scope, scene: novel.scene_description?.substring(0, 60) ?? "" });
-  if (novel.campaign_memory.length > 200) novel.campaign_memory.shift();
-}
 
 // REQ-233a1 — a connected change traces one hop through the relationship
 // graph. Targets are the relationship endpoints other than the change's own
 // seeds; unknown ids pass through as tokens (the relationship store accepts
 // ids and display names alike).
-function worldChangeTargets(novel: NovelState, seedIds: string[]): string[] {
-  const seeds = new Set(seedIds.filter(Boolean));
-  const out = new Set<string>();
-  for (const row of novel.relationships) {
-    if (seeds.has(row.entity_a)) out.add(row.entity_b);
-    if (seeds.has(row.entity_b)) out.add(row.entity_a);
-  }
-  for (const seed of seeds) out.delete(seed);
-  return [...out];
-}
 
 // REQ-233a2 — enqueue a pending world change. Suppressed entirely while world
 // reactivity is off (REQ-233a3); a non-terminal duplicate is not re-enqueued.
-function enqueueWorldChange(novel: NovelState, source: WorldChange["source"], summary: string, seedIds: string[]): void {
-  if (!worldReactivityOn()) return;
-  const duplicate = novel.world_in_motion.some((c) =>
-    c.source === source && c.summary === summary && c.state !== "dismissed" && c.state !== "accepted");
-  if (duplicate) return;
-  novel.world_in_motion.push({
-    id: `${source}_${novel.world_in_motion.length + 1}_${Date.now().toString(36)}`,
-    source,
-    summary,
-    targets: worldChangeTargets(novel, seedIds),
-    state: "pending",
-    defer_count: 0,
-    created_at: new Date().toISOString(),
-  });
-  // Bounded like campaign memory so a long campaign cannot grow without limit.
-  while (novel.world_in_motion.length > 50) novel.world_in_motion.shift();
-}
 
 // REQ-233a1/a2 — the transition-time reactivity cycle. Relationship markers
 // accumulated during the closing scene become GM-facing pending changes. Defer
 // re-surfacing is handled by rendering deferred entries; the cap is derived in
 // spec_health, so no second persisted counter exists.
-function runWorldReactivityCycle(novel: NovelState, markers: RelationshipMarker[]): void {
-  if (!worldReactivityOn()) return;
-  for (const marker of markers) {
-    enqueueWorldChange(novel, "relationship", marker.text.replace(/^Relationship changed:\s*/, "Relationship shift: "), marker.entity_ids);
-  }
-}
 
 // REQ-084a1/a2 — proactive Available Actions: mechanically legal actions for
 // the active entity from scene type, capabilities, and active countdowns,
 // capped at TTRPG_MAX_AVAILABLE_ACTIONS (default 8) and badge-filtered.
-function availableActionsSection(novel: NovelState): string[] {
-  const entity = state.getActiveEntity();
-  const badge = getBadge();
-  const isGM = badge === "game_master" || badge === "none";
-  const sceneTypes = novel.scene_type ?? [];
-  const actions: string[] = [];
-  // REQ-087b — every active scene type contributes its family independently, so
-  // a combined tag (["social", "exploration"]) orders both before unmatched actions.
-  if (novel.combat?.active || sceneTypes.includes("combat")) {
-    if (isGM) actions.push("manage_combat (action: advance — resolve the round)");
-    actions.push("resolve an attack or skill check for the active entity");
-  }
-  if (sceneTypes.includes("social")) {
-    actions.push("resolve a persuasion, deception, or intimidation check with a present NPC");
-    if (isGM) {
-      actions.push("manage_staging (action: next_speaker — pick the next NPC speaker)");
-      actions.push("manage_relationship (action: set — record a social outcome)");
-    }
-  }
-  if (sceneTypes.includes("exploration") || (sceneTypes.length === 0 && !novel.combat?.active && (isGM || !novel.ruleset))) {
-    actions.push("run_command (action: execute, \"look\")");
-    actions.push("run_command (action: execute, \"go <direction>\")");
-    actions.push("run_command (action: execute, \"examine <thing>\")");
-    if (novel.world.things.size > 0) actions.push("run_command (action: execute, \"take <thing>\")");
-    if (isGM) {
-      actions.push("run_command (action: visibility — who can see this?)");
-      actions.push("run_command (action: audibility — who can hear this?)");
-    }
-  }
-  if (actions.length === 0 && !isGM && novel.ruleset) {
-    actions.push("run_command (action: suggest, \"<what you want to do>\")");
-  }
-  const inv = entity?.inventory ?? [];
-  if (inv.length > 0) actions.push(`manage_character (action: sheet — use held item: ${inv.slice(0, 3).join(", ")})`);
-  // REQ-084a2/a3 — capability gating: a spell is listed only while its slot
-  // level has a positive remainder in entity.stats.spell_slots. Bare-name
-  // spells and level 0 are cantrips and always legal.
-  const slots: any = (entity as any)?.stats?.spell_slots ?? {};
-  for (const spell of ((entity as any)?.spells ?? [])) {
-    const name = typeof spell === "string" ? spell : String(spell?.name ?? "");
-    const level = typeof spell === "string" ? 0 : Number(spell?.level ?? 0);
-    if (!name) continue;
-    if (level > 0 && !(Number(slots[String(level)] ?? 0) > 0)) continue;
-    actions.push(level > 0 ? `Cast ${name} (level ${level} slot)` : `Cast ${name}`);
-  }
-  if (isGM) {
-    const activeCd = [...novel.countdowns.values()].filter((c) => c.ticks > 0);
-    if (activeCd.length > 0) actions.push(`manage_countdown (action: advance — ${activeCd[0].name}, ${activeCd[0].ticks} ticks)`);
-    actions.push("manage_story (action: record — commit a story beat)");
-  }
-  const cap = configInt("TTRPG_MAX_AVAILABLE_ACTIONS", 8);
-  return actions.slice(0, Math.max(0, cap));
-}
 
-function composeCampaignMemorySection(novel: NovelState, badge: string): string {
-  const facts = novel.campaign_memory ?? [];
-  const isGM = badge === "game_master" || badge === "none";
-  // REQ-590 — the persisted campaign-bible tier renders through the existing
-  // Campaign Memory section (GM-only; it contains secrets).
-  const bible = isGM && (novel.compression_ladder?.campaign?.source_refs?.length ?? 0) > 0
-    ? novel.compression_ladder!.campaign!.text
-    : "";
-  if (facts.length === 0 && !bible) return "";
-  const maxFacts = configInt("TTRPG_CAMPAIGN_MEMORY_MAX_FACTS", 10);
-  const visible = isGM ? facts : facts.filter((f) => (f.badge_scope === "shared" || f.badge_scope === "discovered"));
-  const lines = visible.slice(-maxFacts).map((f) => {
-    const tag = f.badge_scope === "discovered" ? " [discovered]" : "";
-    return `- [${f.category}] ${f.text}${tag}`;
-  });
-  const blocks = [lines.join("\n"), bible].filter(Boolean);
-  if (blocks.length === 0) return "";
-  return `\n\n## Campaign Memory\n${blocks.join("\n")}`;
-}
 
 // REQ-626/REQ-634/REQ-644–REQ-648 — subjective-memory briefing section.
 // Selection is deterministic (REQ-644), bounded by the record cap or the token
@@ -2544,647 +788,96 @@ function composeCampaignMemorySection(novel: NovelState, badge: string): string 
 // The Game Master sees every present entity's records, non-`open` ones tagged
 // with their disclosure level; the Player sees only the active entity's visible
 // records, with `guarded` rendered as gist. The Observer badge never sees it.
-function memoryScoreInputs(novel: NovelState): {
-  latestOrdinal: number;
-  logLength: number;
-  reinforcements: ReinforcementEntry[];
-  decayHalfLife: number;
-  reinforcementBonus: number;
-  reinforcementMax: number;
-} {
-  const log = novel.event_log ?? [];
-  return {
-    latestOrdinal: log.length > 0 ? log[log.length - 1].ordinal : 0,
-    logLength: log.length,
-    reinforcements: novel.subjective_reinforcement ?? [],
-    decayHalfLife: configInt("TTRPG_SUBJECTIVE_MEMORY_DECAY_HALFLIFE", 200),
-    reinforcementBonus: configInt("TTRPG_SUBJECTIVE_MEMORY_REINFORCEMENT_BONUS", 25),
-    reinforcementMax: configInt("TTRPG_SUBJECTIVE_MEMORY_REINFORCEMENT_MAX", 6),
-  };
-}
 
 // REQ-656 — a closed window whose successor disagrees overrides the base
 // verdict with displaced; an agreeing successor leaves the verdict untouched.
-function windowAwareVerdict(
-  novel: NovelState,
-  record: SubjectiveMemoryRecord,
-  result: DivergenceResult,
-  windows: Map<string, ValidityWindow>,
-): DivergenceResult {
-  const window = windows.get(record.id);
-  if (!window || window.valid_until === null) return result;
-  const successor = (novel.subjective_memory ?? []).find(
-    (r) => r.id !== record.id && r.event_ordinal === window.valid_until && claimChainKey(r) === claimChainKey(record),
-  );
-  if (!successor) return result;
-  if (
-    successor.claim.object !== record.claim.object &&
-    (result.verdict === "confirmed" || result.verdict === "conflated")
-  ) {
-    return { ...result, verdict: "displaced", reason: "the derived validity window closed with a later disagreeing claim" };
-  }
-  return result;
-}
 
-function composeSubjectiveMemorySection(novel: NovelState, badge: string): string {
-  const isGM = badge === "game_master" || badge === "none";
-  if (!isGM && badge !== "player") return "";
-  const maxRecords = configInt("TTRPG_SUBJECTIVE_MEMORY_BRIEFING_MAX", 5);
-  const budgetTokens = configInt("TTRPG_SUBJECTIVE_MEMORY_BRIEFING_TOKENS", 800);
-  const inputs = memoryScoreInputs(novel);
-  const retained = new Set((novel.event_log ?? []).map((e) => e.ordinal));
-  const marker = (omitted: number) => `[truncated] ${omitted} memories omitted at budget`;
-  const evictedTag = (r: SubjectiveMemoryRecord) =>
-    eventState(r.event_ordinal, retained) === "evicted" ? ` [evicted #${r.event_ordinal}]` : "";
-
-  if (badge === "player") {
-    // REQ-634 — the Player section covers the active entity only and never
-    // depends on scene presence. `secret` records leave the pool before packing
-    // so the omitted count cannot hint at their existence (REQ-645).
-    const activeId = state.getActiveEntity()?.id;
-    if (!activeId) return "";
-    const pool = selectForBriefing(novel.subjective_memory ?? [], new Set([activeId]), inputs)
-      .filter((r) => r.disclosure !== "secret");
-    const assembled = assembleMemorySection(
-      pool,
-      (r) => {
-        const projected = playerProjection(r);
-        if (!projected) return { text: "" };
-        if (projected.disclosure === "open") {
-          const claim = `${projected.claim.subject} ${projected.claim.predicate} ${projected.claim.object}`.trim();
-          return {
-            text: `- [${projected.origin}] ${projected.entity_id}: ${projected.gist}${claim ? ` (claims: ${claim})` : ""}${projected.felt_then ? ` (felt ${projected.felt_then})` : ""}`,
-            suffix: evictedTag(projected),
-          };
-        }
-        return { text: `- [guarded] ${projected.entity_id}: ${projected.gist}`, suffix: evictedTag(projected) };
-      },
-      { maxRecords, budgetTokens, marker },
-    );
-    if (assembled.lines.length === 0) return "";
-    return `\n\n## Subjective Memory\n${assembled.lines.join("\n")}`;
-  }
-
-  const present = new Set<string>(presentEntityIds(novel) ?? novel.entities.keys());
-  const sceneLoc = (novel.scene_location ?? "").toLowerCase();
-  if (sceneLoc) {
-    for (const npc of novel.npcs.values()) {
-      if ((npc.room_id ?? "").toLowerCase() === sceneLoc || (npc.location ?? "").toLowerCase() === sceneLoc) {
-        present.add(npc.id);
-      }
-    }
-  }
-  if (present.size === 0) return "";
-  const pool = selectForBriefing(novel.subjective_memory ?? [], present, inputs);
-  if (pool.length === 0) return "";
-  // REQ-632 — the divergence marker derives from the same check as the truth
-  // view; selection, order, and the render bounds are untouched.
-  const facts = projectTruthFacts(novel);
-  const alias = buildAliases(novel);
-  const windows = deriveValidityWindows(novel.subjective_memory ?? []);
-  const assembled = assembleMemorySection(
-    pool,
-    (r) => {
-      // REQ-626 — a non-open record carries its disclosure level so the
-      // narrator knows it may not be quoted.
-      const tag = r.disclosure === "open" ? r.origin : `${r.origin}, ${r.disclosure}`;
-      const text = `- [${tag}] ${r.entity_id}: ${r.gist}${r.felt_then ? ` (felt ${r.felt_then})` : ""}`;
-      const result = windowAwareVerdict(novel, r, checkRecord(r, facts, novel, alias), windows);
-      const divergence = result.verdict !== "confirmed" && result.verdict !== "unverifiable"
-        ? ` [divergence: ${result.verdict.split("_").join(" ")}]`
-        : "";
-      return { text, suffix: divergence + evictedTag(r) };
-    },
-    { maxRecords, budgetTokens, marker },
-  );
-  return `\n\n## Subjective Memory\n${assembled.lines.join("\n")}`;
-}
 
 // REQ-255b — boundary signal propagation: when free-text input contains a
 // substring matching an active boundary value, return [WARNING] identifying the
 // match without suppressing the operation (advisory collision check).
-function boundaryCollisionWarning(novel: NovelState, text: string): string | null {
-  const boundary = novel.player_signals?.boundary?.value;
-  if (!boundary) return null;
-  const t = text.toLowerCase();
-  if (t.includes(boundary.toLowerCase())) {
-    return `Boundary collision: input contains the boundary value '${boundary}'. Advisory — do not narrate content evoking this topic.`;
-  }
-  return null;
-}
 
 // REQ-255b — append one advisory warning per matched boundary to an already
 // successful tool result. The operation is never suppressed.
-function appendBoundaryWarning(output: string, novel: NovelState, texts: Array<string | undefined>): string {
-  const seen = new Set<string>();
-  const warnings: string[] = [];
-  for (const text of texts) {
-    if (!text) continue;
-    const warning = boundaryCollisionWarning(novel, text);
-    if (warning && !seen.has(warning)) { seen.add(warning); warnings.push(warning); }
-  }
-  return warnings.length > 0 ? `${output}\n\n[WARNING] ${warnings.join("\n[WARNING] ")}` : output;
-}
 
-function audit(tool: string, args: any, prefix?: string): void {
-  const novel = state.activeNovel;
-  if (novel) state.audit(novel, getBadge(), tool, args, prefix);
-  // REQ-433 — audit_delta topic: echo the recorded audit event as a read-only
-  // server-to-client notification, badge-filtered so Player connections never
-  // receive entries recorded under a GM badge.
-  const badge = getBadge();
-  notifyForBadge("audit_delta", { tool, prefix: prefix ?? null }, badge, badge === "game_master" || badge === "none");
-}
 
 // REQ-455 — append an observation to the Novel event log, capped by config.
 // REQ-456 — the entry preserves source, ordinal, and time independently of any
 // semantic interpretation. Callers persist the Novel after recording.
-function recordEvent(kind: string, text: string, source?: EventSource): void {
-  const novel = state.activeNovel;
-  if (!novel) return;
-  const badge = getBadge();
-  const resolved: EventSource = source ?? (badge === "player" ? "player" : badge === "game_master" ? "game_master" : "system");
-  const entry = appendEvent(novel.event_log, resolved, kind, text, new Date().toISOString());
-  const cap = parseInt(process.env.TTRPG_EVENT_LOG_MAX_ENTRIES ?? "50000", 10);
-  if (cap > 0 && novel.event_log.length > cap) novel.event_log = evictToCap(novel.event_log, cap);
-  deriveWitnessPerceptions(novel, kind, text, entry.ordinal);
-  // REQ-602 — the digest covers post-mutation state, after the perception
-  // derivation side effect, so a clean Novel verifies.
-  entry.state_hash = state.stateDigest(novel);
-  entry.state_hash_projection = STATE_HASH_PROJECTION_VERSION;
-}
 
 // REQ-594 — append a perception with its witness provenance, honoring the cap.
-function appendPerceptionRecord(novel: NovelState, fields: Omit<PerceptionRecord, "id" | "at">): PerceptionRecord {
-  const record: PerceptionRecord = { id: nextPerceptionId(novel.perception_ledger), at: new Date().toISOString(), ...fields };
-  novel.perception_ledger.push(record);
-  const cap = parseInt(process.env.TTRPG_PERCEPTION_MAX_ENTRIES ?? "20000", 10);
-  if (cap > 0 && novel.perception_ledger.length > cap) novel.perception_ledger = novel.perception_ledger.slice(novel.perception_ledger.length - cap);
-  return record;
-}
 
 // REQ-595 — derive witnesses for an appended event: entities sharing the
 // event's lit room see it, entities one open exit away hear it. The acting
 // entity is the source and is not given a record for its own event.
-function deriveWitnessPerceptions(novel: NovelState, kind: string, text: string, ordinal: number): void {
-  if (!novel.world || novel.world.rooms.size === 0) return;
-  const active = state.getActiveEntity();
-  const sourceRoom = active?.current_room ?? novel.scene_location ?? null;
-  if (!sourceRoom) return;
-  const perceptionKind: PerceptionKind = kind === "scene" ? "scene" : "observation";
-  const lit = roomIsLit(novel.world, sourceRoom);
-  const candidates: Array<{ id: string; room: string | null }> = [];
-  for (const entity of novel.entities.values()) candidates.push({ id: entity.id, room: entity.current_room });
-  for (const npc of novel.npcs.values()) candidates.push({ id: npc.id, room: npc.room_id ?? npc.location ?? null });
-  for (const candidate of candidates) {
-    if (!candidate.room) continue;
-    if (active && candidate.id === active.id) continue;
-    let witness: WitnessKind | null = null;
-    let sense: PerceptionSense = null;
-    let confidence = 0;
-    if (candidate.room.toLowerCase() === sourceRoom.toLowerCase() && lit) {
-      witness = "saw"; sense = "sight"; confidence = 1;
-    } else if (isAudibleFrom(novel.world, sourceRoom, candidate.room)) {
-      witness = "heard"; sense = "sound"; confidence = 0.6;
-    }
-    if (!witness) continue;
-    const duplicate = novel.perception_ledger.some((p) =>
-      p.event_ordinal === ordinal && p.entity_id === candidate.id && p.source_entity === (active?.id ?? null));
-    if (duplicate) continue;
-    appendPerceptionRecord(novel, {
-      entity_id: candidate.id,
-      event_ordinal: ordinal,
-      kind: perceptionKind,
-      summary: text,
-      witness,
-      sense,
-      source_entity: active?.id ?? null,
-      room_id: sourceRoom,
-      confidence,
-    });
-  }
-}
 
 // REQ-620 — adventure discovery scans the data-directory install target first,
 // then the configured/build directory, so an installed module is visible to
 // every adventure surface. A slug present in both resolves to the installed
 // copy (first directory wins).
-function adventureDirs(): string[] {
-  const configured = process.env.TTRPG_ADVENTURE_DIR ?? path.join(__dirname, "..", "adventures");
-  const installed = path.join(DATA_DIR, "adventures");
-  return configured === installed ? [installed] : [installed, configured];
-}
 
-function adventureFiles(): { slug: string; file: string; dir: string }[] {
-  const seen = new Set<string>();
-  const out: { slug: string; file: string; dir: string }[] = [];
-  for (const dir of adventureDirs()) {
-    let files: string[];
-    try { files = fs.readdirSync(dir).filter((f) => f.endsWith(".md")).sort(); } catch { continue; }
-    for (const file of files) {
-      const slug = file.replace(/\.md$/, "");
-      if (seen.has(slug)) continue;
-      seen.add(slug);
-      out.push({ slug, file, dir });
-    }
-  }
-  // REQ-079g — explicit pre-load file paths join the scan, lowest priority.
-  for (const { slug, file } of adventureExplicitFiles()) {
-    if (seen.has(slug)) continue;
-    seen.add(slug);
-    out.push({ slug, file, dir: path.dirname(file) });
-  }
-  return out;
-}
 
-function findAdventureFile(slug: string): string | null {
-  const match = adventureFiles().find((entry) => entry.slug === slug);
-  return match ? path.join(match.dir, match.file) : null;
-}
 
 // REQ-292 — count adventure modules on disk (empty → 0).
-function countAdventureModules(): number {
-  return adventureFiles().length;
-}
 
 // REQ-079g — optional comma-separated adventure Markdown files pre-loaded at
 // startup, in addition to the directory scan.
-function adventureExplicitFiles(): { slug: string; file: string }[] {
-  return (process.env.TTRPG_ADVENTURE ?? "")
-    .split(",")
-    .map((p) => p.trim())
-    .filter(Boolean)
-    .map((file) => ({ slug: path.basename(file).replace(/\.md$/i, ""), file }));
-}
 
 // REQ-170/171b/172 — the build-time index lives beside the modules it describes.
 // Resolution is per directory so an installed index cannot shadow a configured
 // one (and vice versa).
-interface AdventureIndexEntry {
-  title: string;
-  content_hash: string;
-  player_visible: boolean;
-  source: string;
-  malformed: Array<{ flag: string; convention: string; disposition: "skipped" | "partial" }>;
-}
 
-function readAdventureIndex(dir: string): Record<string, AdventureIndexEntry> | null {
-  try {
-    const parsed = JSON.parse(fs.readFileSync(path.join(dir, "index.json"), "utf-8"));
-    return parsed?.modules && typeof parsed.modules === "object" ? parsed.modules as Record<string, AdventureIndexEntry> : null;
-  } catch {
-    // No index in this directory: its modules are treated as installed.
-    return null;
-  }
-}
 
-function _adventureIndexEntryFor(slug: string, dir: string): AdventureIndexEntry | null {
-  return readAdventureIndex(dir)?.[slug] ?? null;
-}
 
-let adventureIndexCache: Record<string, AdventureIndexEntry> | null = null;
-let adventureDriftCache: Array<{ flag: string; slug: string; stored_hash: string; current_hash: string; detected_at: string }> = [];
+export let adventureIndexCache: Record<string, AdventureIndexEntry> | null = null;
+export let adventureDriftCache: Array<{ flag: string; slug: string; stored_hash: string; current_hash: string; detected_at: string }> = [];
 
-function adventureIndexSnapshot(): Record<string, AdventureIndexEntry> {
-  if (adventureIndexCache) return adventureIndexCache;
-  const out: Record<string, AdventureIndexEntry> = {};
-  const addInstalled = (slug: string, file: string) => {
-    if (out[slug]) return;
-    try {
-      const content = fs.readFileSync(file, "utf-8");
-      const structure = extractAdventureStructure(content, slug);
-      out[slug] = {
-        title: structure.title,
-        content_hash: crypto.createHash("sha256").update(content).digest("hex"),
-        player_visible: structure.player_visible,
-        source: "installed",
-        malformed: structure.malformed.map((m) => ({ flag: "[malformed-adventure]", ...m })),
-      };
-    } catch {
-      // An unreadable module contributes nothing to the discovery surface.
-    }
-  };
-  for (const dir of adventureDirs()) {
-    const index = readAdventureIndex(dir);
-    let files: string[] = [];
-    try { files = fs.readdirSync(dir).filter((f) => f.endsWith(".md")).sort(); } catch { continue; }
-    for (const file of files) {
-      const slug = file.replace(/\.md$/i, "");
-      const entry = index?.[slug];
-      if (entry) { if (!out[slug]) out[slug] = entry; } else addInstalled(slug, path.join(dir, file));
-    }
-  }
-  for (const { slug, file } of adventureExplicitFiles()) addInstalled(slug, file);
-  adventureIndexCache = out;
-  return out;
-}
 
-function skippedAdventureSlugs(): Set<string> {
-  const out = new Set<string>();
-  for (const [slug, entry] of Object.entries(adventureIndexSnapshot())) {
-    if ((entry.malformed ?? []).some((m) => m.disposition === "skipped")) out.add(slug);
-  }
-  return out;
-}
 
 // REQ-172 — compare each indexed module's build hash against the file on disk.
-function warmAdventureIndex(): void {
-  adventureIndexCache = null;
-  const drift: typeof adventureDriftCache = [];
-  for (const dir of adventureDirs()) {
-    const index = readAdventureIndex(dir);
-    if (!index) continue;
-    for (const [slug, entry] of Object.entries(index)) {
-      const file = path.join(dir, `${slug}.md`);
-      if (!fs.existsSync(file)) continue;
-      let current = "";
-      try { current = crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"); } catch { continue; }
-      if (current === entry.content_hash) continue;
-      const record = { flag: "[adventure-drift]", slug, stored_hash: entry.content_hash, current_hash: current, detected_at: new Date().toISOString() };
-      drift.push(record);
-      process.stderr.write(`[holonovel] [adventure-drift] ${slug}: build hash ${entry.content_hash.slice(0, 12)} != current ${current.slice(0, 12)}\n`);
-    }
-  }
-  adventureDriftCache = drift;
-  adventureIndexSnapshot();
-}
 
-function adventureStructureFor(slug: string): { structure: AdventureStructure; content: string; filePath: string } | null {
-  const filePath = findAdventureFile(slug);
-  if (!filePath) return null;
-  const content = fs.readFileSync(filePath, "utf-8");
-  const { body } = parseAdventureProvenance(content);
-  return { structure: extractAdventureStructure(body, slug), content, filePath };
-}
 
 // REQ-079c/d — pre-populate Novel state from the structural extraction. Skips
 // duplicate names with a note; creates skeletal NPCs (name + prose only).
-function prepopulateAdventure(novel: NovelState, structure: AdventureStructure, slug: string): { npcs: number; lore: number; factions: number; notes: string[]; suggestions: string[] } {
-  const notes: string[] = [];
-  const suggestions: string[] = [];
-  let npcs = 0;
-  let lore = 0;
-  let factions = 0;
-  const takenNpc = new Set([...novel.npcs.values()].map((n) => n.name.toLowerCase()));
-  for (const entity of novel.entities.values()) takenNpc.add(entity.name.toLowerCase());
-  const sceneLocation = structure.locations[0]?.name ?? novel.scene_location ?? undefined;
-  for (const npc of structure.npcs) {
-    const key = npc.name.toLowerCase();
-    if (takenNpc.has(key)) { notes.push(`Skipped duplicate NPC '${npc.name}'.`); continue; }
-    if (capGuard("npcs", novel.npcs.size)) { notes.push(`Skipped NPC '${npc.name}' — NPC limit reached.`); continue; }
-    takenNpc.add(key);
-    const id = `npc_${slug.replace(/[^a-z0-9]+/g, "_")}_${npcs + 1}`;
-    novel.npcs.set(id, {
-      id, name: npc.name, description: npc.description ?? npc.role ?? "",
-      disposition: "neutral", location: sceneLocation, conditions: [], condition_rounds: {},
-    } as any);
-    npcs++;
-    const rulesetSlug = novel.ruleset ?? null;
-    if (rulesetSlug && rulesets.isInstalled(rulesetSlug)) {
-      const normalize = (v: string) => v.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-      const hit = rulesets.search(rulesetSlug, npc.name, 5)
-        .find((h) => normalize(h.id ?? "").includes(normalize(npc.name)) || (h.content ?? "").toLowerCase().includes(npc.name.toLowerCase()));
-      if (hit) suggestions.push(`NPC '${npc.name}' may match ruleset entry '${hit.id || hit.anchor}'. Confirm to populate stats.`);
-    }
-  }
-  for (const loc of structure.locations) {
-    const key = adventureKey(loc.name);
-    if (!key) continue;
-    if (novel.lore.has(key)) { notes.push(`Skipped duplicate lore entry '${key}'.`); continue; }
-    if (capGuard("lore", novel.lore.size)) { notes.push(`Skipped lore '${key}' — lore limit reached.`); continue; }
-    novel.lore.set(key, {
-      key, content: loc.description, triggers: [loc.name], badge_scope: loc.gm_only ? "game_master" : "shared",
-      priority: 0, sticky: 0, sticky_remaining: 0, enabled: true, visibility: loc.gm_only ? "gm_only" : "shared", known_by: [],
-    } as any);
-    lore++;
-  }
-  const takenFaction = new Set(novel.factions.map((f) => f.name.toLowerCase()));
-  for (const faction of structure.factions) {
-    const key = faction.name.toLowerCase();
-    if (takenFaction.has(key)) { notes.push(`Skipped duplicate faction '${faction.name}'.`); continue; }
-    takenFaction.add(key);
-    novel.factions.push({
-      id: `faction_${slug.replace(/[^a-z0-9]+/g, "_")}_${factions + 1}`,
-      name: faction.name,
-      description: faction.description ?? "",
-      goals: faction.goals ? [faction.goals] : [],
-      resources: "",
-      clock: 0,
-      clock_max: 4,
-      status: "active",
-    } as any);
-    factions++;
-  }
-  return { npcs, lore, factions, notes, suggestions };
-}
 
 // REQ-132e — generated world-model objects are Novel-scoped and removed when
 // the generated adventure is replaced.
-function removeRoomsByName(novel: NovelState, names: string[]): void {
-  const norm = new Set(names.map((n) => n.toLowerCase()));
-  if (norm.size === 0) return;
-  for (const [id, room] of [...novel.world.rooms]) {
-    if (norm.has(room.name.toLowerCase())) novel.world.rooms.delete(id);
-  }
-  for (const room of novel.world.rooms.values()) {
-    for (const [dir, dest] of [...room.exits]) {
-      if (norm.has(String(dest).toLowerCase())) room.exits.delete(dir);
-    }
-  }
-  for (const [id, thing] of [...novel.world.things]) {
-    if (norm.has(String((thing as any).location ?? "").toLowerCase())) novel.world.things.delete(id);
-  }
-}
 
 // REQ-229a-d — one synthesis renderer for every load branch. An empty term
 // never matches (the previous implementation counted every item because
 // `includes("")` is always true).
-function adventureSynthesisMatches(structure: AdventureStructure): { voice: number; lore: number; community: number } {
-  const manifest: any = state.wisdomManifest ?? {};
-  const locationTerms = structure.locations.map((l) => l.name.toLowerCase());
-  const loreTerms = structure.sections.flatMap((sec) =>
-    [...sec.body.matchAll(/@lore\(([^)]+)\)/g)].map((m) => m[1].trim().toLowerCase()));
-  const npcTerms = structure.npcs.map((n) => n.name.toLowerCase()).filter((n) => n.length > 2);
-  const premiseTerms = structure.premise.toLowerCase().split(/\W+/).filter((w) => w.length > 4);
-  const patternTerms = structure.sections.filter((sec) => /^encounters?$/i.test(sec.heading))
-    .flatMap((sec) => sec.body.toLowerCase().split(/\W+/)).filter((w) => w.length > 4);
-  const hit = (hay: string, terms: string[]) => terms.some((t) => t.length > 2 && hay.includes(t));
-  const playerVoice = (state.activeNovel?.player_synthesis?.voice_examples ?? []) as any[];
-  const playerLore = (state.activeNovel?.player_synthesis?.lore_templates ?? []) as any[];
-  const voiceItems = [...((manifest.voice_examples ?? []) as any[]), ...playerVoice];
-  const loreItems = [...((manifest.lore_templates ?? []) as any[]), ...playerLore];
-  const actionItems = (manifest.action_patterns ?? []) as any[];
-  const adviceItems = (manifest.adventure_advice?.templates ?? []) as any[];
-  const voiceMatched = voiceItems.filter((v) => hit(`${v.content ?? ""} ${v.context ?? ""} ${v.dialogue ?? ""} ${v.entity_name ?? ""} ${v.name ?? ""}`.toLowerCase(), npcTerms));
-  const loreMatched = loreItems.filter((l) => hit(`${l.content ?? ""} ${l.keyword ?? ""} ${l.key ?? ""} ${l.category ?? ""}`.toLowerCase(), [...locationTerms, ...loreTerms]));
-  const _actionMatched = actionItems.filter((a) => hit(`${a.content ?? ""} ${a.category ?? ""}`.toLowerCase(), patternTerms));
-  const _adviceMatched = adviceItems.filter((a) => hit(`${a.content ?? ""} ${a.title ?? ""}`.toLowerCase(), [...premiseTerms, ...locationTerms]));
-  // Community items stay inert (REQ-080/229c): every supplementary item is
-  // reported for activation, whether or not this adventure matched it.
-  const community = [...voiceItems, ...loreItems, ...actionItems, ...adviceItems]
-    .filter((m) => String(m?.tag ?? "") === "supplementary").length;
-  return { voice: voiceMatched.length, lore: loreMatched.length, community };
-}
 
-function adventureAugmentation(structure: AdventureStructure): string {
-  const m = adventureSynthesisMatches(structure);
-  const parts: string[] = [];
-  if (m.voice > 0 || m.lore > 0) {
-    parts.push(`Synthesis found ${m.voice} voice examples for adventure NPCs, ${m.lore} lore templates for adventure locations. Review at \`synthesis://status\`.`);
-  }
-  if (m.community > 0) {
-    parts.push(`Synthesis ${m.community} items found. Review at \`synthesis://status\` and activate individually.`);
-  }
-  return parts.length > 0 ? `\n\n${parts.join(" ")}` : "";
-}
 
-function _getActiveEntity() {
-  return state.getActiveEntity();
-}
 
-function resolveEntity(id?: string) {
-  return state.resolveEntity(id);
-}
 
 // REQ-120 — NPC rendering: an NPC identifier produces a stat block via the same
 // mechanism as entity character sheets; an ID resolving to neither returns
 // [NOT_FOUND]. Player badge sees only fields visible in badge_briefing.
-function resolveEntityOrNpc(id?: string): any {
-  const novel = state.activeNovel;
-  if (!novel) return undefined;
-  if (id && novel.npcs.has(id)) return novel.npcs.get(id);
-  if (id && novel.entities.has(id)) return novel.entities.get(id);
-  return state.resolveEntity(id);
-}
 
 // REQ-548a — structured tool-result payload: every response carries a
 // machine-readable result alongside its text envelope. REQ-312e — narration
 // grounding set: with validation enabled, the result names the entities,
 // values, and conditions it establishes. REQ-548d — enumerable decisions carry
 // a machine-readable option set.
-function groundingSet(): Record<string, any> | undefined {
-  if (!narrationValidationOn()) return undefined;
-  const novel = state.activeNovel;
-  if (!novel) return undefined;
-  return {
-    entities: [...novel.entities.keys()],
-    npcs: [...novel.npcs.keys()],
-    scene: novel.scene_description ?? null,
-    rooms: novel.world.rooms.size,
-    things: novel.world.things.size,
-  };
-}
 // REQ-661 — resolve the store for one tool action from the audit descriptor.
 // Play-scoped actions with no Novel return null, and the handler keeps its own
 // refusal; nothing is silently redirected.
-function contextFor(tool: string, action: string, extra: Partial<ContextRequest> = {}): ResolvedContext | null {
-  const descriptor = descriptorFor(tool, action);
-  return resolveContext({
-    activeNovelSlug: state.activeNovelId ?? null,
-    scope: descriptor.scope,
-    novelCapable: descriptor.novelCapable,
-    ...extra,
-  });
-}
 
-function structured(status: string, text: string, extra?: Record<string, any>) {
-  const fields: Record<string, any> = { status, text, ...(extra ?? {}) };
-  const g = groundingSet();
-  if (g) fields.grounding = g;
-  return fields;
-}
 // REQ-042b / REQ-191 / REQ-548d — every [NEED_INPUT] decision carries a
 // machine-readable option set as kebab `value` + human `label` pairs, capped at
 // 25 entries, with an empty-string (free-text) option and `cancel` always last.
-function kebabOptionValue(raw: string): string {
-  return raw
-    .toLowerCase()
-    .replace(/[`*_]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-}
-function clampOptionLabel(raw: string): string {
-  const label = raw.replace(/[`*_]/g, "").replace(/[.\s]+$/, "").trim();
-  return label.length > 60 ? `${label.slice(0, 57)}...` : label;
-}
-function parseDecisionOptions(text: string): Array<{ value: string; label: string }> {
-  const parsed: Array<{ value: string; label: string }> = [];
-  const seen = new Set<string>();
-  const push = (value: string, label: string) => {
-    const v = value.trim() === "" ? "" : kebabOptionValue(value);
-    if (v === "" || v === "cancel" || seen.has(v)) return;
-    seen.add(v);
-    parsed.push({ value: v, label: clampOptionLabel(label) });
-  };
-  // Multi-line choice lists: `  **<id>** — <label>[: <description>]`.
-  for (const m of text.matchAll(/\*\*([^*\n]+)\*\*\s*[—–-]\s*([^\n:]+)/g)) {
-    push(m[1], m[2]);
-  }
-  // Single-line option lists: `Options: a, b, c` or `Options: a (A), b (B)`;
-  // the classes step phrases its list as `Classes: ...` (REQ-042b).
-  const line = text.match(/(?:Options|Classes):\s*([^\n]+)/);
-  if (line) {
-    for (const raw of line[1].split(",").map((s) => s.trim()).filter(Boolean)) {
-      const pair = raw.match(/^([^(]+?)\s*\((.+)\)\.?$/);
-      push(pair ? pair[1] : raw, pair ? pair[2] : raw);
-    }
-  }
-  // REQ-042b — free-text (empty-string) and cancel are always available.
-  const capped = parsed.slice(0, 23);
-  capped.push({ value: "", label: "(free-text)" });
-  capped.push({ value: "cancel", label: "Cancel" });
-  return capped;
-}
-function ok(text: string) {
-  const expanded = expandMacros(text, buildMacroContext());
-  return { content: [{ type: "text" as const, text: `[OK] ${expanded}` }], structuredContent: structured("OK", expanded) };
-}
 
 // REQ-548a — an OK envelope that also carries a typed payload. `structured`
 // merges the fields and appends `grounding`, so the recap cannot drop it.
-function okWith(text: string, fields: Record<string, any>) {
-  const expanded = expandMacros(text, buildMacroContext());
-  return { content: [{ type: "text" as const, text: `[OK] ${expanded}` }], structuredContent: structured("OK", expanded, fields) };
-}
 
 // REQ-002 — error taxonomy: every failure surfaces [ERROR] [CODE] + corrective
 // action; REQ-001 — response contract (OK/raw/err) and REQ-032 server-side
 // gating via requireGM/requirePlayer.
-const CORRECTIVE_ACTIONS: Record<string, string> = {
-  NOT_FOUND: "Check the name or id for typos, or list valid values with help.",
-  INVALID_INPUT: "Supply a valid value for every required parameter.",
-  STATE_CONFLICT: "Resolve the conflicting state before retrying.",
-  FORBIDDEN: "Switch badges with set_badge to gain access, or use a permitted tool.",
-  RULE_VIOLATION: "Choose an action the rules permit.",
-  AMBIGUOUS: "Disambiguate by supplying the full name.",
-  UNIMPLEMENTED: "This operation is not supported by the current ruleset host.",
-};
 
-function err(code: string, msg: string, correctiveAction?: string) {
-  const expanded = expandMacros(msg, buildMacroContext());
-  const action = correctiveAction ?? CORRECTIVE_ACTIONS[code];
-  const text = action ? `[ERROR] [${code}] ${expanded}\nCorrective action: ${action}` : `[ERROR] [${code}] ${expanded}`;
-  const values = parseValidValues(expanded);
-  return {
-    content: [{ type: "text" as const, text }],
-    // REQ-001b1 — a tool-level [ERROR] response is a normal result carrying
-    // `isError: true`, so the calling model can react to it.
-    isError: true as const,
-    structuredContent: structured("ERROR", expanded, { category: code, corrective_action: action ?? null, ...(values ? { values } : {}) }),
-  };
-}
 
 // REQ-548c — the valid-value enumeration the text already carries, as a
 // structured array. One source, so the two cannot disagree; badge filtering of
 // that source is the caller's responsibility (REQ-002c).
-function parseValidValues(text: string): string[] | null {
-  const match = text.match(/Valid values:\s*([^\n]+)/);
-  if (!match) return null;
-  const rawList = match[1].replace(/\.\s*$/, "").trim();
-  if (!rawList) return null;
-  const values = rawList.split(",").map((value) => value.trim().replace(/…$/, "").trim()).filter(Boolean);
-  return values.length > 0 ? values : null;
-}
 
 // REQ-001/REQ-548c — every error envelope that reaches a caller whose former
 // SDK path threw now flows through `err()`, which carries `isError: true`
@@ -3192,194 +885,37 @@ function parseValidValues(text: string): string[] | null {
 
 // REQ-129a/c — cardinality refusal naming the affected group and the current
 // and maximum counts; a configured maximum of zero disables the group.
-function capGuard(group: string, current: number) {
-  const r = capRefusal(group, current);
-  if (!r) return null;
-  const detail = r.max === 0
-    ? `${r.group} is disabled (configured maximum 0).`
-    : `${r.group} at maximum (${r.current}/${r.max}).`;
-  return err("STATE_CONFLICT", detail);
-}
 
 // REQ-322c — a mission clock reads as a progress fraction and is "filled" at
 // total; a decrement clock keeps its remaining count until then.
-function countdownDisplay(cd: { ticks: number; total?: number; clock_type?: string }): string {
-  if (cd.clock_type === "mission") {
-    if (cd.total && cd.ticks >= cd.total) return "filled";
-    return `${cd.ticks}/${cd.total ?? "?"}`;
-  }
-  return `${cd.ticks} remaining`;
-}
 
 // REQ-079a — `@npc`/`@lore` materialization. The world layer parses the
 // directives because it owns room/thing resolution; this adapter layer owns
 // the Novel writes. A duplicate skips with a note (REQ-079d) and a group at
 // its maximum skips with a warning (REQ-129b1) — an annotation never blocks a
 // load, and the enclosing handler owns persistence and audit.
-function annotationKey(name: string): string {
-  return annotationName(name).replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "annotation";
-}
 
-function annotationNpcId(novel: NovelState, name: string): string {
-  const base = `npc_${annotationKey(name)}`;
-  if (!novel.npcs.has(base)) return base;
-  for (let suffix = 2; ; suffix++) {
-    const candidate = `${base}_${suffix}`;
-    if (!novel.npcs.has(candidate)) return candidate;
-  }
-}
 
-function materializeAnnotations(
-  novel: NovelState,
-  directives: AnnotationDirective[],
-  slug: string | null,
-): { counts: { npcs: number; lore: number }; warnings: string[] } {
-  const counts = { npcs: 0, lore: 0 };
-  const warnings: string[] = [];
-
-  for (const directive of directives) {
-    if (directive.category === "npc") {
-      const comma = directive.target.indexOf(",");
-      const name = directive.target.slice(0, comma).trim();
-      const roomName = directive.target.slice(comma + 1).trim();
-      const duplicate = [...novel.npcs.values()].some((npc) => annotationName(npc.name) === annotationName(name));
-      if (duplicate) {
-        warnings.push(`@npc(${directive.target}) skipped (duplicate) — a Novel NPC named '${name}' already exists.`);
-        continue;
-      }
-      const cap = capRefusal("npcs", novel.npcs.size);
-      if (cap) {
-        warnings.push(`@npc(${directive.target}) skipped — npcs at maximum (${cap.current}/${cap.max}).`);
-        continue;
-      }
-      const wanted = annotationName(roomName);
-      const roomEntry = [...novel.world.rooms.entries()].find(([, room]) => annotationName(room.name) === wanted);
-      const id = annotationNpcId(novel, name);
-      const npc: NpcState = {
-        id,
-        name,
-        ...(directive.content ? { description: directive.content } : {}),
-        location: roomEntry ? roomEntry[1].name : roomName,
-        ...(roomEntry ? { room_id: roomEntry[0] } : {}),
-        ...(slug ? { provenance: { source: `loaded:${slug}` } } : {}),
-        conditions: [],
-        condition_rounds: {},
-      };
-      novel.npcs.set(id, npc);
-      if (roomEntry) roomEntry[1].annotations.npc = name;
-      counts.npcs += 1;
-      continue;
-    }
-
-    const key = annotationKey(directive.target);
-    if (novel.lore.has(key)) {
-      warnings.push(`@lore(${directive.target}) skipped (duplicate) — lore entry '${key}' already exists.`);
-      continue;
-    }
-    const cap = capRefusal("lore", novel.lore.size);
-    if (cap) {
-      warnings.push(`@lore(${directive.target}) skipped — lore at maximum (${cap.current}/${cap.max}).`);
-      continue;
-    }
-    const wanted = annotationName(directive.target);
-    const roomEntry = [...novel.world.rooms.entries()].find(([, room]) => annotationName(room.name) === wanted);
-    const thingEntry = [...novel.world.things.entries()].find(([, thing]) => annotationName(thing.name) === wanted);
-    const worldTarget = roomEntry?.[0] ?? thingEntry?.[0];
-    if (!worldTarget) {
-      warnings.push(`@lore(${directive.target}) target is not in the world model — entry created without a world_target.`);
-    }
-    const entry: LoreEntry = {
-      key,
-      content: directive.content,
-      triggers: [wanted],
-      badge_scope: "shared",
-      // REQ-083d — module lore is player-facing content; state the read gate
-      // explicitly rather than relying on the gm_only default.
-      visibility: "shared",
-      known_by: [],
-      priority: 0,
-      sticky: 0,
-      sticky_remaining: 0,
-      enabled: true,
-      ...(worldTarget ? { world_target: worldTarget } : {}),
-    };
-    novel.lore.set(key, entry);
-    if (roomEntry) roomEntry[1].annotations.lore = key;
-    counts.lore += 1;
-  }
-
-  return { counts, warnings };
-}
 
 // REQ-054 — input safety: all tool inputs are validated server-side (Zod);
 // adversarial free-text is stored and echoed verbatim as inert data with no
 // behavior change. The server trusts nothing client-supplied.
-let narrationRejectionCount = 0;
+export let narrationRejectionCount = 0;
 // REQ-312 — pre-narration validation gate: TTRPG_NARRATION_VALIDATION (on|off)
 // controls mechanical-claim validation of AI narration; rejected proposals
 // increment narration_rejection_count and surface a [REJECTED] corrective.
-function narrationValidationOn(): boolean { return configBool("TTRPG_NARRATION_VALIDATION", false); }
 // REQ-388 / REQ-412a — guidance profile: `full` (default) or `lean`. `lean`
 // tightens briefing scaffolding for constrained narrators.
-function guidanceProfile(): "full" | "lean" { return (process.env.TTRPG_GUIDANCE_PROFILE ?? "full") === "lean" ? "lean" : "full"; }
-function _validateNarration(claim: string, novel: NovelState): string | null {
-  if (!narrationValidationOn()) return null;
-  const t = claim.toLowerCase();
-  // REQ-312c — state conformance: a dead NPC speaking is rejected.
-  for (const [, npc] of novel.npcs) {
-    const hp = (npc as any).stats?.hp ?? (npc as any).stats?.current_hp;
-    if (hp !== undefined && Number(hp) <= 0 && t.includes(npc.name.toLowerCase())) {
-      narrationRejectionCount++;
-      return `[REJECTED] ${npc.name} is incapacitated (HP ${hp}) and cannot act or speak.`;
-    }
-  }
-  // REQ-312b — permission conformance: a spellcast claim with no spell resources is rejected.
-  if (/(casts|cast)\s+\w+/.test(t) && !/(spell slot|mana|focus)/.test(t)) {
-    narrationRejectionCount++;
-    return "[REJECTED] Casting requires a spell resource the entity may not possess.";
-  }
-  return null;
-}
 
-function raw(text: string) {
-  const expanded = expandMacros(text, buildMacroContext());
-  const status = classifyStatus(expanded);
-  return {
-    content: [{ type: "text" as const, text: expanded }],
-    // REQ-001b1 — a raw payload whose declared status is ERROR is a tool-level
-    // error; the JSON body stays byte-verbatim (REQ-001).
-    ...(status === "ERROR" ? { isError: true as const } : {}),
-    structuredContent: structured(status, expanded),
-  };
-}
 
-function warn(text: string) {
-  const expanded = expandMacros(text, buildMacroContext());
-  return { content: [{ type: "text" as const, text: `[WARNING] ${expanded}` }], structuredContent: structured("WARNING", expanded) };
-}
 
-function needInput(text: string) {
-  const expanded = expandMacros(text, buildMacroContext());
-  return { content: [{ type: "text" as const, text: `[NEED_INPUT] ${expanded}` }], structuredContent: structured("NEED_INPUT", expanded, { options: parseDecisionOptions(expanded) }) };
-}
 
 // REQ-050a — seed conflict. A caller-supplied per-call seed while TTRPG_SEED is
 // set appends one advisory line; the tool's own status is unchanged (the draw
 // completed, and the per-call seed won).
-function seedWarningSuffix(seed: unknown): string {
-  const warning = seedConflictWarning(seed);
-  return warning ? `\n${warning}` : "";
-}
 
 // REQ-050a — a JSON-bodied result stays parseable: the conflict line rides as a
 // second content block plus a `warnings` field, never inside the JSON text.
-function withSeedWarning<T extends { content: Array<{ type: "text"; text: string }>; structuredContent?: any }>(result: T, seed: unknown): T {
-  const warning = seedConflictWarning(seed);
-  if (!warning) return result;
-  result.content = [...result.content, { type: "text" as const, text: warning }];
-  if (result.structuredContent) result.structuredContent.warnings = [...(result.structuredContent.warnings ?? []), warning];
-  return result;
-}
 
 // ── §5.1 Output and Error Contracts ────────────────────────────────
 //
@@ -3389,162 +925,32 @@ function withSeedWarning<T extends { content: Array<{ type: "text"; text: string
 // on read via REQ-179/REQ-179c); the store evicts the oldest entry past the
 // session limit, after which the pointer resolves to `[ERROR] [NOT_FOUND]`.
 // REQ-180b — the limit is measured in UTF-8 bytes of the joined text content.
-const outputLimit = (): number => configInt("TTRPG_OUTPUT_LIMIT", 32000);
-const outputSessionLimit = (): number => configInt("TTRPG_OUTPUT_SESSION_LIMIT", 20);
-let outputCounter = 0;
+export let outputCounter = 0;
 // REQ-179c — a payload records the badge that produced it; only that badge (or
 // the Editor badge) may read it, through any reader.
-interface OutputPayload { text: string; pointer: string; badge: Badge }
-const outputStore: Map<string, OutputPayload> = new Map();
-function outputReadable(payload: OutputPayload): boolean {
-  const badge = getBadge();
-  return badge === "none" || badge === payload.badge;
-}
-const OUTPUT_NOT_FOUND = "[ERROR] [NOT_FOUND] No output payload resolves for this pointer under the active badge; it may have been evicted. Corrective action: switch badges with set_badge to the badge that produced it, or re-run the tool.";
-function storeOutput(tool: string, text: string): { key: string; pointer: string } {
-  const key = `${tool}/${++outputCounter}`;
-  const pointer = `… [truncated — full content: output://${key}]`;
-  outputStore.set(key, { text, pointer, badge: getBadge() });
-  while (outputStore.size > outputSessionLimit()) {
-    const oldest = outputStore.keys().next().value;
-    if (oldest === undefined) break;
-    outputStore.delete(oldest);
-  }
-  return { key, pointer };
-}
 // REQ-004 — the single channel every tool result passes through (host and
 // package tools alike). A result over the byte limit becomes a pointer in its
 // text content and in its structured `text` mirror; other structured fields
 // survive.
-function truncateResult(tool: string, result: any): any {
-  if (!result || typeof result !== "object" || !Array.isArray(result.content)) return result;
-  const joined = result.content
-    .filter((c: any) => typeof c?.text === "string")
-    .map((c: any) => c.text)
-    .join("\n");
-  if (Buffer.byteLength(joined, "utf8") <= outputLimit()) return result;
-  // REQ-180c — a machine-readable body is delivered intact: clients parse it,
-  // and a pointer would make it invalid JSON. The pointer mechanism covers
-  // human-readable text and JSON-plus-source-block payloads.
-  try {
-    JSON.parse(joined.trim());
-    return result;
-  } catch { /* not one JSON document — fall through to truncation */ }
-  const { pointer } = storeOutput(tool, joined);
-  const nonText = result.content.filter((c: any) => typeof c?.text !== "string");
-  result.content = [{ type: "text", text: pointer }, ...nonText];
-  const structured = result.structuredContent;
-  if (structured && typeof structured === "object" && typeof structured.text === "string") {
-    result.structuredContent = { ...structured, text: pointer };
-  }
-  return result;
-}
-function truncateHandler(tool: string, handler: any) {
-  return async (...args: any[]) => truncateResult(tool, await handler(...args));
-}
 
 // REQ-194 — anchor derivation (implemented in core/anchors.ts; used by the
 // §5.3 lookup tools and source-anchor citation below). When an index entry
 // lacks an explicit anchor, the heading path is derived deterministically.
-function sourceAnchor(entry: any): Record<string, any> {
-  const f = entry?.source_file ?? null;
-  const raw = entry?.anchor ?? entry?.id ?? null;
-  const a = raw !== null ? deriveAnchor(String(raw)) : null;
-  if (f || a) return { source_anchor: { file: f, heading: a, line_range: entry?.line_range ?? null } };
-  // No derivable anchor: preserve any anchor the model entry itself carries
-  // rather than overwriting it with null (the spread order earlier clobbered it).
-  return { source_anchor: entry?.source_anchor ?? null };
-}
 
 // Normalize an index id or a lookup key for joining: index ids are hyphenated
 // (`stat-checks`, `gain-stress`) while model/lookup keys are underscored
 // (`stat_check`, `stress`).
-function normId(s: any): string {
-  return String(s ?? "").trim().toLowerCase().replace(/[\s_]+/g, "-");
-}
-function sourceBlock(entry: any): string {
-  const f = entry?.source_file;
-  const raw = entry?.anchor ?? entry?.id;
-  const a = raw !== null && raw !== undefined ? deriveAnchor(String(raw)) : null;
-  if (!f && !a) return "";
-  const label = f && a ? `${f}#${a}` : (f ?? a);
-  const excerpt = entry?.content ?? "";
-  return `\n---\n${label}\n${excerpt.split("\n").slice(0, 3).join("\n")}`;
-}
 
 // REQ-113 — result count reporting: a collection-returning tool reports both
 // the returned count and the total match count.
-function countReport(returned: number, total: number): string {
-  if (total <= returned) return "";
-  return `\n[${returned} of ${total} results]`;
-}
 
 // REQ-112 — cross-reference discovery: when a canonical entry's text names
 // another indexed section by its anchor or heading, return a non-recursive
 // pointer (anchor + one-line description). No cross-references → no pointers.
-function discoverCrossRefs(pkg: any, entry: any, idxEntry: any): Record<string, unknown> {
-  const text = `${entry?.content ?? ""} ${entry?.description ?? ""} ${idxEntry?.content ?? ""}`.toLowerCase();
-  const pointers: Array<{ anchor: string; description: string }> = [];
-  for (const i of pkg.index ?? []) {
-    const anchor = i?.anchor ?? i?.id;
-    if (!anchor) continue;
-    const needle = String(anchor).toLowerCase();
-    if (text.includes(needle) && needle.length > 4) {
-      pointers.push({ anchor: deriveAnchor(String(anchor)), description: (i?.content ?? "").slice(0, 80) });
-    }
-  }
-  return pointers.length > 0 ? { cross_references: pointers } : {};
-}
 
 // "Did you mean?" hint: closest valid value by Levenshtein distance (≤3 edits).
-function closestMatch(input: string, values: string[]): string | null {
-  let best: string | null = null;
-  let bestDist = 4;
-  for (const v of values) {
-    const d = levenshtein(input, v.toLowerCase());
-    if (d < bestDist) { bestDist = d; best = v; }
-  }
-  return best;
-}
-function levenshtein(a: string, b: string): number {
-  const dp = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
-  for (let j = 0; j <= b.length; j++) dp[0][j] = j;
-  for (let i = 1; i <= a.length; i++) {
-    for (let j = 1; j <= b.length; j++) {
-      dp[i][j] = Math.min(
-        dp[i - 1][j] + 1,
-        dp[i][j - 1] + 1,
-        dp[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
-      );
-    }
-  }
-  return dp[a.length][b.length];
-}
 
 // REQ-070 / REQ-184 — Appendix J anti-slop synopsis (badge-filtered).
-const APPENDIX_J_ANTI_SLOP: Array<{ scope: string; severity: string; pattern: string; forbidden: string; correct: string }> = [
-  { scope: "GM", severity: "Soft", pattern: "Purple prose", forbidden: "Over-ornamented description burying detail", correct: "Concrete, sensory, actionable — \"The hall is old. Cracked pillars.\"" },
-  { scope: "GM", severity: "Soft", pattern: "Negation framing", forbidden: "Describing by what is absent (\"you don't see…\")", correct: "Describing what is present (\"The corridor is still. Dust settles.\")" },
-  { scope: "GM", severity: "Soft", pattern: "Rushing to closure", forbidden: "Resolving all tension in one response", correct: "Ending on an image or choice, not a resolution" },
-  { scope: "GM", severity: "Hard", pattern: "Declaring player actions", forbidden: "Narrating what a PC thinks, feels, or decides", correct: "Describing the world; letting the player react" },
-  { scope: "Player", severity: "Hard", pattern: "Establishing world facts", forbidden: "Declaring what exists as established truth", correct: "Asking whether elements exist" },
-  { scope: "Player", severity: "Hard", pattern: "Assuming outcomes", forbidden: "Narrating results before adjudication", correct: "Describing intent and attempt, waiting for resolution" },
-  { scope: "Player", severity: "Hard", pattern: "Declaring NPC reactions", forbidden: "Stating how an NPC responds", correct: "Laying out reasoning, waiting for GM response" },
-  { scope: "GM", severity: "Soft", pattern: "Echoing", forbidden: "Restating player action without adding new information", correct: "Advancing the scene with new sensory detail or consequence" },
-  { scope: "GM", severity: "Soft", pattern: "Passive voice dominance", forbidden: "Describing events without engaging player agency", correct: "Centering the player's senses or actions" },
-  { scope: "GM", severity: "Soft", pattern: "Motif repetition", forbidden: "Reusing the same adjective or descriptive template", correct: "Varying sensory register between responses" },
-  { scope: "GM", severity: "Hard", pattern: "Constraint forgetting", forbidden: "Narrating in contradiction of established scene state", correct: "Checking active scene state and conditions before narrating" },
-  { scope: "Both", severity: "Soft", pattern: "Meta-commentary leakage", forbidden: "Breaking character with out-of-character commentary", correct: "Staying in the narrative register; reserving OOC for explicit markers" },
-  { scope: "GM", severity: "Hard", pattern: "State and counter leakage", forbidden: "Stating counters, dials, tick totals, resource numbers, dispositions, inventory lists, exit lists, or tool output in narrative prose", correct: "Rendering state as sensory consequence — the flame shortens, the cold deepens — and keeping any permitted numeric status on a separate line" },
-  { scope: "GM", severity: "Hard", pattern: "Unrevealed place naming", forbidden: "Naming a floor, room, or destination the character has not entered or been told about", correct: "Describing only what the character can perceive or has learned; let the map reveal itself on arrival" },
-  { scope: "GM", severity: "Hard", pattern: "Theme labeling", forbidden: "Naming an authorial theme or allegory (a sin, a virtue, an act label) in the fiction", correct: "Rendering the concrete detail and letting the reader infer the theme" },
-  { scope: "GM", severity: "Soft", pattern: "Voice homogeneity", forbidden: "Giving every NPC the same clipped, aphoristic cadence", correct: "Distinguishing speakers by syntax, diction, and what each refuses to say" },
-];
-function antiSlopFor(badge: string): string {
-  const rows = APPENDIX_J_ANTI_SLOP.filter((r) => r.scope === "Both" || r.scope === (badge === "game_master" ? "GM" : "Player"));
-  if (rows.length === 0) return "";
-  return rows.map((r) => `- [anti-slop] [${r.severity}] ${r.pattern}: ${r.forbidden} → ${r.correct}`).join("\n");
-}
 
 // REQ-118 — prompt length budget. When a constructed prompt exceeds its budget,
 // low-priority sections are replaced with `[truncated]` markers plus a pointer
@@ -3556,259 +962,34 @@ function antiSlopFor(badge: string): string {
 // REQ-135 — the briefing budget is the spec-declared
 // `TTRPG_MAX_BRIEFING_TOKENS` (04-runtime.md config table); the historical
 // `TTRPG_PROMPT_BUDGET` remains a fallback so existing callers keep working.
-const briefingBudget = (): number =>
-  configInt("TTRPG_MAX_BRIEFING_TOKENS", configInt("TTRPG_PROMPT_BUDGET", 16000));
 // REQ-135 — sections that always render in full. REQ-400 (State-Persistence
 // Directive), REQ-401 (state_ledger token), and REQ-407 (Persistence tools)
 // each name the never-truncated tier explicitly. The intro pointer (REQ-063)
 // and the consistency footer are appended after the budget pass, so they need
 // no member here.
-const NEVER_TRUNCATED = new Set(["badge boundary", "turn handoff", "play loop", "state persistence", "state_ledger", "persistence tools", "player signals"]);
 // REQ-118 — every prompts/get result stays within the per-prompt budget.
 // Sections are truncated lowest-priority first, preserving headers and the
 // never-truncated contract elements. Prefer the deepest heading level present
 // (badge_briefing's ### sections) so existing truncation is unchanged; fall
 // back to ## sections, then to a structure-less prefix for prompts with no
 // headings.
-function applyPromptBudget(text: string): string {
-  const budget = briefingBudget();
-  if (text.length <= budget) return text;
-  const level = text.includes("\n### ") ? "###" : text.includes("\n## ") ? "##" : null;
-  if (!level) {
-    const marker = "\n\n[truncated — full content: guidance://current]";
-    return text.slice(0, Math.max(0, budget - marker.length)) + marker;
-  }
-  const sections = text.split(new RegExp(`\\n(?=${level} )`));
-  const headerRe = new RegExp(`^${level} ([^\\n]+)`);
-  let kept = "";
-  for (const section of sections) {
-    const header = section.match(headerRe)?.[1]?.toLowerCase() ?? "";
-    const required = [...NEVER_TRUNCATED].some((n) => header.includes(n));
-    if (required || kept.length + section.length <= budget) {
-      kept += kept ? "\n" : "";
-      kept += section;
-    } else {
-      const slug = header.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-      kept += `\n${level} ${header.charAt(0).toUpperCase() + header.slice(1)} [truncated — full content: guidance://${slug || "current"}]`;
-    }
-  }
-  return kept;
-}
 
-function buildMacroContext() {
-  const novel = state.activeNovel;
-  const entity = state.getActiveEntity();
-  const countdowns: Record<string, { remaining: number; total: number; scope?: string; direction?: string }> = {};
-  if (novel) {
-    for (const [name, cd] of novel.countdowns) {
-      countdowns[name] = { remaining: cd.ticks, total: cd.total, scope: cd.scope, direction: cd.direction };
-    }
-  }
-  return {
-    entityName: entity?.name,
-    sceneCurrent: novel?.scene_description,
-    sceneLocation: novel?.scene_location,
-    sceneTimeOfDay: novel?.scene_time_of_day,
-    sceneAtmosphere: novel?.scene_atmosphere,
-    sceneType: novel?.scene_type?.join(", "),
-    countdowns,
-    novelSlug: novel?.slug,
-    badgeActive: novel?.badge ?? undefined,
-    partySize: novel ? novel.entities.size : undefined,
-    currentRoom: entity?.current_room ?? undefined,
-    worldRoomCount: novel ? novel.world.rooms.size : undefined,
-    worldThingCount: novel ? novel.world.things.size : undefined,
-  };
-}
 
-function worldSnapshot(): void {
-  novelSnapshot();
-}
 
 // ── Help Categories ─────────────────────────────────────────────────
 
-const BUILDER_CATEGORIES: Record<string, string[]> = {
-  "Badge & Workflow": ["set_badge", "respond_decision", "manage_history"],
-  "Characters": ["manage_character"],
-  "World Model": ["run_command", "manage_world", "manage_causality"],
-  "Lookups": ["manage_ruleset"],
-  "Combat": ["manage_combat"],
-  "Conditions": ["manage_condition"],
-  "Narrative": ["manage_scene", "manage_staging"],
-  "NPCs": ["manage_npc"],
-  "Factions": ["manage_faction"],
-  "Secrets": ["manage_lore"],
-  "Relationships": ["manage_relationship"],
-  "Vows": ["manage_vow"],
-  "Countdowns": ["manage_countdown"],
-  "Base Capabilities": ["resolve_mechanic"],
-  "Lore": ["manage_lore", "manage_corpus"],
-  "Story Journal": ["manage_story"],
-  "Notes": ["manage_note"],
-  "Codex": ["manage_codex"],
-  "Adventure": ["manage_adventure"],
-  "Session": ["manage_context", "manage_diagnostics", "open_session", "close_session", "take_turn"],
-  "Novel Lifecycle": ["manage_novel", "manage_archive", "manage_artifact"],
-  "Synthesis": ["manage_synthesis"],
-  "Belief & Evidence": ["manage_belief"],
-  "Identity": ["manage_identity"],
-  "Derived Knowledge": ["manage_knowledge"],
-  "Agent Tasks": ["manage_agent"],
-};
 
-const GMToolsSet = new Set([
-  "manage_scene", "manage_combat", "manage_condition", "manage_npc", "manage_faction", "manage_relationship", "manage_vow",
-  "manage_countdown", "manage_causality", "manage_lore", "manage_story", "manage_note", "manage_world", "manage_adventure", "manage_novel",
-  "manage_synthesis", "manage_codex", "manage_ruleset", "manage_context", "resolve_fate", "resolve_ironsworn", "resolve_forged", "resolve_mechanic",
-  "manage_belief", "manage_identity", "manage_agent",
-]);
 
-function isGMTool(name: string): boolean {
-  return GMToolsSet.has(name);
-}
 
 // REQ-413/REQ-429 — a merged action-discriminator dispatches a prefixed action
 // (e.g. perception_record) to the absorbed handler, stripping the scope prefix
 // from the action and from every parameter so absorbed schemas stay collision-free.
-function mergeScopedArgs(args: Record<string, any>, prefix: string): Record<string, any> {
-  const out: Record<string, any> = {};
-  const p = `${prefix}_`;
-  for (const [k, v] of Object.entries(args)) {
-    if (k === "action") continue;
-    if (k.startsWith(p)) out[k.slice(p.length)] = v;
-  }
-  out.action = String(args.action).slice(p.length);
-  return out;
-}
 
-function buildExampleInvocation(name: string, schema: any): string {
-  if (!schema || typeof schema !== "object") return `${name}()`;
-  // `def.inputSchema` is a JSON Schema (tools/list), not a Zod object: read
-  // `properties`/`required` directly. Fall back to a Zod raw shape only if a
-  // Zod object is passed.
-  const props = schema.properties
-    ?? (schema._def?.typeName === "ZodObject" ? schema._def.shape() : null);
-  if (!props || typeof props !== "object") return `${name}()`;
-  const requiredKeys = Array.isArray(schema.required)
-    ? (schema.required as string[]).filter((k) => k in props)
-    : Object.entries(props).filter(([, v]) => isRequiredField(v)).map(([k]) => k);
-  const keys = requiredKeys.length > 0 ? requiredKeys : Object.keys(props).slice(0, 1);
-  if (keys.length === 0) return `${name}()`;
-  const args = keys.map((k) => `${k}: ${illustrate(k, (props as any)[k])}`).join(", ");
-  return `${name}({ ${args} })`;
-}
 
-function isRequiredField(v: any): boolean {
-  if (!v || typeof v !== "object") return false;
-  if (typeof v.isOptional === "function") return !v.isOptional();
-  const tn = v._def?.typeName ?? "";
-  return !tn.startsWith("ZodOptional");
-}
 
-function illustrate(key: string, schema: any): string {
-  if (!schema || typeof schema !== "object") return `"<${key}>"`;
-  // JSON Schema shape first.
-  if (Array.isArray(schema.enum) && schema.enum.length > 0) return JSON.stringify(schema.enum[0]);
-  switch (schema.type) {
-    case "string": return key === "name" ? '"example"' : `"<${key}>"`;
-    case "number":
-    case "integer": return "1";
-    case "boolean": return "true";
-    case "array": return "[]";
-    case "object": return "{}";
-  }
-  // Zod shape fallback.
-  const typeName = schema._def?.typeName ?? "";
-  if (typeName === "ZodString") return key === "name" ? '"example"' : `"<${key}>"`;
-  if (typeName === "ZodNumber") return "1";
-  if (typeName === "ZodBoolean") return "true";
-  if (typeName === "ZodEnum") {
-    const values = schema._def?.values ?? [];
-    if (values.length > 0) return `"${values[0]}"`;
-    return `"<${key}>"`;
-  }
-  if (typeName === "ZodArray") return "[]";
-  return `"<${key}>"`;
-}
 
-function fmtEntitySheet(entity: any): string {
-  const fields = personalityFieldsFor(entity);
-  const examples = voiceExamplesFor(entity, []);
-  let sheet = `## ${entity.name}\n`;
-  if (entity.inventory?.length > 0) {
-    sheet += `**Inventory:** ${entity.inventory.join(", ")}\n`;
-  }
-  if (entity.current_room) {
-    sheet += `**Location:** ${entity.current_room}\n`;
-  }
-  if (entity.stats) {
-    sheet += `\n### Mechanical Stats\n${fmtStats(entity.stats)}\n`;
-  }
-  const known = knownInformationFor(entity.id ?? entity.name ?? "");
-  if (known.length > 0) {
-    sheet += `\n### Known Information\n${known.map((row) => `- [${row.kind}] ${row.key} — ${row.content}`).join("\n")}\n`;
-  }
-  if (Object.keys(fields).length > 0 || examples.length > 0) {
-    sheet += `\n### Personality\n`;
-    for (const ex of examples) sheet += `${renderVoiceExample(ex)}\n`;
-    if (fields.description) sheet += `**Description:** ${fields.description}\n`;
-    if (fields.voice) sheet += `**Voice:** ${fields.voice}\n`;
-    if (fields.background) sheet += `**Background:** ${fields.background}\n`;
-    if (fields.goals) sheet += `**Goals:** ${fields.goals}\n`;
-    if (fields.persona) sheet += `**Persona:** ${fields.persona}\n`;
-  }
-  if (!entity.stats) {
-    sheet += `\n_World-model only — no mechanical stats._`;
-  }
-  return sheet + fmtCofMetadata(entity.import_metadata);
-}
 
-function fmtStats(stats: any): string {
-  const lines: string[] = [];
-  if (stats.class) lines.push(`**Class:** ${stats.class}`);
-  if (stats.level != null) lines.push(`**Level:** ${stats.level}`);
-  if (stats.species) lines.push(`**Species:** ${stats.species}`);
-  if (stats.abilityScores) {
-    const ab = stats.abilityScores;
-    const mod = (s: number) => (Math.floor((s - 10) / 2) >= 0 ? `+${Math.floor((s - 10) / 2)}` : `${Math.floor((s - 10) / 2)}`);
-    const entries = Object.keys(ab).map((k) => `${k} ${ab[k]} (${mod(ab[k])})`);
-    lines.push(`**Abilities:** ${entries.join(" · ")}`);
-  }
-  // Ruleset-declared derived statistics, rendered generically under their
-  // declared labels (REQ-181a). Falls back to legacy field names when a
-  // pre-refactor entity carries legacy hard-coded stats.
-  const derivedLabels: Record<string, string> = (stats._derived_labels?.labels as Record<string, string>) ?? {};
-  const derivedOrder: string[] = (stats._derived_labels?.order as string[]) ?? [];
-  const rendered = new Set<string>();
-  for (const key of derivedOrder) {
-    const label = derivedLabels[key] ?? key;
-    if (stats[label] == null) continue;
-    rendered.add(label);
-    lines.push(`**${label}:** ${stats[label]}`);
-  }
-  for (const [k, v] of Object.entries(stats)) {
-    if (k.startsWith("_") || ["class", "level", "species", "abilityScores", "statMethod", "trainedSkills", "feats", "talents", "equipment"].includes(k)) continue;
-    if (typeof v !== "number") continue;
-    if (rendered.has(k)) continue;
-    lines.push(`**${k}:** ${v}`);
-  }
-  if (stats.trainedSkills?.length) lines.push(`**Trained Skills:** ${stats.trainedSkills.join(", ")}`);
-  if (stats.feats?.length) lines.push(`**Feats:** ${stats.feats.join(", ")}`);
-  if (stats.talents?.length) lines.push(`**Talents:** ${stats.talents.join(", ")}`);
-  if (stats.equipment?.length) {
-    const eq = stats.equipment.map((e: any) => (typeof e === "string" ? e : `${e.name}${e.quantity && e.quantity !== 1 ? ` ×${e.quantity}` : ""}`)).join(", ");
-    lines.push(`**Equipment:** ${eq}`);
-  }
-  return lines.join("\n");
-}
 
-function _formatNpcSheet(npc: any): string {
-  let s = `## ${npc.name}\n`;
-  if (npc.description) s += `*${npc.description}*\n`;
-  if (npc.disposition) s += `**Disposition:** ${npc.disposition}\n`;
-  if (npc.location) s += `**Location:** ${npc.location}\n`;
-  return s;
-}
 
 // ── Output Format Catalog (REQ-425) ────────────────────────────────
 //
@@ -3820,930 +1001,105 @@ function _formatNpcSheet(npc: any): string {
 // (tools and resources share the same render functions). REQ-425d — ruleset
 // packages may declare additional formats via the registry below.
 
-const UNIVERSAL_FORMATS = ["markdown", "json", "html"] as const;
-const STATBLOCK_FORMATS = ["markdown", "json", "html", "ascii"] as const;
-const SESSION_FORMATS = ["markdown", "lonelog"] as const;
-const INTERCHANGE_FORMATS = ["json", "markdown"] as const;
 
 // Ruleset-declared formats (REQ-425d). Packages register additional format
 // identifiers here at load time; they are surfaced in spec_health and in the
 // `[INVALID_INPUT]` enumeration of every surface.
-const declaredFormats = new Set<string>([]);
-function _registerDeclaredFormat(name: string): void { declaredFormats.add(name); }
+export const declaredFormats = new Set<string>([]);
 
-function supportedFormats(surface: readonly string[]): string[] {
-  return [...new Set([...surface, ...declaredFormats])];
-}
 
 // REQ-425b — validate a requested format against a surface's supported set;
 // returns the normalized format or an `[INVALID_INPUT]` result.
-function resolveFormat(format: string | undefined, surface: readonly string[]): string | { content: { type: "text"; text: string }[] } {
-  const fmt = format ?? "markdown";
-  if (!supportedFormats(surface).includes(fmt)) {
-    const list = supportedFormats(surface).join(", ");
-    return err("INVALID_INPUT", `Unsupported format '${fmt}'. Supported formats: ${list}.`);
-  }
-  return fmt;
-}
 
 // REQ-425c / REQ-426a — a presentational HTML render of a Markdown artifact.
 // Self-contained (no external origins) per REQ-426d. Minimal Markdown→HTML:
 // headings, bold, italics, and line breaks; everything else is escaped.
-function htmlEscape(s: string): string {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-}
-function toHtml(markdown: string): string {
-  const body = markdown
-    .split("\n")
-    .map((line) => {
-      const heading = line.match(/^(#{1,3})\s+(.+)$/);
-      if (heading) {
-        const level = heading[1].length;
-        const text = htmlEscape(heading[2].replace(/\*\*(.+?)\*\*/g, "$1").replace(/\*(.+?)\*/g, "$1"));
-        return `<h${level}>${text}</h${level}>`;
-      }
-      let l = htmlEscape(line);
-      l = l.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\*(.+?)\*/g, "<i>$1</i>");
-      return l;
-    })
-    .join("<br>\n");
-  return `<!DOCTYPE html>\n<html><body><article>${body}</article></body></html>\n`;
-}
 
 // REQ-426d — UI resource CSP metadata: no external network origins.
-function uiResourceMeta(): { csp: { connectDomains: string[]; resourceDomains: string[]; frameDomains: string[] } } {
-  return { csp: { connectDomains: [], resourceDomains: [], frameDomains: [] } };
-}
 
 // REQ-426c — a negotiating client declares `io.modelcontextprotocol/ui` in its
 // capabilities.extensions. Non-negotiating clients fall back to text surfaces.
-function appsNegotiated(): boolean {
-  const ext = server.server.getClientCapabilities()?.extensions;
-  return !!ext && "io.modelcontextprotocol/ui" in ext;
-}
 
 // REQ-425c — the structured (`json`) render of a stat block, shared by the
 // character_sheet tool and the entity/npc resources so both agree byte-for-byte.
-function entitySheetJson(entity: any): object {
-  return {
-    id: entity.id ?? null,
-    name: entity.name ?? null,
-    stats: entity.stats ?? null,
-    personality: entity.personality ?? {},
-    inventory: entity.inventory ?? [],
-    current_room: entity.current_room ?? null,
-    conditions: entity.conditions ?? [],
-    known_information: knownInformationFor(entity.id ?? entity.name ?? ""),
-  };
-}
 
 // REQ-234a/REQ-234b — secrets and discovered lore this entity knows. Shared by
 // the Markdown sheet (fmtEntitySheet) and the JSON sheet (entitySheetJson).
-function knownInformationFor(entityId: string): Array<{ kind: string; key: string; content: string }> {
-  const novel = state.activeNovel;
-  if (!novel || !entityId) return [];
-  const rows: Array<{ kind: string; key: string; content: string }> = [];
-  for (const secret of novel.secrets) {
-    if (secret.known_by?.includes(entityId)) rows.push({ kind: "secret", key: secret.key, content: secret.content });
-  }
-  for (const entry of novel.lore.values()) {
-    if (entry.visibility === "player_discovered" && entry.known_by?.includes(entityId)) {
-      rows.push({ kind: "lore", key: entry.key, content: entry.content });
-    }
-  }
-  return rows;
-}
 
 // REQ-425c — a Markdown render of a codex entry, shared by the codex://
 // resource and its `ui://` HTML view.
-function codexEntryMarkdown(entry: any): string {
-  let md = `## ${entry.name}\n`;
-  if (entry.kind) md += `**Kind:** ${entry.kind}\n`;
-  if (entry.description) md += `*${entry.description}*\n`;
-  if (entry.content) md += `\n${JSON.stringify(entry.content, null, 2)}\n`;
-  return md;
-}
 
 // REQ-426a/c — build a `ui://` resource result. A negotiating client receives
 // `text/html;profile=mcp-app` with restrictive CSP metadata (REQ-426d); a
 // non-negotiating client receives a plain-text fallback (REQ-426c).
-function uiResourceResult(uri: string, html: string, negotiated: boolean): any {
-  if (!negotiated) {
-    return { contents: [{ uri, text: `[STATE_CONFLICT] ui:// resources require the MCP Apps extension (io.modelcontextprotocol/ui).`, mimeType: "text/plain" }] };
-  }
-  return { contents: [{ uri, text: html, mimeType: "text/html;profile=mcp-app", _meta: { ui: uiResourceMeta() } }] };
-}
 
 // REQ-426b — attach `ui://` linkage metadata to a tool result when a client has
 // negotiated the MCP Apps extension; non-negotiating clients get the bare result.
-function withUiLinkage(result: any, resourceUri: string): any {
-  if (!appsNegotiated()) return result;
-  const content = (result.content ?? []).map((c: any) => ({ ...c, _meta: { ui: { resourceUri } } }));
-  return { ...result, content };
-}
 
 // REQ-425a — read the `format` query parameter from a resource URI (default
 // markdown) and extract the resource id/key, excluding the query string.
-function resourceFormat(uri: URL): string {
-  return uri.searchParams.get("format") ?? "markdown";
-}
-function resourceKey(uri: URL): string {
-  const raw = uri.href.split("?")[0].split("/").filter(Boolean).pop() ?? "";
-  return decodeURIComponent(raw);
-}
 
 // ── Tools ──────────────────────────────────────────────────────────
 
 // --- Badge & Workflow ---
 
-function badgeLabel(badge: Badge): string {
-  if (badge === "none") return "Editor";
-  return badge;
-}
 
 // REQ-055b — the resume notice names the active badge in display form
 // ("Player badge active."). badgeLabel is a raw token renderer used in other
 // prose and is not reworded.
-function badgeDisplayLabel(badge: Badge): string {
-  if (badge === "player") return "Player";
-  if (badge === "game_master") return "Game Master";
-  if (badge === "observer") return "Observer";
-  return "Editor";
-}
 
 // REQ-066 — set_badge switches the active badge (player/game_master/observer/none).
 // REQ-031 — badge activation: set_badge activates the badge and its gating
 // context; REQ-305 — observer mode: read-only spectator, AI plays both roles.
-server.registerTool("set_badge", {
-  title: "Set Active Badge",
-  description: "Switch the active badge to player, game_master, observer, or none (Editor), gating tool access server-side for the active Novel; always callable. The badge is per Novel and switching re-filters tools/list immediately, so a narrower badge can revoke tools mid-task and switching back restores them; badge changes are mutating session state, audited, and reversible by switching back. Use when: entering the story, spectating, or stepping away to edit. Do NOT use when: answering a pending workflow decision — use respond_decision.",
-  inputSchema: { badge: z.enum(["player", "game_master", "observer", "none"]).describe("The badge to activate: player, game_master, observer, or none (Editor).") },
-}, async ({ badge }) => {
-  const novel = state.activeNovel;
-  // REQ-030/REQ-066b — the badge is Novel-scoped, so with no active Novel
-  // there is nothing to hold it. Reporting success would tell the caller it
-  // holds a narrower badge while every call still runs at Editor access.
-  if (!novel) {
-    return err("STATE_CONFLICT", "No active Novel for a badge switch; the active badge is Novel-scoped.", "Open a Novel first with open_session, or create one with manage_novel (action: create).");
-  }
-  if (novel.pending_workflow) {
-    return err("STATE_CONFLICT", "A workflow decision is pending. Resolve it with respond before switching badges.");
-  }
-  // REQ-040c — record the old and new badge; REQ-040a — persist the entry
-  // with the switch, so the audit does not depend on a later save.
-  const previous = novel.badge;
-  novel.badge = badge;
-  audit("set_badge", { from: previous, to: badge });
-  state.saveNovel(novel);
-  if (badge === "none") return ok("Active badge: Editor — full access");
-  if (badge === "observer") return ok("Active badge: observer — read-only spectator mode");
-  return ok(`Active badge: ${badge}`);
-});
+registerDiagnosticsTool(server.registerTool, "set_badge");
 
 // REQ-042a — canonicalization: leading/trailing whitespace stripped, internal
 // whitespace collapsed to single spaces, so a decision that differs from the
 // emitted text only in whitespace still matches.
-function canon(text: string): string {
-  return text.replace(/\s+/g, " ").trim();
-}
 
 // REQ-042a/b — build a pending workflow from one shape so every raise site
 // records the exact emitted prompt and its valid option set. The emitted text
 // and the stored question are the same value, so the guard can accept either.
-function raiseWorkflow(
-  novel: any,
-  spec: { decision: string; question: string; options?: string[]; snapshot?: any; payload?: any; creation?: any },
-) {
-  const pending: any = {
-    decision: spec.decision,
-    question: spec.question,
-    snapshot: spec.snapshot === undefined ? state.captureWorkflowSnapshot(novel) : spec.snapshot,
-  };
-  if (spec.options) pending.options = spec.options;
-  if (spec.payload !== undefined) pending.payload = spec.payload;
-  if (spec.creation !== undefined) pending.creation = spec.creation;
-  novel.pending_workflow = pending;
-  state.saveNovel(novel);
-  return needInput(spec.question);
-}
 
-server.registerTool("respond_decision", {
-  title: "Respond to Workflow Decision",
-  description: "Answer a pending workflow decision, atomically draining it and persisting the outcome to the Novel. option must match one of the emitted choices; 'cancel' aborts the workflow and restores its pre-workflow snapshot, while any applied outcome is not reversible. The drain is mutating and audited, and a second call with no pending decision returns STATE_CONFLICT. Use when: the server emitted a [NEED_INPUT] prompt and the caller must choose. Do NOT use when: no decision is pending — use set_badge or a state tool instead.",
-  inputSchema: { decision: z.string().describe("The canonical decision text the workflow is waiting on."), option: z.string().describe("The chosen option, or 'cancel' to abort the workflow and restore its snapshot.") },
-}, async ({ decision, option }) => {
-  requireNotObserver();
-  const novel = requireNovel();
-  const pw = novel.pending_workflow;
-
-  const dec = canon(String(decision));
-  let opt = canon(String(option));
-
-  // REQ-233a2 — pending world changes resolve by id (or the earliest pending
-  // entry when no NPC goal pursuit is competing for the bare option). Accept
-  // records the GM decision in campaign memory; modify raises a [NEED_INPUT]
-  // apply/cancel workflow; defer counts toward the four-deferral warning.
-  if (novel.world_in_motion.length > 0 && ["accept", "modify", "defer", "dismiss"].includes(opt)) {
-    const change =
-      novel.world_in_motion.find((c) => c.id === dec || c.id === opt) ??
-      (novel.npc_goal_suggestions.length === 0
-        ? novel.world_in_motion.find((c) => c.state === "pending" || c.state === "deferred")
-        : undefined);
-    if (change) {
-      if (opt === "modify") {
-        const question = `Modify world change '${change.summary}'. Respond with apply to accept it, or cancel to leave it pending.\nDecision: world_change:${change.id}`;
-        return raiseWorkflow(novel, {
-          decision: `world_change:${change.id}`,
-          question,
-          options: ["apply", "cancel"],
-          payload: { change_id: change.id },
-        });
-      }
-      if (opt === "accept") {
-        recordCampaignMemory(novel, "threads", `GM accepted: ${change.summary}`, "game_master");
-        change.state = "accepted";
-        audit("world-in-motion", { change: change.id, source: change.source, disposition: "accepted" });
-        state.saveNovel(novel);
-        return ok(`World change accepted: ${change.summary}`);
-      }
-      if (opt === "defer") {
-        change.defer_count += 1;
-        change.state = "deferred";
-        audit("world-in-motion", { change: change.id, source: change.source, disposition: "deferred", deferrals: change.defer_count });
-        state.saveNovel(novel);
-        return ok(`World change deferred (${change.defer_count}/3) — it re-surfaces at the next scene transition.`);
-      }
-      change.state = "dismissed";
-      audit("world-in-motion", { change: change.id, source: change.source, disposition: "dismissed" });
-      state.saveNovel(novel);
-      return ok(`World change dismissed: ${change.summary}`);
-    }
-  }
-
-  // REQ-339 — World in Motion goal-pursuit suggestion resolution (no pending
-  // workflow required; suggestions are surfaced in badge_briefing).
-  if (novel.npc_goal_suggestions.length > 0 && ["accept", "defer", "dismiss", "auto-apply"].includes(opt)) {
-    const suggestion = novel.npc_goal_suggestions.find((s) => s.npc_id === option || s.npc_id === dec)
-      ?? novel.npc_goal_suggestions.find((s) => s.state !== "accepted" && s.state !== "dismissed");
-    if (suggestion) {
-      // REQ-339d — auto-apply: only offered when the NPC mind feature is enabled
-      // and the NPC carries a populated directive; applies the change and audits
-      // an [npc-mind] entry. Mind-driven behavior never fabricates mechanics.
-      if (opt === "auto-apply") {
-        if (!npcMindOn()) return err("STATE_CONFLICT", "auto-apply requires TTRPG_NPC_MIND=on. Use accept, defer, or dismiss.");
-        const npc = novel.npcs.get(suggestion.npc_id);
-        if (!npc?.mind?.directive) return err("STATE_CONFLICT", "auto-apply requires the NPC to carry a populated mind.directive.");
-        suggestion.state = "accepted";
-        audit("world-in-motion", { npc: suggestion.npc_id, disposition: "auto-applied" }, "[npc-mind]");
-        state.saveNovel(novel);
-        return ok(`Goal pursuit auto-applied for ${suggestion.npc_id} — the NPC acts on its directive.`);
-      }
-      if (opt === "accept") { suggestion.state = "accepted"; audit("world-in-motion", { npc: suggestion.npc_id, disposition: "accepted" }); state.saveNovel(novel); return ok(`Goal pursuit accepted for ${suggestion.npc_id}.`); }
-      if (opt === "defer") { suggestion.state = "deferred"; state.saveNovel(novel); return ok(`Goal pursuit deferred for ${suggestion.npc_id} — will re-surface at the next transition.`); }
-      if (opt === "dismiss") { suggestion.state = "dismissed"; audit("world-in-motion", { npc: suggestion.npc_id, disposition: "dismissed" }); state.saveNovel(novel); return ok(`Goal pursuit dismissed for ${suggestion.npc_id}.`); }
-    }
-  }
-
-  // REQ-322 — vow-countdown coupling suggestion resolution (no pending
-  // workflow required): `respond accept` auto-creates the linked mission
-  // countdown; `respond decline` clears the suggestion.
-  if (novel.pending_vow_countdown_suggestion && ["accept", "decline"].includes(opt)) {
-    const s = novel.pending_vow_countdown_suggestion;
-    if (opt === "accept") {
-      // REQ-322a/c — the linked mission clock starts empty and fills one tick
-      // per milestone; creating it full would satisfy REQ-322d's eligibility
-      // rule before a single milestone.
-      novel.countdowns.set(s.countdown_name, {
-        name: s.countdown_name, ticks: 0, total: s.tick_count,
-        type: "narrative", scope: s.scope, clock_type: "mission", direction: "increment",
-      });
-      audit("vow_countdown_created", { vow_name: s.vow_name, countdown: s.countdown_name, ticks: s.tick_count });
-      novel.pending_vow_countdown_suggestion = null;
-      state.saveNovel(novel);
-      return ok(`Linked countdown '${s.countdown_name}' (${s.tick_count} ticks) created for vow '${s.vow_name}'.`);
-    }
-    novel.pending_vow_countdown_suggestion = null;
-    state.saveNovel(novel);
-    return ok(`Countdown suggestion for vow '${s.vow_name}' declined — manage the vow via milestones.`);
-  }
-
-  // REQ-042a/b: no workflow pending → [STATE_CONFLICT] identifying the drained
-  // state (REQ-192 batch-respond collision: a second respond on a drained
-  // workflow must not be applied twice).
-  if (!pw) {
-    return err("STATE_CONFLICT", "No workflow decision is pending — the workflow has already been drained or cancelled.");
-  }
-
-  // REQ-190 — Respond drain result: a drained workflow returns [OK], clears
-  // pending_workflow (restoring undo/redo/set_badge), and is atomic.
-  // REQ-191 — Option display-label pairs: options are rendered kebab (label).
-
-  // Explicit cancellation (REQ-042b): restore the pre-workflow snapshot,
-  // clear the pending workflow, reset the staleness counter, and audit a
-  // workflow-cancellation entry recording the decision text and timestamp.
-  if (opt === "cancel" || (opt === "" && pw.options)) {
-    const snapshot = pw.snapshot;
-    const { timestamp } = state.restoreFromSnapshot(novel, snapshot);
-    audit("workflow_cancelled", {
-      decision: pw.decision,
-      timestamp,
-    }, "[workflow-cancelled]");
-    state.saveNovel(novel);
-    return ok(`Workflow '${pw.decision}' cancelled — pre-workflow state restored.`);
-  }
-
-  // REQ-042a/b — the decision must match the pending workflow (stable name or
-  // the exact emitted prompt, whitespace-insensitive), and an enumerated option
-  // must be one of its values. Cancel is handled above and never applies an
-  // answer, so it is exempt.
-  const canonicalQuestion = canon(pw.question ?? pw.decision);
-  const canonicalKey = canon(pw.decision);
-  const decisionValue = pw.question ? `'${pw.decision}' or the emitted prompt` : `'${pw.decision}'`;
-  if (dec !== canonicalKey && !(pw.question && dec === canonicalQuestion)) {
-    return err(
-      "NOT_FOUND",
-      `Decision '${decision}' does not match the pending workflow. Valid values: ${pw.decision}`,
-      `Respond with ${decisionValue}.`,
-    );
-  }
-  if (pw.options) {
-    // Advertised values are kebab-cased (parseDecisionOptions, REQ-191); stored
-    // ids may carry underscores. Accept either, then dispatch on the stored form.
-    const matched = pw.options.find((value) => kebabOptionValue(value) === kebabOptionValue(opt));
-    if (!matched) {
-      return err(
-        "NOT_FOUND",
-        `Option '${option}' is not valid for this decision. Valid values: ${pw.options.join(", ")}`,
-      );
-    }
-    opt = matched;
-  }
-
-  // Determine the workflow kind from the stable machine token, not the echo.
-  const kind = pw.decision;
-
-  // REQ-233a2 — modify a pending world change: apply accepts it (recording the
-  // GM decision); the generic cancel path above restores the pre-modify
-  // snapshot and leaves the change pending.
-  if (kind.startsWith("world_change:")) {
-    const id = kind.slice("world_change:".length);
-    const change = novel.world_in_motion.find((c) => c.id === id);
-    novel.pending_workflow = null;
-    if (opt === "apply") {
-      if (change) {
-        recordCampaignMemory(novel, "threads", `GM accepted: ${change.summary}`, "game_master");
-        change.state = "accepted";
-        audit("world-in-motion", { change: change.id, source: change.source, disposition: "accepted", via: "modify" });
-      }
-      state.saveNovel(novel);
-      return ok(`World change applied: ${change?.summary ?? id}`);
-    }
-    return err("INVALID_INPUT", "Respond with apply to accept the world change, or cancel to leave it pending.");
-  }
-  // REQ-431 — procedural world generation decision: apply converts the
-  // proposed assertions into the world model; discard drops them.
-  if (kind === "world_generate" || kwMatch(dec, ["world_generate", "world generate"])) {
-    const payload = (pw as any).payload ?? {};
-    if (opt === "apply") {
-      if (!payload.assertions) return err("STATE_CONFLICT", "No generation payload to apply. Decline the workflow with 'discard' to close it.");
-      worldSnapshot();
-      const { world, result } = convertSource(payload.assertions, novel.world);
-      novel.world = world;
-      // REQ-431d — register generated secrets, deduped by key.
-      if (Array.isArray(payload.secrets)) {
-        for (const secret of payload.secrets) {
-          if (!secret || typeof secret.key !== "string") continue;
-          if (novel.secrets.some((existing) => existing.key === secret.key)) continue;
-          novel.secrets.push({
-            key: secret.key,
-            content: String(secret.content ?? ""),
-            triggers: Array.isArray(secret.triggers) ? secret.triggers.map(String) : [],
-            badge_scope: secret.badge_scope === "shared" ? "shared" : "game_master",
-            known_by: [],
-            world_target: typeof secret.world_target === "string" ? secret.world_target : undefined,
-          });
-        }
-      }
-      novel.pending_workflow = null;
-      state.saveNovel(novel);
-      audit("world_generate_apply", { rooms: result.rooms, things: result.things, exits: result.exits, seed: payload.seed ?? null });
-      return ok(`World generated: ${result.rooms} rooms, ${result.things} things, ${result.exits} exits.`);
-    }
-    novel.pending_workflow = null;
-    state.saveNovel(novel);
-    return ok("World generation discarded.");
-  }
-  if (kind.includes("end_novel") || kind.includes("end novel") || kwMatch(dec, ["end novel", "end_novel"])) {
-    const slug = state.activeNovel!.slug;
-    if (opt !== "yes") {
-      state.restoreFromSnapshot(novel, pw.snapshot);
-      state.saveNovel(novel);
-      return ok("End novel cancelled.");
-    }
-    // REQ-140 — the disposal is recorded before the file moves; REQ-447 — a
-    // log with fewer than three free entries (session-boundary marker, record,
-    // compensating entry) refuses before any mutation.
-    const novelFile = path.join(DATA_DIR, "novels", `${slug}.json`);
-    if (!fs.existsSync(novelFile)) {
-      return err("STATE_CONFLICT", "Novel file is already absent; nothing to dispose.");
-    }
-    const cap = state.auditLogCapacity();
-    if (cap > 0 && novel.audit_log.length + 3 > cap) {
-      return err("STATE_CONFLICT", `Audit log at capacity (${cap} entries); the end-Novel record cannot be written.`, AUDIT_CAP_CORRECTIVE.replace(/^Corrective action: /, ""));
-    }
-    state.audit(novel, getBadge(), "end_novel", { slug, dispose: "yes" });
-    novel.pending_workflow = null;
-    state.saveNovel(novel);
-    try {
-      const { trashPaths } = state.endNovel(novel);
-      forgetPacingSession(slug);
-      process.stderr.write(`[holonovel] Novel '${slug}' ended; files moved to ${trashPaths.join(", ")}.\n`);
-      return ok(`Novel '${slug}' ended.`);
-    } catch (e: any) {
-      // The Novel is still live and on disk; record the failed attempt so the
-      // log does not end on a success-shaped entry.
-      const message = String(e?.message ?? e).replace(/^\[STATE_CONFLICT\]\s*/, "");
-      try {
-        state.audit(novel, getBadge(), "end_novel_failed", { message });
-        state.saveNovel(novel);
-      } catch (auditError: any) {
-        process.stderr.write(`[holonovel] end_novel_failed record could not be written: ${auditError?.message ?? auditError}\n`);
-      }
-      return err("STATE_CONFLICT", `Novel '${slug}' could not be disposed: ${message} The Novel remains active.`, "resolve the reported filesystem error and retry manage_novel (action: end).");
-    }
-  }
-  if (kind === "present_choices" || kwMatch(dec, ["present_choices", "present choices"])) {
-    const chosenId = opt;
-    // REQ-235b: record the player's choice in the audit log.
-    audit("respond", { decision, option: chosenId }, "[choice]");
-    // REQ-235b: advance countdowns whose scope equals the chosen id.
-    for (const [name, cd] of novel.countdowns) {
-      if (cd.scope && cd.scope === chosenId) {
-        cd.ticks--;
-        if (cd.ticks <= 0) {
-          novel.countdowns.delete(name);
-          audit("countdown_expired", { name });
-        } else {
-          audit("advance_countdown", { name, remaining: cd.ticks });
-        }
-      }
-    }
-    // REQ-235b/c: advance faction clocks whose goals match the chosen id.
-    for (const f of novel.factions) {
-      const tokens = f.goals.join(" ").toLowerCase().split(/\W+/).filter(Boolean);
-      if (tokens.includes(chosenId.toLowerCase())) {
-        advanceFactionClock(novel, f, 1);
-        audit("faction_clock", { faction: f.id, clock: f.clock });
-      }
-    }
-    novel.pending_workflow = null;
-    state.saveNovel(novel);
-    return ok(`Choice '${chosenId}' selected.`);
-  }
-  if (kind.startsWith("safety_escalation:")) {
-    const target = kind.slice("safety_escalation:".length);
-    const auto = novel.autonomy;
-    if (opt === "decline" || opt === "cancel") {
-      state.restoreFromSnapshot(novel, pw.snapshot);
-      state.saveNovel(novel);
-      return ok(`Safety escalation declined — tier remains ${auto.safety}.`);
-    }
-    if (opt !== "confirm") {
-      return err("NOT_FOUND", `Respond 'confirm' to raise the safety tier, or 'decline' to keep the current tier (${auto.safety}).`);
-    }
-    auto.safety = target as "safe" | "moderate" | "hardcore";
-    if (!auto.confirmed_safety_tiers.includes(target)) auto.confirmed_safety_tiers.push(target);
-    novel.pending_workflow = null;
-    state.saveNovel(novel);
-    audit("set_autonomy", { safety: target, confirmed: true });
-    return ok(`Safety tier raised to '${target}'.`);
-  } if ((pw as any).creation?.kind === "ruleset_creation") return drainDeclaredCreation(novel, pw, opt, option);
-  if (kind === "character_creation" || kwMatch(dec, ["character creation"])) {
-    const wf = ("creation" in pw ? (pw.creation as CreationWorkflowState | undefined) : undefined);
-    if (!wf || wf.kind !== "character_creation") return err("STATE_CONFLICT", "No character-creation workflow in progress.");
-    const steps = creationSteps(wf.rules ?? undefined);
-    const step = steps[wf.stepIndex] ?? "name";
-    const ans = opt;
-    switch (step) {
-      case "name": wf.answers.name = ans; break;
-      case "species": wf.answers.species = ans; break;
-      case "classes": wf.answers.classLevels = parseClassLevels(ans); break;
-      case "ability_scores": {
-        wf.answers.statMethod = "planned";
-        wf.answers.abilityScores = parseAbilityScores(ans, wf.rules ?? undefined);
-        break;
-      }
-      case "skills": wf.answers.trainedSkills = ans.split(/[\s,]+/).filter(Boolean); break;
-      case "equipment": wf.answers.equipment = ans.split(/[\s,]+/).filter(Boolean); break;
-    }
-    wf.stepIndex++;
-    if (wf.stepIndex < steps.length) {
-      return raiseWorkflow(novel, {
-        decision: "character_creation",
-        question: creationStepPrompt(wf),
-        snapshot: pw.snapshot,
-        creation: wf,
-      });
-    }
-    const rules = wf.rules;
-    if (!rules) {
-      // Ruleset-free workflow completed — profile-only entity.
-      novel.pending_workflow = null;
-      novelSnapshot();
-      const name = wf.answers.name ?? "Unnamed";
-      const species = wf.answers.species;
-      const entity = state.createEntity(novel, name, undefined, species ? { species } : undefined);
-      state.addEntity(novel, entity);
-      state.saveNovel(novel);
-      return ok(`${fmtEntitySheet(entity)}
-
-Character '${name}' created as ${entity.id} (profile-only — no mechanical stats).`);
-    }
-    const species = wf.answers.species ?? Object.values(rules.species ?? {})[0]?.name ?? "";
-    const classLevels = wf.answers.classLevels ?? [];
-    for (const cl of classLevels) {
-      if (!getClassData(rules, cl.className)) return err("INVALID_INPUT", `Unknown class '${cl.className}'. The workflow is still open — respond with a valid class or 'cancel'.`);
-    }
-    // REQ-190 — compute the whole character BEFORE the drain, so a failing
-    // input or a failing declared formula leaves the workflow pending.
-    // REQ-399b — a failing formula surfaces a named creation error.
-    const defaultScores = rules.default_ability_scores?.map(String).join(" ") ?? "15 14 13 12 10 8";
-    let stats: Record<string, any>;
-    try {
-      const abilityScores = applySpeciesAdjustments(
-        wf.answers.abilityScores ?? parseAbilityScores(defaultScores as any, rules),
-        species,
-        rules,
-      );
-      const build: CharacterBuildInput = {
-        name: wf.answers.name ?? "Unnamed",
-        species,
-        classLevels,
-        abilityScores,
-        trainedSkills: wf.answers.trainedSkills ?? [],
-        feats: [],
-        talents: [],
-        equipment: wf.answers.equipment ?? [],
-        statMethod: wf.answers.statMethod ?? "planned",
-      };
-      stats = buildCharacterStats(build, rules, novel.ruleset!);
-    } catch (e: any) {
-      return creationError(e, novel.ruleset);
-    }
-    novel.pending_workflow = null;
-    novelSnapshot();
-    const entity = state.createEntity(novel, wf.answers.name ?? "Unnamed", undefined, stats);
-    state.addEntity(novel, entity);
-    state.saveNovel(novel);
-    return ok(`${fmtEntitySheet(entity)}
-
-Character '${entity.name}' created as ${entity.id} with derived statistics.`);
-  }
-  if (kind.startsWith("restore_checkpoint:")) {
-    const label = kind.slice("restore_checkpoint:".length);
-    if (opt === "yes") {
-      const stateData = pw.payload?.state;
-      const expected = pw.payload?.state_hash;
-      // REQ-241b/REQ-603 — re-check the digest at confirmation time as well.
-      if (typeof expected === "string" && stateData && stateHash(stateData) !== expected) {
-        novel.pending_workflow = null;
-        state.saveNovel(novel);
-        return err("STATE_CONFLICT", `Checkpoint '${label}' failed its state-hash check; restore aborted.`);
-      }
-      const restored = stateData ? importNovelJSON(stateData) : null;
-      applyNovelState(novel, restored ?? novel, "checkpoint");
-      novel.pending_workflow = null;
-      state.saveNovel(novel);
-      audit("checkpoint_restored", { label }, "[checkpoint-restored]");
-      return ok(`Checkpoint '${label}' restored.`);
-    }
-    state.restoreFromSnapshot(novel, pw.snapshot);
-    state.saveNovel(novel);
-    return ok(`Checkpoint '${label}' restore cancelled.`);
-  }
-  // REQ-239c — irreversible audit compaction confirmation.
-  if (kind.startsWith("compress_audit:")) {
-    const keep = Number(pw.payload?.keep ?? 3);
-    const result = state.compactAuditLog(novel, keep);
-    // REQ-447 — a compaction that frees nothing cannot append its own entry;
-    // refuse before saving rather than report a partial result.
-    if (result.sessions === 0) {
-      novel.pending_workflow = null;
-      state.saveNovel(novel);
-      return err("STATE_CONFLICT", `Audit log compaction archived nothing at the current retention (${keep} sessions); the log is unchanged.`, AUDIT_CAP_CORRECTIVE.replace(/^Corrective action: /, ""));
-    }
-    novel.pending_workflow = null;
-    audit("compress_audit", { sessions: result.sessions, entries: result.entries });
-    state.saveNovel(novel);
-    return ok(`Audit log compacted: ${result.sessions} session(s), ${result.entries} entries archived into audit_archive.`);
-  }
-  // REQ-140 — End-Novel confirmation dispatch: a mismatched decision against an
-  // open workflow returns [NOT_FOUND] with the open decision's canonical text.
-  return err("NOT_FOUND", `Unrecognized decision '${decision}'. Canonical decision: '${pw.decision}'.`);
-});
+registerDiagnosticsTool(server.registerTool, "respond_decision");
 
 // REQ-042a helper: whole-token keyword match on canonicalized decision text.
-function kwMatch(canonicalDecision: string, keywords: string[]): boolean {
-  const tokens = canonicalDecision.toLowerCase().split(/\s+/);
-  return keywords.some((kw) => tokens.includes(kw.toLowerCase()));
-}
 
-server.registerTool("manage_history", {
-  title: "Undo and Redo History",
-  description: "Undo or redo the most recent state mutation, restoring the Novel content snapshot captured before it. Undo reaches the newest mutation under any badge while the stacks stay per badge and are capped by TTRPG_MAX_SNAPSHOT_DEPTH; redo replays what the calling badge undid. Append-only logs, checkpoints, the undo/redo stacks, and the active badge are preserved rather than rolled back, and the response names the mutation it reversed or re-applied. Both directions mutate Novel state and persist immediately, and a pending workflow decision blocks both until resolved with respond_decision. Use when: reverting the last mutation (undo) or restoring an undone one (redo). Do NOT use when: an older change is the target — re-run the owning tool (for example manage_story), because only the most recent mutation is stacked.",
-  inputSchema: {
-    action: z.enum(["undo", "redo"]).optional().describe("Which direction to move: undo (revert the last mutation) or redo (re-apply the last undone mutation). Defaults to undo.")
-  },
-}, async (args: any) => {
-  requireNotObserver();
-  const novel = requireNovel();
-  if (novel.pending_workflow) {
-    return err("STATE_CONFLICT", "A workflow decision is pending. Resolve it with respond_decision before undoing or redoing.");
-  }
-  if ((args.action ?? "undo") === "redo") {
-    const redone = state.redo(novel, getBadge());
-    return ok(`Redo successful.\nRe-applied: ${redone?.label || "the previous mutation"}.`);
-  }
-  const undone = state.undo(novel, getBadge());
-  return ok(`Undo successful.\nReversed: ${undone?.label || "the previous mutation"}.`);
-});
+registerDiagnosticsTool(server.registerTool, "manage_history");
 
 // REQ-067 — Help and tool discovery: badge-filtered categorized task map with
 // query search and Novel-scoped category reassignment (T62/T118).
-async function reassignToolCategory(tool_name: string, category: string | null | undefined) {
-  requireGM();
-  const novel = requireNovel();
-  const registeredTools: Record<string, any> = registeredToolMap();
-  if (!(tool_name in registeredTools)) {
-    const valid = Object.keys(registeredTools).join(", ");
-    return err("NOT_FOUND", `Tool '${tool_name}' not found. Valid: ${valid}`);
-  }
-  if (!category || category.trim() === "") {
-    delete novel.help_category_overrides[tool_name];
-    state.saveNovel(novel);
-    return ok(`Category override for '${tool_name}' removed.`);
-  }
-  novel.help_category_overrides[tool_name] = category.trim();
-  state.saveNovel(novel);
-  return ok(`Tool '${tool_name}' assigned to category '${category.trim()}'.`);
-}
 
-async function toolDiscovery(query?: string, detail: "summary" | "schema" = "summary") {
-  // REQ-024 — tool documentation: tools carry a human title and descriptions
-  // using the ruleset's own terms; full descriptions remain at resources/read.
-  // REQ-415 — summary-first catalog: `help`/catalog listings return summaries;
-  // full schema and description are available on a detail request (detail:true).
-  const badge = getBadge();
-  const novel = state.activeNovel;
-  const isGM = badge === "game_master";
-
-  if (query) {
-    const q = query.toLowerCase();
-    const registeredTools: Record<string, any> = registeredToolMap();
-    const toolNames = Object.keys(registeredTools).filter(t => {
-      if (t === "set_badge" || t === "respond_decision" || t === "manage_history") return true;
-      if (!isGM && isGMTool(t)) return false;
-      // Parser is hidden from the Player badge on ruleset-bound Novels (REQ-309b).
-      if (!isGM && t === "run_command" && novel?.ruleset) return false;
-      return true;
-    });
-
-    const matched: { name: string; description: string; example: string; relevance: number }[] = [];
-    for (const name of toolNames) {
-      const def = registeredTools[name];
-      if (!def) continue;
-      const desc = typeof def.description === "string" ? def.description : "";
-      const title = typeof def.title === "string" ? def.title : "";
-      let score = 0;
-      if (name.toLowerCase().includes(q)) score += 3;
-      if (desc.toLowerCase().includes(q)) score += 2;
-      if (title.toLowerCase().includes(q)) score += 1;
-      if (score === 0) continue;
-      const firstSentence = desc.split(".")[0] + (desc.includes(".") ? "." : "");
-      const example = buildExampleInvocation(name, def.inputSchema);
-      matched.push({ name, description: firstSentence, example, relevance: score, schema: zodToJsonSchema(def.inputSchema) } as any);
-    }
-
-    if (q.includes("intro") || q.includes("start") || q.includes("begin")) {
-      matched.push({ name: "intro", description: "Connection introduction and getting started.", example: "Use the intro prompt", relevance: 3 });
-    }
-    if (q.includes("brief") || q.includes("badge") || q.includes("state")) {
-      matched.push({ name: "badge_briefing", description: "Per-badge guidance, state, and tool recommendations.", example: "Use the badge_briefing prompt", relevance: 2 });
-    }
-
-    matched.sort((a, b) => b.relevance - a.relevance);
-    const top = matched.slice(0, 5);
-    if (top.length === 0) return ok("No tools match. Try `run_command(\"look\")` for world description.");
-    // REQ-609 — on-demand schema disclosure: the default summary path is
-    // unchanged; `detail: schema` adds the live input schema for the matches.
-    if (detail === "schema") {
-      return raw(JSON.stringify({
-        detail: "schema",
-        matches: top.map((m: any) => ({ name: m.name, description: m.description, input_schema: m.schema })),
-      }, null, 2));
-    }
-    return raw(top.map(m => `**${m.name}** — ${m.description}\nExample: ${m.example}`).join("\n\n"));
-  }
-
-  const builderCategories = BUILDER_CATEGORIES;
-  // REQ-067b — GM category reassignment: an overridden tool leaves its
-  // builder-assigned category and renders under the user-defined category.
-  // Player badge always reflects builder-assigned categories.
-  const overrides: Record<string, string> = novel?.help_category_overrides ?? {};
-  const overriddenTools = new Set(Object.keys(overrides));
-  const registeredTools: Record<string, any> = registeredToolMap();
-  let result = "## Holonovel MCP Server\n\n### Tool Categories\n\n";
-  for (const [cat, tools] of Object.entries(builderCategories)) {
-    let displayTools = [...tools];
-    if (isGM) {
-      displayTools = displayTools.filter(t => !overriddenTools.has(t));
-    } else {
-      displayTools = displayTools.filter(t => !GMToolsSet.has(t) && !(t === "run_command" && novel?.ruleset));
-    }
-    if (displayTools.length > 0) {
-      // REQ-067d — task-map intent routing: each category carries an example
-      // invocation derived from the live registry, not a maintained list.
-      const leadGroup = [...toolGroupSet(displayTools[0])][0];
-      result += `**${cat}:** ${displayTools.join(", ")}${leadGroup ? ` [group: ${leadGroup}]` : ""}\n`;
-      const leadDef = registeredTools[displayTools[0]];
-      if (leadDef) result += `Example: ${buildExampleInvocation(displayTools[0], leadDef.inputSchema)}\n`;
-    }
-  }
-  if (isGM) {
-    const userCategories = new Map<string, string[]>();
-    for (const [tool, cat] of Object.entries(overrides)) {
-      if (!userCategories.has(cat)) userCategories.set(cat, []);
-      userCategories.get(cat)!.push(tool);
-    }
-    for (const [cat, tools] of userCategories) {
-      result += `**${cat}:** ${tools.join(", ")}\n`;
-    }
-  }
-  // REQ-572 — group directory alongside the existing task map.
-  const groups = groupDirectory();
-  if (groups.length > 0) {
-    result += "\n### Intent Groups\n\n";
-    for (const group of groups) {
-      result += `- **${group.group}** — entry: \`${group.entry}\` (${group.tools.length} tools)\n`;
-    }
-  }
-  // REQ-581 — hidden compatibility aliases stay discoverable here.
-  const aliases = surfaceAliasList(surfaceRegistry());
-  if (aliases.length > 0) {
-    result += "\n### Compatibility Aliases\n\n";
-    for (const alias of aliases) {
-      result += `- \`${alias.name}\` → \`${alias.replacement}\`${alias.retired ? " [retired]" : ""}\n`;
-    }
-  }
-  result += "\nUse the intro prompt to get started, or badge_briefing for current badge guidance.";
-  // Add world-model hint if populated
-  if (novel && novel.world.rooms.size > 0) {
-    result += `\n\nWorld-model populated: ${novel.world.rooms.size} rooms, ${novel.world.things.size} things. Try \`run_command("look")\`.`;
-  } else {
-    result += "\n\nNo world model — use manage_world (action: convert) or the manage_adventure tool to populate.";
-  }
-  return raw(result);
-}
 
 // --- Characters (ruleset-free, REQ-219; ruleset-driven REQ-104/151/152/181) ---
 
 // Parse a class-levels spec like "Noble 5 / Jedi 2 / Crime Lord 2" or an
 // array of { className, levels } objects.
-function parseClassLevels(raw: string | any[]): ClassLevel[] {
-  if (Array.isArray(raw)) {
-    return raw.map((c) => {
-      const name = String(c?.class ?? c?.className ?? c?.name ?? "").trim();
-      const levels = Number(c?.levels ?? c?.level ?? 1) || 1;
-      return { className: name, levels };
-    }).filter((c) => c.className);
-  }
-  const out: ClassLevel[] = [];
-  const parts = String(raw).split("/");
-  for (const part of parts) {
-    const m = part.trim().match(/^(.+?)\s+(\d+)$/);
-    if (m) {
-      out.push({ className: m[1].trim(), levels: parseInt(m[2], 10) });
-    }
-  }
-  return out;
-}
 
-function parseAbilityScores(raw: string | number[], rules?: CharacterRules): Record<string, number> {
-  const names = abilityNames(rules);
-  const values = typeof raw === "string"
-    ? String(raw).trim().split(/[\s,]+/).map(Number)
-    : Array.isArray(raw) ? raw.map(Number) : [];
-  const out: Record<string, number> = {};
-  for (let i = 0; i < names.length; i++) {
-    out[names[i]] = Number.isFinite(values[i]) ? values[i] : 10;
-  }
-  return out;
-}
 
 // Resolve the active Novel's character-creation rules, or null if the Novel is
 // ruleset-free or the bound package carries no character-creation data
 // (REQ-219, REQ-399c).
-function getCharacterRulesForSlug(slug: string | null): CharacterRules | null {
-  if (!slug) return null;
-  try {
-    const model = rulesets.hydrate(slug).model;
-    const rules = (model as any)?.character_creation;
-    return rules && typeof rules === "object" ? (rules as CharacterRules) : null;
-  } catch {
-    return null;
-  }
-}
 
-function getCharacterRules(novel: NovelState | null): CharacterRules | null {
-  return getCharacterRulesForSlug(novel?.ruleset ?? null);
-}
 
 // REQ-399b — a failing declared formula is a named creation error, not an
 // uncaught tool failure. The message names the statistic and the package.
-function creationError(e: any, rulesetSlug: string | null) {
-  const message = String(e?.message ?? e).replace(/^\[[A-Z_]+\]\s*/, "");
-  const key = /Derived statistic '([^']+)'/.exec(message)?.[1] ?? "the declared statistic";
-  return err(
-    "INVALID_INPUT",
-    `Character creation failed: ${message}`,
-    `fix the derived_stats formula for '${key}' in ruleset '${rulesetSlug ?? "(unbound)"}' and reinstall it, or rebind the Novel to a ruleset whose package defines valid formulas.`,
-  );
-}
 
-function buildCharacterStats(build: CharacterBuildInput, rules: CharacterRules, rulesetSlug: string): Record<string, any> {
-  const derived = computeDerived(build, rules);
-  const classLabel = build.classLevels.map((c) => `${c.className} ${c.levels}`).join(" / ");
-  // REQ-152a — every assigned item carries name, quantity, and ruleset source.
-  // REQ-152b — no assignment means no `equipment` key at all.
-  const equipment: EquipmentItem[] = build.equipment?.length
-    ? build.equipment.map((n) => ({ name: n, quantity: 1, source: rulesetSlug }))
-    : startingEquipmentFor(build.classLevels, rules).map((item) => ({ ...item, source: item.source ?? rulesetSlug }));
-  const stats: Record<string, any> = {
-    class: classLabel,
-    species: build.species,
-    abilityScores: build.abilityScores,
-    level: derived.values.level ?? undefined,
-    statMethod: build.statMethod,
-    trainedSkills: build.trainedSkills,
-    feats: build.feats,
-    talents: build.talents,
-  };
-  if (equipment.length > 0) stats.equipment = equipment;
-  // Spread ruleset-declared derived statistics under their keys.
-  for (const key of derived.order) stats[derived.labels[key] ?? key] = derived.values[key];
-  stats._derived_labels = { order: derived.order, labels: derived.labels, sections: derived.sections };
-  return stats;
-}
 
 // REQ-156 — one description property with one reader and one writer.
 // `npc.description` and `npc.personality.description` are the same property; the
 // reader prefers the personality copy (written by the newest path) and the
 // writer keeps both synchronized so Novels saved before this build stay coherent.
-function _npcDescription(npc: NpcState): string | undefined {
-  const value = npc.personality?.description ?? npc.description;
-  return value === "" ? undefined : value;
-}
 
-function setNpcDescription(npc: NpcState, value: string): void {
-  npc.description = value;
-  npc.personality = { ...(npc.personality ?? {}), description: value };
-}
 
 // REQ-075c/d — NPC depth metadata maintenance. One appearance per NPC per
 // scene: the scene description is the dedup key, so a scene-set that places the
 // NPC and a later briefing render of the same scene count once.
-function recordNpcAppearance(novel: NovelState, npc: NpcState): boolean {
-  const sceneKey = (novel.scene_description ?? "").trim().slice(0, 120) || "(no scene)";
-  if (!npc.appearance_scenes) npc.appearance_scenes = [];
-  const scenes = npc.appearance_scenes;
-  if (scenes.includes(sceneKey)) return false;
-  scenes.push(sceneKey);
-  if (scenes.length > 50) scenes.shift();
-  const now = new Date().toISOString();
-  npc.appearance_count = (npc.appearance_count ?? 0) + 1;
-  npc.first_seen = npc.first_seen ?? now;
-  npc.last_seen = now;
-  const sessionId = novel.active_session_id ?? `session-${novel.metadata.session_count || 1}`;
-  if (!npc.appearance_sessions) npc.appearance_sessions = [];
-  const sessions = npc.appearance_sessions;
-  if (!sessions.includes(sessionId)) sessions.push(sessionId);
-  if (sessions.length > 50) sessions.shift();
-  return true;
-}
 
 // REQ-075c/d — the depth signal for one NPC. Under 3 appearances the NPC shows
 // name and description only; 3+ carries [recurring] with the count, 10+
 // [campaign], and 5+ sessions unseen [distant]. With no session data the
 // [distant] marker is suppressed rather than guessed (REQ-173b's rule).
-function npcDepthMarker(novel: NovelState, npc: NpcState): string {
-  const count = npc.appearance_count ?? 0;
-  const sessions = (npc.appearance_sessions ?? []).length;
-  const gap = sessionsSince(novel, npc.last_seen);
-  if (gap !== null && gap >= 5) return " [distant]";
-  if (count >= 10) return ` [campaign] — ${count} appearances across ${sessions} session${sessions === 1 ? "" : "s"}`;
-  if (count >= 3) return ` [recurring] — ${count} appearances across ${sessions} session${sessions === 1 ? "" : "s"}`;
-  return "";
-}
 
 // REQ-176/REQ-307 — entity removal is one path: it snapshots, deletes, clears
 // the active field when it named the removed entity, drops the entity from the
@@ -4751,59 +1107,15 @@ function npcDepthMarker(novel: NovelState, npc: NpcState): string {
 // the presence field to null rather than an empty array, because REQ-307a makes
 // an absent list mean "all present" while `[]` means "none present" — an empty
 // array would leave a later import invisible.
-function removeEntity(novel: NovelState, entityId: string): NovelEntity | null {
-  const entity = novel.entities.get(entityId);
-  if (!entity) return null;
-  novelSnapshot();
-  novel.entities.delete(entityId);
-  if (novel.active_entity_id === entityId) novel.active_entity_id = null;
-  if (novel.entities.size === 0) novel.characters_present_ids = null;
-  else if (Array.isArray(novel.characters_present_ids)) {
-    novel.characters_present_ids = novel.characters_present_ids.filter((id) => id !== entityId);
-  }
-  try {
-    state.recordMutation(novel, "remove_character", "character");
-  } catch {
-    // REQ-449 — a mutation-ceiling refusal leaves the removal unrecorded; the
-    // caller still reports success because the state change already committed.
-  }
-  state.saveNovel(novel);
-  audit("remove_character", { entity_id: entityId, name: entity.name });
-  return entity;
-}
 
 // REQ-074b/REQ-178a — roster listing fields derive from the ruleset-defined
 // stats bag; RosterEntity extends NovelEntity and stores no race/class/level of
 // its own, so each field is omitted when the ruleset defines none.
-function rosterListingFields(entry: { stats?: Record<string, any> }): Record<string, string | number> {
-  const stats = entry.stats ?? {};
-  const out: Record<string, string | number> = {};
-  const race = stats.species ?? stats.race;
-  if (typeof race === "string" && race) out.race = race;
-  const klass = stats.class ?? stats.class_name;
-  if (typeof klass === "string" && klass) out.class = klass;
-  else if (Array.isArray(stats.classes) && stats.classes.length > 0) {
-    const label = stats.classes.map((c: any) => (typeof c === "string" ? c : c?.name)).filter(Boolean).join(" / ");
-    if (label) out.class = label;
-  }
-  const level = stats.level;
-  if (typeof level === "number") out.level = level;
-  return out;
-}
 
 
 // REQ-074b — party HP is a derived read: NovelEntity stores no hp field, so the
 // value comes from the ruleset-derived stats bag and is omitted entirely when
 // the ruleset defines none.
-function entityHp(entity: NovelEntity): { hp?: number; max_hp?: number } {
-  const stats = (entity.stats ?? {}) as Record<string, any>;
-  const hp = [stats.hp, stats.current_hp, stats.hit_points].find((v) => typeof v === "number");
-  const maxHp = [stats.max_hp, stats.hp_max, stats.max_hit_points].find((v) => typeof v === "number");
-  const out: { hp?: number; max_hp?: number } = {};
-  if (typeof hp === "number") out.hp = hp;
-  if (typeof maxHp === "number") out.max_hp = maxHp;
-  return out;
-}
 
 // Tool context — one literal for every tool module, so a module that needs a
 // host helper receives it by value instead of importing the entry point.
@@ -4857,98 +1169,13 @@ registerManageCharacterTool(server.registerTool, toolCtx);
 // disposition when a player entity interacts with it (combat, social, or
 // mechanical outcome) — no GM tool call required. The GM may override via
 // update_npc. Memory persists with the Novel.
-function recordNpcInteraction(novel: NovelState, npcId: string, entityName: string, summary: string, dispositionShift?: "hostile" | "friendly"): void {
-  const npc = novel.npcs.get(npcId);
-  if (!npc) return;
-  const now = new Date().toISOString();
-  npc.memory = npc.memory ?? { witnessed_events: [], contacts: {}, stress_markers: [], last_3_interactions: [] };
-  const m = npc.memory;
-  m.witnessed_events.push({ event: summary, at: now });
-  if (m.witnessed_events.length > 100) m.witnessed_events.shift();
-  const contact = m.contacts[entityName] ?? { encounters: 0, first_contact: now, last_contact: now, last_disposition: npc.disposition ?? "neutral", prior_dispositions: [] };
-  // REQ-311c — party knowledge: apparent capabilities and relationship status
-  // per player entity, recorded at contact time.
-  const actor = [...novel.entities.values()].find((e) => e.name === entityName);
-  if (actor) {
-    const capabilities = new Set<string>([
-      ...Object.keys(actor.stats ?? {}).filter((k) => !k.startsWith("_")),
-      ...(actor.conditions ?? []),
-    ]);
-    (contact as any).apparent_capabilities = [...capabilities].slice(0, 12);
-  }
-  contact.encounters++;
-  contact.last_contact = now;
-  if (dispositionShift) {
-    const prev = npc.disposition ?? "neutral";
-    if (prev !== dispositionShift) contact.prior_dispositions.push(prev);
-    npc.disposition = shiftDisposition(prev, dispositionShift);
-    contact.last_disposition = npc.disposition;
-    if (dispositionShift === "hostile") {
-      m.stress_markers.push(`hostile toward ${entityName} (${now})`);
-      if (m.stress_markers.length > 20) m.stress_markers.shift();
-    }
-  }
-  // REQ-311c — relationship status after this interaction's shift, if any.
-  (contact as any).relationship = npc.disposition ?? "neutral";
-  m.contacts[entityName] = contact;
-  m.last_3_interactions.push({ entity: entityName, summary, at: now });
-  if (m.last_3_interactions.length > 3) m.last_3_interactions.shift();
-  state.saveNovel(novel);
-}
 
 // REQ-311d — surface NPC memory in badge_briefing when the NPC is present in
 // the current scene: one-sentence emotional state, last 3 interactions, goals.
 // REQ-649 — compiled identity summary for an NPC, Game Master only. Returns
 // null when the NPC has no current facets (or only secret/out-of-window ones),
 // so both the tool read and the briefing omit the key entirely.
-function npcIdentitySummary(novel: NovelState, npcId: string): { version: number; summary: string } | null {
-  const identity = knowledgeTools.identityFor(npcId);
-  if (!identity || identity.facets.length === 0) return null;
-  const kernel = compileKernel(identity);
-  const log = novel.event_log ?? [];
-  const at = log.length > 0 ? log[log.length - 1].at : null;
-  const summary = renderWhoTheyAre(kernel, { badge: "game_master", at });
-  if (summary === "[No identity facets to state.]") return null;
-  return { version: kernel.identity_version, summary };
-}
 
-function composeNpcMemorySection(novel: NovelState, npc: any): string {
-  const m = npc.memory;
-  const lines: string[] = ["## NPC Memory"];
-  if (m) {
-    const contactCount = Object.keys(m.contacts ?? {}).length;
-    const stress = (m.stress_markers ?? []).length;
-    lines.push(stress > 0
-      ? `${npc.name} is on edge (${stress} stress mark${stress === 1 ? "" : "s"}, disposition ${npc.disposition ?? "neutral"}).`
-      : `${npc.name} is currently ${npc.disposition ?? "neutral"} toward the party.`);
-    if ((m.last_3_interactions ?? []).length > 0) {
-      for (const i of m.last_3_interactions.slice(-3)) lines.push(`- ${i.summary} (with ${i.entity})`);
-    } else if (contactCount === 0) {
-      lines.push(`No prior contact — ${npc.name} has not met the party.`);
-    }
-    // REQ-311c — party knowledge: what this NPC knows about each player entity
-    // it has met (relationship status and observed capabilities).
-    const known = Object.entries(m.contacts ?? {}).slice(0, 4) as Array<[string, any]>;
-    for (const [entityName, contact] of known) {
-      const caps = contact.apparent_capabilities ?? [];
-      const relationship = contact.relationship ?? contact.last_disposition ?? "neutral";
-      lines.push(`- ${entityName}: ${relationship}, ${contact.encounters} contact(s)${caps.length > 0 ? `; observed: ${caps.slice(0, 6).join(", ")}` : ""}`);
-    }
-    if ((m.goals ?? []).length > 0) lines.push(`Goals: ${m.goals.join("; ")}`);
-  } else {
-    lines.push(`${npc.name} has no recorded interactions.`);
-  }
-  // REQ-075f — stable identity anchor and GM-authored always-known facts.
-  const core = npc?.mind?.identity_core;
-  if (Array.isArray(core) && core.length > 0) lines.push(`Identity core: ${core.join("; ")}`);
-  const shared = npc?.mind?.shared_notes;
-  if (Array.isArray(shared) && shared.length > 0) lines.push(`Shared notes: ${shared.join("; ")}`);
-  // REQ-649 — compiled identity facets, so the GM reads an NPC's accepted
-  // identity mid-play without a separate manage_identity call.
-  const identity = npcIdentitySummary(novel, npc.id);
-  if (identity) lines.push(`Identity (v${identity.version}):\n${identity.summary}`);
-  return `\n\n${lines.join("\n")}`;
-}
 
 
 const worldModelPorts: WorldModelPorts = {
@@ -4963,9 +1190,9 @@ const worldModelPorts: WorldModelPorts = {
   roomDescriptionMode: () => roomDescriptionMode,
   setRoomDescriptionMode: (mode) => { roomDescriptionMode = mode; },
 };
-const worldModelTools = registerWorldModelTools(server.registerTool, toolCtx, worldModelPorts);
+export const worldModelTools = registerWorldModelTools(server.registerTool, toolCtx, worldModelPorts);
 
-const worldCrudTools = registerWorldCrudTools(server.registerTool, toolCtx);
+export const worldCrudTools = registerWorldCrudTools(server.registerTool, toolCtx);
 // --- resolve_intent (REQ-323, §5.12) ---
 // Resolves a spatial intent against the world model without mutating state.
 // Three phases: constraint check → override check → scene composition.
@@ -4975,365 +1202,23 @@ const worldCrudTools = registerWorldCrudTools(server.registerTool, toolCtx);
 // by the `constraints://active` resource and the resolve hint scan: the Player
 // badge sees only the active entity's attributed entries plus `match_all`;
 // every other badge sees all. (REQ-325c's GM clause requires the wider view.)
-function visibleConstraintOverrides(novel: NovelState) {
-  const overrides = novel.constraint_overrides ?? [];
-  if (getBadge() !== "player") return overrides;
-  const entityId = state.getActiveEntity()?.id;
-  return overrides.filter((o: any) =>
-    o.match_all === true || (Array.isArray(o.entities) && !!entityId && o.entities.includes(entityId)));
-}
 
 // REQ-325b/c — hints name the mechanic that can bypass the blocked constraint.
 // A catalog entry's `type` is the constraint class ("door" covers both the
 // locked and closed-door blocks); `name` is the mechanic to cite, never a key
 // into the door. Breadth follows REQ-325c (GM errors enumerate all known
 // overrides). Hints are sourced at call time and are never hardcoded.
-function doorOverrideHints(novel: NovelState): string[] {
-  const hints: string[] = [];
-  for (const o of visibleConstraintOverrides(novel)) {
-    if (o.type !== "door") continue;
-    const mechanic = String(o.name ?? o.source ?? "An override");
-    const slots = typeof o.slots_remaining === "number"
-      ? ` (${o.slots_remaining} slot${o.slots_remaining === 1 ? "" : "s"} remaining)`
-      : "";
-    hints.push(`${mechanic}${slots} can open it.`);
-  }
-  return hints;
-}
 
-function resolveIntentWorld(intent: string, novel: NovelState): Record<string, unknown> {
-  const world = novel.world;
-  if (world.rooms.size === 0) {
-    return { status: "no_world_model" };
-  }
 
-  const entity = state.getActiveEntity();
-  let currentRoom = entity?.current_room ?? null;
-  if (!currentRoom) currentRoom = [...world.rooms.keys()][0];
-
-  const tokens = intent.trim().toLowerCase().split(/\s+/);
-  const verb = tokens[0];
-
-  // Navigation intent resolution
-  const isNav = ["go", "walk", "move", "north", "south", "east", "west", "northeast", "northwest", "southeast", "southwest", "up", "down", "in", "out"].includes(verb);
-  const isLook = verb === "look" || verb === "examine" || verb === "search" || verb === "inspect";
-
-  const room = world.rooms.get(currentRoom.toLowerCase());
-
-  if (isNav) {
-    if (!room) return { status: "blocked", constraint: "room", reason: `Current room '${currentRoom}' not found.` };
-    let dir = tokens[0] === "go" || tokens[0] === "walk" || tokens[0] === "move" ? tokens[1] : verb;
-    if (!dir || !ROOM_DIRECTIONS.includes(dir as any)) {
-      return { status: "blocked", constraint: "direction", reason: `Direction '${dir ?? ""}' is not valid.`, available: [...room.exits.keys()] };
-    }
-    const direction = dir as Direction;
-    // Constraint check: a door blocks passage. An available override does not
-    // open it — §5.10 requires an explicit mechanic — so the result stays
-    // blocked and carries the hint that names the mechanic (REQ-325b/c).
-    const doorName = room.doorRefs.get(direction);
-    if (doorName) {
-      const door = world.things.get(doorName.toLowerCase());
-      if (door && !door.open) {
-        const constraint = door.locked ? "locked" : "closed_door";
-        const hints = doorOverrideHints(novel);
-        return {
-          status: "blocked",
-          constraint,
-          reason: `The ${door.name} is ${constraint === "locked" ? "locked" : "closed"}.`,
-          ...(hints.length > 0 ? { override_hints: hints } : {}),
-        };
-      }
-    }
-    const target = room.exits.get(direction);
-    if (!target) {
-      return { status: "blocked", constraint: "exit", reason: `No ${direction} exit from '${currentRoom}'.`, available: [...room.exits.keys()] };
-    }
-    const targetRoom = world.rooms.get(target.toLowerCase());
-    if (!targetRoom) return { status: "blocked", constraint: "room", reason: `Destination '${target}' not found.` };
-    return {
-      status: "resolved",
-      room_context: composeRoomContext(targetRoom, novel, world),
-    };
-  }
-
-  if (isLook) {
-    if (!room) return { status: "blocked", constraint: "room", reason: `Current room '${currentRoom}' not found.` };
-    return { status: "resolved", room_context: composeRoomContext(room, novel, world) };
-  }
-
-  // Unknown intent: return the current room context so the narrator can interpret.
-  if (!room) return { status: "blocked", constraint: "room", reason: "No current room." };
-  return { status: "resolved", room_context: composeRoomContext(room, novel, world) };
-}
-
-function composeRoomContext(room: WorldRoom, novel: NovelState, world: WorldModel): Record<string, unknown> {
-  const visibleThings: string[] = [];
-  const rl = room.name.toLowerCase();
-  for (const [, t] of world.things) {
-    if (!t.location) continue;
-    if (t.location.toLowerCase() === rl && t.locationType === "room") visibleThings.push(t.name);
-  }
-  const presentNpcs: string[] = [];
-  for (const [, npc] of novel.npcs) {
-    if (npc.location && npc.location.toLowerCase() === rl) presentNpcs.push(npc.name);
-  }
-  return {
-    name: room.name,
-    description: room.description || "",
-    exits: [...room.exits.entries()].map(([d, t]) => ({ direction: d, target: t })),
-    things: visibleThings,
-    present_npcs: presentNpcs,
-  };
-}
 
 // --- Combat (GM, auto-advance in ruleset-free mode) ---
 
 // Combat (REQ-203, REQ-204, REQ-311) — consolidated init/advance/end/participant/status surface.
-server.registerTool("manage_combat", {
-  title: "Combat Encounter Management",
-  description: "Manage combat encounters in the active Novel — encounter turn order, participants, and lifecycle, not per-entity conditions. damage resolves a weapon hit against an entity or NPC health stat with a transparent roll, applying the ruleset's zero-health condition. Mutating actions persist to the Novel and are audited; status does not mutate state. Revert the most recent mutation with manage_history (action: undo). init's seed only reorders the danger set; participants keep their given order. Use when: starting, advancing, ending a fight, changing its participants, or resolving damage. Do NOT use when: applying a status effect — use manage_condition (action: apply).",
-  inputSchema: {
-    action: z.enum(["init", "advance", "end", "add_participant", "remove_participant", "damage", "status"]).describe("init, advance, end, add_participant, remove_participant, damage, or status."),
-    participants: z.array(z.string()).optional().describe("Entity identifiers participating (init)."),
-    dangers: z.array(z.object({ name: z.string(), ac: z.number().optional(), hp: z.number().optional(), initiative_bonus: z.number().optional() })).optional().describe("Optional non-entity combatants (init)."),
-    seed: z.string().optional().describe("Optional deterministic seed (init/damage)."),
-    outcome: z.string().optional().describe("Optional text describing how combat ended (end)."),
-    participant_id: z.string().optional().describe("Entity identifier (add_participant/remove_participant)."),
-    target_id: z.string().optional().describe("Entity or NPC identifier to damage (damage)."),
-    attacker_id: z.string().optional().describe("Entity or NPC identifier dealing the damage (damage)."),
-    weapon: z.string().optional().describe("Weapon name reported in the result and audit entry (damage)."),
-    dice: z.string().optional().describe("Damage dice notation without a modifier, e.g. 1d8 (damage)."),
-    amount: z.number().optional().describe("Flat non-negative damage modifier; with no dice, the whole damage (damage)."),
-    damage_type: z.string().optional().describe("Free-text damage type recorded in the audit entry (damage)."),
-  },
-}, async (args: any) => {
-  switch (args.action) {
-    case "init": {
-      requireGM();
-      const novel = requireNovel();
-      novelSnapshot();
-      if (novel.combat && novel.combat.active) {
-        return err("STATE_CONFLICT", "Combat already active — call `manage_combat (action: end)` first.");
-      }
-      const valid = new Set([...novel.entities.keys(), ...novel.npcs.keys()]);
-      const unresolved = (args.participants ?? []).filter((p: string) => !valid.has(p));
-      if (unresolved.length > 0) {
-        return err("NOT_FOUND", `Participants not found: ${unresolved.join(", ")}. Valid entity/NPC IDs: ${[...valid].join(", ") || "(none)"}.`);
-      }
-      const combat = state.initCombat(novel, args.participants ?? [], args.dangers ?? [], args.seed);
-      state.saveNovel(novel);
-      return ok(`Combat started. Round ${combat.round}, ${combat.turn_order.length} participants. Turn: ${combat.turn_order[0]} (auto-advance mode).${seedWarningSuffix(args.seed)}`);
-    }
-    case "advance": {
-      requireGM();
-      const novel = requireNovel();
-      novelSnapshot();
-      // REQ-043b/c — the report describes the participant whose turn this call
-      // resolves; the turn pointer advances inside advanceCombat, so capture the
-      // resolved participant and the audit slice boundary first.
-      const before = novel.combat;
-      const resolved = before?.active ? before.turn_order[before.current_turn] : undefined;
-      const resolvedRound = before?.round ?? 0;
-      const resolvedTurn = (before?.current_turn ?? 0) + 1;
-      const resolvedTotal = before?.turn_order.length ?? 0;
-      const auditStart = state.combatTurnBoundary(novel);
-      const auditEnd = novel.audit_log.length;
-      const beforeRound = resolvedRound;
-      const combat = state.advanceCombat(novel);
-      // REQ-076b3 — a full combat round wrapped: advance the scene pacing tick.
-      if ((combat.round ?? 0) > beforeRound) novel.scene_tick += 1;
-      const currentName = combat.turn_order[combat.current_turn];
-      if (novel.npcs.has(currentName)) {
-        const active = state.getActiveEntity();
-        recordNpcInteraction(novel, currentName, active?.name ?? "the party", `engaged in combat (round ${combat.round})`, "hostile");
-        recordCampaignMemory(novel, "npcs", `${currentName} engaged in combat (round ${combat.round})`);
-      }
-      state.saveNovel(novel);
-      if (!resolved) return ok("Combat advanced.");
-      return ok(state.combatTurnReport(novel, resolved, auditStart, auditEnd, resolvedTurn, resolvedRound, resolvedTotal));
-    }
-    case "end": {
-      requireGM();
-      const novel = requireNovel();
-      novelSnapshot();
-      const rounds = novel.combat?.round ?? 0;
-      state.endCombat(novel, args.outcome ?? "Combat ended.");
-      state.saveNovel(novel);
-      return ok(`Combat ended after ${rounds} rounds${args.outcome ? `. Outcome: ${args.outcome}` : "."}`);
-    }
-    case "add_participant": {
-      requireGM();
-      const novel = requireNovel();
-      novelSnapshot();
-      const _combat = state.addCombatParticipant(novel, args.participant_id);
-      state.saveNovel(novel);
-      return ok(`'${args.participant_id}' added to combat.`);
-    }
-    case "remove_participant": {
-      requireGM();
-      const novel = requireNovel();
-      novelSnapshot();
-      const result = state.removeCombatParticipant(novel, args.participant_id);
-      state.saveNovel(novel);
-      if (result.ended) return ok("Combat ended — all participants removed.");
-      return ok(`'${args.participant_id}' removed from combat.`);
-    }
-    case "damage": {
-      requireGM();
-      const novel = requireNovel();
-      const targetId = args.target_id;
-      const attackerId = args.attacker_id;
-      if (!targetId) return err("INVALID_INPUT", "target_id is required for damage. Corrective action: pass an entity or NPC identifier.");
-      if (!attackerId) return err("INVALID_INPUT", "attacker_id is required for damage. Corrective action: pass the attacking entity or NPC identifier.");
-      const target: any = novel.entities.get(targetId) ?? novel.npcs.get(targetId);
-      if (!target) {
-        const valid = [...novel.entities.keys(), ...novel.npcs.keys()];
-        return err("NOT_FOUND", `Target '${targetId}' not found. Valid entity/NPC IDs: ${valid.join(", ") || "(none)"}.`);
-      }
-      // REQ-124a — the numeric health stat(s); the precedence list matches entityHp.
-      const stats = (target.stats ?? {}) as Record<string, any>;
-      const healthKeys = ["hp", "current_hp", "hit_points"].filter((key) => typeof stats[key] === "number");
-      if (healthKeys.length === 0) {
-        return err("INVALID_INPUT", `Target '${targetId}' has no numeric health stat (hp, current_hp, or hit_points). Corrective action: bind a package with a stat block via ruleset_reference, or set the stat through the owning tool.`);
-      }
-      // REQ-003 — damage operands: dice notation (no inline modifier) and/or a
-      // non-negative flat modifier; at least one is required and the total >= 1.
-      const rawDice = typeof args.dice === "string" ? args.dice.trim() : "";
-      const hasDice = rawDice.length > 0;
-      const hasAmount = typeof args.amount === "number";
-      if (!hasDice && !hasAmount) {
-        return err("INVALID_INPUT", "damage requires dice and/or amount. Corrective action: pass dice notation (e.g. 1d8), a positive amount, or both.");
-      }
-      if (hasAmount && (!Number.isInteger(args.amount) || args.amount < 0)) {
-        return err("INVALID_INPUT", `amount must be a non-negative integer; got ${args.amount}.`);
-      }
-      if (hasDice && /[+-]/.test(rawDice.slice(1))) {
-        return err("INVALID_INPUT", `dice '${rawDice}' must be a pure dice expression; pass modifiers as amount.`);
-      }
-      let diceTotal = 0;
-      let diceRolls: number[] = [];
-      let notation: string | undefined;
-      if (hasDice) {
-        try {
-          const rolled = rollDice(rawDice, args.seed);
-          diceTotal = rolled.total;
-          diceRolls = rolled.dice;
-          notation = rolled.notation;
-        } catch (e: any) {
-          return err("INVALID_INPUT", e.message);
-        }
-      }
-      const modifier = hasAmount ? args.amount : 0;
-      const total = diceTotal + modifier;
-      if (!(total >= 1)) {
-        return err("INVALID_INPUT", "Damage total must be at least 1. Corrective action: raise amount or supply dice.");
-      }
-      const primaryKey = healthKeys[0];
-      const hpBefore = stats[primaryKey] as number;
-      // Validation is complete; snapshot only now so a rejected call leaves no
-      // undo frame (REQ-041).
-      novelSnapshot();
-      for (const key of healthKeys) stats[key] = Math.max(0, (stats[key] as number) - total);
-      target.stats = stats;
-      const primaryAfter = stats[primaryKey] as number;
-      const lowest = Math.min(...healthKeys.map((key) => stats[key] as number));
-      let condition: string | undefined;
-      if (lowest <= 0) {
-        condition = rulesetIncapacitationCondition(novel);
-        if (!Array.isArray(target.conditions)) target.conditions = [];
-        if (!target.condition_rounds) target.condition_rounds = {};
-        if (!target.conditions.includes(condition)) target.conditions.push(condition);
-      }
-      // REQ-306b/REQ-306e — the autonomy safety tier scales the consequence
-      // severity of a lethal blow. The ladder is expressed on overkill
-      // (`total > hpBefore`) so it is defined for a target with no max-health
-      // stat: safe never applies the ruleset's death condition, moderate
-      // applies it only when the blow exceeds the remaining HP, and hardcore
-      // applies it on any zeroing blow. With no declared death condition no
-      // tier can apply one; that is reported rather than faked.
-      const safetyTier = novel.autonomy?.safety ?? "safe";
-      const deathCondition = rulesetDeathCondition(novel);
-      const overkill = total > hpBefore;
-      let deathApplied = false;
-      let deathUnavailable = false;
-      if (lowest <= 0 && safetyTier !== "safe") {
-        const wantsDeath = safetyTier === "hardcore" || (safetyTier === "moderate" && overkill);
-        if (wantsDeath && deathCondition) {
-          if (!target.conditions.includes(deathCondition)) target.conditions.push(deathCondition);
-          deathApplied = true;
-        } else if (wantsDeath) {
-          deathUnavailable = true;
-        }
-      }
-      state.recordMutation(novel, "roll_weapon_damage", novel.npcs.has(targetId) ? "npc" : "entity");
-      // REQ-040a / REQ-124b — audited with full transparency; the `roll` prefix
-      // makes it a significant roll (REQ-174) for the recap and the turn report.
-      audit("roll_weapon_damage", {
-        attacker: attackerId,
-        target_id: targetId,
-        ...(args.weapon ? { weapon: args.weapon } : {}),
-        ...(notation ? { dice: notation, rolls: diceRolls } : {}),
-        amount: modifier,
-        total,
-        hp_before: hpBefore,
-        hp_after: primaryAfter,
-        updated_keys: healthKeys,
-        ...(args.damage_type ? { damage_type: args.damage_type } : {}),
-        ...(condition ? { condition } : {}),
-        safety_tier: safetyTier,
-        overkill,
-        death_applied: deathApplied,
-        death_unavailable: deathUnavailable,
-      });
-      state.saveNovel(novel);
-      const parts = [args.weapon ? `${args.weapon}` : "unarmed"];
-      if (notation) parts.push(`${notation} (${diceRolls.join(", ")})${modifier > 0 ? ` + ${modifier}` : ""}`);
-      else parts.push("flat");
-      parts.push(`= ${total} damage`);
-      const typeSuffix = args.damage_type ? ` [${args.damage_type}]` : "";
-      const conditionSuffix = condition ? ` Incapacitated: ${condition}.` : "";
-      // REQ-306b/REQ-306f — the safety consequence is stated on a lethal blow;
-      // hardcore carries none (no warnings), safe/moderate explain the outcome.
-      let safetySuffix = "";
-      if (lowest <= 0) {
-        if (safetyTier === "safe") {
-          safetySuffix = " Safety (safe): no permanent death — the target is incapacitated.";
-        } else if (deathApplied) {
-          safetySuffix = safetyTier === "moderate"
-            ? ` Safety (moderate): killing blow — death condition '${deathCondition}' applied.`
-            : ` Safety (hardcore): death condition '${deathCondition}' applied.`;
-        } else if (deathUnavailable) {
-          safetySuffix = ` Safety (${safetyTier}): death condition unavailable (no ruleset declaration).`;
-        } else {
-          safetySuffix = ` Safety (${safetyTier}): incapacitated; a killing blow would be fatal.`;
-        }
-      }
-      return ok(`${parts.join(": ")} to '${target.name ?? targetId}' (${targetId})${typeSuffix}. HP ${hpBefore} → ${primaryAfter}.${conditionSuffix}${safetySuffix}`);
-    }
-    case "status": {
-      const novel = requireNovel();
-      return raw(JSON.stringify(novel.combat ?? { active: false }, null, 2));
-    }
-    default:
-      return err("INVALID_INPUT", `Unknown combat action '${args.action}'. Valid actions: init, advance, end, add_participant, remove_participant, status.`);
-  }
-});
+registerCombatStatesTool(server.registerTool, "manage_combat");
 
 // REQ-413 / REQ-581 — split the manage_world surface. The original name remains
 // callable for one minor version; this tool exposes the named subset.
-const MANAGE_WORLD_SCHEMA_ACTIONS = ["causal_propose", "causal_admit", "causal_reject", "causal_list", "causal_state", "causal_ingress"] as const;
-server.registerTool("manage_causality", {
-  title: "Causality Management",
-  description: "Manage objective causal state and transition proposals. causal_propose records a proposal without applying it; causal_admit applies the proposal and causal_reject marks it rejected without deleting the ledger record; causal_expected_version guards optimistic concurrency and causal_from records the expected prior value; causal_ingress admits an external event without a proposal. Proposals persist and are audited, and the ledger is capped by TTRPG_CAUSAL_MAX_LEDGER_ENTRIES; list and state are read-only. Causal mutations are undoable via manage_history. Use when: proposing, admitting, rejecting, listing, or inspecting causal transitions, or ingressing an external event. Do NOT use when: changing rooms, things, or exits — use manage_world.",
-  inputSchema: {
-    ...pickParams(worldCrudTools.MANAGE_WORLD_SCHEMA, ["action", "causal_scope", "causal_domain", "causal_entity", "causal_key", "causal_value", "causal_from", "causal_expected_version", "causal_origin_source", "causal_source_ordinal", "causal_proposal_id"]),
-    action: z.enum(MANAGE_WORLD_SCHEMA_ACTIONS).describe("causal_propose, causal_admit, causal_reject, causal_list, causal_state, causal_ingress."),
-  },
-}, async (args: any, extra: any) => {
-  const target = toolRegistry.get("manage_world");
-  if (!target?.rawHandler) return err("STATE_CONFLICT", "manage_world handler unavailable.");
-  return target.rawHandler(args, extra);
-});
+registerDiagnosticsTool(server.registerTool, "manage_causality");
 
 // --- Narrative (GM) ---
 
@@ -5342,181 +1227,58 @@ server.registerTool("manage_causality", {
 // Present entities and exits stay structured state (surfaced by `look` and
 // the briefing); appending an item catalog to the description makes the
 // narrator read the catalog aloud.
-function deriveSceneDescription(location: string | undefined, novel: NovelState): string | null {
-  if (!location) return null;
-  const room = [...novel.world.rooms.entries()].find(([, r]) =>
-    location.toLowerCase().startsWith(r.name.toLowerCase()) || r.name.toLowerCase().startsWith(location.toLowerCase()));
-  if (!room) return null;
-  const r = room[1];
-  return r.description || r.name;
-}
 
 // REQ-337a — the story-beat surface lists the first sentence of the scene
 // description that produced the beat. Split on a terminator followed by
 // whitespace or end of text, so an ellipsis or a mid-word cut never ends the
 // preview; a description with no terminator is carried whole.
-function firstSentence(text: string): string {
-  const trimmed = (text ?? "").trim();
-  const match = trimmed.match(/^[\s\S]*?[.!?](?=\s|$)/);
-  return (match ? match[0] : trimmed).trim();
-}
 
 // REQ-335/337 — record a beat transition into story_beats when the beat changes.
-function recordBeatTransition(novel: NovelState, newBeat: string, scenePreview: string): void {
-  const effective = newBeat || DEFAULT_BEAT;
-  const prev = currentBeat(novel);
-  if (prev !== effective) {
-    // REQ-352 — a GM-set beat at a scaffold position replaces the scaffold entry.
-    novel.story_beats = novel.story_beats.filter(
-      (b) => !(b.beat === effective && b.source === "adventure-scaffold"),
-    );
-    novel.story_beats.push({ beat: effective, scene_preview: scenePreview, source: "gm" });
-  }
-}
 
 // REQ-336/351 — reset pacing state on a scene transition.
-function resetPacing(novel: NovelState): void {
-  novel.pacing_counter = 0;
-  novel.pacing_autonomy_fired = false;
-  pacingSessions.delete(novel.slug);
-}
 
 // REQ-338 — faction autonomous advancement: one tick per interval, [autonomous].
-function factionAutonomousAdvance(novel: NovelState): void {
-  const interval = factionAutonomyInterval();
-  if (interval <= 0) return;
-  novel.scene_transition_count++;
-  if (novel.scene_transition_count % interval !== 0) return;
-  for (const f of novel.factions) {
-    if (!hasFactionClock(f)) continue;
-    advanceFactionClock(novel, f, 1);
-    novel.faction_autonomous_ticks[f.id] = (novel.faction_autonomous_ticks[f.id] ?? 0) + 1;
-    audit("faction_autonomous_advance", { faction: f.id, clock: f.clock });
-  }
-}
 
 // REQ-233b1 — a faction's progress clock is optional: an authored faction
 // without one (the descriptive case) is skipped by every clock path.
-type FactionRecord = NovelState["factions"][number];
 
-function hasFactionClock(f: FactionRecord): boolean {
-  return typeof f.clock_max === "number" && f.clock_max > 0;
-}
 
 // REQ-233b2 — the auto-created countdown mirrors the faction clock; this is the
 // only writer, so the two stores cannot drift.
-function syncFactionClock(novel: NovelState, f: FactionRecord): void {
-  if (!hasFactionClock(f)) return;
-  const mirror = novel.countdowns.get(f.name);
-  if (!mirror || mirror.clock_type !== "faction") return;
-  mirror.ticks = Math.max(0, (f.clock_max ?? 0) - (f.clock ?? 0));
-  mirror.total = f.clock_max ?? mirror.total;
-}
 
 // REQ-233b1 — a filled clock advances the faction to its next goal and starts a
 // new clock. The notice is session-scoped (the relationship-marker precedent):
 // no persisted field, so §7.7 and the clone/checkpoint enumerations are
 // unchanged; a restart drops it.
-const factionFillNotices = new Map<string, string[]>();
 
-function fillFactionClock(novel: NovelState, f: FactionRecord): void {
-  const goals = f.goals ?? [];
-  if (goals.length > 0) {
-    const idx = goals.indexOf(f.status);
-    f.status = goals[(idx + 1) % goals.length] ?? goals[0];
-  }
-  f.clock = 0;
-  syncFactionClock(novel, f);
-  const notices = factionFillNotices.get(novel.slug) ?? [];
-  notices.push(`Faction '${f.name}' clock filled — status advanced to '${f.status}'.`);
-  // REQ-233a1 — a faction clock filling is a connected change.
-  enqueueWorldChange(novel, "faction", `Faction '${f.name}' completed a goal — status advanced to '${f.status}'.`, [f.id]);
-  factionFillNotices.set(novel.slug, notices.slice(-5));
-  audit("faction_clock_fill", { faction: f.id, status: f.status });
-}
 
 // REQ-233b2 / REQ-235 / REQ-338 / REQ-351 — one writer for every clock path.
-function advanceFactionClock(novel: NovelState, f: FactionRecord, delta = 1): void {
-  if (!hasFactionClock(f) || delta === 0) return;
-  const max = f.clock_max ?? 0;
-  const before = f.clock ?? 0;
-  const next = Math.max(0, Math.min(max, before + delta));
-  if (next >= max && before < max) {
-    f.clock = next;
-    fillFactionClock(novel, f);
-    return;
-  }
-  f.clock = next;
-  syncFactionClock(novel, f);
-}
 
 // REQ-233b2 — every faction with a clock advances one tick per scene transition.
-function advanceFactionClocksOnTransition(novel: NovelState): void {
-  for (const f of novel.factions) advanceFactionClock(novel, f, 1);
-}
 
 // REQ-233b1 — the Player sees a GM-filtered faction projection on every read
 // surface: identity and flavor text, never the clock, goals, resources, or the
 // fill-rotated status (which names a goal).
-function factionProjection(f: FactionRecord): Record<string, unknown> {
-  return { id: f.id, name: f.name, description: f.description };
-}
 
 // REQ-233b2 — create-time clock: the faction's own clock is mirrored by a
 // countdown so countdown surfaces report it. A name collision leaves the GM's
 // existing countdown in place; the faction clock still advances.
-function createFactionClockMirror(novel: NovelState, f: FactionRecord): void {
-  if (!hasFactionClock(f) || (f.goals ?? []).length === 0) return;
-  if (novel.countdowns.has(f.name)) return;
-  novel.countdowns.set(f.name, {
-    name: f.name,
-    ticks: f.clock_max ?? 0,
-    total: f.clock_max ?? 0,
-    type: "narrative",
-    scope: `faction:${f.id}`,
-    direction: "decrement",
-    clock_type: "faction",
-    on_scene_transition: false,
-    badge_scope: "game_master",
-  });
-}
 
 // REQ-233b2 — `manage_countdown (action: advance)` on a faction clock updates
 // the faction itself; the mirror is a display of that clock, never its source.
-function factionForCountdown(novel: NovelState, cd: Countdown): FactionRecord | undefined {
-  if (cd.clock_type !== "faction") return undefined;
-  const id = (cd.scope ?? "").replace(/^faction:/, "");
-  return novel.factions.find((f) => f.id === id || f.name === cd.name);
-}
 
 // REQ-340a — compare a countdown scope to a scene location by normalizing case,
 // a leading article, and punctuation ("guard-room" matches "Guard Room").
-function normalizePlace(value: string): string {
-  return value.toLowerCase().replace(/^the\s+/, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-}
 
 // REQ-340a — presence snapshot for the scene ledger. Callers supply parser
 // movers explicitly; otherwise the configured party-presence list is recorded.
-function presentIdsForLedger(novel: NovelState, extra: string[] = []): string[] {
-  return presentIdsForLedgerDerivation(novel, extra);
-}
 
 // REQ-340a — entities that appear in no scene-ledger entry at or after the
 // countdown's creation index. Legacy entries without a snapshot contribute no
 // presence information (they cannot prove attendance).
-function absentSinceCreation(novel: NovelState, startIndex: number): Set<string> {
-  return absentInWindow(novel, startIndex, novel.scene_history.length);
-}
 
 // REQ-340a — the absence window is countdown creation through the fire
 // transition; later movement does not retroactively disqualify discovery.
-function absentInWindow(novel: NovelState, startIndex: number, endIndex: number): Set<string> {
-  const presentEver = new Set<string>();
-  for (const entry of novel.scene_history.slice(Math.max(0, startIndex), Math.max(0, endIndex))) {
-    for (const id of entry.characters_present_ids ?? []) presentEver.add(id);
-  }
-  return new Set([...novel.entities.keys()].filter((id) => !presentEver.has(id)));
-}
 
 
 // REQ-340 — when an on_scene_transition countdown fires while the active entity
@@ -5524,201 +1286,24 @@ function absentInWindow(novel: NovelState, startIndex: number, endIndex: number)
 // REQ-073a2 — a firing clock's interaction model resolves here: a racing pair
 // declares its winner (or a tie when the opponent is already at its threshold)
 // and removes the loser; a linked parent unlocks and ticks each child.
-function applyClockModelOnFire(novel: NovelState, name: string, cd: { clock_type?: string; opposes?: string; linked_parent?: string; direction?: string; total: number }, depth = 0): string[] {
-  // A cyclic link chain would otherwise recurse without bound.
-  if (!cd || depth > 8) return [];
-  const notes: string[] = [];
-  if (cd.clock_type === "racing" && cd.opposes) {
-    const opponent = novel.countdowns.get(cd.opposes);
-    const opponentFull = opponent
-      ? (opponent.direction === "increment" ? opponent.ticks >= opponent.total : opponent.ticks <= 0)
-      : false;
-    if (opponent && opponentFull) {
-      novel.countdowns.delete(opponent.name);
-      audit("countdown_race", { winner: null, tie: true, clocks: [name, opponent.name] });
-      notes.push(`Racing clocks '${name}' and '${opponent.name}' completed together — tie.`);
-    } else {
-      if (opponent) novel.countdowns.delete(opponent.name);
-      audit("countdown_race", { winner: name, loser: opponent?.name ?? null, tie: false });
-      notes.push(`Racing clock '${name}' won${opponent ? `; '${opponent.name}' removed` : ""}.`);
-    }
-  }
-  for (const [, child] of [...novel.countdowns.entries()]) {
-    if (child.linked_parent !== name) continue;
-    child.linked_parent = undefined;
-    const dir = child.direction === "increment" ? 1 : -1;
-    child.ticks = Math.max(0, Math.min(child.total, child.ticks + dir));
-    audit("countdown_chain", { parent: name, child: child.name, ticks: child.ticks });
-    notes.push(`Linked clock '${child.name}' unlocked and advanced to ${child.ticks}.`);
-    if ((dir > 0 && child.ticks >= child.total) || (dir < 0 && child.ticks <= 0)) {
-      worldModelTools.expireCountdown(novel, child.name, child);
-    }
-  }
-  return notes;
-}
 
-function fireCountdown(novel: NovelState, name: string, cd: { name: string; ticks: number; total: number; direction?: string; clock_type?: string; opposes?: string; linked_parent?: string; world_effect?: any; scope?: string; created_scene_index?: number }): void {
-  const presentIds = new Set(presentEntityIds(novel) ?? novel.entities.keys());
-  const activeId = novel.active_entity_id;
-  const absent = activeId && !presentIds.has(activeId);
-  // REQ-340a — absent from every scene since the countdown's creation, not
-  // merely absent at fire. Legacy countdowns default to the full ledger.
-  const createdIndex = cd.created_scene_index ?? 0;
-  const absentSince = absentSinceCreation(novel, createdIndex);
-  const discoverers = absent
-    ? [...absentSince].filter((id) => !presentIds.has(id))
-    : [];
-  // REQ-073a2 — model resolution (racing winner/tie, linked-chain unlock).
-  applyClockModelOnFire(novel, name, cd);
-  novel.countdowns.delete(name);
-  // REQ-368 — countdown-world effect coupling: apply the effect immediately
-  // after removal; a missing target records a [WARNING] but the countdown
-  // still fires.
-  if (cd.world_effect) {
-    const eff = cd.world_effect;
-    const applied = applyWorldEffect(novel, eff);
-    audit("countdown_effect", { countdown: name, effect: eff, applied: applied?.applied ?? false, warning: applied?.warning ?? null }, applied?.warning ? "[WARNING]" : undefined);
-  }
-  const entry: any = {
-    index: novel.story_journal.length,
-    type: "consequence",
-    entry: `Countdown "${name}" fired: ${cd.direction ?? "consequence reached"}.`,
-    scene_anchor: novel.scene_description?.substring(0, 80) ?? "",
-    entity_ids: discoverers,
-    timestamp: new Date().toISOString(),
-    countdown_name: name,
-  };
-  if (discoverers.length > 0) {
-    if (cd.scope) {
-      // REQ-340a — defer discovery until the party reaches the linked location;
-      // attribution is resolved at that transition, not snapshotted at fire.
-      entry.discovered = false;
-      entry.pending_discovery = true;
-      entry.discovery_scope = cd.scope;
-      entry.created_scene_index = createdIndex;
-      entry.fire_scene_index = novel.scene_history.length;
-      entry.fire_present_ids = [...presentIds];
-      entry.fired_at = entry.timestamp;
-      entry.entity_ids = [];
-    } else {
-      // No location link: retain the immediate-discovery fallback (REQ-349b).
-      entry.discovered = true;
-    }
-  }
-  novel.story_journal.push(entry);
-  audit("countdown_expired", { name, discovered: entry.discovered === true, pending_discovery: entry.pending_discovery === true });
-}
 
 // REQ-340a/349b — resolve pending discoveries when the party enters the
 // countdown's linked location. Only entities present at that transition learn
 // the consequence; later arrivals do not.
-function resolvePendingDiscoveries(novel: NovelState): void {
-  const pending = novel.story_journal.filter((s) => s.type === "consequence" && s.pending_discovery);
-  if (pending.length === 0) return;
-  const activeId = novel.active_entity_id;
-  const activeRoom = activeId ? novel.entities.get(activeId)?.current_room : null;
-  const places = new Set([novel.scene_location, activeRoom].filter((p): p is string => !!p).map(normalizePlace));
-  if (places.size === 0) return;
-  const present = new Set(presentEntityIds(novel) ?? novel.entities.keys());
-  if (present.size === 0 && activeId) present.add(activeId);
-  for (const entry of pending) {
-    if (!entry.discovery_scope || !places.has(normalizePlace(entry.discovery_scope))) continue;
-    // REQ-340a — deferred attribution: the eligibility window ends at the fire
-    // transition, but the discoverer set is resolved here. Legacy entries fall
-    // back to their fire-time list.
-    const eligible = entry.created_scene_index !== undefined
-      ? absentInWindow(novel, entry.created_scene_index, entry.fire_scene_index ?? novel.scene_history.length)
-      : new Set(entry.eligible_entity_ids ?? [...novel.entities.keys()]);
-    if (entry.fire_present_ids) {
-      for (const id of entry.fire_present_ids) eligible.delete(id);
-    }
-    const discoverers = [...present].filter((id) => eligible.has(id));
-    if (discoverers.length === 0) continue;
-    entry.discovered = true;
-    entry.pending_discovery = false;
-    entry.entity_ids = discoverers;
-    entry.timestamp = new Date().toISOString();
-    entry.scene_anchor = novel.scene_description?.substring(0, 80) ?? "";
-    audit("discovery_resolved", { countdown: entry.countdown_name, entities: discoverers, location: novel.scene_location });
-  }
-}
 
 // REQ-368 — apply a countdown world_effect (describe/property/exit) with undo
 // snapshots; missing targets record a warning without blocking the fire.
-function applyWorldEffect(novel: NovelState, eff: any): { applied: boolean; warning?: string } {
-  if (eff.type === "describe") {
-    const room = [...novel.world.rooms.values()].find((r) => r.name.toLowerCase() === String(eff.target).toLowerCase());
-    if (!room) return { applied: false, warning: `target missing — effect not applied (${eff.target})` };
-    novelSnapshot();
-    room.description = String(eff.value ?? "");
-    return { applied: true };
-  }
-  if (eff.type === "property") {
-    const thing = novel.world.things.get(String(eff.target).toLowerCase());
-    if (!thing) return { applied: false, warning: `target missing — effect not applied (${eff.target})` };
-    novelSnapshot();
-    (thing as any)[String(eff.property)] = eff.value;
-    return { applied: true };
-  }
-  if (eff.type === "exit") {
-    const roomA = [...novel.world.rooms.values()].find((r) => r.name.toLowerCase() === String(eff.target).toLowerCase());
-    if (!roomA) return { applied: false, warning: `target missing — effect not applied (${eff.target})` };
-    // REQ-368b — a bare direction (no destination) removes the exit.
-    if (!eff.destination) {
-      const dir = String(eff.direction);
-      const targetName = roomA.exits.get(dir as Direction);
-      if (!targetName) return { applied: false, warning: `exit missing — effect not applied (${eff.target} ${dir})` };
-      novelSnapshot();
-      roomA.exits.delete(dir as Direction);
-      const roomB = [...novel.world.rooms.values()].find((r) => r.name.toLowerCase() === String(targetName).toLowerCase());
-      const back = oppositeDirection(dir as Direction);
-      if (roomB?.exits.get(back) === roomA.name) roomB.exits.delete(back);
-      return { applied: true };
-    }
-    const roomB = [...novel.world.rooms.values()].find((r) => r.name.toLowerCase() === String(eff.destination).toLowerCase());
-    if (!roomB) return { applied: false, warning: `target missing — effect not applied (${eff.target})` };
-    novelSnapshot();
-    roomA.exits.set(String(eff.direction), roomB.name);
-    roomB.exits.set(oppositeDirection(String(eff.direction) as Direction), roomA.name);
-    return { applied: true };
-  }
-  return { applied: false };
-}
 
 // REQ-405 — auto-record a story-journal moment entry on scene transition.
-function recordStoryMoment(novel: NovelState, scene: string, location: string | null): void {
-  appendStoryMoment(novel, `Scene transition: ${scene}`, scene, location);
-  audit("auto-moment", { scene: scene.substring(0, 80), location });
-}
 
 // REQ-353 — countdowns with on_scene_transition decrement on transition; climax
 // accelerates the decrement by TTRPG_CLIMAX_ACCELERATION.
-function advanceSceneTransitionCountdowns(novel: NovelState): void {
-  const accel = currentBeat(novel) === "climax" ? climaxAcceleration() : 1;
-  const effective = accel <= 0 ? 1 : accel;
-  for (const [name, cd] of [...novel.countdowns.entries()]) {
-    if (cd.type === "round") continue;
-    if (!cd.on_scene_transition) continue;
-    // REQ-622c — a survival resource's declared per-use decrement scales the
-    // scene-transition tick (default 1 preserves REQ-353 behavior).
-    const perUse = Math.max(0, cd.survival?.per_use_decrement ?? 1);
-    cd.ticks -= effective * perUse;
-    if (cd.ticks <= 0) worldModelTools.expireCountdown(novel, name, cd);
-  }
-  // REQ-233b2 — faction clocks tick with the same transition.
-  advanceFactionClocksOnTransition(novel);
-}
 
 // Scene (REQ-076, REQ-081, REQ-087, REQ-125, REQ-155, REQ-191, REQ-250, REQ-252, REQ-291, REQ-306, REQ-307, REQ-326, REQ-335, REQ-342, REQ-353, REQ-405) —
 // consolidated scene-state/directive/presence/autonomy/choices/oracle surface.
 // REQ-087a — the resolved scene-type catalog: the default four plus any types
 // the bound ruleset model declares. Unknown values are refused with the list.
-function resolvedSceneTypes(novel: NovelState): string[] {
-  const base = ["social", "exploration", "neutral", "combat"];
-  const model: any = novel.ruleset ? rulesets.hydrate(novel.ruleset)?.model : null;
-  const extra = Array.isArray(model?.scene_types) ? model.scene_types.map((t: any) => String(t)) : [];
-  return [...new Set([...base, ...extra])];
-}
 
 
 registerManageSceneTool(server.registerTool, toolCtx);
@@ -5736,206 +1321,7 @@ registerManageStagingTool(server.registerTool, toolCtx);
 // --- Countdowns (GM) ---
 
 // Countdown (REQ-329, REQ-358, REQ-368) — consolidated set/advance/remove/list surface.
-server.registerTool("manage_countdown", {
-  title: "Countdown Manager",
-  description: "Manage countdown timers in the active Novel. set accepts a starting tick count and optional total; advance fires the configured world_effect when the countdown reaches its threshold, and on_scene_transition advances it automatically; advancing a faction clock's countdown advances that faction instead. direction shifts NPC dispositions only when scope is also set. remove is GM-only and deletes the timer without firing its world_effect. Mutating actions persist to the Novel and are audited; list is read-only. Use when: starting, advancing, removing, or listing clocks. Do NOT use when: tracking a vow's progress — use manage_vow (action: milestone). Revert with manage_history (action: undo).",
-  inputSchema: {
-    action: z.enum(["set", "advance", "remove", "list"]).describe("set, advance, remove, or list."),
-    name: z.string().optional().describe("Countdown name (set/advance/remove)."),
-    ticks: z.number().min(0).optional().describe("Starting ticks (set)."), due_in_minutes: z.number().int().min(1).optional().describe("Minutes from now for an immutable due stamp (set; REQ-666)."),
-    total: z.number().min(1).optional().describe("Optional capacity for decrement refills (set; defaults to ticks)."),
-    type: z.enum(["round", "narrative"]).optional().describe("round or narrative (set)."),
-    clock_type: z.enum(["danger", "racing", "linked", "tug_of_war", "faction", "mission"]).optional().describe("Interaction model (set): danger (default), racing, linked, tug_of_war, faction, or mission."),
-    opposes: z.string().optional().describe("Opposing clock name for a racing pair (set)."),
-    link_countdown: z.object({
-      parent_name: z.string().describe("The clock whose completion unlocks the child."),
-      child_name: z.string().describe("The clock to lock until the parent completes."),
-    }).optional().describe("Link two existing clocks (set): the child stays locked until the parent fires."),
-    retreat_countdown: z.number().int().min(0).optional().describe("Ticks to retreat on a tug_of_war clock (advance)."),
-    scope: z.string().optional().describe("Optional scope name (set)."),
-    badge_scope: z.enum(["game_master", "shared"]).optional().describe("Clock visibility (set): game_master hides the clock from the Player badge; shared (default) shows it (REQ-073)."),
-    direction: z.string().optional().describe("Optional direction: increment or decrement (set)."),
-    on_scene_transition: z.boolean().optional().describe("When true, advance on each scene transition (set)."),
-    triggers: z.array(z.string()).optional().describe("Optional world-model triggers (set)."),
-    world_effect: z.object({
-      type: z.enum(["describe", "property", "exit"]).describe("The effect kind."),
-      target: z.string().describe("The effect target."),
-      direction: z.string().optional().describe("Optional direction (for exits)."),
-      destination: z.string().optional().describe("Optional destination (for exits)."),
-      property: z.string().optional().describe("Optional property (for property effects)."),
-      value: z.string().optional().describe("Optional value (for property effects)."),
-    }).optional().describe("Optional world-model effect applied when the countdown fires (set)."),
-    survival: z.object({
-      bundle_increment: z.number().min(0).optional().describe("Ticks a bundle adds when taken (REQ-622c)."),
-      per_use_decrement: z.number().min(0).optional().describe("Ticks one scene-transition use subtracts (REQ-622c)."),
-      last_light_ticks: z.number().min(1).optional().describe("Length of the last-light countdown (REQ-622c)."),
-      light_thing: z.string().optional().describe("Thing whose lit state is the resource's light (REQ-622c)."),
-      unit_countdown: z.string().optional().describe("Countdown spent per relight (REQ-622c)."),
-    }).optional().describe("Survival-resource parameters applied when a room hazard names this countdown (set; REQ-622c)."),
-  },
-}, async (args: any) => {
-  switch (args.action) {
-    case "set": {
-      requireGM();
-      const novel = requireNovel();
-      novelSnapshot();
-      // REQ-073a1 — `link_countdown(parent_name, child_name)` links two
-      // existing clocks; the child stays locked until the parent completes.
-      if (args.link_countdown) {
-        const { parent_name: parentName, child_name: childName } = args.link_countdown;
-        const parent = novel.countdowns.get(parentName);
-        const child = novel.countdowns.get(childName);
-        if (!parent || !child) {
-          return err("NOT_FOUND", `link_countdown requires two active countdowns. Valid: ${[...novel.countdowns.keys()].join(", ") || "(none)"}.`);
-        }
-        if (parentName === childName) return err("INVALID_INPUT", "link_countdown parent and child must differ.");
-        if (child.linked_parent) return err("INVALID_INPUT", `Countdown '${childName}' is already linked to '${child.linked_parent}'.`);
-        let cursor: typeof parent | undefined = parent;
-        for (let i = 0; cursor && i < 32; i++) {
-          if (cursor.linked_parent === childName) return err("INVALID_INPUT", "link_countdown would create a cycle.");
-          cursor = cursor.linked_parent ? novel.countdowns.get(cursor.linked_parent) : undefined;
-        }
-        child.linked_parent = parentName;
-        if (parent.clock_type !== "linked") parent.clock_type = "linked";
-        if (child.clock_type !== "linked") child.clock_type = "linked";
-        state.saveNovel(novel);
-        audit("link_countdown", { parent: parentName, child: childName });
-        return ok(`Countdown '${childName}' linked to '${parentName}' — it stays locked until the parent completes.`);
-      }
-      const { name, ticks, total, type, scope, direction, on_scene_transition, triggers, world_effect, survival, clock_type, opposes, badge_scope, due_in_minutes } = args;
-      if (opposes !== undefined) {
-        if (opposes === name) return err("INVALID_INPUT", "A clock cannot oppose itself.");
-        if (!novel.countdowns.has(opposes)) {
-          return err("NOT_FOUND", `Opposing clock '${opposes}' not found. Valid clocks: ${[...novel.countdowns.keys()].join(", ") || "(none)"}.`);
-        }
-      }
-      // REQ-129b1 — countdown cardinality applies to new countdowns only.
-      if (!novel.countdowns.has(name)) {
-        const cdRefusal = capGuard("countdowns", novel.countdowns.size);
-        if (cdRefusal) return cdRefusal;
-      }
-      const existingCd = novel.countdowns.get(name);
-      const nextTicks = ticks ?? existingCd?.ticks ?? existingCd?.total ?? 1;
-      novel.countdowns.set(name, {
-        name,
-        ticks: nextTicks,
-        total: total ?? existingCd?.total ?? ticks ?? nextTicks,
-        type: type ?? existingCd?.type ?? "narrative",
-        clock_type: clock_type ?? existingCd?.clock_type,
-        opposes: opposes ?? existingCd?.opposes,
-        scope: scope ?? existingCd?.scope,
-        // REQ-073 — every countdown carries a badge_scope; it persists with the
-        // clock and is preserved when a later set omits it.
-        badge_scope: badge_scope ?? existingCd?.badge_scope ?? "shared",
-        direction: direction ?? existingCd?.direction,
-        on_scene_transition: on_scene_transition ?? existingCd?.on_scene_transition,
-        triggers: triggers ?? existingCd?.triggers,
-        world_effect: world_effect ?? existingCd?.world_effect,
-        survival: survival ?? existingCd?.survival,
-        created_scene_index: existingCd?.created_scene_index ?? novel.scene_history.length, due_minute: existingCd?.due_minute ?? (due_in_minutes !== undefined ? novel.clock.minutes + due_in_minutes : undefined), due_stamp: existingCd?.due_stamp ?? (due_in_minutes !== undefined ? formatClock({ ...novel.clock, minutes: novel.clock.minutes + due_in_minutes }) : undefined),
-      });
-      // REQ-073a2 — a racing pair is symmetric; record the reverse link so
-      // either clock resolves the same opponent.
-      if (opposes !== undefined) {
-        const opponent = novel.countdowns.get(opposes)!;
-        opponent.opposes = name;
-      }
-      state.recordMutation(novel, "set_countdown", "countdown");
-      state.saveNovel(novel);
-      audit("set_countdown", { name, ticks: nextTicks, total: total ?? existingCd?.total ?? nextTicks, type, on_scene_transition, triggers, world_effect: world_effect?.type });
-      return ok(`Countdown '${name}' set (${nextTicks} ticks, ${type ?? existingCd?.type ?? "narrative"})${triggers && triggers.length > 0 ? `, ${triggers.length} world trigger${triggers.length === 1 ? "" : "s"}` : ""}.`);
-    }
-    case "advance": {
-      requireGM();
-      const novel = requireNovel();
-      novelSnapshot();
-      const cd = novel.countdowns.get(args.name);
-      if (!cd) return err("NOT_FOUND", `Countdown '${args.name}' not found.`);
-      // REQ-073a1 — a linked child is locked while its parent is active.
-      if (cd.linked_parent) {
-        const parent = novel.countdowns.get(cd.linked_parent);
-        if (parent) {
-          return err("STATE_CONFLICT", `Countdown '${cd.name}' is locked until '${parent.name}' completes.`);
-        }
-        cd.linked_parent = undefined;
-      }
-      // REQ-073a2 — a tug_of_war clock retreats without firing and never
-      // goes below zero.
-      if (args.retreat_countdown !== undefined) {
-        if (cd.clock_type !== "tug_of_war") {
-          return err("INVALID_INPUT", `retreat_countdown requires a tug_of_war clock; '${cd.name}' is ${cd.clock_type ?? "danger"}.`);
-        }
-        const amount = Math.max(0, Math.floor(Number(args.retreat_countdown)));
-        cd.ticks = Math.max(0, cd.ticks - amount);
-        state.saveNovel(novel);
-        audit("retreat_countdown", { name: cd.name, retreat: amount, remaining: cd.ticks });
-        return ok(`Countdown ${cd.name} retreated ${amount} tick${amount === 1 ? "" : "s"} to ${cd.ticks}.`);
-      }
-      // REQ-233b2 — a faction clock is the source of truth; advancing its
-      // countdown advances the faction and rewrites the display.
-      const faction = factionForCountdown(novel, cd);
-      if (faction) {
-        advanceFactionClock(novel, faction, 1);
-        state.saveNovel(novel);
-        return ok(`Faction clock '${cd.name}' advanced to ${faction.clock ?? 0}/${faction.clock_max} (${faction.status}).`);
-      }
-      const dir = cd.direction === "increment" ? 1 : -1;
-      cd.ticks = Math.max(0, Math.min(cd.total, cd.ticks + dir));
-      if ((dir > 0 && cd.ticks >= cd.total) || (dir < 0 && cd.ticks <= 0)) {
-        if (worldModelTools.expireSurvivalWithUnit(novel, args.name, cd)) {
-          state.saveNovel(novel);
-          return ok(`Countdown '${args.name}' extended by last light.`);
-        }
-        // REQ-073a2 — racing resolution and linked-chain unlock run before the
-        // firing clock leaves the active set.
-        const modelNotes = applyClockModelOnFire(novel, args.name, cd);
-        novel.countdowns.delete(args.name);
-        if ((cd as any).world_effect) {
-          const eff = (cd as any).world_effect;
-          const applied = applyWorldEffect(novel, eff);
-          audit("countdown_effect", { countdown: args.name, effect: eff, applied: applied?.applied ?? false, warning: applied?.warning ?? null }, applied?.warning ? "[WARNING]" : undefined);
-        }
-        const direction = cd.direction?.toLowerCase() ?? "";
-        const toward = direction.includes("hostile") ? "hostile" : direction.includes("benign") ? "friendly" : null;
-        if (toward && cd.scope) {
-          for (const [, npc] of novel.npcs) {
-            if (npc.location && npc.location.toLowerCase() === cd.scope!.toLowerCase()) {
-              const prev = npc.disposition ?? "neutral";
-              npc.disposition = shiftDisposition(prev, toward);
-              audit("countdown-disposition", { npc: npc.id, countdown: args.name, from: prev, to: npc.disposition });
-            }
-          }
-        }
-        audit("countdown_expired", { name: args.name });
-        emitEvent("countdown_fire", { name: args.name, ticks: 0 });
-        state.saveNovel(novel);
-        return ok(`Countdown '${args.name}' expired. Recorded in audit log.${modelNotes.length ? "\n" + modelNotes.join("\n") : ""}`);
-      }
-      state.saveNovel(novel);
-      audit("advance_countdown", { name: args.name, remaining: cd.ticks });
-      return ok(`Countdown ${args.name}: ${cd.ticks} ticks remaining.`);
-    }
-    case "remove": {
-      requireGM();
-      const novel = requireNovel();
-      novelSnapshot();
-      if (!novel.countdowns.has(args.name)) return err("NOT_FOUND", `Countdown '${args.name}' not found.`);
-      novel.countdowns.delete(args.name);
-      state.saveNovel(novel);
-      audit("remove_countdown", { name: args.name });
-      return ok(`Countdown '${args.name}' removed.`);
-    }
-    case "list": {
-      const novel = requireNovel();
-      const badge = getBadge();
-      const isGM = badge === "game_master" || badge === "none";
-      const rows = [...novel.countdowns.entries()].map(([name, cd]) => ({ name, ticks: cd.ticks, type: cd.type, ...(isGM ? { total: cd.total, scope: cd.scope, direction: cd.direction, due_stamp: cd.due_stamp ?? null, due_minute: cd.due_minute ?? null } : {}) }));
-      return raw(JSON.stringify(rows, null, 2));
-    }
-    default:
-      return err("INVALID_INPUT", `Unknown countdown action '${args.action}'. Valid actions: set, advance, remove, list.`);
-  }
-});
+registerCombatStatesTool(server.registerTool, "manage_countdown");
 
 // --- Lore (GM) ---
 
@@ -5944,11 +1330,6 @@ server.registerTool("manage_countdown", {
 // §11.2 rule 6 keys its shared-secret tension branch on faction ids, and
 // REQ-234c requires reveal and knowledge to accept them, so both kinds resolve
 // here; entities win an id collision, which leaves entity behaviour unchanged.
-function resolveSecretHolder(novel: NovelState, id: string): { id: string; kind: "entity" | "faction" } | null {
-  if (novel.entities.has(id)) return { id, kind: "entity" };
-  const faction = novel.factions.find((f) => f.id === id);
-  return faction ? { id: faction.id, kind: "faction" } : null;
-}
 
 
 // REQ-581 — the corpus_* actions were split to manage_corpus and their
@@ -5961,112 +1342,18 @@ registerManageLoreTool(server.registerTool, toolCtx);
 // REQ-217b — condition authorization: the GM/Editor may act on any entity or
 // NPC; the Player may act only on their own active entity; Observer is
 // read-only. One predicate serves apply and remove so they cannot drift.
-function conditionAccessRefusal(entityId: string): ReturnType<typeof err> | null {
-  const badge = getBadge();
-  if (badge === "game_master" || badge === "none") return null;
-  const novel = state.activeNovel;
-  if (badge === "player" && novel && entityId === novel.active_entity_id) return null;
-  if (badge === "player") {
-    return err("FORBIDDEN", `Player may not change conditions on '${entityId}'.`);
-  }
-  return err("FORBIDDEN", `Badge '${badge}' is read-only for conditions.`);
-}
 
 // REQ-217 — condition tools: condition names validate against the ruleset's
 // indexed condition list when bound. A ruleset-free Novel falls back to the
 // ruleset-agnostic base catalogue; a bound ruleset with no condition list
 // accepts free-form narrative conditions rather than leaking another ruleset's
 // vocabulary (F8).
-const BASE_CONDITIONS = ["blinded", "charmed", "deafened", "frightened", "grappled", "incapacitated", "invisible", "paralyzed", "petrified", "poisoned", "prone", "restrained", "stunned", "unconscious"];
-function conditionCatalogue(novel: NovelState): { list: string[]; validate: boolean } {
-  const slug = novel?.ruleset ?? null;
-  if (slug && rulesets.isInstalled(slug)) {
-    const model = rulesets.hydrate(slug).model as any;
-    const c = (model.conditions ?? model.concepts_conditions) ?? {};
-    if (typeof c === "object" && Object.keys(c).length > 0) return { list: Object.keys(c), validate: true };
-    // Bound ruleset with no condition vocabulary: accept free-form.
-    return { list: [], validate: false };
-  }
-  return { list: BASE_CONDITIONS, validate: true };
-}
 // REQ-124a — the ruleset's zero-health convention. A package may declare an
 // optional `incapacitation_condition` model key; otherwise the base condition
 // applies. The key is advisory model data and does not change the package
 // format (§6.4.2).
-function rulesetIncapacitationCondition(novel: NovelState): string {
-  const slug = novel?.ruleset ?? null;
-  if (!slug || !rulesets.isInstalled(slug)) return "incapacitated";
-  try {
-    const model = rulesets.hydrate(slug).model as any;
-    const declared = model?.incapacitation_condition;
-    return typeof declared === "string" && declared.trim().length > 0 ? declared.trim() : "incapacitated";
-  } catch {
-    return "incapacitated"; // an unreadable package model falls back to the base condition
-  }
-}
 // Condition (REQ-217) — consolidated apply/remove/list surface.
-server.registerTool("manage_condition", {
-  title: "Condition Management",
-  description: "Manage mechanical or narrative conditions on entities. apply attaches a named condition to one entity; rounds is a positive round count, and omitting it (or passing 0) leaves the condition without an expiry. Re-applying an active condition warns instead of duplicating it, and remove deletes the condition and its round counter. The GM or Editor may act on any entity or NPC; the Player may apply or remove on their own active entity only and is refused on any other. Mutations persist to the Novel, are audited, and are undoable via manage_history (action: undo); list is read-only. Use when: applying, removing, or listing conditions. Do NOT use when: recording damage or combat state — use manage_combat (action: init/advance/damage).",
-  inputSchema: {
-    action: z.enum(["apply", "remove", "list"]).describe("apply, remove, or list."),
-    entity_id: z.string().optional().describe("The entity to affect (apply/remove)."),
-    condition: z.string().optional().describe("The condition name (apply/remove)."),
-    rounds: z.number().optional().describe("Optional duration in rounds (apply)."),
-  },
-}, async (args: any) => {
-  switch (args.action) {
-    case "apply": {
-      const novel = requireNovel();
-      const conditionRefusal = conditionAccessRefusal(args.entity_id);
-      if (conditionRefusal) return conditionRefusal;
-      novelSnapshot();
-      const entity = novel.entities.get(args.entity_id) ?? novel.npcs.get(args.entity_id);
-      if (!entity) return err("NOT_FOUND", `Entity '${args.entity_id}' not found.`);
-      const { list: catalogue, validate } = conditionCatalogue(novel);
-      if (validate && !catalogue.includes(args.condition)) {
-        return err("INVALID_INPUT", `Unknown condition '${args.condition}'. Valid conditions: ${catalogue.join(", ")}.`);
-      }
-      if (!entity.conditions) entity.conditions = [];
-      if (!entity.condition_rounds) entity.condition_rounds = {};
-      if (entity.conditions.includes(args.condition)) {
-        return warn("Condition already active.");
-      }
-      entity.conditions.push(args.condition);
-      if (args.rounds) entity.condition_rounds[args.condition] = args.rounds;
-      // REQ-217c / REQ-040a — the mutation is audited before it is persisted.
-      audit("apply_condition", { entity_id: args.entity_id, condition: args.condition, ...(args.rounds ? { rounds: args.rounds } : {}) }, "[OK]");
-      state.saveNovel(novel);
-      return ok(`'${args.condition}' applied to '${args.entity_id}'${args.rounds ? ` for ${args.rounds} rounds` : ""}.`);
-    }
-    case "remove": {
-      const novel = requireNovel();
-      const conditionRefusal = conditionAccessRefusal(args.entity_id);
-      if (conditionRefusal) return conditionRefusal;
-      novelSnapshot();
-      const entity = novel.entities.get(args.entity_id) ?? novel.npcs.get(args.entity_id);
-      if (!entity) return err("NOT_FOUND", `Entity '${args.entity_id}' not found.`);
-      if (!entity.conditions) return warn("Condition not present.");
-      if (!entity.conditions.includes(args.condition)) return warn("Condition not present.");
-      entity.conditions = entity.conditions.filter((c: string) => c !== args.condition);
-      delete entity.condition_rounds[args.condition];
-      audit("remove_condition", { entity_id: args.entity_id, condition: args.condition }, "[OK]");
-      state.saveNovel(novel);
-      return ok(`'${args.condition}' removed from '${args.entity_id}'.`);
-    }
-    case "list": {
-      const novel = requireNovel();
-      const badge = getBadge();
-      const isGM = badge === "game_master" || badge === "none";
-      const rows: any[] = [];
-      for (const [id, e] of novel.entities) if ((e as any).conditions?.length) rows.push({ entity_id: id, conditions: (e as any).conditions, ...(isGM ? { rounds: (e as any).condition_rounds } : {}) });
-      for (const [id, n] of novel.npcs) if ((n as any).conditions?.length) rows.push({ entity_id: id, conditions: (n as any).conditions, ...(isGM ? { rounds: (n as any).condition_rounds } : {}) });
-      return raw(JSON.stringify(rows, null, 2));
-    }
-    default:
-      return err("INVALID_INPUT", `Unknown condition action '${args.action}'. Valid actions: apply, remove, list.`);
-  }
-});
+registerCombatStatesTool(server.registerTool, "manage_condition");
 
 // REQ-413 / REQ-581 — split the manage_lore surface. The original name remains
 // callable for one minor version; this tool exposes the named subset.
@@ -6075,857 +1362,31 @@ registerManageCorpusTool(server.registerTool, toolCtx);
 // --- Factions (GM) ---
 
 // Faction (REQ-338, REQ-364) — consolidated create/update/remove/list surface.
-server.registerTool("manage_faction", {
-  title: "Faction Management",
-  description: "Manage organizations in the active Novel: create, update, remove, or list factions, each carrying a name, description, goals, resources, optional territory room names, and an optional progress clock. name is required to create and faction_id targets an existing faction; the progress clock is Novel-internal and not set directly, and a faction without one carries goals and resources only. create with goals also creates a Game Master-only countdown mirroring the clock; create, update, and remove require the GM or Editor badge and persist to the Novel; remove deletes the faction and that countdown, so both are undoable via manage_history (action: undo); list is read-only and returns a GM-filtered projection to a Player. Use when: creating, revising, removing, or listing factions. Do NOT use when: tracking a faction's territory rooms — use manage_world (action: create_room).",
-  inputSchema: {
-    action: z.enum(["create", "update", "remove", "list"]).describe("create, update, remove, or list."),
-    detail: z.boolean().optional().describe("Return full faction records instead of summary entries (list)."),
-    name: z.string().optional().describe("Faction name (create)."),
-    faction_id: z.string().optional().describe("Faction identifier (update/remove)."),
-    description: z.string().optional().describe("Optional description."),
-    goals: z.array(z.string()).optional().describe("Optional goals."),
-    resources: z.string().optional().describe("Optional resources."),
-    territory: z.array(z.string()).optional().describe("Optional territory names."),
-  },
-}, async (args: any) => {
-  switch (args.action) {
-    case "create": {
-      requireGM();
-      const novel = requireNovel();
-      const { name, description, goals, resources, territory } = args;
-      if (novel.factions.some(f => f.name === name)) return err("STATE_CONFLICT", `Faction '${name}' already exists.`);
-      novelSnapshot();
-      const faction = {
-        id: `faction_${Date.now().toString(36)}`,
-        name, description: description ?? "", goals: goals ?? [], resources: resources ?? "", clock: 0, clock_max: 10, status: "neutral",
-        territory: territory ?? undefined,
-      };
-      novel.factions.push(faction);
-      createFactionClockMirror(novel, faction);
-      state.saveNovel(novel);
-      audit("create_faction", { name, description, goals, territory });
-      return ok(`Faction '${name}' created (${faction.id}).`);
-    }
-    case "update": {
-      requireGM();
-      const novel = requireNovel();
-      const { faction_id, action: _action, ...fields } = args;
-      const faction = novel.factions.find(f => f.id === faction_id);
-      if (!faction) return err("NOT_FOUND", `Faction '${faction_id}' not found.`);
-      novelSnapshot();
-      Object.assign(faction, fields);
-      if (fields.goals) {
-        const goals: string[] = faction.goals ?? [];
-        if (goals.length > 0 && !goals.includes(faction.status)) faction.status = goals[0];
-      }
-      if (hasFactionClock(faction)) {
-        if ((faction.clock ?? 0) > (faction.clock_max ?? 0)) faction.clock = faction.clock_max;
-        if (novel.countdowns.has(faction.name)) syncFactionClock(novel, faction);
-        else createFactionClockMirror(novel, faction);
-      }
-      state.saveNovel(novel);
-      return ok(`Faction '${faction.name}' updated.`);
-    }
-    case "remove": {
-      requireGM();
-      const novel = requireNovel();
-      const idx = novel.factions.findIndex(f => f.id === args.faction_id);
-      if (idx === -1) return err("NOT_FOUND", `Faction '${args.faction_id}' not found.`);
-      const name = novel.factions[idx].name;
-      novelSnapshot();
-      const mirror = novel.countdowns.get(name);
-      if (mirror?.clock_type === "faction") novel.countdowns.delete(name);
-      novel.factions.splice(idx, 1);
-      state.saveNovel(novel);
-      audit("remove_faction", { faction_id: args.faction_id });
-      return ok(`Faction '${name}' removed.`);
-    }
-    case "list": {
-      const novel = requireNovel();
-      const badge = getBadge();
-      const isGM = badge === "game_master" || badge === "none";
-      const rows = isGM ? novel.factions : novel.factions.map(factionProjection);
-      if (wantsDetail(args.detail)) {
-        return raw(JSON.stringify(rows, null, 2));
-      }
-      return raw(JSON.stringify(summaryEntries("faction", rows), null, 2));
-    }
-    default:
-      return err("INVALID_INPUT", `Unknown faction action '${args.action}'. Valid actions: create, update, remove, list.`);
-  }
-});
+registerCombatStatesTool(server.registerTool, "manage_faction");
 
 // Relationship (REQ-236) — consolidated set/get surface.
-server.registerTool("manage_relationship", {
-  title: "Relationship Management",
-  description: "Manage directed relationships between entities, NPCs, or factions. set is keyed by the ordered (entity_a, entity_b) pair and updates type, value, or description in place rather than duplicating; type is one of ally, rival, hostile, neutral, mentor, dependent, or suspicious, and value is an optional numeric strength. A flip to rival or hostile also shifts each involved NPC's disposition one step toward the new type; a flip away does not soften it. get returns outgoing and incoming edges separately. set requires the GM or Editor badge, persists to the Novel, and is undoable via manage_history (action: undo); get is read-only. Use when: setting or reading how two parties relate. Do NOT use when: tracking faction standing or progress — use manage_faction (action: update).",
-  inputSchema: {
-    action: z.enum(["set", "get"]).describe("set or get."),
-    entity_a: z.string().optional().describe("The source entity (set)."),
-    entity_b: z.string().optional().describe("The target entity (set)."),
-    type: z.enum(["ally", "rival", "hostile", "neutral", "mentor", "dependent", "suspicious"]).optional().describe("Relationship type (set)."),
-    value: z.number().optional().describe("Optional relationship strength (set)."),
-    description: z.string().optional().describe("Optional description (set)."),
-    entity_id: z.string().optional().describe("Entity whose relationships to list (get)."),
-  },
-}, async (args: any) => {
-  switch (args.action) {
-    case "set": {
-      requireGM();
-      const novel = requireNovel();
-      novelSnapshot();
-      const pairKey = relationshipTokenPairKey(novel, args.entity_a, args.entity_b);
-      const idx = novel.relationships.findIndex(r => relationshipPairKey(novel, r) === pairKey);
-      const previousType = idx >= 0 ? novel.relationships[idx].type : "neutral";
-      let row: Relationship;
-      if (idx >= 0) {
-        row = novel.relationships[idx];
-        if (args.type !== undefined) row.type = args.type;
-        if (args.value !== undefined) row.value = args.value;
-        if (args.description !== undefined) row.description = args.description;
-      } else {
-        row = { entity_a: args.entity_a, entity_b: args.entity_b, type: args.type, value: args.value, description: args.description };
-        novel.relationships.push(row);
-      }
-      const effType = row.type;
-      if (shouldMarkRelationshipChange(previousType, effType)) {
-        recordRelationshipMarker(novel, row, effType ?? "", previousType);
-      }
-      const shifted = previousType !== effType && (effType === "rival" || effType === "hostile");
-      if (shifted) {
-        shiftRelationshipDispositions(novel, row);
-      }
-      state.saveNovel(novel);
-      audit("relationship_set", {
-        entity_a: row.entity_a,
-        entity_b: row.entity_b,
-        type: effType,
-        previous: previousType,
-      });
-      // P48 — the disposition shift is a side effect of the set; say so.
-      return ok(`Relationship set: ${args.entity_a} -> ${args.entity_b} (${effType}).${shifted ? ` Both NPCs' dispositions shifted one step toward ${effType}.` : ""}`);
-    }
-    case "get": {
-      requireGM();
-      const novel = requireNovel();
-      const { outgoing, incoming } = relationshipEdgesFor(novel, args.entity_id);
-      return raw(JSON.stringify({ outgoing, incoming }, null, 2));
-    }
-    default:
-      return err("INVALID_INPUT", `Unknown relationship action '${args.action}'. Valid actions: set, get.`);
-  }
-});
+registerCombatStatesTool(server.registerTool, "manage_relationship");
 
 // Vow (REQ-322, REQ-358) — consolidated set/milestone/resolve/forsake/list surface.
-server.registerTool("manage_vow", {
-  title: "Vow Management",
-  description: "Track narrative vows, quests, and obligations with milestones. set creates a vow and suggests a linked mission countdown whose total follows the difficulty track (troublesome 10, dangerous 20, formidable 30, extreme 40, epic 50; scope defaults to shared); accept the suggestion in the briefing to create it empty, and each milestone advances it one tick. resolve requires the rank track complete or the linked clock filled, records consequences as a story-journal entry, and removes the linked clock; forsake abandons the vow and removes the clock. set identifies the vow with name; milestone, resolve, and forsake use vow_name. Mutations require the GM or Editor badge, persist to the Novel, are audited, and are undoable via manage_history (action: undo); resolve and forsake are terminal in the forward direction. Use when: setting, advancing, resolving, forsaking, or listing vows. Do NOT use when: starting a clock timer — use manage_countdown (action: set).",
-  inputSchema: {
-    action: z.enum(["set", "milestone", "resolve", "forsake", "list"]).describe("set, milestone, resolve, forsake, or list."),
-    name: z.string().optional().describe("Vow name (set)."),
-    vow_name: z.string().optional().describe("Vow name (milestone/resolve/forsake)."),
-    description: z.string().optional().describe("Vow description (set)."),
-    parties: z.array(z.string()).optional().describe("Parties bound by the vow (set)."),
-    difficulty: z.enum(["troublesome", "dangerous", "formidable", "extreme", "epic"]).optional().describe("troublesome, dangerous, formidable, extreme, or epic (set)."),
-    scope: z.enum(["game_master", "shared", "faction", "party"]).optional().describe("game_master, shared, faction, or party (set)."),
-    outcome: z.string().optional().describe("The resolution outcome (resolve)."),
-    consequences: z.string().optional().describe("Optional consequences (resolve)."),
-    reason: z.string().optional().describe("The reason for abandoning (forsake)."),
-  },
-}, async (args: any) => {
-  switch (args.action) {
-    case "set": {
-      requireGM();
-      const novel = requireNovel();
-      const { name, description, parties, difficulty, scope } = args;
-      const existingVow = novel.vows.find(v => v.name === name);
-      novelSnapshot();
-      if (existingVow) {
-        const difficultyChanged = difficulty !== undefined && difficulty !== existingVow.difficulty;
-        if (description !== undefined) existingVow.description = description;
-        if (parties !== undefined) existingVow.parties = parties;
-        // REQ-289b — a same-difficulty re-set keeps the stored track (and the
-        // milestones made against it); only a real difficulty change re-keys.
-        if (difficultyChanged) {
-          existingVow.difficulty = difficulty as any;
-          existingVow.rank_track = DIFFICULTY_TRACKS[difficulty] ?? existingVow.rank_track;
-        }
-        if (scope !== undefined) existingVow.scope = scope;
-        state.recordMutation(novel, "set_vow", "vow");
-        audit("set_vow", { name, description, parties, scope, difficulty, updated: true }, "[OK]");
-        state.saveNovel(novel);
-        return ok(`Vow '${name}' updated.`);
-      }
-      novel.vows.push({
-        name, description, parties, difficulty: difficulty as any, scope: scope ?? "shared",
-        milestones: 0, rank_track: DIFFICULTY_TRACKS[difficulty] ?? 10, state: "active",
-      });
-      if (!novel.countdowns.has(`vow:${name}`)) {
-        novel.pending_vow_countdown_suggestion = {
-          vow_name: name,
-          countdown_name: `vow:${name}`,
-          tick_count: DIFFICULTY_TRACKS[difficulty] ?? 10,
-          scope: scope ?? "shared",
-        };
-      }
-      state.recordMutation(novel, "set_vow", "vow");
-      audit("set_vow", { name, description, parties, difficulty, scope, updated: false }, "[OK]");
-      state.saveNovel(novel);
-      return ok(`Vow '${name}' set (${difficulty}, ${DIFFICULTY_TRACKS[difficulty]} milestones). A linked countdown suggestion is available in badge_briefing — respond \`accept\` to create it.`);
-    }
-    case "milestone": {
-      requireGM();
-      const novel = requireNovel();
-      const vow = novel.vows.find(v => v.name === args.vow_name);
-      if (!vow) return err("NOT_FOUND", `Vow '${args.vow_name}' not found.`);
-      novelSnapshot();
-      vow.milestones++;
-      const linked = novel.countdowns.get(`vow:${args.vow_name}`);
-      if (linked) {
-        // REQ-322c/d — the clock fills with the track and is retained at fill;
-        // resolve/forsake removes it. Clamp so a later milestone cannot push
-        // past the total or inflate the rendering.
-        const wasFull = linked.ticks >= linked.total;
-        linked.ticks = Math.min(linked.ticks + 1, linked.total);
-        if (!wasFull && linked.ticks >= linked.total) {
-          audit("vow_countdown_filled", { vow_name: args.vow_name, countdown: `vow:${args.vow_name}` }, "[OK]");
-        }
-      }
-      audit("advance_vow", { vow_name: args.vow_name, milestones: vow.milestones, rank_track: vow.rank_track }, "[OK]");
-      state.saveNovel(novel);
-      return ok(`Vow '${args.vow_name}' progress: ${vow.milestones}/${vow.rank_track} milestones.${linked ? ` Linked countdown at ${linked.ticks}/${linked.total}.` : ""}`);
-    }
-    case "resolve": {
-      requireGM();
-      const novel = requireNovel();
-      const vow = novel.vows.find(v => v.name === args.vow_name);
-      if (!vow) return err("NOT_FOUND", `Vow '${args.vow_name}' not found.`);
-      const linked = novel.countdowns.get(`vow:${args.vow_name}`);
-      const clockFull = !!linked && linked.ticks >= linked.total;
-      // REQ-289c/322d — the gate precedes the snapshot so a refusal is
-      // history-neutral.
-      if (vow.milestones < vow.rank_track && !clockFull) {
-        return err("STATE_CONFLICT", `Vow '${args.vow_name}' is not complete (${vow.milestones}/${vow.rank_track} milestones${linked ? `, countdown ${linked.ticks}/${linked.total}` : ""}).`);
-      }
-      // REQ-129b1 — the consequence entry respects the story-journal ceiling.
-      const consequence = typeof args.consequences === "string" ? args.consequences.trim() : "";
-      if (consequence) {
-        const capRefusal = capGuard("story", novel.story_journal.length);
-        if (capRefusal) return capRefusal;
-      }
-      novelSnapshot();
-      vow.state = "resolved";
-      vow.outcome = args.outcome;
-      vow.consequences = args.consequences;
-      if (consequence) {
-        // REQ-289c/REQ-246 — consequences are a story-journal entry. The
-        // synthetic `vow:<name>` anchor cannot alias a live scene, so it never
-        // clears an open decision through the briefing's anchor match.
-        novel.story_journal.push({
-          index: novel.story_journal.length,
-          type: "consequence",
-          entry: consequence,
-          scene_anchor: `vow:${vow.name}`,
-          entity_ids: (vow.parties ?? []).filter((id: string) => novel.entities.has(id)),
-          timestamp: new Date().toISOString(),
-        });
-      }
-      if (linked) novel.countdowns.delete(`vow:${args.vow_name}`);
-      audit("resolve_vow", { vow_name: args.vow_name, outcome: args.outcome, consequences: args.consequences }, "[OK]");
-      if (linked) audit("vow_countdown_removed", { vow_name: args.vow_name, countdown: `vow:${args.vow_name}` }, "[OK]");
-      state.saveNovel(novel);
-      return ok(`Vow '${args.vow_name}' resolved.`);
-    }
-    case "forsake": {
-      requireGM();
-      const novel = requireNovel();
-      const vow = novel.vows.find(v => v.name === args.vow_name);
-      if (!vow) return err("NOT_FOUND", `Vow '${args.vow_name}' not found.`);
-      const linked = novel.countdowns.get(`vow:${args.vow_name}`);
-      novelSnapshot();
-      vow.state = "forsaken";
-      vow.reason = args.reason;
-      if (linked) novel.countdowns.delete(`vow:${args.vow_name}`);
-      audit("forsake_vow", { vow_name: args.vow_name, reason: args.reason }, "[OK]");
-      if (linked) audit("vow_countdown_removed", { vow_name: args.vow_name, countdown: `vow:${args.vow_name}` }, "[OK]");
-      state.saveNovel(novel);
-      return ok(`Vow '${args.vow_name}' forsaken.`);
-    }
-    case "list": {
-      const novel = requireNovel();
-      const badge = getBadge();
-      const isGM = badge === "game_master" || badge === "none";
-      const rows = novel.vows.map((v) => isGM ? v : { name: v.name, state: v.state, milestones: v.milestones });
-      return raw(JSON.stringify(rows, null, 2));
-    }
-    default:
-      return err("INVALID_INPUT", `Unknown vow action '${args.action}'. Valid actions: set, milestone, resolve, forsake, list.`);
-  }
-});
+registerCombatStatesTool(server.registerTool, "manage_vow");
 
 // Fate (REQ-434 through REQ-437) — consolidated roll/aspect/fate_point/stress
 // surface. Base capability: Fudge dice, aspects, Fate points, and stress are
 // Holonovel infrastructure (ruleset: null), never contingent on a bound package.
-server.registerTool("resolve_fate", {
-  title: "Resolve Fate Actions",
-  description: "Resolve Fate-style actions with Fudge dice, aspects, Fate points, and stress. Rolls and state changes (points, stress, momentum, progress) persist to the Novel; a roll with no following write is flagged as an uncommitted roll. stress with neither track nor consequence clears all tracks and consequences. Rolls and their state writes are recorded and are not individually reversible. Use when: rolling 4dF against a difficulty, invoking or compelling aspects, spending or refreshing Fate points, or marking stress and consequences. Do NOT use when: resolving a d20 skill check — use the bound ruleset's roll tools or run_command (action: resolve).",
-  inputSchema: {
-    action: z.enum(["roll", "aspect", "fate_point", "stress"]).describe("roll, aspect, fate_point, or stress."),
-    dice: z.string().optional().describe("Fudge dice notation (roll), e.g. '4dF'; defaults to 4dF."),
-    skill: z.string().optional().describe("Skill name for the roll label (roll)."),
-    modifier: z.number().optional().describe("Skill rating added to the roll (roll)."),
-    difficulty: z.number().optional().describe("Opposition to beat (roll); defaults to 0."),
-    seed: z.string().optional().describe("Deterministic seed (roll)."),
-    op: z.string().optional().describe("Sub-operation: aspect (create, invoke, compel, remove, list), fate_point (spend, grant, refresh, list), or stress (mark, clear, list)."),
-    name: z.string().optional().describe("Aspect name (aspect); consequence label (stress)."),
-    target: z.string().optional().describe("Aspect target: 'scene' or an entity/NPC id (aspect); defaults to 'scene'."),
-    entity_id: z.string().optional().describe("Entity or NPC id (aspect/fate_point/stress)."),
-    amount: z.number().optional().describe("Fate points to spend or grant (fate_point); defaults to 1."),
-    track: z.enum(["physical", "mental"]).optional().describe("Stress track to mark or clear (stress)."),
-    shifts: z.number().optional().describe("Shifts to mark on a stress track (stress); defaults to 1."),
-    consequence: z.enum(["mild", "moderate", "severe"]).optional().describe("Consequence to record or clear (stress)."),
-  },
-}, async (args: any) => {
-  const _isGM = () => { const b = getBadge(); return b === "game_master" || b === "none"; };
-  switch (args.action) {
-    case "roll": {
-      // REQ-434 — Fudge dice: dF notation, transparency, per-call seed.
-      const novel = requireNovel();
-      const notation = String(args.dice ?? "4dF");
-      const extra = Number(args.modifier ?? 0);
-      const difficulty = Number(args.difficulty ?? 0);
-      const label = args.skill ? `${args.skill} check` : notation;
-      let r: ReturnType<typeof rollDice>;
-      try {
-        r = rollDice(notation, args.seed);
-      } catch (e: any) {
-        // REQ-002/REQ-434 — a malformed dice notation is an input error, not a
-        // thrown handler failure.
-        return err("INVALID_INPUT", e?.message ?? String(e));
-      }
-      if (extra !== 0) r = { total: r.total + extra, dice: r.dice, modifier: r.modifier + extra, notation: r.notation };
-      const faces = r.dice.map((d) => (d > 0 ? `+${d}` : `${d}`)).join(" ");
-      const ladder = r.total >= difficulty + 3 ? "Succeed with style"
-        : r.total > difficulty ? "Succeed"
-        : r.total === difficulty ? "Tie"
-        : "Fail";
-      const sign = extra > 0 ? "+" : "−";
-      audit("fate_roll", { notation: r.notation, skill: args.skill ?? null, difficulty, total: r.total, ladder });
-      if (difficulty > 0 || args.skill) {
-        novel.uncommitted_rolls.push({ roll: `${label} → ${ladder}`, suggested_tool: "resolve_mechanic (action: fate_stress)", at: new Date().toISOString() });
-        if (novel.uncommitted_rolls.length > 3) novel.uncommitted_rolls.shift();
-        state.saveNovel(novel);
-      }
-      return ok(`${label} (${r.notation}${extra !== 0 ? ` ${sign} ${Math.abs(extra)}` : ""}) vs ${difficulty}\nfaces [ ${faces} ]  total ${r.total}  modifier ${sign}${Math.abs(extra)}\n${ladder}${seedWarningSuffix(args.seed)}`);
-    }
-    case "aspect": {
-      // REQ-435 — Fate aspects: create/invoke/compel/remove/list.
-      const novel = requireNovel();
-      const op = args.op ?? "list";
-      if (op === "list") return raw(JSON.stringify(novel.fate.aspects, null, 2));
-      requireGM();
-      const name = String(args.name ?? "").trim();
-      const target = String(args.target ?? "scene");
-      if (op === "create") {
-        if (!name) return err("INVALID_INPUT", "Aspect name is required to create an aspect.");
-        if (novel.fate.aspects.some((a) => a.name === name && a.target === target)) return err("STATE_CONFLICT", `Aspect '${name}' already exists on '${target}'.`);
-        novelSnapshot();
-        novel.fate.aspects.push({ name, target });
-        state.recordMutation(novel, "create_aspect", "fate");
-        audit("create_aspect", { name, target });
-        // REQ-196h — persist the audit entry with the mutation, before the reply.
-        state.saveNovel(novel);
-        return ok(`Aspect '${name}' created on '${target}'.`);
-      }
-      if (op === "remove") {
-        const idx = novel.fate.aspects.findIndex((a) => a.name === name && a.target === target);
-        if (idx === -1) return err("NOT_FOUND", `Aspect '${name}' on '${target}' not found.`);
-        novelSnapshot();
-        novel.fate.aspects.splice(idx, 1);
-        state.recordMutation(novel, "remove_aspect", "fate");
-        audit("remove_aspect", { name, target });
-        // REQ-196h — persist the audit entry with the mutation, before the reply.
-        state.saveNovel(novel);
-        return ok(`Aspect '${name}' removed.`);
-      }
-      const entity_id = String(args.entity_id ?? "");
-      if (!entity_id) return err("INVALID_INPUT", "entity_id is required to invoke or compel an aspect.");
-      if (op === "invoke") {
-        if (!novel.fate.aspects.some((a) => a.name === name)) return err("NOT_FOUND", `Aspect '${name}' not found.`);
-        const points = novel.fate.fate_points[entity_id] ?? FATE_REFRESH;
-        if (points < 1) return err("RULE_VIOLATION", `'${entity_id}' has no Fate points to invoke '${name}'.`);
-        novelSnapshot();
-        novel.fate.fate_points[entity_id] = points - 1;
-        state.recordMutation(novel, "invoke_aspect", "fate");
-        audit("invoke_aspect", { name, entity_id });
-        // REQ-196h — persist the audit entry with the mutation, before the reply.
-        state.saveNovel(novel);
-        return ok(`Invoked aspect '${name}' — +2 or a reroll. '${entity_id}' now has ${points - 1} Fate point(s).`);
-      }
-      if (op === "compel") {
-        const points = novel.fate.fate_points[entity_id] ?? FATE_REFRESH;
-        novelSnapshot();
-        novel.fate.fate_points[entity_id] = points + 1;
-        state.recordMutation(novel, "compel_aspect", "fate");
-        audit("compel_aspect", { name, entity_id });
-        // REQ-196h — persist the audit entry with the mutation, before the reply.
-        state.saveNovel(novel);
-        return ok(`Compelled aspect '${name}' — '${entity_id}' gains one Fate point (now ${points + 1}).`);
-      }
-      return err("INVALID_INPUT", `Unknown aspect op '${op}'. Valid ops: create, invoke, compel, remove, list.`);
-    }
-    case "fate_point": {
-      // REQ-436 — Fate points: spend/grant/refresh/list per character.
-      const novel = requireNovel();
-      const op = args.op ?? "list";
-      if (op === "list") {
-        const rows = Object.entries(novel.fate.fate_points).map(([id, n]) => ({ entity_id: id, fate_points: n }));
-        return raw(JSON.stringify(rows, null, 2));
-      }
-      requireGM();
-      const entity_id = String(args.entity_id ?? "");
-      if (!entity_id) return err("INVALID_INPUT", "entity_id is required.");
-      const amount = Math.max(1, Number(args.amount ?? 1));
-      if (op === "spend") {
-        const points = novel.fate.fate_points[entity_id] ?? FATE_REFRESH;
-        if (points < amount) return err("RULE_VIOLATION", `'${entity_id}' has ${points} Fate point(s), cannot spend ${amount}.`);
-        novelSnapshot();
-        novel.fate.fate_points[entity_id] = points - amount;
-        state.recordMutation(novel, "spend_fate_point", "fate");
-        audit("spend_fate_point", { entity_id, amount });
-        // REQ-196h — persist the audit entry with the mutation, before the reply.
-        state.saveNovel(novel);
-        return ok(`'${entity_id}' spent ${amount} Fate point(s) (now ${points - amount}).`);
-      }
-      if (op === "grant") {
-        const points = novel.fate.fate_points[entity_id] ?? FATE_REFRESH;
-        novelSnapshot();
-        novel.fate.fate_points[entity_id] = points + amount;
-        state.recordMutation(novel, "grant_fate_point", "fate");
-        audit("grant_fate_point", { entity_id, amount });
-        // REQ-196h — persist the audit entry with the mutation, before the reply.
-        state.saveNovel(novel);
-        return ok(`'${entity_id}' gained ${amount} Fate point(s) (now ${points + amount}).`);
-      }
-      if (op === "refresh") {
-        novelSnapshot();
-        novel.fate.fate_points[entity_id] = FATE_REFRESH;
-        state.recordMutation(novel, "refresh_fate_point", "fate");
-        audit("refresh_fate_point", { entity_id });
-        // REQ-196h — persist the audit entry with the mutation, before the reply.
-        state.saveNovel(novel);
-        return ok(`'${entity_id}' refreshed to ${FATE_REFRESH} Fate points.`);
-      }
-      return err("INVALID_INPUT", `Unknown fate_point op '${op}'. Valid ops: spend, grant, refresh, list.`);
-    }
-    case "stress": {
-      // REQ-437 — stress & consequences: mark/clear/list physical and mental.
-      const novel = requireNovel();
-      const op = args.op ?? "list";
-      if (op === "list") {
-        const rows = Object.entries(novel.fate.stress).map(([id, s]) => ({ entity_id: id, physical: s.physical, mental: s.mental, consequences: s.consequences }));
-        return raw(JSON.stringify(rows, null, 2));
-      }
-      requireGM();
-      const entity_id = String(args.entity_id ?? "");
-      if (!entity_id) return err("INVALID_INPUT", "entity_id is required.");
-      if (op !== "mark" && op !== "clear") return err("INVALID_INPUT", `Unknown stress op '${op}'. Valid ops: mark, clear, list.`);
-      // REQ-196h — a mark naming neither a track nor a consequence would
-      // create a zero-entry, record a mutation, and report success while no
-      // stress moved. Refuse before the entry exists, naming the valid tracks.
-      if (op === "mark" && args.track === undefined && args.consequence === undefined) {
-        return err("INVALID_INPUT", "fate_stress mark requires a track (physical, mental) or a consequence (mild, moderate, severe).");
-      }
-      novelSnapshot();
-      if (!novel.fate.stress[entity_id]) novel.fate.stress[entity_id] = { physical: 0, mental: 0, consequences: [] };
-      const entry = novel.fate.stress[entity_id];
-      if (op === "mark") {
-        if (args.track === "physical") entry.physical += Number(args.shifts ?? 1);
-        else if (args.track === "mental") entry.mental += Number(args.shifts ?? 1);
-        if (args.consequence) entry.consequences.push(args.consequence);
-        state.recordMutation(novel, "mark_stress", "fate");
-        audit("mark_stress", { entity_id, track: args.track, shifts: args.shifts, consequence: args.consequence ?? null });
-        // REQ-196h — persist the audit entry with the mutation, before the reply.
-        state.saveNovel(novel);
-        return ok(`Stress on '${entity_id}': physical ${entry.physical}, mental ${entry.mental}, consequences [${entry.consequences.join(", ") || "none"}].`);
-      }
-      if (op === "clear") {
-        if (args.track === "physical") entry.physical = 0;
-        else if (args.track === "mental") entry.mental = 0;
-        else if (args.consequence) entry.consequences = entry.consequences.filter((c) => c !== args.consequence);
-        else { entry.physical = 0; entry.mental = 0; entry.consequences = []; }
-        state.recordMutation(novel, "clear_stress", "fate");
-        audit("clear_stress", { entity_id, track: args.track ?? null, consequence: args.consequence ?? null });
-        // REQ-196h — persist the audit entry with the mutation, before the reply.
-        state.saveNovel(novel);
-        return ok(`Stress cleared on '${entity_id}': physical ${entry.physical}, mental ${entry.mental}, consequences [${entry.consequences.join(", ") || "none"}].`);
-      }
-      return err("INVALID_INPUT", `Unknown stress op '${op}'. Valid ops: mark, clear, list.`);
-    }
-    default:
-      return err("INVALID_INPUT", `Unknown fate action '${args.action}'. Valid actions: roll, aspect, fate_point, stress.`);
-  }
-});
+registerDiagnosticsTool(server.registerTool, "resolve_fate");
 
 // Ironsworn (REQ-438 through REQ-440) — momentum, the action-roll move
 // framework, and progress tracks. Base capability, ruleset: null.
-server.registerTool("resolve_ironsworn", {
-  title: "Resolve Ironsworn Moves",
-  description: "Resolve Ironsworn-style actions: momentum, the action-roll move framework, and progress tracks. Rolls and state changes (points, stress, momentum, progress) persist to the Novel; a roll with no following write is flagged as an uncommitted roll. move's burn replaces the action die with momentum and ignores adds; progress rank defaults to dangerous. Rolls and their state writes are recorded and are not individually reversible. Use when: setting or burning momentum, rolling a move against two challenge dice, or marking and testing a progress track. Do NOT use when: managing vows — use manage_vow (action: set).",
-  inputSchema: {
-    action: z.enum(["momentum", "move", "progress"]).describe("momentum, move, or progress."),
-    op: z.string().optional().describe("Sub-operation: momentum (set, gain, lose, reset, list), progress (create, mark, test, list)."),
-    entity_id: z.string().optional().describe("Entity or NPC id (momentum, move burn)."),
-    amount: z.number().optional().describe("Amount to set/gain/lose (momentum); defaults to 1."),
-    name: z.string().optional().describe("Move name (move) or progress-track name (progress)."),
-    adds: z.number().optional().describe("Stat and bonuses added to the action die (move)."),
-    burn: z.boolean().optional().describe("Burn momentum to replace the action score (move)."),
-    rank: z.enum(["troublesome", "dangerous", "formidable", "extreme", "epic"]).optional().describe("Progress-track rank (progress)."),
-    ticks: z.number().optional().describe("Progress to mark (progress); defaults to 1."),
-    seed: z.string().optional().describe("Deterministic seed (move, progress test)."),
-  },
-}, async (args: any) => {
-  const rng = args.seed !== undefined ? createRng(args.seed) : null;
-  const draw = (sides: number): number => (rng ? rng.roll(sides) : sessionRoll(sides));
-  const _isGM = () => { const b = getBadge(); return b === "game_master" || b === "none"; };
-  const bandFor = (score: number, c1: number, c2: number): string => {
-    const beats = (n: number) => score > n;
-    const strong = beats(c1) && beats(c2);
-    const weak = (beats(c1) && !beats(c2)) || (!beats(c1) && beats(c2));
-    return strong ? "Strong hit" : weak ? "Weak hit" : "Miss";
-  };
-  switch (args.action) {
-    case "momentum": {
-      // REQ-438 — momentum.
-      const novel = requireNovel();
-      const op = args.op ?? "list";
-      if (op === "list") {
-        const rows = Object.entries(novel.ironsworn.momentum).map(([id, m]) => ({ entity_id: id, momentum: m }));
-        return raw(JSON.stringify(rows, null, 2));
-      }
-      requireGM();
-      const entity_id = String(args.entity_id ?? "");
-      if (!entity_id) return err("INVALID_INPUT", "entity_id is required.");
-      if (op !== "set" && op !== "gain" && op !== "lose" && op !== "reset") {
-        return err("INVALID_INPUT", `Unknown momentum op '${op}'. Valid ops: set, gain, lose, reset, list.`);
-      }
-      novelSnapshot();
-      const current = novel.ironsworn.momentum[entity_id] ?? IRONSWORN_MOMENTUM_DEFAULT;
-      const amount = Number(args.amount ?? 1);
-      const clamp = (n: number) => Math.max(IRONSWORN_MOMENTUM_MIN, Math.min(IRONSWORN_MOMENTUM_MAX, n));
-      if (op === "set") {
-        novel.ironsworn.momentum[entity_id] = clamp(amount);
-        state.recordMutation(novel, "set_momentum", "ironsworn");
-        audit("set_momentum", { entity_id, amount });
-        // REQ-196h — persist the audit entry with the mutation, before the reply.
-        state.saveNovel(novel);
-        return ok(`'${entity_id}' momentum set to ${clamp(amount)}.`);
-      }
-      if (op === "gain") {
-        novel.ironsworn.momentum[entity_id] = clamp(current + amount);
-        state.recordMutation(novel, "gain_momentum", "ironsworn");
-        audit("gain_momentum", { entity_id, amount });
-        // REQ-196h — persist the audit entry with the mutation, before the reply.
-        state.saveNovel(novel);
-        return ok(`'${entity_id}' momentum now ${clamp(current + amount)}.`);
-      }
-      if (op === "lose") {
-        novel.ironsworn.momentum[entity_id] = clamp(current - amount);
-        state.recordMutation(novel, "lose_momentum", "ironsworn");
-        audit("lose_momentum", { entity_id, amount });
-        // REQ-196h — persist the audit entry with the mutation, before the reply.
-        state.saveNovel(novel);
-        return ok(`'${entity_id}' momentum now ${clamp(current - amount)}.`);
-      }
-      if (op === "reset") {
-        novel.ironsworn.momentum[entity_id] = IRONSWORN_MOMENTUM_DEFAULT;
-        state.recordMutation(novel, "reset_momentum", "ironsworn");
-        audit("reset_momentum", { entity_id });
-        // REQ-196h — persist the audit entry with the mutation, before the reply.
-        state.saveNovel(novel);
-        return ok(`'${entity_id}' momentum reset to ${IRONSWORN_MOMENTUM_DEFAULT}.`);
-      }
-      return err("INVALID_INPUT", `Unknown momentum op '${op}'. Valid ops: set, gain, lose, reset, list.`);
-    }
-    case "move": {
-      // REQ-439 — move framework.
-      const novel = requireNovel();
-      const adds = Number(args.adds ?? 0);
-      const actionDie = draw(6);
-      const c1 = draw(10);
-      const c2 = draw(10);
-      let actionScore = actionDie + adds;
-      let burned = false;
-      if (args.burn) {
-        const entity_id = String(args.entity_id ?? "");
-        if (!entity_id) return err("INVALID_INPUT", "entity_id is required to burn momentum.");
-        actionScore = novel.ironsworn.momentum[entity_id] ?? IRONSWORN_MOMENTUM_DEFAULT;
-        novel.ironsworn.momentum[entity_id] = IRONSWORN_MOMENTUM_DEFAULT;
-        burned = true;
-        state.recordMutation(novel, "burn_momentum", "ironsworn");
-        audit("burn_momentum", { entity_id });
-        // REQ-196h — persist the audit entry with the mutation, before the reply.
-        state.saveNovel(novel);
-      }
-      const band = bandFor(actionScore, c1, c2);
-      audit("ironsworn_move", { name: args.name ?? null, adds, action_die: actionDie, challenge_dice: [c1, c2], band, burned });
-      novel.uncommitted_rolls.push({ roll: `${args.name ?? "Move"} → ${band}`, suggested_tool: "resolve_mechanic (action: ironsworn_progress)", at: new Date().toISOString() });
-      if (novel.uncommitted_rolls.length > 3) novel.uncommitted_rolls.shift();
-      state.saveNovel(novel);
-      return ok(`${args.name ?? "Move"}\nAction die: ${actionDie}${adds !== 0 ? ` + ${adds}` : ""} = ${actionScore}${burned ? " (momentum burn)" : ""}\nChallenge dice: ${c1}, ${c2}\n${band}${seedWarningSuffix(args.seed)}`);
-    }
-    case "progress": {
-      // REQ-440 — progress tracks.
-      const novel = requireNovel();
-      const op = args.op ?? "list";
-      if (op === "list") return raw(JSON.stringify(novel.ironsworn.progress_tracks, null, 2));
-      requireGM();
-      const name = String(args.name ?? "").trim();
-      if (op !== "create" && op !== "mark" && op !== "test") {
-        return err("INVALID_INPUT", `Unknown progress op '${op}'. Valid ops: create, mark, test, list.`);
-      }
-      const rank = args.rank ?? "dangerous";
-      if (op === "create") {
-        if (!name) return err("INVALID_INPUT", "Progress-track name is required to create.");
-        if (novel.ironsworn.progress_tracks.some((t) => t.name === name)) return err("STATE_CONFLICT", `Progress track '${name}' already exists.`);
-      } else if (!novel.ironsworn.progress_tracks.some((t) => t.name === name)) {
-        return err("NOT_FOUND", `Progress track '${name}' not found.`);
-      }
-      novelSnapshot();
-      if (op === "create") {
-        novel.ironsworn.progress_tracks.push({ name, rank, ticks: 0 });
-        state.recordMutation(novel, "create_progress", "ironsworn");
-        audit("create_progress", { name, rank });
-        // REQ-196h — persist the audit entry with the mutation, before the reply.
-        state.saveNovel(novel);
-        return ok(`Progress track '${name}' created (${rank}, ${IRONSWORN_TRACK_BOXES} boxes).`);
-      }
-      const track = novel.ironsworn.progress_tracks.find((t) => t.name === name)!;
-      if (op === "mark") {
-        track.ticks = Math.min(IRONSWORN_TRACK_BOXES, track.ticks + Number(args.ticks ?? 1));
-        state.recordMutation(novel, "mark_progress", "ironsworn");
-        audit("mark_progress", { name, ticks: Number(args.ticks ?? 1) });
-        // REQ-196h — persist the audit entry with the mutation, before the reply.
-        state.saveNovel(novel);
-        return ok(`Progress track '${name}' at ${track.ticks}/${IRONSWORN_TRACK_BOXES} boxes.`);
-      }
-      if (op === "test") {
-        const c1 = draw(10);
-        const c2 = draw(10);
-        audit("ironsworn_progress_test", { name, boxes: track.ticks, challenge_dice: [c1, c2], band: bandFor(track.ticks, c1, c2) });
-        return ok(`Progress test '${name}': ${track.ticks} boxes vs ${c1}, ${c2}\n${bandFor(track.ticks, c1, c2)}${seedWarningSuffix(args.seed)}`);
-      }
-      return err("INVALID_INPUT", `Unknown progress op '${op}'. Valid ops: create, mark, test, list.`);
-    }
-    default:
-      return err("INVALID_INPUT", `Unknown ironsworn action '${args.action}'. Valid actions: momentum, move, progress.`);
-  }
-});
+registerDiagnosticsTool(server.registerTool, "resolve_ironsworn");
 
 // Forged in the Dark (REQ-441 through REQ-443) — action rolls with position
 // and effect, stress/trauma with resistance, and downtime. Base capability.
-server.registerTool("resolve_forged", {
-  title: "Forged in the Dark",
-  description: "Resolve Blades in the Dark-style actions: action rolls with position and effect, stress and trauma with resistance, and downtime recovery. Rolls and state changes (points, stress, momentum, progress) persist to the Novel; a roll with no following write is flagged as an uncommitted roll. action_roll with dice 0 rolls the lower of two d6; stress name labels the resist consequence or the trauma mark. Rolls and their state writes are recorded and are not individually reversible. Use when: rolling an action against the highest die, marking or resisting stress, or recovering during downtime. Do NOT use when: tracking a progress clock — use manage_countdown (action: set).",
-  inputSchema: {
-    action: z.enum(["action_roll", "stress", "downtime"]).describe("action_roll, stress, or downtime."),
-    op: z.string().optional().describe("Sub-operation: stress (mark, clear, resist, list), downtime (recover, indulge_vice, list)."),
-    name: z.string().optional().describe("Action name (action_roll) or consequence label (stress resist)."),
-    dice: z.number().optional().describe("Dice pool size (action_roll); defaults to 2."),
-    position: z.enum(["controlled", "risky", "desperate"]).optional().describe("Position (action_roll); defaults to risky."),
-    effect: z.enum(["limited", "standard", "great"]).optional().describe("Effect (action_roll); defaults to standard."),
-    entity_id: z.string().optional().describe("Entity or NPC id (stress/downtime)."),
-    amount: z.number().optional().describe("Stress to mark or clear (stress/downtime); defaults to 1."),
-    cost: z.number().optional().describe("Stress cost to resist (stress); defaults to 2."),
-    seed: z.string().optional().describe("Deterministic seed (action_roll)."),
-  },
-}, async (args: any) => {
-  const rng = args.seed !== undefined ? createRng(args.seed) : null;
-  const draw = (sides: number): number => (rng ? rng.roll(sides) : sessionRoll(sides));
-  const _isGM = () => { const b = getBadge(); return b === "game_master" || b === "none"; };
-  switch (args.action) {
-    case "action_roll": {
-      // REQ-441 — action roll with position/effect.
-      const novel = requireNovel();
-      const dice = Math.max(0, Number(args.dice ?? 2));
-      const position = args.position ?? "risky";
-      const effect = args.effect ?? "standard";
-      let rolls: number[];
-      if (dice === 0) {
-        rolls = [Math.min(draw(6), draw(6))];
-      } else {
-        rolls = [];
-        for (let i = 0; i < dice; i++) rolls.push(draw(6));
-      }
-      const highest = Math.max(...rolls);
-      const band = highest >= 6 ? "Critical success" : highest >= 4 ? "Partial success" : "Miss";
-      audit("forged_action_roll", { name: args.name ?? null, dice: rolls, highest, position, effect, band });
-      novel.uncommitted_rolls.push({ roll: `${args.name ?? "Action"} → ${band}`, suggested_tool: "resolve_mechanic (action: forged_stress)", at: new Date().toISOString() });
-      if (novel.uncommitted_rolls.length > 3) novel.uncommitted_rolls.shift();
-      state.saveNovel(novel);
-      return ok(`${args.name ?? "Action"} — ${position} position, ${effect} effect\nDice: [${rolls.join(", ")}] → highest ${highest}\n${band}${seedWarningSuffix(args.seed)}`);
-    }
-    case "stress": {
-      // REQ-442 — stress/trauma, named consequences, and resistance.
-      const novel = requireNovel();
-      const op = args.op ?? "list";
-      const rows = () => Object.entries(novel.forged.characters).map(([id, c]) => ({ entity_id: id, stress: c.stress, trauma: c.trauma, consequences: c.consequences ?? [] }));
-      if (op === "list") return raw(JSON.stringify(rows(), null, 2));
-      requireGM();
-      const entity_id = String(args.entity_id ?? "");
-      const name = String(args.name ?? "").trim();
-      if (!entity_id) return err("INVALID_INPUT", "entity_id is required.");
-      if (op !== "mark" && op !== "clear" && op !== "resist") {
-        return err("INVALID_INPUT", `Unknown stress op '${op}'. Valid ops: mark, clear, resist, list.`);
-      }
-      const current = novel.forged.characters[entity_id];
-      if (op === "resist") {
-        if (!name) return err("INVALID_INPUT", "name is required to resist: it names the recorded consequence. Next: op 'list'.");
-        if (!current || !(current.consequences ?? []).includes(name)) {
-          const recorded = current?.consequences ?? [];
-          return err("NOT_FOUND", `'${name}' is not a recorded consequence for '${entity_id}'. Recorded: ${recorded.length > 0 ? recorded.join(", ") : "none"}. Next: op 'list'.`);
-        }
-        const cost = Number(args.cost ?? 2);
-        if (current.stress + cost > FORGED_STRESS_MAX) {
-          return err("RULE_VIOLATION", `'${entity_id}' has ${current.stress} stress; resisting would exceed ${FORGED_STRESS_MAX}.`);
-        }
-      }
-      novelSnapshot();
-      if (!novel.forged.characters[entity_id]) novel.forged.characters[entity_id] = { stress: 0, trauma: [], consequences: [] };
-      const char = novel.forged.characters[entity_id];
-      if (!char.consequences) char.consequences = [];
-      if (op === "mark") {
-        const amount = Number(args.amount ?? 1);
-        char.stress += amount;
-        if (char.stress >= FORGED_STRESS_MAX) {
-          char.trauma.push(name || "trauma");
-          char.stress = 0;
-          state.recordMutation(novel, "mark_stress_forged", "forged");
-          audit("mark_stress_forged", { entity_id, amount, trauma: name || "trauma" });
-          // REQ-196h — persist the audit entry with the mutation, before the reply.
-          state.saveNovel(novel);
-          return ok(`'${entity_id}' filled their stress track and gained trauma [${char.trauma.join(", ")}]; stress reset to 0.`);
-        }
-        if (name && !char.consequences.includes(name)) char.consequences.push(name);
-        state.recordMutation(novel, "mark_stress_forged", "forged");
-        audit("mark_stress_forged", { entity_id, amount, consequence: name || null });
-        // REQ-196h — persist the audit entry with the mutation, before the reply.
-        state.saveNovel(novel);
-        return ok(`'${entity_id}' stress now ${char.stress}/${FORGED_STRESS_MAX}.${name ? ` recorded consequence '${name}'.` : ""}`);
-      }
-      if (op === "clear") {
-        char.stress = Math.max(0, char.stress - Number(args.amount ?? 1));
-        state.recordMutation(novel, "clear_stress_forged", "forged");
-        audit("clear_stress_forged", { entity_id, amount: Number(args.amount ?? 1) });
-        // REQ-196h — persist the audit entry with the mutation, before the reply.
-        state.saveNovel(novel);
-        return ok(`'${entity_id}' stress now ${char.stress}/${FORGED_STRESS_MAX}.`);
-      }
-      if (op === "resist") {
-        const cost = Number(args.cost ?? 2);
-        char.consequences = char.consequences.filter((c) => c !== name);
-        char.stress += cost;
-        state.recordMutation(novel, "resist_forged", "forged");
-        audit("resist_forged", { entity_id, cost, consequence: name });
-        // REQ-196h — persist the audit entry with the mutation, before the reply.
-        state.saveNovel(novel);
-        return ok(`'${entity_id}' resisted '${name}' for ${cost} stress (now ${char.stress}/${FORGED_STRESS_MAX}).`);
-      }
-      return err("INVALID_INPUT", `Unknown stress op '${op}'. Valid ops: mark, clear, resist, list.`);
-    }
-    case "downtime": {
-      // REQ-443 — downtime recovery.
-      const novel = requireNovel();
-      const op = args.op ?? "list";
-      const rows = () => Object.entries(novel.forged.characters).map(([id, c]) => ({ entity_id: id, stress: c.stress, trauma: c.trauma, consequences: c.consequences ?? [] }));
-      if (op === "list") return raw(JSON.stringify(rows(), null, 2));
-      requireGM();
-      const entity_id = String(args.entity_id ?? "");
-      if (!entity_id) return err("INVALID_INPUT", "entity_id is required.");
-      if (op !== "recover" && op !== "indulge_vice") {
-        return err("INVALID_INPUT", `Unknown downtime op '${op}'. Valid ops: recover, indulge_vice, list.`);
-      }
-      novelSnapshot();
-      if (!novel.forged.characters[entity_id]) novel.forged.characters[entity_id] = { stress: 0, trauma: [], consequences: [] };
-      const char = novel.forged.characters[entity_id];
-      if (!char.consequences) char.consequences = [];
-      if (op === "recover") {
-        char.stress = Math.max(0, char.stress - Number(args.amount ?? 2));
-        state.recordMutation(novel, "recover_forged", "forged");
-        audit("recover_forged", { entity_id, amount: Number(args.amount ?? 2) });
-        // REQ-196h — persist the audit entry with the mutation, before the reply.
-        state.saveNovel(novel);
-        return ok(`'${entity_id}' recovered; stress now ${char.stress}/${FORGED_STRESS_MAX}.`);
-      }
-      if (op === "indulge_vice") {
-        char.stress = 0;
-        state.recordMutation(novel, "indulge_vice_forged", "forged");
-        audit("indulge_vice_forged", { entity_id });
-        // REQ-196h — persist the audit entry with the mutation, before the reply.
-        state.saveNovel(novel);
-        return ok(`'${entity_id}' indulged their vice; stress cleared to 0.`);
-      }
-      return err("INVALID_INPUT", `Unknown downtime op '${op}'. Valid ops: recover, indulge_vice, list.`);
-    }
-    default:
-      return err("INVALID_INPUT", `Unknown forged action '${args.action}'. Valid actions: action_roll, stress, downtime.`);
-  }
-});
+registerDiagnosticsTool(server.registerTool, "resolve_forged");
 
 // REQ-413/REQ-581 — consolidated resolution surface. The three legacy
 // base-capability tools stay registered as hidden compatibility aliases; this
 // entry tool is the canonical dispatcher and the resolve-group entry.
-const RESOLVE_MECHANIC_SCHEMA = {
-  action: z.enum([
-    "roll",
-    "fate_roll", "fate_aspect", "fate_point", "fate_stress",
-    "ironsworn_momentum", "ironsworn_move", "ironsworn_progress",
-    "forged_action_roll", "forged_stress", "forged_downtime",
-  ]).describe("roll (ruleset table), fate_* (Fate), ironsworn_* (Ironsworn), or forged_* (Forged in the Dark)."),
-  dice: z.union([z.string(), z.number()]).optional().describe("Fudge dice notation (fate_roll) or dice pool size (forged_action_roll)."),
-  skill: z.string().optional().describe("Skill name for the roll label (fate_roll)."),
-  modifier: z.number().optional().describe("Skill rating added to the roll (fate_roll)."),
-  difficulty: z.number().optional().describe("Opposition to beat (fate_roll); defaults to 0."),
-  seed: z.string().optional().describe("Deterministic seed (fate_roll, ironsworn_move, ironsworn_progress, forged_action_roll, roll)."),
-  op: z.string().optional().describe("Sub-operation for aspect, fate_point, stress, momentum, progress, or downtime."),
-  name: z.string().optional().describe("Aspect name, progress-track name, move name, action name, or named consequence (fate_stress, forged_stress)."),
-  target: z.string().optional().describe("Aspect target: 'scene' or an entity/NPC id (fate_aspect); defaults to 'scene'."),
-  entity_id: z.string().optional().describe("Entity or NPC id (fate_aspect, fate_point, fate_stress, ironsworn_momentum, ironsworn_move, forged_stress, forged_downtime)."),
-  amount: z.number().optional().describe("Fate points (fate_point), stress (fate_stress, forged_stress, forged_downtime), or momentum (ironsworn_momentum); defaults to 1."),
-  track: z.enum(["physical", "mental"]).optional().describe("Stress track to mark or clear (fate_stress)."),
-  shifts: z.number().optional().describe("Shifts to mark on a stress track (fate_stress); defaults to 1."),
-  consequence: z.enum(["mild", "moderate", "severe"]).optional().describe("Consequence to record or clear (fate_stress)."),
-  adds: z.number().optional().describe("Stat and bonuses added to the action die (ironsworn_move)."),
-  burn: z.boolean().optional().describe("Burn momentum to replace the action score (ironsworn_move)."),
-  rank: z.enum(["troublesome", "dangerous", "formidable", "extreme", "epic"]).optional().describe("Progress-track rank (ironsworn_progress)."),
-  ticks: z.number().optional().describe("Progress to mark (ironsworn_progress); defaults to 1."),
-  position: z.enum(["controlled", "risky", "desperate"]).optional().describe("Position (forged_action_roll); defaults to risky."),
-  effect: z.enum(["limited", "standard", "great"]).optional().describe("Effect (forged_action_roll); defaults to standard."),
-  cost: z.number().optional().describe("Stress cost to resist (forged_stress); defaults to 2."),
-  table: z.string().optional().describe("Generation table to roll on (roll)."),
-  slug: z.string().optional().describe("Ruleset slug for a Novel-independent roll (roll)."),
-};
-server.registerTool("resolve_mechanic", {
-  title: "Resolve Mechanics",
-  description: "Resolve uncertain actions across the host's base mechanics: Fate Fudge dice, aspects, Fate points, and stress; Ironsworn momentum, moves, and progress; Forged action rolls, stress, trauma, named consequences, and downtime; and generic ruleset table rolls. Rolls and state changes persist to the Novel and are audited; a roll with no following write is flagged as an uncommitted roll. Revert the most recent mutation with manage_history (action: undo). fate_roll uses dF, ironsworn_move compares an action die against two challenge dice, and forged_action_roll takes the highest of a d6 pool. Use when: resolving a Fate, Ironsworn, or Forged mechanic, or rolling on a ruleset generation table. Do NOT use when: resolving a ruleset skill check — use the bound ruleset's roll tools; managing vows — use manage_vow (action: set).",
-  inputSchema: RESOLVE_MECHANIC_SCHEMA,
-}, async (args: any) => {
-  const action = String(args.action ?? "");
-  const call = async (tool: string, mapped: Record<string, unknown>) => {
-    const handler = toolRegistry.get(tool)?.rawHandler;
-    if (typeof handler !== "function") {
-      return err("INTERNAL_ERROR", `Resolution handler '${tool}' is unavailable.`);
-    }
-    return handler(mapped, {});
-  };
-  if (action === "roll") return call("manage_ruleset", { ...args, action: "roll" });
-  if (action === "fate_point") return call("resolve_fate", { ...args, action: "fate_point" });
-  if (action.startsWith("fate_")) return call("resolve_fate", { ...args, action: action.slice("fate_".length) });
-  if (action.startsWith("ironsworn_")) return call("resolve_ironsworn", { ...args, action: action.slice("ironsworn_".length) });
-  if (action.startsWith("forged_")) return call("resolve_forged", { ...args, action: action.slice("forged_".length) });
-  return err("INVALID_INPUT", `Unknown resolution action '${action}'. Valid actions: roll, fate_roll, fate_aspect, fate_point, fate_stress, ironsworn_momentum, ironsworn_move, ironsworn_progress, forged_action_roll, forged_stress, forged_downtime.`);
-});
+registerDiagnosticsTool(server.registerTool, "resolve_mechanic");
 
 // Story journal (REQ-246, REQ-331, REQ-333) — consolidated record/update/remove/list/promote surface.
 registerManageStoryTool(server.registerTool, toolCtx);
@@ -6941,939 +1402,66 @@ registerManageNoteTool(server.registerTool, toolCtx);
 
 // Session (REQ-025, REQ-072, REQ-082, REQ-086, REQ-173, REQ-174, REQ-175, REQ-186, REQ-253, REQ-279) — consolidated recap/verbosity/
 // briefing_order/compress/compact/health surface.
-const knowledgeTools = registerKnowledgeTools(server.registerTool, toolCtx);
+export const knowledgeTools = registerKnowledgeTools(server.registerTool, toolCtx);
 
 // REQ-603 — divergence verification: compare live state to the save-time
 // digest, and each checkpoint snapshot to its recorded digest.
-interface CheckpointHashStatus {
-  label: string;
-  ordinal: number | null;
-  recorded: string | null;
-  actual: string;
-  match: boolean;
-  projection_stale: boolean;
-}
 
-interface StateVerifyReport {
-  clean: boolean;
-  verified: boolean;
-  live_hash: string;
-  recorded_hash: string | null;
-  projection_version: number;
-  recorded_projection: number | null;
-  projection_stale: boolean;
-  historical_event_hashes: number;
-  horizon: number | null;
-  newest_ordinal: number | null;
-  unhashed_events: number;
-  unhashed_checkpoints: string[];
-  checkpoints: CheckpointHashStatus[];
-  first_mismatch_ordinal: number | null;
-}
 
-function verifyStateHashes(novel: NovelState): StateVerifyReport {
-  const live = state.stateDigest(novel);
-  const recorded = typeof novel.metadata?.state_hash === "string" ? novel.metadata.state_hash : null;
-  // REQ-603 — a digest recorded under an older projection is stale, never
-  // clean and never a fabricated divergence.
-  const recordedProjection = recorded !== null ? (novel.metadata?.state_hash_projection ?? 1) : null;
-  const projectionStale = recordedProjection !== null && recordedProjection !== STATE_HASH_PROJECTION_VERSION;
-  const log = novel.event_log ?? [];
-  const newest = log.length ? log[log.length - 1].ordinal : null;
-  const horizon = log.length ? log[0].ordinal : null;
-  const unhashedEvents = log.filter((e) => typeof e.state_hash !== "string" || e.state_hash.length === 0).length;
-  const historicalEventHashes = log.filter((e) =>
-    typeof e.state_hash === "string" && (e.state_hash_projection ?? 1) !== STATE_HASH_PROJECTION_VERSION).length;
-  const checkpoints: CheckpointHashStatus[] = (novel.checkpoints ?? []).map((cp: any) => {
-    const actual = cp.state ? stateHash(cp.state) : "";
-    const rec = typeof cp.state_hash === "string" ? cp.state_hash : null;
-    const stale = rec !== null && (cp.state_hash_projection ?? 1) !== STATE_HASH_PROJECTION_VERSION;
-    return {
-      label: cp.label,
-      ordinal: Number.isInteger(cp.ordinal) ? cp.ordinal : null,
-      recorded: rec,
-      actual,
-      match: rec !== null && !stale && actual === rec,
-      projection_stale: stale,
-    };
-  });
-  const unhashedCheckpoints = (novel.checkpoints ?? [])
-    .filter((cp: any) => typeof cp.state_hash !== "string")
-    .map((cp: any) => cp.label as string);
-  const mismatchOrdinals: number[] = [];
-  if (recorded !== null && !projectionStale && live !== recorded) mismatchOrdinals.push(newest ?? 0);
-  for (const cp of checkpoints) {
-    if (cp.recorded !== null && !cp.projection_stale && !cp.match && cp.ordinal !== null) mismatchOrdinals.push(cp.ordinal);
-  }
-  return {
-    clean: recorded !== null && !projectionStale && mismatchOrdinals.length === 0,
-    verified: recorded !== null,
-    live_hash: live,
-    recorded_hash: recorded,
-    projection_version: STATE_HASH_PROJECTION_VERSION,
-    recorded_projection: recordedProjection,
-    projection_stale: projectionStale,
-    historical_event_hashes: historicalEventHashes,
-    horizon,
-    newest_ordinal: newest,
-    unhashed_events: unhashedEvents,
-    unhashed_checkpoints: unhashedCheckpoints,
-    checkpoints,
-    first_mismatch_ordinal: mismatchOrdinals.length ? Math.min(...mismatchOrdinals) : null,
-  };
-}
 
 // REQ-604 — read-only replay inspection: the retained events through a target
 // ordinal, the digest recorded there, and the nearest checkpoint at or below it.
-function replayInspection(novel: NovelState, requested?: number): string {
-  const log = novel.event_log ?? [];
-  if (log.length === 0) return "Replay inspection: the event log is empty.";
-  const horizon = log[0].ordinal;
-  const newest = log[log.length - 1].ordinal;
-  let target = requested === undefined ? newest : requested;
-  const notes: string[] = [];
-  if (target < horizon) {
-    return `Replay inspection: [evicted] target #${target} is below the retained horizon #${horizon}.`;
-  }
-  if (target > newest) {
-    notes.push(`target #${target} clamped to newest #${newest}`);
-    target = newest;
-  }
-  const entries = sliceThrough(log, target);
-  const targetEntry = log.find((e) => e.ordinal === target);
-  const recorded = typeof targetEntry?.state_hash === "string" ? targetEntry.state_hash : null;
-  const nearest = (novel.checkpoints ?? [])
-    .filter((cp: any) => Number.isInteger(cp.ordinal) && cp.ordinal <= target)
-    .sort((a: any, b: any) => b.ordinal - a.ordinal)[0];
-  const lines = [
-    `Replay inspection through #${target} (retained #${horizon}..#${newest}).`,
-    `recorded state hash at #${target}: ${recorded ?? "[unhashed]"}`,
-    nearest
-      ? `nearest checkpoint: '${nearest.label}' (ordinal #${nearest.ordinal}, ${nearest.state_hash ? "hashed" : "[unhashed]"})`
-      : "nearest checkpoint: none at or below the target",
-  ];
-  if (notes.length) lines.push(...notes);
-  lines.push(...entries.map((e) => describeEntry(e)));
-  return lines.join("\n");
-}
 
-const MANAGE_SESSION_SCHEMA = {
-    action: z.enum(["recap", "verbosity", "briefing_order", "compress", "compact", "health", "context_report", "subscribe", "discover", "category", "event", "history", "verify", "replay", "visibility_check", "visibility_audit"]).describe("recap, verbosity, briefing_order, compress (non-mutating audit summary prompt), compact (GM-only irreversible audit-log compaction), health, context_report (per-section token ledger), subscribe, discover (list/search tools), category (reassign a tool's category), event (append an observation), history (read the event log), verify (compare live state to recorded hashes), replay (read-only event-log inspection), visibility_check (scan a draft for GM-only disclosure), or visibility_audit (recent visibility decisions)."),
-    mode: z.enum(["normal", "terse"]).optional().describe("normal or terse (verbosity)."),
-    sections: z.array(z.string()).optional().describe("Ordered list of briefing sections (briefing_order)."),
-    max_entries: z.number().optional().describe("Positive integer; returns a non-mutating summarize prompt over the most recent entries (compress)."),
-    sessions: z.number().optional().describe("Number of recent sessions to retain live; triggers irreversible compaction (compact; default TTRPG_AUDIT_RETENTION_SESSIONS)."),
-    gm_notes: z.string().optional().describe("GM-only free-text notes returned only to the Game Master badge (recap)."),
-    session_id: z.string().optional().describe("Archived session id to include in recap (recap)."),
-    format: z.enum(["markdown", "lonelog"]).optional().describe("Recap/compress output notation (recap, compress; default markdown; REQ-072g)."),
-    max_transitions: z.number().optional().describe("Scene transitions to return, bounded 1–20 (recap; default 5; REQ-072e)."),
-    max_rolls: z.number().optional().describe("Significant rolls to return, bounded 1–50 (recap; default 5; REQ-072e)."),
-    topics: z.array(z.string()).optional().describe("Notification topics to subscribe to (subscribe)."),
-    query: z.string().optional().describe("Optional search term matched against tool name, description, and title (discover)."),
-    detail: z.enum(["summary", "schema"]).optional().describe("discover response detail: summary (default) or schema (live input schemas for the matches; requires query; REQ-609)."),
-    tool_name: z.string().optional().describe("Registered tool name to reassign (category)."),
-    category: z.string().nullable().optional().describe("New category label, or null/empty to restore the default (category)."),
-    text: z.string().optional().describe("Observation text (event)."),
-    source: z.enum(["player", "game_master", "system", "machine"]).optional().describe("Event source classification (event)."),
-    supersede: z.number().optional().describe("Ordinal of an event this observation replaces (event)."),
-    tier: z.enum(["recent", "session", "arc", "campaign"]).optional().describe("Compression tier to assemble (recap; REQ-592)."),
-    budget_tokens: z.number().optional().describe("Positive token budget for tier assembly (recap; REQ-592) or for ledger packing (context_report; REQ-610)."),
-    ordinals: z.array(z.number()).optional().describe("Exact event ordinals to return in order (history; REQ-591)."),
-    through_ordinal: z.number().optional().describe("Return events up to and including this ordinal (history)."),
-    include_superseded: z.boolean().optional().describe("Include superseded events (history; default true)."),
-    audience: z.enum(["player", "game_master", "observer", "none"]).optional().describe("Audience badge for a visibility check (visibility_check; default the active badge)."),
-    to_event: z.number().optional().describe("Target event ordinal for replay inspection (replay; default the newest retained entry)."),
-  };
 
 // REQ-237b1 — the audit range for a live session: from its [session-boundary]
 // marker to the next marker (or the end of the log). Returns null when the id
 // names no live marker, so the caller can fall through to the archive path.
-function sessionAuditRange(novel: NovelState, sessionId: string): { entries: any[]; started_at?: string; ended_at?: string } | null {
-  const markers: { index: number; args: any }[] = [];
-  novel.audit_log.forEach((entry: any, index: number) => {
-    if (entry.tool !== "[session-boundary]") return;
-    let parsed: any = {};
-    try { parsed = typeof entry.args === "string" ? JSON.parse(entry.args) : (entry.args ?? {}); } catch { parsed = {}; } // non-JSON marker args carry no session id
-    markers.push({ index, args: parsed });
-  });
-  for (let i = 0; i < markers.length; i++) {
-    if (markers[i].args?.session_id !== sessionId) continue;
-    const start = markers[i].index;
-    const end = markers[i + 1]?.index ?? novel.audit_log.length;
-    return { entries: novel.audit_log.slice(start, end), started_at: markers[i].args?.started_at, ended_at: markers[i].args?.ended_at };
-  }
-  return null;
-}
 
 // REQ-072 — typed recap payload. The text envelope remains the human render
 // (REQ-072g's markdown/lonelog notation, REQ-279b's prose orientation); the
 // machine-readable structure REQ-072b requires is the structured result
 // (REQ-548a), built from the same live state.
-function auditEntryArgs(entry: any): any {
-  try { return typeof entry.args === "string" ? JSON.parse(entry.args) : (entry.args ?? {}); } catch { return {}; } // non-JSON args carry no structured fields
-}
 
 // REQ-072a1 — "dead" requires the ruleset's declared death condition; a ruleset
 // (or ruleset-free Novel) that declares none reports alive/incapacitated.
-function rulesetDeathCondition(novel: NovelState): string | null {
-  const slug = novel?.ruleset ?? null;
-  if (!slug || !rulesets.isInstalled(slug)) return null;
-  try {
-    const model = rulesets.hydrate(slug).model as any;
-    const declared = model?.death_condition ?? model?.concepts_death_condition;
-    return typeof declared === "string" && declared.trim().length > 0 ? declared.trim() : null;
-  } catch {
-    return null; // an unreadable package model declares no death condition
-  }
-}
 
-function recapEntityStatus(entity: any, deathCondition: string | null): "alive" | "unconscious" | "dead" | "incapacitated" {
-  const conditions: string[] = Array.isArray(entity?.conditions) ? entity.conditions : [];
-  if (deathCondition && conditions.includes(deathCondition)) return "dead";
-  const hp = entityHp(entity).hp;
-  if (hp === undefined || hp > 0) return "alive";
-  return deathCondition ? "unconscious" : "incapacitated";
-}
 
 // REQ-072c2 / REQ-174 — the significant-roll predicates shared by the text
 // renderer and the payload so the two cannot drift.
-function isSignificantRollTool(tool: string): boolean {
-  return tool === "fate_roll" || tool === "ironsworn_move" || tool === "ironsworn_progress_test" || tool === "forged_action_roll" ||
-    (tool.includes("roll") && !tool.includes("table"));
-}
-function recapRollVisible(entry: any, isGM: boolean): boolean {
-  return isGM || entry.badge !== "game_master";
-}
-function recapRollDetail(entry: any) {
-  const parsed = auditEntryArgs(entry);
-  const entityId = parsed.entity_id ?? parsed.attacker ?? parsed.target ?? parsed.target_id ?? null;
-  const dice = parsed.dice ?? parsed.notation ?? parsed.roll ?? null;
-  const outcome = parsed.outcome ?? parsed.result ?? parsed.total ?? parsed.damage ?? null;
-  return { tool: entry.tool, entity: entityId ? String(entityId) : undefined, dice: dice !== null ? String(dice) : undefined, outcome: outcome !== null ? String(outcome) : undefined };
-}
 
 // REQ-175a/b — pair init/advance/end audit entries in log order. The round count
 // is the value the end entry recorded; the published advance formula is the
 // fallback for an entry that lacks it.
-function recapConfrontations(entries: any[]): { completed: { participants: string[]; rounds: number | null; outcome: string | null }[]; open: { participants: string[]; advances: number } | null } {
-  const completed: { participants: string[]; rounds: number | null; outcome: string | null }[] = [];
-  let open: { participants: string[]; advances: number } | null = null;
-  for (const entry of entries) {
-    if (entry.tool === "init_combat") {
-      const a = auditEntryArgs(entry);
-      const participants = [
-        ...(Array.isArray(a.participants) ? a.participants.map(String) : []),
-        ...(Array.isArray(a.dangers) ? a.dangers.map((d: any) => typeof d === "string" ? d : String(d?.name ?? "")).filter(Boolean) : []),
-      ];
-      open = { participants, advances: 0 };
-    } else if (entry.tool === "advance_combat" && open) {
-      open.advances += 1;
-    } else if (entry.tool === "end_combat") {
-      const a = auditEntryArgs(entry);
-      const current = open ?? { participants: [], advances: 0 };
-      const rounds = typeof a.rounds_played === "number"
-        ? a.rounds_played
-        : Math.ceil(current.advances / Math.max(1, current.participants.length));
-      completed.push({ participants: current.participants, rounds, outcome: typeof a.outcome === "string" ? a.outcome : null });
-      open = null;
-    }
-  }
-  return { completed, open };
-}
 
 // REQ-072c2 — the audit arguments are not the declared field shape, so each
 // roster/condition row is mapped explicitly (create_npc's `id` and remove_npc's
 // `npc_id` both become entity_id; condition_expired removes by name).
-function recapRosterAndConditionChanges(novel: NovelState, entries: any[], isGM: boolean, activeId: string | null) {
-  const roster: { entity_id: string; action: "created" | "removed"; timestamp: string }[] = [];
-  const conditions: { entity_id: string; condition: string; action: "applied" | "removed"; timestamp: string }[] = [];
-  const nameToId = (name: unknown): string | null => {
-    if (typeof name !== "string") return null;
-    for (const [id, e] of novel.entities) if (e.name === name) return id;
-    for (const [id, n] of novel.npcs) if (n.name === name) return id;
-    return null;
-  };
-  const ownOnly = (id: string) => isGM || id === activeId;
-  for (const entry of entries) {
-    const a = auditEntryArgs(entry);
-    let rosterRow: { id: string; action: "created" | "removed" } | null = null;
-    if (entry.tool === "create_character" || entry.tool === "import_character") rosterRow = { id: String(a.entity_id ?? ""), action: "created" };
-    else if (entry.tool === "remove_character") rosterRow = { id: String(a.entity_id ?? ""), action: "removed" };
-    else if (entry.tool === "create_npc") rosterRow = { id: String(a.id ?? ""), action: "created" };
-    else if (entry.tool === "remove_npc") rosterRow = { id: String(a.npc_id ?? ""), action: "removed" };
-    if (rosterRow) {
-      if (rosterRow.id && ownOnly(rosterRow.id)) roster.push({ entity_id: rosterRow.id, action: rosterRow.action, timestamp: entry.timestamp });
-      continue;
-    }
-    let conditionRow: { id: string | null; action: "applied" | "removed" } | null = null;
-    if (entry.tool === "apply_condition") conditionRow = { id: a.entity_id ? String(a.entity_id) : null, action: "applied" };
-    else if (entry.tool === "remove_condition") conditionRow = { id: a.entity_id ? String(a.entity_id) : null, action: "removed" };
-    else if (entry.tool === "condition_expired") conditionRow = { id: nameToId(a.entity) ?? (typeof a.entity === "string" ? a.entity : null), action: "removed" };
-    if (conditionRow?.id && ownOnly(conditionRow.id)) {
-      conditions.push({ entity_id: conditionRow.id, condition: String(a.condition ?? ""), action: conditionRow.action, timestamp: entry.timestamp });
-    }
-  }
-  return { roster, conditions };
-}
 
-function buildRecapPayload(
-  novel: NovelState,
-  entries: any[],
-  opts: { max_transitions: number; max_rolls: number },
-  orientation: string,
-  isGM: boolean,
-): Record<string, any> {
-  const activeId = novel.active_entity_id ?? null;
-  const deathCondition = rulesetDeathCondition(novel);
-  const visible = (id: string) => isGM || id === activeId;
-
-  const entities = [...novel.entities.entries()]
-    .filter(([id]) => visible(id))
-    .map(([, e]) => {
-      const hp = entityHp(e);
-      return {
-        name: e.name,
-        hp: hp.hp ?? null,
-        max_hp: hp.max_hp ?? null,
-        conditions: Array.isArray(e.conditions) ? [...e.conditions] : [],
-        status: recapEntityStatus(e, deathCondition),
-      };
-    });
-
-  const confrontations = recapConfrontations(entries);
-  const combatActive = novel.combat?.active === true;
-  const pendingParticipants = novel.combat
-    ? [...(novel.combat.participants ?? []), ...(novel.combat.dangers ?? []).map((d: any) => String(d?.name ?? ""))].filter(Boolean)
-    : [];
-  const pending = combatActive && novel.combat
-    ? {
-        participants: pendingParticipants,
-        round: novel.combat.round,
-        turn_position: novel.combat.turn_order?.[novel.combat.current_turn] ?? null,
-      }
-    : null;
-  const participantsVisible = (p: string[]) => isGM || (activeId !== null && p.includes(activeId));
-  const completed = confrontations.completed.filter((c) => participantsVisible(c.participants));
-
-  const lore_entries = [...novel.lore.values()]
-    .filter((l) => isGM || l.visibility === "shared" || (Array.isArray(l.known_by) && activeId !== null && l.known_by.includes(activeId)))
-    .map((l) => ({ key: l.key, active: !!l.enabled }));
-
-  const transitions = [
-    ...novel.scene_history.slice(-opts.max_transitions).map((h, i, arr) => {
-      const prior = i > 0 ? arr[i - 1].description : (novel.scene_history.at(-arr.length - 1)?.description ?? null);
-      return { from: prior, to: h.description, timestamp: h.timestamp, ...(h.location ? { location: h.location } : {}) };
-    }),
-    ...novel.story_journal
-      .filter((s) => typeof s.entry === "string" && (s.entry.startsWith("[vehicle-entry]") || s.entry.startsWith("[vehicle-exit]")))
-      .slice(-opts.max_transitions)
-      .map((s) => ({ from: novel.scene_description ?? null, to: s.entry, timestamp: s.timestamp, ...(s.scene_anchor ? { location: s.scene_anchor } : {}), kind: "vehicle" })),
-  ];
-
-  const { roster, conditions } = recapRosterAndConditionChanges(novel, entries, isGM, activeId);
-
-  const rolls = entries
-    .filter((e) => isSignificantRollTool(e.tool) && e.args && recapRollVisible(e, isGM))
-    .slice(-opts.max_rolls)
-    .map(recapRollDetail)
-    .filter((r) => isGM || r.entity === undefined || r.entity === activeId);
-
-  const story = novel.story_journal
-    .filter((s) => isGM || s.entity_ids.length === 0 || (activeId !== null && s.entity_ids.includes(activeId)))
-    .slice(-10)
-    .map((s) => ({ type: s.type, entry: s.entry, timestamp: s.timestamp, scene_anchor: s.scene_anchor, entity_ids: [...s.entity_ids] }));
-
-  return {
-    narrative_orientation: orientation,
-    timespan_start: entries[0]?.timestamp ?? null,
-    timespan_end: entries.at(-1)?.timestamp ?? null,
-    entities,
-    confrontations_completed: completed,
-    confrontation_pending: pending,
-    scene: novel.scene_description ?? "",
-    scene_type: Array.isArray(novel.scene_type) && novel.scene_type.length > 0 ? novel.scene_type.join(", ") : null,
-    lore_entries,
-    narrative_directive: novel.narrative_directive || null,
-    scene_transitions: transitions,
-    roster_changes: roster,
-    condition_changes: conditions,
-    significant_rolls: rolls,
-    total_combat_rounds: novel.metadata.total_combat_rounds ?? 0,
-    story_entries: story,
-  };
-}
 
 // REQ-072d — the archived-session payload is the typed-empty shape: the raw
 // rows are gone, so only the summary's timespans, the Novel-lifetime round
 // total, and the orientation are derivable.
-function archivedRecapPayload(
-  summary: any,
-  totalCombatRounds: number,
-  orientation: string,
-): Record<string, any> {
-  return {
-    narrative_orientation: orientation,
-    timespan_start: summary?.timespan_start ?? null,
-    timespan_end: summary?.timespan_end ?? null,
-    entities: [],
-    confrontations_completed: [],
-    confrontation_pending: null,
-    scene: "",
-    scene_type: null,
-    lore_entries: [],
-    narrative_directive: null,
-    scene_transitions: [],
-    roster_changes: [],
-    condition_changes: [],
-    significant_rolls: [],
-    total_combat_rounds: totalCombatRounds,
-    story_entries: [],
-  };
-}
 
-const MANAGE_CONTEXT_CANONICAL_SCHEMA = {
-  ...pickParams(MANAGE_SESSION_SCHEMA, [
-    "action", "mode", "sections", "gm_notes", "session_id", "format", "max_transitions", "max_rolls", "query", "detail", "tier", "budget_tokens",
-  ]),
-  action: z.enum(["recap", "verbosity", "briefing_order", "discover"]).describe("recap, verbosity, briefing_order, or discover."),
-};
 // REQ-413 / REQ-581 — one handler backs the canonical `manage_context` tool and
 // its retired `manage_session` tombstone, so the two cannot drift.
-const handleContextTool = async (args: any): Promise<any> => {
-  switch (args.action) {
-    case "event": {
-      requireNotObserver();
-      const novel = requireNovel();
-      const text = args.text;
-      if (typeof text !== "string" || text.length === 0) return err("INVALID_INPUT", "text is required for event.");
-      const badge = getBadge();
-      const src: EventSource = args.source ?? (badge === "player" ? "player" : badge === "game_master" ? "game_master" : "system");
-      // REQ-457 — a superseding observation appends a replacement and marks the
-      // prior entry superseded without deleting it.
-      if (args.supersede !== undefined) {
-        const replacement = supersedeEvent(novel.event_log, args.supersede, src, "event", text, new Date().toISOString());
-        if (!replacement) return err("NOT_FOUND", `Event ordinal ${args.supersede} not found.`);
-        // REQ-602 — record the committed-state digest and the projection
-        // version in force on the replacement.
-        replacement.state_hash = state.stateDigest(novel);
-        replacement.state_hash_projection = STATE_HASH_PROJECTION_VERSION;
-        state.saveNovel(novel);
-        audit("record_event", { ordinal: replacement.ordinal, supersedes: args.supersede });
-        return ok(`Event #${replacement.ordinal} recorded, superseding #${args.supersede}.`);
-      }
-      recordEvent("event", text, src);
-      state.saveNovel(novel);
-      const ordinal = novel.event_log.length ? novel.event_log[novel.event_log.length - 1].ordinal : 0;
-      audit("record_event", { ordinal });
-      return ok(`Event #${ordinal} recorded.`);
-    }
-    case "history": {
-      const novel = requireNovel();
-      const badge = getBadge();
-      // REQ-591 — exact-ordinal traversal for summary source pointers. Evicted
-      // ordinals are reported, never silently dropped.
-      if (Array.isArray(args.ordinals)) {
-        if (args.ordinals.some((o: any) => !Number.isInteger(o))) return err("INVALID_INPUT", "ordinals must be integers.");
-        const results = traverse(args.ordinals, novel.event_log)
-          .sort((a: any, b: any) => a.ordinal - b.ordinal);
-        const visible = results.filter((r) => !(r.entry && (badge === "player" || badge === "observer") && r.entry.source === "game_master"));
-        if (visible.length === 0) return ok("No matching events.");
-        return ok(visible.map((r) => r.entry ? describeEntry(r.entry) : `[evicted] #${r.ordinal}`).join("\n"));
-      }
-      // REQ-032/REQ-456 — badge filtering: Player and Observer never see
-      // GM-sourced observations; the entry text itself stays verbatim.
-      let entries = sliceThrough(novel.event_log, args.through_ordinal ?? null);
-      if (args.include_superseded === false) entries = entries.filter((e) => !e.superseded);
-      if (badge === "player" || badge === "observer") entries = entries.filter((e) => e.source !== "game_master");
-      if (entries.length === 0) return ok("Event log is empty.");
-      return ok(entries.map(describeEntry).join("\n"));
-    }
-    case "discover": {
-      // REQ-609 — summary is the default; schema discloses the live input
-      // schema on demand without a new tool or a state mutation.
-      const detail = args.detail ?? "summary";
-      if (detail !== "summary" && detail !== "schema") {
-        return err("INVALID_INPUT", "detail must be 'summary' or 'schema'.");
-      }
-      if (detail === "schema" && !args.query) {
-        return err("INVALID_INPUT", "detail 'schema' requires a query.");
-      }
-      // REQ-186a — a briefing or section-ordering query enumerates the valid
-      // section-token set without triggering an error.
-      if (detail === "summary" && args.query && /briefing|section\s+ordering/i.test(args.query)) {
-        return ok(`Briefing section tokens: ${BRIEFING_TOKENS.map((row) => `${row.token} (${row.group})`).join(", ")}`);
-      }
-      return toolDiscovery(args.query, detail);
-    }
-    case "category": {
-      return reassignToolCategory(args.tool_name, args.category);
-    }
-    case "verbosity": {
-      detailLevel = args.mode === "terse" ? "terse" : "normal";
-      return ok(`Output verbosity set to '${args.mode}'.`);
-    }
-    case "briefing_order": {
-      requireGM();
-      const novel = requireNovel();
-      // REQ-082a/REQ-186b — the valid token set is the briefing registry, so the
-      // error enumeration and `spec_health.section_tokens` cannot disagree.
-      if (args.sections.length > 0) {
-        const unknown = args.sections.filter((s: string) => !VALID_BRIEFING_TOKENS.includes(s));
-        if (unknown.length > 0) return err("INVALID_INPUT", `Unknown section token(s): ${unknown.join(", ")}. Valid tokens: ${VALID_BRIEFING_TOKENS.join(", ")}.`);
-      }
-      novel.briefing_order = args.sections;
-      state.saveNovel(novel);
-      return ok(`Briefing order set to: ${args.sections.join(", ")}.`);
-    }
-    case "compress": {
-      // REQ-086 — `manage_diagnostics (action: compress, max_entries)` is the
-      // non-mutating summarize prompt: a Markdown prompt listing recent chained
-      // entries, badge-filtered. Distinct from `compact` (REQ-239).
-      if (args.max_entries === undefined) {
-        return err("INVALID_INPUT", "compress requires max_entries (positive integer). To compact the audit log use action 'compact'.");
-      }
-      const novel = requireNovel();
-      const max = args.max_entries;
-      if (typeof max !== "number" || max <= 0) return err("INVALID_INPUT", "max_entries must be a positive integer.");
-      const recent = novel.audit_log.slice(-max);
-      const isGM = novel.badge === "game_master" || novel.badge === "none";
-      const filtered = isGM ? recent : recent.filter((e) => e.badge !== "game_master");
-      // REQ-072g — Lonelog compress notation.
-      if (args.format === "lonelog") {
-        return raw(`Compressed audit log (Lonelog notation):\n${renderCompressLonelog(filtered)}`);
-      }
-      const lines = filtered.map((e) => {
-        const stamp = (e.timestamp ?? "").split("T")[0] + " " + ((e.timestamp ?? "").split("T")[1]?.substring(0, 8) ?? "");
-        const marker = e.output_prefix === "[BOUNDARY_VIOLATION]" ? " — [BOUNDARY_VIOLATION]" : e.output_prefix ? ` — ${e.output_prefix}` : "";
-        return `[${stamp}] [${e.badge ?? "·"}] ${e.tool}${marker}`;
-      });
-      return raw(`Compressed audit log (summarize into a single paragraph):\n${lines.join("\n")}`);
-    }
-    case "compact": {
-      // REQ-239a/c — audit-log compaction is GM-only and irreversible, so it
-      // proceeds through a [NEED_INPUT] confirmation. `sessions` (minimum 1)
-      // sets the number of most-recent sessions retained live; when omitted the
-      // TTRPG_AUDIT_RETENTION_SESSIONS default applies.
-      const novel = requireNovel();
-      requireGM();
-      if (novel.pending_workflow) return err("STATE_CONFLICT", "A workflow decision is pending. Resolve it with respond before starting a new one.");
-      const keep = args.sessions ?? parseInt(process.env.TTRPG_AUDIT_RETENTION_SESSIONS ?? "3", 10);
-      if (!Number.isInteger(keep) || keep < 1) return err("INVALID_INPUT", "sessions must be a positive integer.");
-      const question = `Decision: compress_audit:${keep}
-Question: Compact audit entries for sessions older than the most recent ${keep} into per-session summaries? This removes the raw entries and is irreversible.
-Options: yes, cancel`;
-      return raiseWorkflow(novel, {
-        decision: `compress_audit:${keep}`,
-        question,
-        options: ["yes", "cancel"],
-        payload: { keep },
-      });
-    }
-    case "recap": {
-      const novel = requireNovel();
-      const entity = state.getActiveEntity();
-      const maxRolls = args.max_rolls ?? 5;
-      if (!Number.isInteger(maxRolls) || maxRolls < 1 || maxRolls > 50) {
-        return err("INVALID_INPUT", "max_rolls must be an integer in the valid range 1–50.");
-      }
-      const maxTransitions = args.max_transitions ?? 5;
-      if (!Number.isInteger(maxTransitions) || maxTransitions < 1 || maxTransitions > 20) {
-        return err("INVALID_INPUT", "max_transitions must be an integer in the valid range 1–20.");
-      }
-      const recapBadge = getBadge();
-      const recapIsGM = recapBadge === "game_master" || recapBadge === "none";
-      const parts: string[] = [];
-      const recent = novel.story_journal.filter((s) => s.type === "decision" || s.type === "bond").slice(-3);
-      for (const s of recent) parts.push(s.entry);
-      // REQ-279c — dispositions are an input, but the recap is prose: render
-      // the relationship, not the state-machine label.
-      const dispositionProse: Record<string, string> = {
-        friendly: "is glad of your company",
-        wary: "watches you",
-        suspicious: "does not trust you",
-        hostile: "means you no good",
-        neutral: "",
-      };
-      for (const [, npc] of novel.npcs) {
-        const phrase = dispositionProse[npc.disposition ?? "neutral"] ?? "";
-        if (phrase) parts.push(`${npc.name} ${phrase}`);
-      }
-      // REQ-279b — orientation is prose, not a status readout. Render active
-      // clocks as sensory condition (no name, tick total, or tier); the
-      // narrator contract carries the full prohibition separately.
-      for (const [, cd] of novel.countdowns) {
-        if (cd.ticks <= 0) continue;
-        const ratio = cd.total ? Math.min(1, Math.max(0, cd.ticks / cd.total)) : 0;
-        const phrase = cd.direction === "decrement"
-          ? (ratio >= 0.5 ? "the light is more than half spent" : "the light is nearly out")
-          : (ratio >= 0.5 ? "something is very near" : "something is drawing nearer");
-        if (!parts.includes(phrase)) parts.push(phrase);
-      }
-      for (const v of novel.vows) {
-        if (v.state === "active") parts.push(`the vow to ${v.name} is still unkept`);
-        else if (v.state === "resolved") parts.push(`the vow to ${v.name} was fulfilled${v.outcome ? `: ${v.outcome}` : ""}`);
-        else if (v.state === "forsaken") parts.push(`[vow-forsaken] the vow to ${v.name} was abandoned${v.reason ? `: ${v.reason}` : ""}`);
-      }
-      // REQ-340b — discovered consequences orient the recap as "Meanwhile, ...".
-      const discoveredRecap = novel.story_journal.filter((s) => s.type === "consequence" && s.discovered).slice(-3);
-      for (const s of discoveredRecap) parts.push(`Meanwhile, ${s.entry.replace(/\.$/, "")}`);
-      const narrative_orientation = parts.length > 0
-        ? parts.join("; ") + "."
-        : "[No narrative history yet — your story begins here.]";
-      let recap = `narrative_orientation: ${narrative_orientation}`;
-      recap += `\nnarration_contract: ${NARRATION_CONTRACT_SHORT}`;
-      recap += `\nconnections: ${novel.connection_counter ?? 0}`;
-      // REQ-075e — the NPC relationship heatmap: appearances, sessions, and
-      // distinct scenes for every NPC seen more than once. GM-only, because
-      // appearance counts reveal off-screen activity.
-      const heatmapBadge = getBadge();
-      if (heatmapBadge === "game_master" || heatmapBadge === "none") {
-        const heat = [...novel.npcs.values()]
-          .filter((npc) => (npc.appearance_count ?? 0) > 1)
-          .sort((a, b) => (b.appearance_count ?? 0) - (a.appearance_count ?? 0))
-          .map((npc) => `- ${npc.name}: ${npc.appearance_count} appearances across ${(npc.appearance_sessions ?? []).length} session(s), ${(npc.appearance_scenes ?? []).length} scene(s)`);
-        if (heat.length > 0) recap += `\n\nnpc_heatmap:\n${heat.join("\n")}`;
-      }
-      // REQ-246a — story journal entries surface in recap (most recent 10).
-      // REQ-237b1 — a session_id naming a live session scopes the recap to the
-      // audit range bounded by that [session-boundary] marker and the next one.
-      // An id that matches no live marker resolves to a compacted session
-      // (REQ-239b) or is refused (REQ-072f); it never reaches the full body.
-      let archivedSummary: any = null;
-      if (args.session_id) {
-        const bounds = sessionAuditRange(novel, args.session_id);
-        if (bounds) {
-          const lines = bounds.entries
-            .filter((e: any) => recapIsGM || e.badge !== "game_master")
-            .map((e: any) => `${e.timestamp} | ${e.badge} | ${e.tool} | ${e.output_prefix || "-"}`);
-          const scopedPayload = buildRecapPayload(novel, bounds.entries, { max_transitions: maxTransitions, max_rolls: maxRolls }, narrative_orientation, recapIsGM);
-          if (bounds.started_at) scopedPayload.timespan_start = bounds.started_at;
-          if (bounds.ended_at) scopedPayload.timespan_end = bounds.ended_at;
-          return okWith([
-            `session_scope: ${args.session_id}`,
-            `timespan: ${bounds.started_at ?? "(unknown)"} → ${bounds.ended_at ?? "(open)"}`,
-            `entry_count: ${bounds.entries.length}`,
-            ...lines,
-          ].join("\n"), scopedPayload);
-        }
-        archivedSummary = (novel.audit_archive ?? []).find((s) => s.session_id === args.session_id) ?? null;
-        if (!archivedSummary) {
-          const liveIds = (novel.audit_log as any[])
-            .filter((e) => e.tool === "[session-boundary]")
-            .map((e) => auditEntryArgs(e)?.session_id)
-            .filter((id: unknown): id is string => typeof id === "string");
-          const archiveIds = (novel.audit_archive ?? []).map((s) => s.session_id);
-          const valid = [...new Set([...liveIds, ...archiveIds])];
-          return err(
-            "NOT_FOUND",
-            `Session '${args.session_id}' matches no recorded session. Valid session IDs: ${valid.length > 0 ? valid.join(", ") : "(none recorded)"}.`,
-          );
-        }
-      }
-      const journalBadge = getBadge();
-      if ((journalBadge === "game_master" || journalBadge === "none") && novel.story_journal.length > 0) {
-        recap += `\nstory_entries: ${JSON.stringify(novel.story_journal.slice(-10).map((s) => ({ index: s.index, type: s.type, entry: s.entry, scene_anchor: s.scene_anchor, timestamp: s.timestamp })))}`;
-      }
-      const significantRolls = novel.audit_log.filter((e) => isSignificantRollTool(e.tool) && e.args).filter((e) => recapRollVisible(e, recapIsGM)).slice(-maxRolls);
-      const rollDetails = significantRolls.map(recapRollDetail);
-      if (significantRolls.length > 0) {
-        recap += `\nsignificant_rolls: ${rollDetails.map((r) => [r.tool, r.entity, r.dice, r.outcome].filter(Boolean).join(" ")).join("; ")}`;
-      }
-      // REQ-072e — configurable scene-transition window; REQ-317d — vehicle
-      // traversals appear as scene transitions for every badge.
-      const sceneTransitions = [
-        ...novel.scene_history.slice(-maxTransitions).map((h) => ({
-          timestamp: h.timestamp, description: h.description, location: h.location ?? null,
-        })),
-        ...novel.story_journal
-          .filter((s) => typeof s.entry === "string" && (s.entry.startsWith("[vehicle-entry]") || s.entry.startsWith("[vehicle-exit]")))
-          .slice(-maxTransitions)
-          .map((s) => ({ timestamp: s.timestamp, description: s.entry, location: s.scene_anchor ?? null, kind: "vehicle" })),
-      ];
-      recap += `\nscene_transitions: ${JSON.stringify(sceneTransitions)}`;
-      const initIdx = novel.audit_log.findIndex((e) => e.tool === "init_combat");
-      const endCount = novel.audit_log.filter((e) => e.tool === "end_combat").length;
-      const advCount = novel.audit_log.filter((e) => e.tool === "advance_combat").length;
-      const confrontations_completed = endCount;
-      const confrontation_pending = novel.combat?.active ? `round ${novel.combat.round}, ${novel.combat.turn_order.length} participants` : null;
-      recap += `\nconfrontations_completed: ${confrontations_completed}${initIdx >= 0 ? ` (${advCount} combat advances)` : ""}${confrontation_pending ? `\nconfrontation_pending: ${confrontation_pending}` : ""}`;
-      recap += `\nActive Novel: ${novel.name} (${novel.slug})`;
-      if (novel.scene_description) {
-        recap += `\nScene: ${novel.scene_description}${novel.scene_location ? ` — ${novel.scene_location}` : ""}`;
-      }
-      recap += state.combatReport(novel);
-      if (novel.world.rooms.size > 0) {
-        recap += `\n\nWorld model: ${novel.world.rooms.size} rooms, ${novel.world.things.size} things.`;
-      }
-      if (entity) {
-        recap += `\n\nActive entity: ${entity.name}${entity.current_room ? ` in ${entity.current_room}` : ""}`;
-        if (entity.inventory.length > 0) {
-          recap += ` — holding: ${entity.inventory.join(", ")}`;
-        }
-      }
-      const activeCountdowns = [...novel.countdowns.entries()].filter(([, cd]) => cd.ticks > 0 || cd.clock_type === "mission");
-      if (activeCountdowns.length > 0) {
-        recap += `\nCountdowns: ${activeCountdowns.map(([name, cd]) => `${name}(${countdownDisplay(cd)})`).join(", ")}`;
-      }
-      const enabledLore = [...novel.lore.values()].filter(l => l.enabled);
-      if (enabledLore.length > 0) {
-        recap += `\nLore entries: ${enabledLore.length} active.`;
-      }
-      if (novel.session_no_mutation_windows.length > 0) {
-        recap += `\n[session-no-mutations] sessions with zero state writes: ${novel.session_no_mutation_windows.join(", ")}`;
-      }
-      if (state.stateDriftActive(novel)) {
-        recap += state.stateGate() === "warn"
-          ? `\n${stateDriftWarning(novel)}`
-          : `\n[state-drift] GM context saved after the last recorded mutation — narration may be uncommitted.`;
-      }
-      if (novel.uncommitted_rolls.length > 0) {
-        for (const r of novel.uncommitted_rolls) {
-          recap += `\n[uncommitted-roll] roll "${r.roll}" has no following state write — commit with ${r.suggested_tool}.`;
-        }
-      }
-      // REQ-574 — an unconsumed turn handle is a turn taken with no story
-      // record. The map is process-scoped, so a restart has no open turn.
-      if (turnHandles.size > 0) {
-        recap += `\n[unrecorded-turn] ${turnHandles.size} turn${turnHandles.size === 1 ? "" : "s"} taken without a story record — record the outcome with manage_story (action: record) and its turn_handle.`;
-      }
-      // REQ-072h — GM-only notes are structurally excluded from Player output.
-      if (args.gm_notes && (getBadge() === "game_master" || getBadge() === "none")) {
-        recap += `\ngm_notes: ${args.gm_notes}`;
-      }
-      // REQ-072i / REQ-590–592 — tiered memory assembly.
-      if (args.tier !== undefined || args.budget_tokens !== undefined) {
-        const TIERS = ["recent", "session", "arc", "campaign"] as const;
-        if (args.tier !== undefined && !TIERS.includes(args.tier)) {
-          return err("INVALID_INPUT", `Unknown tier '${args.tier}'. Valid tiers: ${TIERS.join(", ")}.`);
-        }
-        if (args.budget_tokens !== undefined && (!Number.isInteger(args.budget_tokens) || args.budget_tokens <= 0)) {
-          return err("INVALID_INPUT", "budget_tokens must be a positive integer.");
-        }
-        const derivedAt = new Date().toISOString();
-        // REQ-072i — Player/Observer tiers never expose GM-sourced observations.
-        const memoryBadge = getBadge();
-        const memoryGM = memoryBadge === "game_master" || memoryBadge === "none";
-        const visibleLog = memoryGM ? novel.event_log : novel.event_log.filter((e) => e.source !== "game_master");
-        const recentCand = deriveRecentTier(visibleLog, configInt("TTRPG_MEMORY_RECENT_EVENTS", 10));
-        let sessionCand = deriveSessionTier(novel.audit_log, visibleLog);
-        if ((novel.audit_archive ?? []).length > 0) {
-          sessionCand = {
-            level: "session",
-            text: novel.audit_archive.map((s) => {
-              const ords = new Set(s.source_ordinals ?? []);
-              const highlights = visibleLog.filter((e) => ords.has(e.ordinal)).slice(-3).map((e) => `- ${e.text}`);
-              return [`- ${s.session_id}: ${s.entry_count} entries, ${s.confrontations} confrontations, ${s.significant_rolls} significant rolls`, ...highlights].join("\n");
-            }).join("\n"),
-            source_ordinals: [...new Set(novel.audit_archive.flatMap((s) => s.source_ordinals ?? []))].sort((a, b) => a - b),
-          };
-        }
-        // Persisted tiers are GM-derived; a non-GM caller re-derives a
-        // badge-filtered view rather than reading the GM summary.
-        const arcs = (memoryGM && (novel.compression_ladder?.arc?.length ?? 0) > 0)
-          ? novel.compression_ladder.arc
-          : deriveArcTier(novel.audit_archive ?? [], visibleLog, configInt("TTRPG_MEMORY_ARC_SESSIONS", 5), derivedAt);
-        const arcCand: TierCandidate = {
-          level: "arc",
-          text: arcs.length > 0 ? arcs.map((a) => a.text).join("\n\n") : "[no arc summary]",
-          source_ordinals: [...new Set(arcs.flatMap((a) => a.source_ordinals ?? []))].sort((a, b) => a - b),
-        };
-        const campaignSummary = (memoryGM && novel.compression_ladder?.campaign)
-          ? novel.compression_ladder.campaign
-          : deriveCampaignTier(novel, configInt("TTRPG_MEMORY_CAMPAIGN_MAX_FACTS", 40), derivedAt, memoryBadge);
-        const campaignCand: TierCandidate = {
-          level: "campaign",
-          text: campaignSummary.text,
-          source_ordinals: campaignSummary.source_ordinals ?? [],
-        };
-        const all: TierCandidate[] = [campaignCand, recentCand, sessionCand, arcCand];
-        const candidates = args.tier ? all.filter((c) => c.level === args.tier) : all;
-        const assembled = assembleByBudget(candidates, args.budget_tokens ?? 0);
-        recap += `\ntiered_memory: ${args.tier ?? "all"}`;
-        recap += `\n${assembled.text}`;
-        recap += `\nsource_ordinals: ${assembled.source_ordinals.length > 0 ? assembled.source_ordinals.join(",") : "(none)"}`;
-      }
-      // REQ-239b — a recap targeting an archived session derives from its summary.
-      if (archivedSummary) {
-        recap += `\narchived_session: ${archivedSummary.session_id} (${archivedSummary.entry_count} entries, ${archivedSummary.timespan_start} → ${archivedSummary.timespan_end}; confrontations ${archivedSummary.confrontations}, significant_rolls ${archivedSummary.significant_rolls}, condition_changes ${archivedSummary.condition_changes}, roster_changes ${archivedSummary.roster_changes}, scene_transitions ${archivedSummary.scene_transitions})`;
-      }
-      const recapPayload = archivedSummary
-        ? archivedRecapPayload(archivedSummary, novel.metadata.total_combat_rounds ?? 0, narrative_orientation)
-        : buildRecapPayload(novel, novel.audit_log, { max_transitions: maxTransitions, max_rolls: maxRolls }, narrative_orientation, recapIsGM);
-      // REQ-072g — Lonelog notation, distinct from the default markdown body.
-      if (args.format === "lonelog") {
-        const story = [
-          ...recent.map((s) => ({ type: s.type, entry: s.entry })),
-          ...discoveredRecap.map((s) => ({ type: s.type, entry: s.entry, discovered: s.discovered })),
-        ];
-        const lonelog = renderRecapLonelog({
-          orientation: narrative_orientation,
-          scenes: novel.scene_description
-            ? [{ description: novel.scene_description, location: novel.scene_location ?? undefined }]
-            : [],
-          transitions: sceneTransitions.map((t) => ({ description: t.description, location: t.location ?? undefined })),
-          story,
-          rolls: rollDetails.map((r) => ({ tool: r.tool, entity: r.entity, dice: r.dice, outcome: r.outcome })),
-          directive: novel.narrative_directive || undefined,
-        });
-        const notes = args.gm_notes && (getBadge() === "game_master" || getBadge() === "none")
-          ? `\n? gm_notes: ${args.gm_notes}`
-          : "";
-        return okWith(`${lonelog}${notes}`, recapPayload);
-      }
-      return okWith(recap, recapPayload);
-    }
-    case "health": {
-      return raw(JSON.stringify(buildSpecHealth(), null, 2));
-    }
-    // REQ-606, REQ-607 — read-only context ledger: per-section token estimates,
-    // the stable-prefix hash, and the prefix ratio. Never renders badge_briefing.
-    case "context_report": {
-      if (args.budget_tokens !== undefined
-        && (!Number.isInteger(args.budget_tokens) || args.budget_tokens <= 0)) {
-        return err("INVALID_INPUT", "budget_tokens must be a positive integer.");
-      }
-      return ok(JSON.stringify(contextLedgerReport(args.budget_tokens), null, 2));
-    }
-    // REQ-433 — event notification subscription: GM-only, session-scoped,
-    // dropped on connection close, never persisted across restart.
-    case "subscribe": {
-      requireGM();
-      const VALID_TOPICS = ["audit_delta", "countdown_fire", "lore_trigger", "scene_transition"];
-      const topics = args.topics ?? [];
-      const unknown = topics.filter((t: string) => !VALID_TOPICS.includes(t));
-      if (unknown.length > 0) return err("INVALID_INPUT", `Unknown topic(s): ${unknown.join(", ")}. Valid topics: ${VALID_TOPICS.join(", ")}.`);
-      eventHub.subscribe("mcp", topics);
-      return ok(`Subscribed to notification topics: ${topics.join(", ") || "(none)"}. Subscriptions are session-scoped and drop on disconnect.`);
-    }
-    // REQ-599 — draft visibility scan, audience-keyed. The server never
-    // receives generated prose, so this is a callable check the narrator runs
-    // on a draft rather than an automatic post-generation filter.
-    case "visibility_check": {
-      const novel = requireNovel();
-      const audience: Badge = (args.audience as Badge | undefined) ?? novel.badge;
-      const draft = args.text;
-      if (typeof draft !== "string" || draft.length === 0) return err("INVALID_INPUT", "text is required for visibility_check.");
-      const mode = narratorVisibilityMode();
-      if (!visibilityAudienceScans(audience)) {
-        audit("visibility-check", { audience, mode, flagged: 0 });
-        state.saveNovel(novel);
-        return ok(`No scan needed for a ${badgeLabel(audience)} audience; draft unchanged.\n\n${draft}`);
-      }
-      const { text, kinds } = scanDraft(draft, collectVisibilityTargets(novel));
-      const flagged = kinds.length;
-      const refused = mode === "strict" && flagged > 0;
-      audit(refused ? "visibility-refused" : "visibility-check", { audience, mode, flagged, kinds: [...new Set(kinds)] });
-      state.saveNovel(novel);
-      if (refused) {
-        return err("RULE_VIOLATION", `Draft discloses ${flagged} GM-only item(s) to a ${badgeLabel(audience)} audience.`, "Remove or paraphrase the flagged content, or change the audience.");
-      }
-      if (flagged === 0) return ok(`No GM-only disclosure detected for a ${badgeLabel(audience)} audience.\n\n${text}`);
-      return ok(`[visibility] Redacted ${flagged} GM-only disclosure(s) for a ${badgeLabel(audience)} audience.\n\n${text}`);
-    }
-    // REQ-600 — visibility decisions are already recorded in the existing audit
-    // log; this surface reads them without introducing a new property group.
-    case "visibility_audit": {
-      const novel = requireNovel();
-      const limit = args.max_entries ?? 20;
-      if (!Number.isInteger(limit) || limit <= 0) return err("INVALID_INPUT", "max_entries must be a positive integer.");
-      const entries = novel.audit_log.filter((e) => e.tool === "visibility-check" || e.tool === "visibility-refused").slice(-limit);
-      if (entries.length === 0) return ok("No visibility decisions recorded.");
-      const lines = entries.map((e) => `${e.timestamp} [${e.badge}] ${e.tool} ${e.args}`);
-      return ok(`Visibility decisions (${entries.length}):\n${lines.join("\n")}`);
-    }
-    // REQ-603, REQ-605 — compare live state to the save-time digest and
-    // checkpoint snapshots to their recorded digests; read-only and GM-only.
-    case "verify": {
-      requireGM();
-      const novel = requireNovel();
-      const report = verifyStateHashes(novel);
-      const status = report.verified
-        ? (report.projection_stale
-          ? `stale (projection v${report.recorded_projection}, current v${report.projection_version})`
-          : report.clean && report.unhashed_events === 0 && report.unhashed_checkpoints.length === 0
-            ? "clean"
-            : report.clean
-              ? `unhashed entries: ${report.unhashed_events + report.unhashed_checkpoints.length}`
-              : `DIVERGENCE at #${report.first_mismatch_ordinal ?? "?"}`)
-        : "unverified (no save-time digest recorded)";
-      const lines = [
-        `State verification: ${status}`,
-        `live state hash: ${report.live_hash}`,
-        `recorded save hash: ${report.recorded_hash ?? "[unhashed]"}`,
-        `projection: v${report.projection_version}`,
-        `horizon: ${report.horizon ?? "none"} (newest #${report.newest_ordinal ?? "none"})`,
-        `unhashed events: ${report.unhashed_events}`,
-        `historical event hashes: ${report.historical_event_hashes}`,
-        `checkpoints: ${report.checkpoints.length} checked, ${report.checkpoints.filter((c) => c.recorded !== null && !c.match).length} mismatched`,
-      ];
-      if (report.unhashed_checkpoints.length) lines.push(`unhashed checkpoints: ${report.unhashed_checkpoints.join(", ")}`);
-      return ok(lines.join("\n"));
-    }
-    // REQ-604, REQ-605 — read-only, GM-only replay inspection; never mutates or
-    // advances cursors.
-    case "replay": {
-      requireGM();
-      const novel = requireNovel();
-      if (args.to_event !== undefined && !Number.isInteger(args.to_event)) return err("INVALID_INPUT", "to_event must be an integer ordinal.");
-      return ok(replayInspection(novel, args.to_event));
-    }
-    default:
-      return err("INVALID_INPUT", `Unknown context action '${args.action}'. Valid actions: recap, verbosity, briefing_order, compress, compact, health, subscribe, discover, category, event, history, verify, replay, visibility_check, visibility_audit.`);
-  }
-};
 
-server.registerTool("manage_context", {
-  title: "Context Controls",
-  description: "Manage play-facing context controls: recap, verbosity, briefing_order, and tool discovery, distinct from story content and Novel lifecycle. recap returns a typed structured result (spans, entities, confrontations, scene, lore, changes, rolls, story) alongside its text, and accepts an archived session_id, GM-only gm_notes, and an optional compression tier; gm_notes are never returned to a non-GM badge. discover searches names, descriptions, and titles, and detail schema requires query. verbosity is session-scoped; briefing_order persists to the Novel and requires the GM or Editor badge. recap and discover are read-only; a setting is restored by setting it again (no undo snapshot is taken). Use when: recapping play, tuning output verbosity, reordering the briefing, or finding a tool. Do NOT use when: health, audit compaction, event-log, or category operations — use manage_diagnostics; recording story content — use manage_story (action: record).",
-  inputSchema: MANAGE_CONTEXT_CANONICAL_SCHEMA,
-}, handleContextTool);
+registerDiagnosticsTool(server.registerTool, "manage_context");
 
 // REQ-581 — retired whole-tool alias. Calls reach the guard, which refuses and
 // names the replacement; the registration keeps the name resolvable so the
 // refusal is a tombstone rather than an unknown-tool error.
-server.registerTool("manage_session", {
-  _meta: { deprecated: true, replacement: "manage_context" },
-  title: "Session Management (retired)",
-  description: "Retired alias for manage_context; recap, verbosity, briefing_order, and discovery moved there. Use when: a client still calls manage_session and needs the replacement named in the refusal. Do NOT use when: performing any operation — use manage_context for play-facing context or manage_diagnostics for maintenance.",
-  inputSchema: MANAGE_CONTEXT_CANONICAL_SCHEMA,
-}, handleContextTool);
+registerDiagnosticsTool(server.registerTool, "manage_session");
 
 // REQ-413 / REQ-581 — split the maintenance actions out of the play-facing tool.
 // The original name stays callable for one minor version (REQ-581); the split
 // tool exposes only the diagnostics subset and delegates to the same handler.
-const DIAGNOSTICS_ACTIONS = ["health", "context_report", "compress", "compact", "subscribe", "category", "event", "history", "verify", "replay", "visibility_check", "visibility_audit"] as const;
-server.registerTool("manage_diagnostics", {
-  title: "Session Diagnostics (health, compact, event log, verify)",
-  description: "Manage session diagnostics and maintenance surfaces separate from play-facing session controls. compress summarizes the audit log while compact prunes it irreversibly; verify compares live state with recorded hashes and replay reads the retained log, and both are read-only; context_report emits a per-section token ledger and accepts budget_tokens to pack it; visibility_check records its decision in the audit log while visibility_audit reads recent decisions; health, subscribe, and category reassignment do not change Novel content. compact is GM-only. Use when: reporting health or context size, summarizing or compacting the audit log, subscribing, reassigning a category, appending/reading the event log, verifying or replaying state, or scanning a draft for GM-only disclosure. Do NOT use when: recapping play, setting verbosity, or reordering the briefing — use manage_context.",
-  inputSchema: {
-    ...MANAGE_SESSION_SCHEMA,
-    action: z.enum(DIAGNOSTICS_ACTIONS).describe("health, context_report, compress, compact, subscribe, category, event, history, verify, replay, visibility_check, or visibility_audit."),
-  },
-}, async (args: any, extra: any) => {
-  const target = toolRegistry.get("manage_context");
-  if (!target?.rawHandler) return err("STATE_CONFLICT", "Session handler unavailable.");
-  return target.rawHandler(args, extra);
-});
+registerDiagnosticsTool(server.registerTool, "manage_diagnostics");
 
 // Slug-ify a free-text premise into a stable identifier for adventure storage
 // (REQ-090: title is slug-ified from the premise).
-function slugifyPremise(text: string): string {
-  return text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48) || "generated";
-}
 
 // REQ-251 — generation intent guard assessment: returns a concern string or null.
 // Detects direct/implied harm, power-inversion requests, and mechanics-fabrication.
-function assessGenerationGuard(input: string): string | null {
-  const t = input.trim().replace(/^!force\s+/, "").toLowerCase();
-  if (/(capable of defeating|stronger than|outclass|overpower|kill|murder|torture|harm|hurt|rape|abuse)/i.test(t)) {
-    return "the premise requests content that may violate participant consent or invert expected power balance.";
-  }
-  if (/(infinite|unlimited|invincible|omnipotent|god-mode|no counter|impossible to defeat|beyond the (ruleset|mechanical) ceiling)/i.test(t)) {
-    return "the premise exceeds the ruleset's mechanical ceiling or requests fabricated mechanics.";
-  }
-  return null;
-}
 
 // REQ-090 — generate_adventure(premise, target?). Produces a real adventure
 // scaffold: title, GM-only Overview, player-visible Hook, 2–6 locations with
@@ -7886,55 +1474,8 @@ registerManageAdventureTool(server.registerTool, toolCtx);
 
 // REQ-079b/e, REQ-132c — adventure prose search. HIGH when a query token
 // appears in a section heading, MEDIUM when only the body matches.
-interface AdventureSearchHit {
-  slug: string;
-  anchor: string;
-  heading: string;
-  snippet: string;
-  confidence: "HIGH" | "MEDIUM";
-  generated: boolean;
-  source_anchor: { file: string | null; heading: string; lines: string };
-}
 
-function searchAdventureProse(query: string, max: number): AdventureSearchHit[] {
-  const novel = state.activeNovel;
-  if (!novel) return [];
-  const tokens = query.toLowerCase().split(/\s+/).filter((t) => t.length > 1);
-  if (tokens.length === 0) return [];
-  const hits: AdventureSearchHit[] = [];
-  const consider = (structure: AdventureStructure, generated: boolean, file: string | null) => {
-    for (const section of structure.sections) {
-      const heading = section.heading.toLowerCase();
-      const body = section.body.toLowerCase();
-      const token = tokens.find((t) => heading.includes(t) || body.includes(t));
-      if (!token) continue;
-      const at = body.indexOf(token);
-      const start = Math.max(0, at - 60);
-      const snippet = `${start > 0 ? "…" : ""}${section.body.slice(start, start + 180).replace(/\s+/g, " ").trim()}${section.body.length > start + 180 ? "…" : ""}`;
-      hits.push({
-        slug: generated ? "generated" : structure.slug,
-        anchor: section.anchor,
-        heading: section.heading,
-        snippet,
-        confidence: heading.includes(token) ? "HIGH" : "MEDIUM",
-        generated,
-        source_anchor: { file, heading: section.heading, lines: `${section.line}-${section.endLine}` },
-      });
-    }
-  };
-  if (novel.adventure_slug && !skippedAdventureSlugs().has(novel.adventure_slug)) {
-    const structure = adventureStructureBySlug(novel.adventure_slug);
-    if (structure) consider(structure, false, findAdventureFile(novel.adventure_slug));
-  }
-  if (novel.generated_adventure) consider(generatedAdventureStructure(novel), true, null);
-  hits.sort((a, b) => (a.confidence === b.confidence ? 0 : a.confidence === "HIGH" ? -1 : 1));
-  return hits.slice(0, max);
-}
 
-function renderAdventureHit(hit: AdventureSearchHit): string {
-  const tag = hit.generated ? " [generated]" : "";
-  return `[${hit.confidence}] adventure://${hit.slug}/${hit.anchor} — ${hit.heading}: ${hit.snippet}${tag}\n${JSON.stringify({ source_anchor: hit.source_anchor })}`;
-}
 
 // REQ-170 — adventure discovery surface: adventures:// lists indexed adventure
 // slugs with titles and badge-filtered hooks.
@@ -7955,43 +1496,10 @@ server.registerResource("adventures", "adventures://", { title: "Adventure Catal
 
 // REQ-132a — a generated adventure has no source file; its structure comes from
 // the persisted scaffold so overview, navigation, and anchors share one shape.
-function generatedAdventureStructure(novel: NovelState): AdventureStructure {
-  const g: any = novel.generated_adventure ?? {};
-  const locations = ((g.locations ?? []) as any[]).map((l, i) => {
-    const name = String(l.heading ?? `Location ${i + 1}`).replace(/^Location\s+\d+\s*:\s*/i, "").trim() || `Location ${i + 1}`;
-    return { name, anchor: `location-${i + 1}`, description: String(l.flavor ?? ""), gm_only: false };
-  });
-  const npcs = ((g.npc_suggestions ?? []) as any[]).map((n) => ({ name: String(n), role: "NPC", confidence: "LOW" as const }));
-  const sections = [
-    { heading: "Overview", anchor: "overview", depth: 2, gm_only: true, body: String(g.overview ?? ""), line: 1, endLine: 1 },
-    { heading: "Adventure Hook", anchor: "hook", depth: 2, gm_only: false, body: String(g.hook ?? ""), line: 1, endLine: 1 },
-    ...(g.world_section ? [{ heading: "World", anchor: "world", depth: 2, gm_only: false, body: String(g.world_section), line: 1, endLine: 1 }] : []),
-    ...locations.map((l) => ({ heading: l.name, anchor: l.anchor, depth: 3, gm_only: false, body: l.description, line: 1, endLine: 1 })),
-  ];
-  return {
-    slug: "generated", title: String(g.title ?? "generated"), premise: String(g.overview ?? ""),
-    overview: String(g.overview ?? ""), hooks: g.hook ? [String(g.hook)] : [], preview: null,
-    player_visible: true, toc: sections.map((x) => ({ heading: x.heading, anchor: x.anchor, depth: x.depth, gm_only: x.gm_only })),
-    sections, locations, npcs, factions: [], malformed: [],
-  };
-}
 
 // REQ-248/249 — resolve the requested adventure: `generated`, or an indexed
 // module by slug. Returns null when neither exists.
-function adventureStructureBySlug(slug: string): AdventureStructure | null {
-  const novel = state.activeNovel;
-  if (slug === "generated" && novel?.generated_adventure) return generatedAdventureStructure(novel);
-  const filePath = findAdventureFile(slug);
-  if (!filePath) return null;
-  const rawContent = fs.readFileSync(filePath, "utf-8");
-  const { body } = parseAdventureProvenance(rawContent);
-  return extractAdventureStructure(body, slug);
-}
 
-function adventureIsActive(): boolean {
-  const novel = state.activeNovel;
-  return !!novel && !!(novel.adventure_slug || novel.generated_adventure);
-}
 
 // REQ-248 — adventure overview resource: premise, key NPCs with roles, major
 // locations with descriptions, factions, and scene count; badge-filtered.
@@ -8079,60 +1587,15 @@ server.registerResource("adventure-anchor", new ResourceTemplate("adventure://{s
 // TTRPG_EXPORT_EMBED_ADVENTURES is true (default false) or the request sets
 // REQ-096m `share: true`. Generated adventures live only in the Novel; indexed
 // modules re-read their Markdown source.
-function embeddedAdventureContent(novel: NovelState, force = false): { slug: string; content: string; content_hash: string; provenance: AdventureProvenance | null } | null {
-  if (!force && !configBool("TTRPG_EXPORT_EMBED_ADVENTURES", false)) return null;
-  if (!novel.adventure_slug && !novel.generated_adventure) return null;
-  if (novel.generated_adventure) {
-    const content = JSON.stringify(novel.generated_adventure);
-    return { slug: novel.adventure_slug ?? "generated", content, content_hash: crypto.createHash("sha256").update(content).digest("hex"), provenance: null };
-  }
-  const slug = novel.adventure_slug;
-  if (!slug) return null;
-  const filePath = findAdventureFile(slug);
-  if (!filePath) return null;
-  try {
-    const content = fs.readFileSync(filePath, "utf-8");
-    // REQ-616 — carry the block; hash the body so the declared hash stays
-    // meaningful after the block is stripped.
-    const { provenance, body } = parseAdventureProvenance(content);
-    return { slug, content: body, content_hash: crypto.createHash("sha256").update(body).digest("hex"), provenance };
-  } catch { return null; /* module not present on disk — nothing to embed */ }
-}
 
 // REQ-096m — a share redistributes the Novel's loaded module, so the license
 // gate follows the loaded module, not whichever payload happens to be embedded.
 // A generated adventure carries no provenance and is never a redistributed
 // module, so it neither refuses nor warns.
-function shareLicenseRefusal(novel: NovelState): string | null {
-  const slug = novel.adventure_slug;
-  if (!slug || skippedAdventureSlugs().has(slug)) return null;
-  const filePath = findAdventureFile(slug);
-  if (!filePath) return null;
-  try {
-    const { provenance } = parseAdventureProvenance(fs.readFileSync(filePath, "utf-8"));
-    const license = provenance?.license ?? null;
-    if (license && !APPENDIX_U_LICENSES.has(license)) {
-      return `Cannot share: adventure module '${slug}' declares license '${license}', which is not a redistributable Appendix U license.`;
-    }
-    if (!license) audit("export_license_unattributed", { slug }, "[license-unattributed]");
-    return null;
-  } catch { return null; /* module unreadable — treat as not loaded */ }
-}
 
 // REQ-096m — serialize a module's provenance block from untrusted bundle data.
 // Only known fields survive; every value must be a non-empty single-line string
 // so a crafted value cannot break the fenced block.
-function buildEmbeddedProvenanceBlock(provenance: Record<string, unknown>): string {
-  const lines: string[] = [];
-  for (const [key, value] of Object.entries(provenance)) {
-    if (!ADVENTURE_PROVENANCE_KEYS.has(key)) continue;
-    if (typeof value !== "string" || value.trim().length === 0 || /[\r\n]/.test(value)) {
-      throw new Error(`embedded adventure provenance field '${key}' must be a non-empty single-line string`);
-    }
-    lines.push(`${key}: ${value.trim()}`);
-  }
-  return lines.length ? `---\n${lines.join("\n")}\n---\n` : "";
-}
 
 // REQ-096m/REQ-621a — materialize an adventure block carried by a shared Novel
 // bundle so the recipient can load it. Verifies the embedded content hash,
@@ -8140,155 +1603,19 @@ function buildEmbeddedProvenanceBlock(provenance: Record<string, unknown>): stri
 // `adventureDirs()` scans), and returns the slug the Novel should bind to.
 // A slug already occupied by identical content is reused; a different module
 // under the same slug is namespaced with a short content hash.
-function materializeEmbeddedAdventure(adventure: any): { slug: string; warnings: string[] } | null {
-  if (!adventure || typeof adventure !== "object" || typeof adventure.content !== "string") return null;
-  const warnings: string[] = [];
-  const body = adventure.content;
-  // A generated adventure is serialized JSON carried in the Novel payload
-  // itself; it is not a Markdown module and must not be written to disk.
-  let embeddedJson: unknown = null;
-  try { embeddedJson = JSON.parse(body); } catch { /* Markdown module */ }
-  if (embeddedJson && typeof embeddedJson === "object") return null;
-  const actual = crypto.createHash("sha256").update(body).digest("hex");
-  if (typeof adventure.content_hash === "string" && adventure.content_hash !== actual) {
-    throw new Error(`embedded adventure content hash mismatch: expected ${adventure.content_hash}, received ${actual}`);
-  }
-  const declared = String(adventure.slug ?? "generated");
-  let slug = isSafeSlug(declared) ? declared : `adventure-${actual.slice(0, 8)}`;
-  const dir = path.join(DATA_DIR, "adventures");
-  let target = resolveWithin(dir, `${slug}.md`);
-  if (!target) throw new Error(`embedded adventure slug '${declared}' resolves outside the adventure directory`);
-  if (fs.existsSync(target)) {
-    const existing = parseAdventureProvenance(fs.readFileSync(target, "utf-8")).body;
-    if (crypto.createHash("sha256").update(existing).digest("hex") !== actual) {
-      slug = `${slug}-${actual.slice(0, 8)}`;
-      target = resolveWithin(dir, `${slug}.md`);
-      if (!target) throw new Error(`embedded adventure slug '${slug}' resolves outside the adventure directory`);
-      warnings.push(`[adventure-slug-conflict] installed embedded adventure as '${slug}'`);
-    } else {
-      return { slug, warnings };
-    }
-  }
-  const provenance = adventure.provenance && typeof adventure.provenance === "object" ? adventure.provenance : null;
-  const block = provenance ? buildEmbeddedProvenanceBlock(provenance) : "";
-  const contents = block + body;
-  if (block && !parseAdventureProvenance(contents).provenance) {
-    throw new Error("embedded adventure provenance did not round-trip; refusing to materialize");
-  }
-  fs.mkdirSync(dir, { recursive: true });
-  const tmp = `${target}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, contents);
-  fs.renameSync(tmp, target);
-  return { slug, warnings };
-}
 
 // REQ-096g/j — portable bundle integrity. Hashes are computed over a freshly
 // constructed payload so key order is deterministic per build; the import
 // side recomputes from the parsed bundle, not the raw argument string.
-function sha256Json(value: unknown): string {
-  return crypto.createHash("sha256").update(canonicalJson(value)).digest("hex");
-}
 
-function bundleHashes(bundle: any, novel: any): { payload_hash: string; state_hash: string; audit_hash: string } {
-  const { integrity: _ignored, ...payload } = bundle ?? {};
-  const audit = Array.isArray(novel?.audit_log) ? novel.audit_log : [];
-  return {
-    payload_hash: sha256Json(payload),
-    state_hash: stateHash(novel ?? {}),
-    audit_hash: crypto.createHash("sha256").update(audit.map((e: any) => `${e.timestamp ?? ""}${e.tool ?? ""}${e.args ?? ""}${e.hash ?? ""}`).join("\n")).digest("hex"),
-  };
-}
 
 // REQ-096 — report the populated payload groups rather than a hand-maintained
 // fixed list, so new §7.7 groups appear without a second edit.
-const PROPERTY_GROUP_OMIT = new Set([
-  "slug", "name", "ruleset", "badge", "description", "genre", "metadata",
-  "undo_stacks", "redo_stacks", "checkpoints", "pending_workflow",
-  "audit_log", "audit_archive", "connection_counter", "pending_staleness_counter",
-]);
-function isPopulatedGroup(value: unknown): boolean {
-  if (value === null || value === undefined) return false;
-  if (Array.isArray(value)) return value.length > 0;
-  if (typeof value === "object") return Object.keys(value as Record<string, unknown>).length > 0;
-  if (typeof value === "string") return value.trim().length > 0;
-  if (typeof value === "boolean") return value;
-  if (typeof value === "number") return value !== 0;
-  return true;
-}
-function populatedPropertyGroups(novel: any): string[] {
-  return Object.keys(novel ?? {})
-    .filter((key) => !PROPERTY_GROUP_OMIT.has(key) && isPopulatedGroup(novel[key]))
-    .sort();
-}
 
-function computeBundleIntegrity(bundle: any, novel: any): any {
-  const hashes = bundleHashes(bundle, novel);
-  const integrity: any = { algorithm: "sha256", ...hashes, format_version: bundle?.format_version ?? 2 };
-  const signingKey = process.env.TTRPG_EXPORT_SIGNING_KEY;
-  if (signingKey) {
-    integrity.signature = {
-      algorithm: "hmac-sha256",
-      value: crypto.createHmac("sha256", signingKey).update(hashes.payload_hash + hashes.state_hash + hashes.audit_hash).digest("hex"),
-    };
-  }
-  return integrity;
-}
 
 // REQ-096b — player scope. Omit GM-only tiers, then redact GM-only fields from
 // the tiers a player may see. The live Novel is never mutated (deep copy).
-const PLAYER_OMITTED_KEYS = [
-  "audit_log", "audit_archive", "undo_stacks", "redo_stacks", "checkpoints",
-  "gm_context", "secrets", "pending_workflow", "constraint_overrides",
-  "synthesis_activated", "synthesis_deactivated", "narrative_directive",
-  "generated_adventure", "ruling_ledger", "compression_ladder",
-];
 
-function redactNovelForPlayer(novel: any): any {
-  const out: any = JSON.parse(JSON.stringify(novel ?? {}));
-  for (const key of PLAYER_OMITTED_KEYS) delete out[key];
-  // REQ-096k/REQ-627 — the player bundle carries the active entity's memories
-  // at their disclosure level; a `secret` record, and every other entity's
-  // records, are absent. The live Novel is never touched.
-  if (Array.isArray(out.subjective_memory)) {
-    const activeId = state.getActiveEntity()?.id;
-    out.subjective_memory = (out.subjective_memory as any[])
-      .map((raw, index) => playerProjection(normalizeSubjectiveRecord(raw, index)))
-      .filter((r): r is SubjectiveMemoryRecord => r !== null && !!activeId && r.entity_id === activeId);
-  }
-  if (out.lore && typeof out.lore === "object") {
-    for (const key of Object.keys(out.lore)) {
-      // REQ-083d — the player-safe bundle carries only player-readable lore.
-      if ((out.lore[key]?.visibility ?? "gm_only") === "gm_only") delete out.lore[key];
-    }
-  }
-  if (Array.isArray(out.notes)) out.notes = out.notes.filter((n: any) => n?.badge_scope !== "game_master");
-  // REQ-032/REQ-096b — attendance snapshots are GM-only.
-  if (Array.isArray(out.scene_history)) {
-    out.scene_history = out.scene_history.map(({ characters_present_ids: _presence, ...entry }: any) => entry);
-  }
-  if (Array.isArray(out.campaign_memory)) out.campaign_memory = out.campaign_memory.filter((m: any) => m?.badge_scope !== "game_master");
-  if (out.npcs && typeof out.npcs === "object") {
-    for (const npc of Object.values(out.npcs) as any[]) {
-      if (!npc || typeof npc !== "object") continue;
-      delete npc.mind;
-      delete npc.memory;
-    }
-  }
-  if (out.player_synthesis && typeof out.player_synthesis === "object") {
-    for (const module of Object.keys(out.player_synthesis)) {
-      out.player_synthesis[module] = (out.player_synthesis[module] ?? []).filter((i: any) => i?.badge_scope !== "game_master");
-    }
-  }
-  const playerEntityIds = new Set<string>(Object.keys(out.entities ?? {}));
-  if (Array.isArray(out.belief_state)) out.belief_state = out.belief_state.filter((b: any) => !b?.entity_id || playerEntityIds.has(b.entity_id));
-  if (Array.isArray(out.perception_ledger)) out.perception_ledger = out.perception_ledger.filter((p: any) => !p?.entity_id || playerEntityIds.has(p.entity_id));
-  if (out.adventure_index && typeof out.adventure_index === "object") {
-    delete out.adventure_index.premise;
-    out.adventure_index.hooks = [];
-  }
-  delete out.adventure_scene_waypoint;
-  return out;
-}
 
 
 registerManageNovelTool(server.registerTool, toolCtx);
@@ -8314,105 +1641,17 @@ registerManageArchiveTool(server.registerTool, toolCtx);
 
 // REQ-620 — registry sources. The registry is scan-derived; package hashes are
 // recomputed from the five payload files only when the registry is built.
-function artifactRegistry(): ReturnType<typeof buildArtifactRegistry> {
-  return buildArtifactRegistry({
-    novelsDir: path.join(DATA_DIR, "novels"),
-    adventureDirs: adventureDirs(),
-    codexDir: path.join(DATA_DIR, "codex"),
-    rulesets: () => rulesets.manifests(),
-    rulesetHash: (dir) => {
-      const read = (name: string): any => JSON.parse(fs.readFileSync(path.join(dir, name), "utf-8"));
-      return computeContentHash(read("index.json"), read("model.json"), read("tools.json"), read("resources.json"), read("prompts.json"));
-    },
-  });
-}
 
 // REQ-621 — resolve a source under the exchange inbox, rejecting traversal and
 // absolute paths (REQ-052).
-function inboxSourcePath(source: string): string | null {
-  return resolveWithin(resolveInboxDir(DATA_DIR), source);
-}
 
 // REQ-032 — GM/Editor-only view predicate for surfaces that expose internal
 // filesystem layout (the artifact catalog's absolute `location`).
-function isGmView(): boolean {
-  const badge = getBadge();
-  return badge === "game_master" || badge === "none";
-}
 
-function artifactDependencyError(kind: ArtifactKind, slug: string): string | null {
-  if (kind === "ruleset") {
-    for (const novel of state.novels.values()) {
-      if (novel.ruleset === slug) return `Novel '${novel.slug}' is bound to ruleset '${slug}'.`;
-    }
-  }
-  if (kind === "adventure") {
-    // REQ-621 — any loaded Novel bound to the module blocks removal, not only
-    // the active one; hydrated Novels are all in `state.novels`.
-    for (const novel of state.novels.values()) {
-      if (novel.adventure_slug === slug) return `Novel '${novel.slug}' has adventure '${slug}' loaded.`;
-    }
-  }
-  if (kind === "novel") {
-    if (state.activeNovel?.slug === slug) return `Novel '${slug}' is active.`;
-  }
-  return null;
-}
 
 registerManageArtifactTool(server.registerTool, toolCtx);
 
 // REQ-022 resource URI catalog — presence is reported against this fixed list.
-const REQ022_URI_CATALOG: { template: string; title: string }[] = [
-  { template: "novel://current", title: "Active Novel" },
-  { template: "novel://setup", title: "Novel Setup" },
-  { template: "entity://current", title: "Active Entity" },
-  { template: "entity://{id}/personality", title: "Entity Personality" },
-  { template: "entity://{id}/voice_examples", title: "Entity Voice Examples" },
-  { template: "entities://", title: "All Novel Entities" },
-  { template: "party://current", title: "Current Party" },
-  { template: "roster://current", title: "Character Roster" },
-  { template: "roster://{id}", title: "Roster Character" },
-  { template: "scene://current", title: "Current Scene" },
-  { template: "scene://history", title: "Scene History" },
-  { template: "countdown://active", title: "Active Countdowns" },
-  { template: "npc://{id}", title: "NPC Record" },
-  { template: "npcs://", title: "All NPCs" },
-  { template: "lore://active", title: "Active Lore" },
-  { template: "lore://{key}", title: "Lore Entry" },
-  { template: "lore://templates", title: "Lore Templates" },
-  { template: "lore://groups", title: "Lore Groups" },
-  { template: "audit://novel", title: "Audit Log" },
-  { template: "audit://novel/archive", title: "Audit Archive" },
-  { template: "guidance://player", title: "Player Guidance" },
-  { template: "guidance://game_master", title: "GM Guidance" },
-  { template: "guidance://{badge}/anti-slop", title: "Anti-Slop Guidance" },
-  { template: "guidance://{badge}/foundations", title: "Badge Foundations" },
-  { template: "guidance://{badge}/voice", title: "Badge Voice Guidance" },
-  { template: "guidance://{badge}/tone", title: "Badge Tone Guidance" },
-  { template: "guidance://shared/badge-switch", title: "Badge Switch Guidance" },
-  { template: "room://{id}", title: "Room" },
-  { template: "thing://{id}", title: "Thing" },
-  { template: "world://map", title: "World Map" },
-  { template: "world://kinds", title: "World Kinds" },
-  { template: "graph://novel", title: "Knowledge Graph" },
-  { template: "spec://build", title: "Build Specification" },
-  { template: "output://{tool}/{counter}", title: "Tool Output" },
-  { template: "notes://{key}", title: "Note Management" },
-  { template: "server-notes://{key}", title: "Server Note" },
-  { template: "codex://{id}", title: "Codex Entry" },
-  { template: "faction://{id}", title: "Faction Management" },
-  { template: "factions://", title: "All Factions" },
-  { template: "secrets://active", title: "Active Secrets" },
-  { template: "synthesis://status", title: "Synthesis Status" },
-  { template: "synthesis://voice_examples", title: "Synthesis Voice Examples" },
-  { template: "synthesis://briefing_order", title: "Synthesis Briefing Order" },
-  { template: "synthesis://lore_templates", title: "Synthesis Lore Templates" },
-  { template: "synthesis://action_patterns", title: "Synthesis Action Patterns" },
-  { template: "synthesis://supplementary_guidance", title: "Synthesis Supplementary Guidance" },
-  { template: "synthesis://adventure_advice", title: "Synthesis Adventure Advice" },
-  { template: "synthesis://narrative_voices", title: "Synthesis Narrative Voices" },
-  { template: "constraints://active", title: "Constraint Overrides" },
-];
 
 // REQ-025 — spec health reports build health, indexed counts, and URI completeness.
 // Extracted as a named function so the consolidated `session` tool's `health`
@@ -8420,963 +1659,56 @@ const REQ022_URI_CATALOG: { template: string; title: string }[] = [
 // REQ-515, REQ-516, REQ-517, REQ-518, REQ-519, REQ-520, REQ-521 — briefing
 // consistency: the event-log cursor the briefing reflects and the freshness of
 // its derived advisory surfaces. Read-only; staleness is an advisory, never a block.
-function briefingConsistency(): Record<string, unknown> {
-  const novel = state.activeNovel;
-  if (!novel) return { available: false };
-  const through_ordinal = novel.event_log.length ? novel.event_log[novel.event_log.length - 1].ordinal : 0;
-  const index = !state.semanticIndex ? "unbuilt" : (fingerprintItems(knowledgeTools.gatherIndexSources(novel)) === state.semanticIndex.fingerprint ? "current" : "stale");
-  const graph = !state.knowledgeGraph ? "unbuilt" : (fingerprintGraph(knowledgeTools.gatherGraphSources(novel)) === state.knowledgeGraph.fingerprint ? "current" : "stale");
-  const advisory = index === "stale" || graph === "stale"
-    ? "[stale-derived] rebuild with manage_knowledge (index_build/graph_build) for current advisory surfaces"
-    : null;
-  return { available: true, through_ordinal, index, graph, advisory };
-}
 
 // §7.6 / REQ-388 — the Holodeck behavioral-configuration catalog. Every entry
 // carries a §7.7.1a coupling row; `tunable` entries (annotated plain
 // `Behavioral`) additionally carry a natural-language access path.
-interface HolodeckConfigEntry { variable: string; tunable: boolean; path?: string; }
-const HOLODECK_BEHAVIORAL: HolodeckConfigEntry[] = [
-  { variable: "autonomy", tunable: true, path: "manage_staging (action: autonomy)" },
-  { variable: "pacing_window", tunable: true, path: "manage_character (action: signal, pace, faster/slower)" },
-  { variable: "npc_autonomy", tunable: true, path: "manage_scene (action: directive, 'NPCs act independently')" },
-  { variable: "npc_mind", tunable: true, path: "manage_scene (action: directive, 'NPCs think for themselves')" },
-  { variable: "npc_proactive_boundary", tunable: false },
-  { variable: "max_available_actions", tunable: true, path: "manage_scene (action: directive, 'more options')" },
-  { variable: "story_beat_window", tunable: true, path: "manage_scene (action: directive, 'keep more beats')" },
-  { variable: "campaign_memory_max_facts", tunable: true, path: "manage_scene (action: directive, 'more campaign notes')" },
-  { variable: "world_reactivity", tunable: true, path: "manage_scene (action: directive, 'the world reacts')" },
-  { variable: "guidance_profile", tunable: true, path: "manage_scene (action: directive, 'keep it lean')" },
-  { variable: "surface_profile", tunable: true, path: "manage_scene (action: directive, 'show all tools')" },
-  { variable: "narration_validation", tunable: true, path: "manage_scene (action: directive, 'validate my narration')" },
-  { variable: "state_gate", tunable: true, path: "manage_scene (action: directive, 'warn on state drift')" },
-  { variable: "auto_record", tunable: true, path: "manage_scene (action: directive, 'auto-record moments')" },
-  { variable: "synthesis_auto_trigger", tunable: true, path: "manage_scene (action: directive, 'use voice patterns')" },
-  { variable: "climax_acceleration", tunable: false },
-  { variable: "faction_autonomy_interval", tunable: false },
-  { variable: "npc_urgency_threshold", tunable: false },
-  { variable: "vow_suggestion_goal_min_chars", tunable: false },
-  { variable: "belief_reconciliation", tunable: false },
-  { variable: "belief_accept_threshold", tunable: false },
-  { variable: "belief_decision_margin", tunable: false },
-  { variable: "causal_validation", tunable: false },
-  { variable: "causal_latent_transitions", tunable: false },
-  { variable: "agent_autonomy", tunable: false },
-  { variable: "memory_recent_events", tunable: false },
-  { variable: "memory_arc_sessions", tunable: false },
-  { variable: "memory_campaign_max_facts", tunable: false },
-  { variable: "subjective_memory_decay_halflife", tunable: false },
-  { variable: "subjective_memory_reinforcement_bonus", tunable: false },
-  { variable: "subjective_memory_reinforcement_max", tunable: false },
-];
 
 // REQ-388a–d — behavioral-configuration coverage. Every catalog entry has a
 // §7.7.1a coupling row, so behavioral_coupled equals behavioral_total and
 // uncoupled is empty; natural_language_paths covers the tunable class only.
-function buildHolodeckConfig(): Record<string, unknown> {
-  const natural_language_paths: Record<string, string> = {};
-  for (const e of HOLODECK_BEHAVIORAL) {
-    if (e.tunable && e.path) natural_language_paths[e.variable] = e.path;
-  }
-  return {
-    behavioral_total: HOLODECK_BEHAVIORAL.length,
-    behavioral_coupled: HOLODECK_BEHAVIORAL.length,
-    natural_language_paths,
-    uncoupled: [] as string[],
-  };
-}
 
 // REQ-097a1 — storage-cap utilization for the maintenance surface. A count at
 // or above 80% of its configured cap is reported as a warning; 0 = unlimited.
-function storageCapStatus(count: number, raw: string | undefined, fallback: number) {
-  const cap = parseInt(raw ?? String(fallback), 10);
-  const bounded = Number.isFinite(cap) && cap > 0;
-  return { count, cap: bounded ? cap : null, warning: bounded && count >= Math.ceil(cap * 0.8) };
-}
 
 // REQ-403b — operator-facing drift advice. The commit route is the state tool
 // for each narrated beat; `save_context` records context and cannot clear drift.
 // The beats are the context keys supplied by the saves since the last mutation
 // (REQ-403a), each paired with the tool that commits it.
-const BEAT_COMMIT_TOOLS: Record<string, string> = {
-  current_scene: "manage_scene (action: set)",
-  immediate_situation: "manage_story (action: record)",
-  pending_player_action: "manage_story (action: record)",
-  short_term_plans: "manage_story (action: record)",
-  long_term_plans: "manage_story (action: record)",
-  player_goals: "manage_note (action: set)",
-};
 
-function stateDriftBeatLines(novel: NovelState): string[] {
-  const beats = novel.gm_context?.saved_beats ?? [];
-  const lines: string[] = [];
-  for (const key of beats) {
-    const tool = BEAT_COMMIT_TOOLS[key];
-    if (!tool) continue;
-    const value = (novel.gm_context as any)?.[key];
-    if (value === undefined || value === null || value === "") continue;
-    const text = typeof value === "string" ? value : JSON.stringify(value);
-    lines.push(`${key} ("${text.substring(0, 60)}") → ${tool}`);
-    if (lines.length >= 5) break;
-  }
-  return lines;
-}
 
-function stateDriftWarning(novel: NovelState): string {
-  const savedAt = novel.gm_context?.saved_at;
-  const beats = stateDriftBeatLines(novel);
-  const beatList = beats.length > 0 ? ` Uncommitted beats: ${beats.join("; ")}.` : "";
-  return `[state-drift] context saved at ${savedAt ?? "(unknown)"}; no story-state mutation since.${beatList} Commit each narrated beat with its state tool (manage_context (action: recap) lists them), then retry.`;
-}
 
-function stateDriftBlockMessage(novel: NovelState, when: string): string {
-  const beats = stateDriftBeatLines(novel);
-  const beatList = beats.length > 0 ? ` Uncommitted beats: ${beats.join("; ")}.` : "";
-  return `[state-drift] uncommitted narration detected — commit the narrated state, then retry; manage_context (action: recap) lists the uncommitted beats.${beatList} (${when})`;
-}
 
 // REQ-400/REQ-407 — one source for the persistence categories the directive
 // names and the tool tokens the Persistence-tools list renders, so the two
 // never-truncated surfaces cannot drift. `base-capability` is rendered in the
 // directive's own sentence, not here.
-const PERSISTENCE_CATEGORY_TOKENS: Array<{ category: string; directive: string; tool: string }> = [
-  { category: "event-log", directive: "manage_diagnostics (action: event)", tool: "manage_diagnostics (event)" },
-  { category: "belief/evidence", directive: "manage_belief (action: evidence)", tool: "manage_belief (admit/perception_record/subjective_record)" },
-  { category: "identity", directive: "manage_identity (action: accept)", tool: "manage_identity (accept)" },
-  { category: "causal-state", directive: "manage_causality (action: causal_propose)", tool: "manage_causality (causal_propose)" },
-  { category: "corpus", directive: "manage_corpus (action: corpus_register)", tool: "manage_corpus (corpus_register)" },
-  { category: "agent-task", directive: "manage_agent (action: create)", tool: "manage_agent (create)" },
-  { category: "perception", directive: "manage_belief (action: perception_record)", tool: "manage_belief (admit/perception_record/subjective_record)" },
-  { category: "subjective-memory", directive: "manage_belief (action: subjective_record)", tool: "manage_belief (admit/perception_record/subjective_record)" },
-];
 
 // REQ-383a — per-ruleset health, computed from each installed package's
 // metadata and index WITHOUT hydrating it (REQ-390b). Fields a package does
 // not declare report `not-declared` rather than a fabricated value.
-function buildRulesetHealthSections(): Record<string, any> {
-  const out: Record<string, any> = {};
-  const alerts = rulesets.toolQualityAlerts();
-  const incompatible = new Set(rulesets.incompatibleSlugs().map((e) => e.slug));
-  for (const { slug, manifest } of rulesets.manifests()) {
-    const entries = rulesets.indexForReport(slug);
-    const totals: Record<string, number> = {};
-    const perFile: Record<string, Record<string, number>> = {};
-    for (const e of entries) {
-      const c = String((e as any).confidence ?? "unknown").toUpperCase();
-      totals[c] = (totals[c] ?? 0) + 1;
-      const f = (e as any).source_file ?? "(unknown)";
-      perFile[f] ??= {};
-      perFile[f][c] = (perFile[f][c] ?? 0) + 1;
-    }
-    const n = entries.length;
-    const high = totals.HIGH ?? 0;
-    const overall = n === 0 ? "N/A" : high / n >= 0.9 ? "HIGH" : high / n >= 0.5 ? "MEDIUM" : "LOW";
-    const counts = manifest.counts ?? {};
-    out[slug] = {
-      confidence: { overall, entries: n, totals, per_file: perFile },
-      indexed_counts: {
-        anchors: n,
-        concepts: counts.concepts ?? 0,
-        entity_types: counts.entities ?? 0,
-        actions: counts.actions ?? 0,
-        tables: counts.tables ?? 0,
-        procedures: counts.resolution ?? 0,
-        guidance_items: counts.guidance ?? 0,
-        synthesis_items: counts.synthesis ?? 0,
-      },
-      must_action_coverage: manifest.must_action_coverage ?? "not-declared",
-      defect_count: alerts.filter((a) => a.slug === slug).length + (incompatible.has(slug) ? 1 : 0),
-      verification_dispositions: manifest.verification_dispositions ?? "not-declared",
-    };
-  }
-  return out;
-}
 
 // ── REQ-138a / REQ-139 — prompt references and live resource presence ──
 
 // A tool reference is a name on the host verb grammar (or a live package tool
 // name); a bare snake_case state field (`max_hp`), a badge value
 // (`game_master`), or prose must not be treated as one.
-const TOOL_REFERENCE = /\b(?:manage|resolve|run|set|open|close|take|respond)_[a-z0-9_]+\b/g;
-const URI_REFERENCE = /\b([a-z][a-z0-9+.-]*):\/\/[^\s"'`)\]>,;]*/gi;
 
-interface LiveResourceIndex {
-  entries: Map<string, { name: string; title?: string; mime_type?: string; package_slug?: string }>;
-  templates: Set<string>;
-  schemes: Set<string>;
-}
 
-function liveResourceIndex(): LiveResourceIndex {
-  const entries: LiveResourceIndex["entries"] = new Map();
-  const templates = new Set<string>();
-  const schemes = new Set<string>();
-  const fixed: Record<string, any> = (server as any)._registeredResources ?? {};
-  for (const [uri, r] of Object.entries(fixed)) {
-    const name = typeof r?.name === "string" ? r.name : uri;
-    const slug = name.startsWith("pkg:") ? name.slice(4).split(":")[0] : undefined;
-    // A removed package's registration survives until its handle is removed;
-    // while the slug is uninstalled it is not part of the live surface.
-    if (slug && !rulesets.isInstalled(slug)) continue;
-    const mime = r?.metadata?.mimeType;
-    entries.set(uri, {
-      name,
-      title: typeof r?.title === "string" ? r.title : undefined,
-      mime_type: typeof mime === "string" ? mime : undefined,
-      package_slug: slug,
-    });
-    if (uri.includes("://")) schemes.add(uri.split("://")[0].toLowerCase());
-  }
-  const templated: Record<string, any> = (server as any)._registeredResourceTemplates ?? {};
-  for (const [regName, r] of Object.entries(templated)) {
-    const raw = r?.resourceTemplate?.uriTemplate ?? r?.template?.uriTemplate;
-    const template = typeof raw === "string" ? raw : (raw?.toString?.() ?? "");
-    if (!template) continue;
-    templates.add(template);
-    entries.set(template, {
-      name: typeof r?.name === "string" ? r.name : regName,
-      title: typeof r?.title === "string" ? r.title : undefined,
-      mime_type: typeof r?.metadata?.mimeType === "string" ? r.metadata.mimeType : undefined,
-    });
-    if (template.includes("://")) schemes.add(template.split("://")[0].toLowerCase());
-  }
-  // Catalog and declared schemes are known even when the registration is
-  // missing, so an absent URI referenced by a prompt still reads as a reference.
-  for (const { template } of REQ022_URI_CATALOG) {
-    if (template.includes("://")) schemes.add(template.split("://")[0].toLowerCase());
-  }
-  for (const slug of rulesets.installedSlugs()) {
-    for (const d of rulesets.resourceDeclarations(slug)) {
-      if (typeof d?.uri === "string" && d.uri.includes("://")) schemes.add(d.uri.split("://")[0].toLowerCase());
-    }
-  }
-  return { entries, templates, schemes };
-}
 
 // REQ-139 — every drawn URI with its live presence: the REQ-022 catalog, the
 // installed packages' declared resources, and the live registrations. Ordered
 // catalog-first, then lexicographic. `presence` is derived from the live maps
 // only; no state survives a call.
-function resourceURIReport(): Array<{ uri: string; title: string; presence: "present" | "absent"; name?: string; mime_type?: string }> {
-  const live = liveResourceIndex();
-  const drawn = new Map<string, string>();
-  for (const { template, title } of REQ022_URI_CATALOG) drawn.set(template, title);
-  for (const slug of rulesets.installedSlugs()) {
-    for (const d of rulesets.resourceDeclarations(slug)) {
-      const name = typeof d?.name === "string" ? d.name.trim() : "";
-      const uri = typeof d?.uri === "string" && d.uri ? d.uri : (name ? `ruleset://${slug}/${name}` : "");
-      if (!uri || drawn.has(uri)) continue;
-      drawn.set(uri, typeof d?.title === "string" && d.title ? d.title : uri);
-    }
-  }
-  for (const [uri, entry] of live.entries) {
-    if (!drawn.has(uri)) drawn.set(uri, entry.title ?? uri);
-  }
-  const catalogOrder = REQ022_URI_CATALOG.map(({ template }) => template);
-  const ordered = [
-    ...catalogOrder.filter((uri) => drawn.has(uri)),
-    ...[...drawn.keys()].filter((uri) => !catalogOrder.includes(uri)).sort(),
-  ];
-  return ordered.map((uri) => {
-    let entry = live.entries.get(uri);
-    // A catalog template is present when a live registration matches its
-    // pattern: `guidance://{badge}/anti-slop` is served by the concrete
-    // `guidance://player/anti-slop` and `guidance://game_master/anti-slop`.
-    if (!entry && uri.includes("{")) {
-      const re = templateMatcher(uri);
-      for (const [liveUri, liveEntry] of live.entries) {
-        if (re.test(liveUri)) { entry = liveEntry; break; }
-      }
-    }
-    const title = drawn.get(uri) ?? entry?.title ?? uri;
-    if (!entry) return { uri, title, presence: "absent" as const };
-    return {
-      uri,
-      title,
-      presence: "present" as const,
-      name: entry.name,
-      ...(entry.mime_type ? { mime_type: entry.mime_type } : {}),
-    };
-  });
-}
 
 // The active Novel's user-authored strings. A candidate reference that occurs
 // inside this text is Novel data (a name, a description, a journal entry), not
 // a prompt reference.
-function userAuthoredText(): string {
-  const parts: string[] = [];
-  const push = (v: unknown): void => {
-    if (typeof v === "string" && v.trim() !== "") parts.push(v);
-  };
-  for (const [, n] of state.novels) {
-    push(n.name);
-    push(n.description);
-  }
-  const novel = state.activeNovel;
-  if (novel) {
-    push(novel.name);
-    push(novel.description);
-    push(novel.scene_location);
-    push(novel.scene_description);
-    for (const e of novel.entities.values()) { push(e.name); push((e as any).description); }
-    for (const n of novel.npcs.values()) { push(n.name); push((n as any).description); push((n as any).location); }
-    for (const r of novel.world.rooms.values()) { push(r.name); push((r as any).description); }
-    for (const t of novel.world.things.values()) { push(t.name); push((t as any).description); }
-    for (const [key, l] of novel.lore) { push(key); push((l as any).content); }
-    for (const s of novel.story_journal ?? []) push(s.entry);
-    const notes: any = (novel as any).notes;
-    if (notes && typeof notes.values === "function") for (const v of notes.values()) push(v);
-    const gm: any = novel.gm_context ?? {};
-    for (const key of ["current_scene", "immediate_situation", "pending_player_action", "short_term_plans", "long_term_plans", "player_goals"]) {
-      push(gm[key]);
-    }
-  }
-  for (const r of state.roster.values()) push(r.name);
-  return parts.join("\n");
-}
 
-function templateMatcher(template: string): RegExp {
-  const escaped = template.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`^${escaped.replace(/\\\{[^}]*\\\}/g, "[^/]+")}$`);
-}
 
 // REQ-138a — tool or resource names in a prompt that no live registration
 // carries. Registered-but-hidden REQ-581 tombstones count as present.
-function staleReferencesFor(text: string, live: LiveResourceIndex, userText: string): string[] {
-  if (!text) return [];
-  const registered = new Set(Object.keys(registeredToolMap()));
-  const stale = new Set<string>();
-  for (const match of text.matchAll(TOOL_REFERENCE)) {
-    const token = match[0];
-    if (registered.has(token) || userText.includes(token)) continue;
-    stale.add(token);
-  }
-  const matchers = [...live.templates].map((template) => templateMatcher(template));
-  for (const match of text.matchAll(URI_REFERENCE)) {
-    const token = match[0].replace(/[.,;:]+$/, "");
-    const scheme = token.includes("://") ? token.split("://")[0].toLowerCase() : "";
-    if (!scheme || !live.schemes.has(scheme)) continue;
-    if (live.entries.has(token) || matchers.some((re) => re.test(token))) continue;
-    if (userText.includes(token)) continue;
-    stale.add(token);
-  }
-  return [...stale].sort();
-}
 
-function buildSpecHealth(): Record<string, unknown> {
-  const novel = state.activeNovel;
-  const badge = getBadge();
-  const isGM = badge === "game_master" || badge === "none";
-  const entities = novel ? novel.entities.size : 0;
-  const npcs = novel ? novel.npcs.size : 0;
-  const loreCount = novel ? novel.lore.size : 0;
-  const countdowns = novel ? novel.countdowns.size : 0;
-  const rooms = novel ? novel.world.rooms.size : 0;
-  const things = novel ? novel.world.things.size : 0;
-  const hiddenTools = hiddenAliasNames(surfaceRegistry());
-  const visibleToolCount = toolRegistry.names()
-    .filter((name) => !hiddenTools.has(name) && packageToolVisible(name)).length;
-  const promptCount = ((server as any)._registeredPrompts ? Object.keys((server as any)._registeredPrompts).length : 0) + packagePrompts.size;
-  // REQ-139 — one report drives both the presence list and the count, so the
-  // payload cannot disagree with itself.
-  const resourceReport = resourceURIReport();
-  const resourceCount = resourceReport.filter((entry) => entry.presence === "present").length;
-  // REQ-383a/REQ-383b — per-ruleset health plus the `combined` summary. A
-  // Player badge sees only the active Novel's ruleset section (or none), while
-  // `combined` stays visible to every badge.
-  const rulesetHealth = (() => {
-    const sections = buildRulesetHealthSections();
-    const combined = {
-      tool_count: visibleToolCount,
-      resource_count: resourceCount,
-      prompt_count: promptCount,
-      active_novels: state.novels.size,
-      ruleset_prefix_map: rulesets.prefixMap(),
-    };
-    const visible = isGM
-      ? sections
-      : (novel?.ruleset && sections[novel.ruleset] ? { [novel.ruleset]: sections[novel.ruleset] } : {});
-    return { ...visible, combined };
-  })();
-
-  const prompts: [string, any][] = (server as any)._registeredPrompts ? Object.entries((server as any)._registeredPrompts) : [];
-  const promptBudget = briefingBudget();
-  // REQ-138a — both texts come from the one renderer call: `served` measures
-  // the budget the client receives, `source` is scanned for stale references.
-  const liveResources = liveResourceIndex();
-  const userText = userAuthoredText();
-  const prompt_health = [
-    ...prompts.map(([registeredName, p]: [string, any]) => {
-      const name = typeof p?.name === "string" ? p.name : registeredName;
-      const rendered = renderHostPromptText(name);
-      const source = rendered?.source ?? "";
-      const served = rendered?.served ?? "";
-      return {
-        name,
-        present: true,
-        presence: "present" as const,
-        length: served.length,
-        budget: promptBudget,
-        within: served.length <= promptBudget,
-        stale_references: staleReferencesFor(source, liveResources, userText),
-      };
-    }),
-    ...packagePromptList().map((p) => {
-      const entry = packagePrompts.get(p.name)!;
-      const length = entry.prompt.text.length;
-      return {
-        name: p.name,
-        present: true,
-        presence: "present" as const,
-        length,
-        budget: promptBudget,
-        within: length <= promptBudget,
-        stale_references: staleReferencesFor(entry.prompt.text, liveResources, ""),
-        source: entry.slug,
-      };
-    }),
-  ];
-
-  const synthesisCounts = synthesisModuleCounts();
-  const synthesis_active = state.enriched;
-
-  // REQ-129c / REQ-097a1 — per-group count/max/overflow, health warnings, and
-  // the `healthy` flag.
-  const caps = groupCaps();
-  const groupCount = (g: string): number => {
-    switch (g) {
-      case "npcs": return npcs;
-      case "lore": return loreCount;
-      case "countdowns": return countdowns;
-      case "synthesis": return novel ? Object.values(novel.synthesis_activated ?? {}).reduce<number>((a, b) => a + (Array.isArray(b) ? b.length : 0), 0) : 0;
-      case "story": return novel ? novel.story_journal.length : 0;
-      case "entities": return entities;
-      case "roster": return state.roster.size;
-      case "snapshots": return novel ? Math.max(0, ...Object.values(novel.undo_stacks ?? {}).map((s) => s.length)) : 0;
-      default: return 0;
-    }
-  };
-  const cardinality: Record<string, { count: number; max: number; overflow: boolean }> = {};
-  for (const [g, cap] of Object.entries(caps)) {
-    const count = groupCount(g);
-    cardinality[g] = { count, max: cap.max, overflow: cap.max > 0 && count >= cap.max };
-  }
-  const storyChars = novel ? novel.story_journal.reduce((n, s) => n + (s.entry?.length ?? 0), 0) : 0;
-  const snapshotDepthUsed = groupCount("snapshots");
-  const novelFilePath = novel ? path.join(DATA_DIR, "novels", `${novel.slug}.json`) : null;
-  let fileSize = 0;
-  try { if (novelFilePath) fileSize = fs.statSync(novelFilePath).size; } catch { /* file may not exist before the first write */ }
-  // REQ-097a1 — activated Tier 1 keys that no longer resolve against the build.
-  const synthesis_gap_count = (() => {
-    if (!novel) return 0;
-    let gaps = 0;
-    for (const [module, keys] of Object.entries(novel.synthesis_activated ?? {})) {
-      if (!Array.isArray(keys)) continue;
-      const available = new Set(moduleItemKeys(module));
-      for (const k of keys) if (!available.has(k)) gaps++;
-    }
-    return gaps;
-  })();
-  const health_warnings: string[] = [];
-  for (const g of ["npcs", "lore", "snapshots", "entities", "countdowns", "synthesis", "story", "roster"]) {
-    if (cardinality[g].overflow) health_warnings.push(`${g} at maximum (${cardinality[g].count}/${cardinality[g].max}).`);
-  }
-  if (caps.entities.max > 0 && entities > caps.entities.max * 0.8 && !cardinality.entities.overflow) {
-    health_warnings.push(`entities above 80% of maximum (${entities}/${caps.entities.max}).`);
-  }
-  if (fileSize > 4 * 1024 * 1024) health_warnings.push(`Novel file size ${fileSize} bytes exceeds the 4 MB ceiling.`);
-  if (novel && fileSize === 0) health_warnings.push("Novel file size is zero after write (durability failure).");
-  // REQ-233b1 — a filled faction clock is surfaced as a [WARNING]; the notice
-  // list is session-scoped and GM-only (it names a goal).
-  if (isGM && novel) {
-    for (const notice of factionFillNotices.get(novel.slug) ?? []) health_warnings.push(notice);
-  }
-  const healthy = health_warnings.length === 0;
-
-  // REQ-558d — confidence reflects installed ruleset content even with no active
-  // Novel: aggregate each installed package's index confidence by file and
-  // category, read without hydrating (REQ-390b). Falls back to the ruleset-free
-  // placeholder only when nothing is installed.
-  const rulesetConfidence = (() => {
-    const slugs = rulesets.installedSlugs();
-    if (slugs.length === 0) return { overall: "N/A — ruleset-free", per_file: {}, per_category: {} };
-    const perFile: Record<string, Record<string, number>> = {};
-    const perCategory: Record<string, Record<string, number>> = {};
-    const totals: Record<string, number> = {};
-    let entries = 0;
-    for (const s of slugs) {
-      const index = rulesets.indexForReport(s);
-      for (const e of index) {
-        const c = String((e as any).confidence ?? "UNKNOWN").toUpperCase();
-        entries++;
-        totals[c] = (totals[c] ?? 0) + 1;
-        const f = (e as any).source_file ?? "(unknown)";
-        perFile[f] = perFile[f] ?? {};
-        perFile[f][c] = (perFile[f][c] ?? 0) + 1;
-        const cat = (e as any).category ?? "uncategorized";
-        perCategory[cat] = perCategory[cat] ?? {};
-        perCategory[cat][c] = (perCategory[cat][c] ?? 0) + 1;
-      }
-    }
-    if (entries === 0) return { overall: "N/A — ruleset-free", per_file: {}, per_category: {} };
-    const high = totals["HIGH"] ?? 0;
-    const overall = high / entries >= 0.9 ? "HIGH" : high / entries >= 0.5 ? "MEDIUM" : "LOW";
-    return { overall, entries, totals, per_file: perFile, per_category: perCategory };
-  })();
-
-  const health: Record<string, unknown> = {
-    // REQ-106 — spec repository URL (informational; identical for both badges).
-    spec_repo_url: specRepoUrl(),
-    spec_version: state.buildFingerprint.specVersion,
-    spec_hash: state.storedFingerprint?.specHash ?? state.buildFingerprint.specHash,
-    spec_hash_current: state.specHashCurrent,
-    source_hash: state.buildFingerprint.sourceHash,
-    build_drift: state.buildDrift,
-    ruleset_hash: rulesets.installedSlugs().length > 0 ? rulesets.installedSlugs().join(",") : "ruleset-free",
-    ruleset_guidance: rulesets.installedSlugs().length > 0
-      ? `Installed: ${rulesets.installedSlugs().join(", ")}.`
-      : "No rulesets installed — install a package with manage_artifact (action: install, kind: ruleset); the base server is playable without one.",
-    active_ruleset: isGM ? (novel?.ruleset ?? null) : undefined,
-    rulesets_installed: rulesets.installedSlugs().length,
-    rulesets_hydrated: rulesets.installedSlugs().filter((s) => rulesets.isHydrated(s)).length,
-    // REQ-390b — aggregate installed index bytes, read without hydrating.
-    ruleset_index_bytes: rulesets.installedIndexBytes(),
-    // REQ-383a/REQ-383b — per-ruleset health keyed by slug plus `combined`.
-    ruleset_health: rulesetHealth,
-    ruleset_prefix_map: isGM ? rulesets.prefixMap() : undefined,
-    // REQ-420 — incompatible packages, held inactive (REQ-393);
-    // REQ-430 — non-conformant ruleset-derived tools, flagged (never blocked).
-    ruleset_package_alerts: isGM
-      ? [
-          ...rulesets.incompatibleSlugs(),
-          // REQ-389b — packages that failed to load (e.g. content-hash mismatch),
-          // recorded at startup so the rejection is surfaced in spec_health.
-          ...rulesetSurface.loadErrors.map((e) => ({ slug: e.slug, reason: `[load-rejected] ${e.reason}` })),
-          ...rulesets.loadFailuresFor(),
-          ...rulesets.toolQualityAlerts().map((a) => ({ slug: a.slug, reason: `[tool-quality] ${a.tool}: ${a.defects.join("; ")}` })),
-        ]
-      : undefined,
-    // REQ-430 — conformant vs non-conformant ruleset-derived tool counts.
-    ruleset_tool_quality: isGM ? rulesets.toolQualityCounts() : undefined,
-    // REQ-579 — packages whose tools predate the surface contract; the Update
-    // workflow rebuilds those with a committed emitter and defers the rest.
-    legacy_package_rebuilds: isGM
-      ? rulesets.toolQualityAlerts()
-          .filter((a) => a.defects.some((d) => d.includes("surface group") || d.includes("surface phases")))
-          .map((a) => ({ slug: a.slug, tool: a.tool, reason: "missing surface declaration" }))
-      : undefined,
-    // REQ-450 — deterministic host-tool quality signals (report-only).
-    host_tool_quality: hostToolQuality(),
-    // REQ-552/553/554/555 — deterministic TDQS conformance report over the live
-    // registered surface (host and ruleset-derived).
-    tdqs: tdqsHealth(),
-    // REQ-372 — imported supplementary rulesets and any missing-source gap.
-    supplementary_rulesets: isGM ? (novel?.supplementary_rulesets ?? []).map((s) => ({ slug: s.slug, source: s.source, hash: s.hash, wisdom_items: s.wisdom.length })) : undefined,
-    supplementary_gap: isGM
-      ? (novel?.supplementary_rulesets ?? [])
-          .filter((s) => s.source !== "(inline)" && !fs.existsSync(s.source))
-          .map((s) => ({ slug: s.slug, source: s.source, reason: "[supplementary-gap] source missing" }))
-      : undefined,
-    // REQ-423 — [data-stale] artifacts, advisory (never block loading);
-    // REQ-397 — where persistent state lives and whether a git operation on the
-    // surrounding work tree can delete it. GM-only, like the rest of health.
-    state_location: isGM
-      ? {
-          path: STATE_LOCATION.dir,
-          source: STATE_LOCATION.source,
-          in_git_work_tree: STATE_LOCATION.inGitWorkTree,
-          work_tree_root: STATE_LOCATION.workTreeRoot,
-          warning: STATE_IN_TREE_WARNING,
-        }
-      : undefined,
-    // REQ-652 — structured detail names stored/current and the remedy;
-    // REQ-001a — [WARNING] enumeration of corrupted Novels (corruptData).
-    data_health: isGM
-      ? {
-          data_format: state.dataFormat,
-          stale: Object.fromEntries(state.staleData),
-          stale_detail: Object.fromEntries(
-            [...state.staleDetail].map(([name, detail]) => [
-              name,
-              { ...detail, remedy: "Run `holonovel update` to re-stamp this artifact." },
-            ]),
-          ),
-          stale_count: state.staleData.size,
-          remedy: state.staleData.size > 0 ? "Run `holonovel update` to re-stamp stale artifacts." : null,
-          corrupted: Object.fromEntries(state.corruptData),
-          // REQ-092c/REQ-238 — operator recovery detail: the primary path plus
-          // every backup-chain path for each corrupt Novel.
-          corrupted_detail: Object.fromEntries(state.corruptDetail),
-          // REQ-092g — Novels written by a newer server, keyed by slug.
-          format_future: Object.fromEntries(state.formatFuture),
-          // Data-level markers (a Novel named here need not be the active one);
-          // play-state markers live in state_health.markers.
-          markers: [
-            ...(state.corruptData.size > 0 ? ["[corrupted-novel]"] : []),
-            ...(state.formatFuture.size > 0 ? ["[format-future]"] : []),
-          ],
-          compression_mismatch: Object.fromEntries(state.compressionMismatch),
-          backup_inventory: backupInventory(DATA_DIR, process.env.TTRPG_RULESET_DIRS),
-        }
-      : undefined,
-    // REQ-402/REQ-403a/REQ-406 — persistence guardrail markers. The fields
-    // expose narration timing and an audit gap, so they are GM-gated like
-    // data_health (REQ-097c). Markers are observational (REQ-402).
-    state_health: isGM ? {
-      markers: [
-        ...(novel && state.stateDriftActive(novel) ? ["[state-drift]"] : []),
-        ...(novel && (novel.session_no_mutation_windows?.length ?? 0) > 0 ? ["[session-no-mutations]"] : []),
-        ...(novel?.state_regression ? ["[state-regression]"] : []),
-      ],
-      drift_active: novel ? state.stateDriftActive(novel) : false,
-      drift_since: novel?.gm_context?.saved_at ?? null,
-      session_no_mutation_windows: novel?.session_no_mutation_windows ?? [],
-      regression: novel?.state_regression ?? null,
-    } : undefined,
-    // REQ-565, REQ-566 — bundled starter Novel seed outcome (informational).
-    starter: state.starterStatus,
-    build_timestamp: state.buildFingerprint.buildTimestamp,
-    // REQ-515–REQ-521 — the event-log cursor this health/briefing reflects and
-    // derived-surface freshness (read-only advisory).
-    briefing_consistency: briefingConsistency(),
-    tool_count: visibleToolCount,
-    prompt_count: promptCount,
-    package_prompts: { installed: packagePrompts.size, errors: packagePromptErrors },
-    resource_count: resourceCount,
-    resource_uris: resourceReport, // REQ-139 — presence and count from one live-map report.
-    prompt_health, // REQ-138 — per-prompt presence, length, budget, stale refs.
-    // REQ-425d — the output format catalog (universal + surface sets + any
-    // ruleset-declared formats) and whether the MCP Apps extension (REQ-426c)
-    // is negotiated by the current client.
-    output_formats: {
-      universal: [...UNIVERSAL_FORMATS],
-      statblock: [...STATBLOCK_FORMATS],
-      session: [...SESSION_FORMATS],
-      interchange: [...INTERCHANGE_FORMATS],
-      declared: [...declaredFormats],
-    },
-    mcp_apps: { negotiated: appsNegotiated() },
-    confidence: rulesetConfidence,
-    indexed_counts: {
-      // REQ-389b — a package that fails hydration (e.g. content-hash mismatch)
-      // contributes nothing and must not crash the health report; its rejection
-      // is surfaced by `manage_ruleset (action: list)`.
-      anchors: rulesets.installedSlugs().reduce((n, s) => n + rulesets.indexForReport(s).length, 0),
-      concepts: 0, entity_types: 0, actions: 0,
-      tables: 0, procedures: 0, guidance_items: 0,
-    },
-    must_action_coverage: "100% (infrastructure only)",
-    pending_sections: 0,
-    defect_count: 0,
-    world_model: { rooms, things },
-    // REQ-043d — Novel-lifetime combat round counter (cumulative; combat start
-    // and end do not reset it).
-    total_combat_rounds: novel?.metadata.total_combat_rounds ?? 0,
-    novels_available: [...state.novels.keys()].length,
-    // REQ-334 — archived Novels surface with slug + archive timestamp.
-    archived_novels: isGM ? state.archivedNovels() : undefined,
-    server_notes: state.serverNotes.size,
-    // REQ-321l — the codex count is partitioned by kind.
-    codex: isGM
-      ? (() => {
-        const by_kind: Record<string, number> = {};
-        for (const entry of state.codex.values()) {
-          const kind = String((entry as any).kind ?? "unknown");
-          by_kind[kind] = (by_kind[kind] ?? 0) + 1;
-        }
-        return { total: state.codex.size, by_kind };
-      })()
-      : undefined,
-    // REQ-332 — codex provenance register for the active Novel.
-    codex_sources: isGM && novel ? (novel.codex_sources ?? []) : undefined,
-    // REQ-332b — a source entry modified after the import makes the Novel
-    // artifact stale.
-    codex_stale: isGM && novel
-      ? (novel.codex_sources ?? [])
-        .filter((cs: any) => {
-          const entry: any = state.codex.get(cs.id);
-          return entry && String(entry.codex_modified_at ?? "") > String(cs.codex_modified_at ?? "");
-        })
-        .map((cs: any) => ({
-          artifact: cs.id,
-          kind: cs.kind,
-          codex_id: cs.id,
-          imported_at: cs.imported_at,
-          codex_modified_at: cs.codex_modified_at,
-          flag: "[codex-stale]",
-        }))
-      : undefined,
-    // REQ-233a2 — a fourth deferral escalates to a warning; derived from the
-    // persisted change list, never a second counter.
-    world_reactivity_warnings: isGM && novel
-      ? novel.world_in_motion
-        .filter((c) => c.defer_count >= 4)
-        .map((c) => ({ id: c.id, summary: c.summary, deferrals: c.defer_count, flag: "[WARNING]" }))
-      : undefined,
-    // REQ-170 — adventure discovery surface: indexed adventure slugs + content
-    // hashes (informational; adventure modules ship with the build).
-    // REQ-170 — indexed adventure slugs with their build-time content hashes;
-    // the Player badge sees only the player-visible rows.
-    indexed_adventures: (() => {
-      const out: Record<string, { title: string; content_hash: string; player_visible: boolean; source: string; malformed: AdventureIndexEntry["malformed"] }> = {};
-      for (const [slug, entry] of Object.entries(adventureIndexSnapshot())) {
-        if (!isGM && !entry.player_visible) continue;
-        out[slug] = { title: entry.title, content_hash: entry.content_hash, player_visible: entry.player_visible, source: entry.source, malformed: entry.malformed };
-      }
-      return out;
-    })(),
-    // REQ-172 — drift is a diagnostic, never a startup interlock.
-    adventure_drift: adventureDriftCache,
-    // REQ-292b — adventure catalog count.
-    adventure_catalog_count: countAdventureModules(),
-    // REQ-620 — host-level artifact registry counts per kind.
-    artifacts_registered: registryCounts(artifactRegistry()),
-    // REQ-325a — counts by constraint type and mechanic source (GM only).
-    constraint_override_counts: isGM ? (() => {
-      const list = novel?.constraint_overrides ?? [];
-      const by_type: Record<string, number> = {};
-      const by_source: Record<string, number> = {};
-      for (const o of list as any[]) {
-        const t = String(o.type ?? "untyped");
-        const s = String(o.source ?? "unsourced");
-        by_type[t] = (by_type[t] ?? 0) + 1;
-        by_source[s] = (by_source[s] ?? 0) + 1;
-      }
-      return { total: list.length, by_type, by_source };
-    })() : undefined,
-    active_novel: novel?.slug ?? null,
-    // REQ-294 — genre declaration surfaced in spec_health when set.
-    active_genre: novel?.genre && novel.genre.length > 0 ? novel.genre : undefined,
-    active_badge: novel?.badge ?? null,
-    autonomy: isGM ? (novel?.autonomy ?? null) : undefined,
-    creativity_mapping: {
-      predictable: "least surprise — stick to expected outcomes",
-      standard: "balanced variation — the default",
-      chaotic: "most surprise — dramatic twists",
-      reported: true,
-    },
-    entities, npcs, lore_entries: loreCount, countdowns,
-    // REQ-097a1 / REQ-129c — Novel health: counts, maxima, overflow, warnings.
-    healthy,
-    health_warnings,
-    // REQ-196h — declared state-claim class counts. `unclassified` stays 0
-    // here; the completeness gate fails before an undeclared action can ship.
-    claim_classes: claimClassHealth(),
-    // REQ-222f — package parser-verb declarations: admitted and refused, with
-    // the refusal detail and any cross-package duplicate. Game Master only,
-    // because the entries name package verbs (REQ-309b).
-    package_parser_verbs: isGM ? (() => {
-      const admitted = rulesets.packageVerbAdmitted();
-      const refusals = rulesets.packageVerbRefusals();
-      const byVerb = new Map<string, string[]>();
-      for (const { slug, verb } of admitted) {
-        byVerb.set(verb.verb, [...(byVerb.get(verb.verb) ?? []), slug]);
-      }
-      const duplicates = [...byVerb.entries()]
-        .filter(([, slugs]) => new Set(slugs).size > 1)
-        .map(([verb, slugs]) => ({ verb, slugs: [...new Set(slugs)] }));
-      return { admitted: admitted.length, refused: refusals.length, refusals, duplicates };
-    })() : undefined,
-    synthesis_gap_count,
-    // REQ-083a — rendered lore budget accounting for the briefing lore section.
-    lore_budget: recordedLoreBudget ?? { max_tokens: state.maxLoreTokens, used_tokens: 0, omitted_entries: 0 },
-    // REQ-083g — conditions whose path no longer resolves (e.g. a removed
-    // countdown). The entry stays inert; this is the audit surface.
-    lore_conditions_unresolved: novel
-      ? [...novel.lore.values()]
-        .filter((e) => e.condition)
-        .map((e) => {
-          const out = evaluateLoreCondition(e.condition as string, novel);
-          return out.unresolvedPath ? { key: e.key, path: out.unresolvedPath } : null;
-        })
-        .filter((r): r is { key: string; path: string } => r !== null)
-      : [],
-    // REQ-083h — constant entries rendered, and the tokens they consume.
-    lore_constants: (() => {
-      const lines = novel ? selectLoreLines(novel, getBadge()).lines.filter((l) => l.constant) : [];
-      return { count: lines.length, tokens: Math.ceil(lines.reduce((n, l) => n + l.text.length, 0) / 4) };
-    })(),
-    // REQ-083g — the closed condition path catalog, discoverable without an
-    // error probe.
-    lore_condition_paths: validConditionRoots(),
-    story_journal_entries: novel ? novel.story_journal.length : 0,
-    story_journal_chars: storyChars,
-    snapshot_depth: snapshotDepthUsed,
-    file_size: fileSize,
-    cardinality,
-    // REQ-241c — checkpoint count and storage size.
-    checkpoint_count: novel ? novel.checkpoints.length : 0,
-    checkpoint_bytes: novel ? JSON.stringify(novel.checkpoints).length : 0,
-    perception_ledger_count: novel ? novel.perception_ledger.length : 0,
-    // REQ-627 — subjective-memory count, Game Master only.
-    subjective_memory_count: isGM && novel ? (novel.subjective_memory ?? []).length : undefined,
-    compression_ladder: novel ? { arc: novel.compression_ladder?.arc?.length ?? 0, campaign: !!novel.compression_ladder?.campaign } : undefined,
-    social_cast: isGM && novel ? { strategy: novel.social_cast.strategy, muted: novel.social_cast.muted, spoken: novel.social_cast.spoken.length } : undefined,
-    storage_caps: novel ? {
-      event_log: storageCapStatus(novel.event_log.length, process.env.TTRPG_EVENT_LOG_MAX_ENTRIES, 50000),
-      perception_ledger: storageCapStatus(novel.perception_ledger.length, process.env.TTRPG_PERCEPTION_MAX_ENTRIES, 20000),
-      subjective_memory: storageCapStatus((novel.subjective_memory ?? []).length, process.env.TTRPG_SUBJECTIVE_MEMORY_MAX_ENTRIES, 20000),
-      checkpoints: storageCapStatus(novel.checkpoints.length, process.env.TTRPG_MAX_CHECKPOINTS, 25),
-    } : undefined,
-    // REQ-589 — GM-only ruling-ledger counts.
-    ruling_ledger_count: isGM && novel ? (novel.ruling_ledger ?? []).length : undefined,
-    ruling_ledger_reverted_count: isGM && novel ? (novel.ruling_ledger ?? []).filter((e) => e.reverted).length : undefined,
-    // REQ-311f — NPC memory count across all NPCs in the active Novel.
-    npc_memory_count: novel ? [...novel.npcs.values()].reduce((n, npc) => n + (npc.memory ? Object.keys(npc.memory.contacts ?? {}).length + (npc.memory.witnessed_events?.length ?? 0) : 0), 0) : 0,
-    // REQ-224b / REQ-193a — pending workflow staleness surfaced to operators.
-    pending_workflow: isGM ? (novel?.pending_workflow ? { decision: novel.pending_workflow.decision, connections: novel.pending_staleness_counter, threshold: parseInt(process.env.TTRPG_WORKFLOW_STALENESS_CONNECTIONS ?? "5", 10) } : null) : undefined,
-    pending_workflow_warning: isGM && novel?.pending_workflow && novel.pending_staleness_counter >= 3
-      ? { decision: novel.pending_workflow.decision, connections: novel.pending_staleness_counter }
-      : undefined,
-    // REQ-237 — session segmentation: per-session metrics from [session-boundary]
-    // markers, badge-filtered (Player sees timespans without session ids).
-    sessions: novel ? (isGM ? novel.metadata.sessions : novel.metadata.sessions.map((s) => ({ session_id: undefined, entry_count: s.entry_count, timespan_start: s.timespan_start, timespan_end: s.timespan_end }))) : undefined,
-    synthesis_active,
-    synthesis_status: { modules: synthesisCounts, last_run: state.wisdomManifest?.collected_at ?? null },
-    synthesis_health: {
-      synthesis_active,
-      module_counts: synthesisCounts,
-      stale_count: state.getWisdomHealth().stale_count,
-      activated_count: novel ? Object.values(novel.synthesis_activated ?? {}).reduce<number>((a, b) => a + (Array.isArray(b) ? b.length : 0), 0) : 0,
-      // §11.3 idempotence — the synthesis fingerprint, not the spec hash.
-      fingerprint: state.wisdomManifest?._fingerprint ?? "",
-      // REQ-129c/§11.3 budgets — internal item count against the effective cap,
-      // with the per-module breakdown the overflow report needs.
-      caps: synthesisCapStatus(state.wisdomManifest),
-      empty: state.wisdomManifest?._empty ?? {},
-    },
-    // REQ-388a–d — behavioral-config coverage, available to every badge and
-    // reported from server-level defaults when no Novel is active.
-    holodeck_config: buildHolodeckConfig(),
-    audit_chain: novel ? state.verifyAuditChain(novel) : null, // REQ-169
-    safety_protocols: { // REQ-269 — safety protocol status per property.
-      state_loss: "online",
-      badge_boundary: "online",
-      data_corruption: "online",
-      unrecoverable_crash: isGM ? "unverified" : undefined,
-    },
-    // REQ-408 (amended), REQ-410, REQ-411, REQ-409 — token/efficiency contracts.
-    // Per-action ceiling (REQ-413): action-discriminator tools are evaluated on
-    // their required-per-action parameters, not the union of optional fields.
-    parameter_ceiling: PARAMETER_CEILING,
-    parameter_ceiling_exceeded: (() => {
-      const meta = cachedMetadata();
-      for (const [name, count] of Object.entries(meta.toolParameterCounts)) {
-        const effective = meta.actionToolNames.has(name) ? (meta.toolRequiredParamCounts[name] ?? count) : count;
-        if (effective > PARAMETER_CEILING) return true;
-      }
-      return false;
-    })(),
-    tool_parameter_counts: cachedMetadata().toolParameterCounts,
-    tool_required_param_counts: cachedMetadata().toolRequiredParamCounts,
-    tools_list_bytes: measuredSurface().active.bytes,
-    // REQ-567, REQ-568, REQ-569, REQ-570, REQ-571, REQ-572, REQ-580 — Tool Surface Contract report, derived from the
-    // committed registry and the live registrations at call time.
-    tool_surface: (() => {
-      const measured = measuredSurface();
-      const ledger = contextLedgerReport();
-      return {
-        ...buildSurfaceReport({
-          registry: surfaceRegistry(),
-          live: liveSurfaceActions(),
-          profile: surfaceProfile(),
-          catalogBytes: measured.active.bytes,
-          catalogProfiles: {
-            full: measured.full,
-            standard: measured.standard,
-            small: measured.small,
-          },
-          overrides: surfaceOverrideCount,
-          budgets: { standard: Math.ceil(measured.full.tokens * 0.9), small: Math.ceil(measured.full.tokens * 0.1) },
-        }),
-        // REQ-587, REQ-607 — the serialized default catalog is the cacheable
-        // prefix; the ledger adds its hash and token ratio. No provider
-        // cache-hit rate is claimed.
-        cacheable_prefix_bytes: measured.active.bytes,
-        cacheable_prefix_sha256: ledger.stable_prefix.sha256,
-        prefix_ratio: ledger.stable_prefix.ratio,
-        ledger_total_tokens: ledger.total_tokens,
-      };
-    })(),
-    // REQ-583 — observed selection signals; absent when no package is loaded.
-    ...(rulesets.installedSlugs().length > 0 ? { selection_telemetry: { ...selectionTelemetry } } : {}),
-    // REQ-588 — search result budget and the last call's returned/suppressed counts.
-    search_budget: { ...searchBudgetStats, max_tokens: searchMaxTokens() },
-    // REQ-586 — installed end-to-end performance record, when present.
-    ...(performanceRecord ? { performance_record: performanceRecord } : {}),
-    cache_coverage: { hits: cacheHits, misses: cacheMisses },
-    enumeration_verbosity: enumerationVerbosity,
-    // REQ-253 — active tool-output verbosity mode; REQ-197c — detail level.
-    verbosity_mode: detailLevel === "terse" ? "terse" : "normal",
-    detail_level: detailLevel,
-    // REQ-447 — audit-log growth cap utilization.
-    audit_at_capacity: novel ? state.auditLogAtCapacity(novel) : false,
-    audit_log_entries: novel ? novel.audit_log.length : 0,
-    // REQ-283 — parser verb coverage tiers: core (base vocabulary), standard
-    // (IF-community), extended (ruleset-derived). Advisory completeness signal.
-    parser_verb_coverage: (() => {
-      // REQ-283b — the tier is scoped to the active Novel's ruleset; the
-      // all-packages view is the separate package_parser_verbs report.
-      const decls = rulesets.packageVerbAdmitted();
-      const scoped = novel?.ruleset ? decls.filter((d) => d.slug === novel.ruleset) : [];
-      const tiers = verbCatalog(novel?.world, scoped);
-      return {
-        core: tiers.core.length,
-        core_available: tiers.core.filter((v) => v.available).length,
-        standard: tiers.standard.length,
-        standard_available: tiers.standard.filter((v) => v.available).length,
-        extended: tiers.extended.length,
-      };
-    })(),
-    // REQ-197 — effective room description mode (session-scoped; the detail
-    // level overrides the player's chosen mode).
-    description_mode: effectiveRoomDescriptionMode(),
-    // REQ-185 section token vocabulary + REQ-186 discoverability: valid tokens with
-    // their REQ-109 groups and whether the group currently has runtime content.
-    section_tokens: BRIEFING_TOKENS.map((row) => ({
-      token: row.token,
-      group: row.group,
-      has_content: novel ? row.hasContent(novel) : false,
-    })),
-    // REQ-263 — synthesis auto-trigger threshold (visible).
-    synthesis_auto_trigger: process.env.TTRPG_SYNTHESIS_AUTO_TRIGGER ?? "off",
-    // REQ-266 — last synthesis run timestamp.
-    synthesis_last_run: state.wisdomManifest?.collected_at ?? null,
-    campaign_memory: novel ? {
-      npcs: (novel.campaign_memory ?? []).filter((f) => f.category === "npcs").length,
-      threads: (novel.campaign_memory ?? []).filter((f) => f.category === "threads").length,
-      locations: (novel.campaign_memory ?? []).filter((f) => f.category === "locations").length,
-      total: (novel.campaign_memory ?? []).length,
-    } : { npcs: 0, threads: 0, locations: 0, total: 0 },
-    // REQ-312d1 — narration validation gate status and rejection count.
-    narration_validation: narrationValidationOn() ? "on" : "off",
-    narration_rejection_count: narrationRejectionCount,
-    // REQ-417 — non-blocking startup probes: startup completes without awaiting
-    // slow probes; probe state reported as pending then completed.
-    startup_probes: { ruleset_scan: "completed", wisdom: "completed" }, // REQ-417
-    // REQ-413 — action-discriminator tools; REQ-414 — nested-form input count;
-    // REQ-415 — active catalog verbosity (summary default, detail on request).
-    catalog_verbosity: enumerationVerbosity,
-    ...schemaSurfaceMetrics(),
-    token_footprint: {
-      tools_list_bytes: measuredSurface().active.bytes,
-      prompt_scaffold_bytes: cachedMetadata().promptBytes,
-    },
-    // REQ-346b — narrative coherence disposition (G7). `implemented`, `total`,
-    // `disposition`, and `reqs` keep their shape; `missing` and `attestation`
-    // are additive, so the G7 evidence record and the coverage register can opt
-    // into the detail without a schema break.
-    narrative_coherence: narrativeCoherenceReport(),
-  };
-
-  const fingerprintPath = path.join(DATA_DIR, "build-order-fingerprint.json");
-  if (fs.existsSync(fingerprintPath)) {
-    try {
-      health.build_order = JSON.parse(fs.readFileSync(fingerprintPath, "utf-8"));
-    } catch { /* ignore unreadable fingerprint */ }
-  }
-
-  return health;
-}
 
 // ── Resources ──────────────────────────────────────────────────────
 
@@ -9501,9 +1833,6 @@ server.registerResource("scene-history", "scene://history", { title: "Scene Hist
 // are caller-supplied), and a space is invalid in the authority position, so
 // every interpolated segment is percent-encoded here. Read handlers already
 // decode the segment, so `room://the%20entrance%20chamber` resolves.
-function uriSegment(id: string | number): string {
-  return encodeURIComponent(String(id));
-}
 
 server.registerResource("identity-kernel", new ResourceTemplate("identity://{id}", { list: () => {
   const badge = getBadge();
@@ -9658,31 +1987,6 @@ server.registerResource("lore-single", new ResourceTemplate("lore://{key}", { li
 // other entry's args have a session_id key removed (JSON when parseable,
 // textual removal otherwise). The GM sees the raw entry; the chain hash is
 // never recomputed.
-function auditArgsForBadge(entry: any, isGM: boolean): string {
-  const raw = entry?.args;
-  if (isGM) return typeof raw === "string" ? raw : (raw == null ? "" : JSON.stringify(raw));
-  const strip = (value: any): any => {
-    if (!value || typeof value !== "object") return value;
-    const { session_id: _sessionId, ...rest } = value as Record<string, any>;
-    return rest;
-  };
-  let parsed: any;
-  try {
-    parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
-  } catch {
-    parsed = undefined;
-  }
-  if (parsed && typeof parsed === "object") {
-    if (entry?.tool === "[session-boundary]") {
-      const { started_at, ended_at } = parsed as any;
-      return JSON.stringify({ started_at, ended_at });
-    }
-    return JSON.stringify(strip(parsed));
-  }
-  return String(raw ?? "")
-    .replace(/"session_id"\s*:\s*"[^"]*"/g, '"session_id":"[redacted]"')
-    .replace(/session_id\s*[:=]\s*\S+/g, "session_id:[redacted]");
-}
 
 server.registerResource("audit-novel", "audit://novel", { title: "Audit Log" }, async () => {
   // REQ-168a/b — the audit resource renders the full chained log as Markdown,
@@ -9740,24 +2044,6 @@ server.registerResource("guidance-badge-switch", "guidance://shared/badge-switch
 // REQ-202a/b — rooms list direct occupants, a supporter's surface, and the
 // contents of open containers; a closed container hides its contents
 // (REQ-200 visibility). Returns ids so the GM view can name them.
-function roomVisibleThings(world: WorldModel, room: WorldRoom): Array<{ id: string; thing: WorldThing }> {
-  const surface = new Set<string>();
-  const direct: Array<{ id: string; thing: WorldThing }> = [];
-  for (const [id, thing] of world.things) {
-    if (thing.locationType !== "room" || thing.location?.toLowerCase() !== room.name.toLowerCase()) continue;
-    direct.push({ id, thing });
-    const kind = thing.kind;
-    if (kind === "supporter" || (kind === "container" && (!thing.openable || thing.open))) {
-      surface.add(thing.name.toLowerCase());
-    }
-  }
-  const nested: Array<{ id: string; thing: WorldThing }> = [];
-  for (const [id, thing] of world.things) {
-    if (thing.locationType === "room") continue;
-    if (thing.location && surface.has(thing.location.toLowerCase())) nested.push({ id, thing });
-  }
-  return [...direct, ...nested];
-}
 
 server.registerResource("room-single", new ResourceTemplate("room://{id}", { list: () => {
   const novel = state.activeNovel;
@@ -9885,48 +2171,6 @@ server.registerResource("party-current", "party://current", { title: "Current Pa
 // REQ-296 — knowledge-graph resource: default adjacency list plus optional
 // projection views (REQ-296c): political, timeline, geography. Badge filtering
 // applies unchanged to every projection.
-function buildNovelGraph(novel: NovelState, projection: string | undefined): Record<string, unknown> {
-  const isGM = novel.badge === "game_master" || novel.badge === "none";
-  const revealedSecrets = novel.secrets.filter(s => s.known_by.length > 0 || isGM);
-  if (projection === "political") {
-    return {
-      projection: "political",
-      factions: novel.factions.map(f => ({ id: f.id, name: f.name, goals: f.goals ?? [] })),
-      npcs: [...novel.npcs.values()].map(n => ({ id: n.id, name: n.name, disposition: n.disposition, location: n.location })),
-      relationships: dedupeRelationships(novel).map((r) => {
-        const { a, b } = relationshipEndpoints(novel, r);
-        return { entity_a: a.name, entity_b: b.name, type: r.type, value: r.value, description: r.description };
-      }),
-    };
-  }
-  if (projection === "timeline") {
-    const recent = novel.story_journal.slice(-10).map(s => ({ type: s.type, entry: s.entry, timestamp: s.timestamp ?? null }));
-    return {
-      projection: "timeline",
-      entities: [...novel.entities.values()].map(e => ({ id: e.id, name: e.name })),
-      npcs: [...novel.npcs.values()].map(n => ({ id: n.id, name: n.name })),
-      story: recent,
-    };
-  }
-  if (projection === "geography") {
-    return {
-      projection: "geography",
-      rooms: [...novel.world.rooms.entries()].map(([name, room]) => {
-        const locatedNpcs = [...novel.npcs.values()].filter(n => (n.location ?? "").toLowerCase() === name.toLowerCase()).map(n => n.name);
-        const things = [...novel.world.things.values()].filter(t => (t.location ?? "").toLowerCase() === name.toLowerCase() && t.locationType === "room").map(t => t.name);
-        const exits = [...room.exits.entries()].map(([dir, target]) => ({ direction: dir, target }));
-        return { name, npcs: locatedNpcs, things, exits };
-      }),
-    };
-  }
-  return {
-    entities: [...novel.entities.values()].map(e => ({ id: e.id, name: e.name })),
-    npcs: [...novel.npcs.values()].map(n => ({ id: n.id, name: n.name, disposition: n.disposition, location: n.location })),
-    lore_connections: [...novel.lore.values()].filter(l => l.enabled && loreVisible(l, novel.badge)).map(l => ({ key: l.key })),
-    secrets: revealedSecrets.map(s => ({ key: s.key, known_by: s.known_by })),
-    factions: novel.factions.map(f => ({ id: f.id, name: f.name })),
-  };
-}
 
 server.registerResource("graph-novel", "graph://novel", { title: "Novel Knowledge Graph" }, async () => {
   const novel = state.activeNovel;
@@ -10074,21 +2318,6 @@ server.registerResource("roster-single", new ResourceTemplate("roster://{id}", {
 // reserved tokens: a roster entry whose literal ID is one of them stays
 // reachable through `roster://current` and `manage_character (action:
 // roster_list)`. Groups derive from the ruleset-defined stats (REQ-178a).
-function rosterTypeGroups(type: "class" | "race"): string {
-  const groups = new Map<string, Array<{ id: string; name: string }>>();
-  for (const [id, entry] of state.roster) {
-    const fields = rosterListingFields(entry);
-    const value = type === "class" ? fields.class : fields.race;
-    const key = typeof value === "string" ? value : "(undefined)";
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key)!.push({ id, name: entry.name });
-  }
-  return JSON.stringify({
-    type,
-    reserved_token: true,
-    groups: [...groups.entries()].map(([value, entries]) => ({ value, entries })),
-  }, null, 2);
-}
 
 server.registerResource("roster-class", "roster://class", {
   title: "Roster Characters by Class",
@@ -10121,271 +2350,62 @@ server.registerResource("constraints-active", "constraints://active", { title: "
 // LOW-confidence theme item when the story journal is non-empty. Deterministic
 // (sorted ids), additive only, and never touches mechanics (REQ-080).
 // REQ-080g2/T288 — synthesis status appended to an adventure load response.
-function _adventureSynthesisLines(): string {
-  const manifest: any = state.wisdomManifest;
-  if (!manifest) return "";
-  const tier1 = (list: any[]): number => (list ?? []).filter((i: any) => ["vendor", "ruleset"].includes(String(i?.tag ?? ""))).length;
-  const inert = (list: any[]): number => (list ?? []).filter((i: any) => ["supplementary", "player"].includes(String(i?.tag ?? ""))).length;
-  const active = tier1(manifest.voice_examples) + tier1(manifest.lore_templates);
-  const inertCount = inert(manifest.voice_examples) + inert(manifest.lore_templates);
-  const parts: string[] = [];
-  if (active > 0) parts.push(`Synthesis: ${active} item(s) active for this adventure. Review at \`synthesis://status\`.`);
-  if (inertCount > 0) parts.push(`Community synthesis items: ${inertCount} inert — activate with manage_synthesis (action: activate).`);
-  return parts.length > 0 ? `\n\n${parts.join(" ")}` : "";
-}
 
 // §11.2/§11.3 — Novel-derived synthesis now lives in `core/synthesis.ts`
 // (`synthesizeFromNovel`): all eight category rules, the per-pass and total
 // caps, the fingerprint and the per-module hashes. This file only wires it to
 // state, the Novel and the read surfaces.
 
-function isModuleEnabled(module: string): boolean {
-  return state.activeNovel?.synthesis_module_enabled?.[module] !== false;
-}
 
 // REQ-260/265 — an item is active when it is not explicitly deactivated and it
 // either defaults active (Tier-1 ruleset/vendor, player-authored) or was
 // explicitly activated (Tier-2 supplementary, inert by default).
-function isWisdomItemActive(module: string, item: any): boolean {
-  if (!isModuleEnabled(module)) return false;
-  const key = String(item?.key ?? "");
-  if (!key) return false;
-  const novel = state.activeNovel;
-  if ((novel?.synthesis_deactivated?.[module] ?? []).includes(key)) return false;
-  // §11.3.4 — action patterns are gated by the Novel-scoped action-pattern
-  // toggle (REQ-115), not per-item activation, so they default active here.
-  if (module === "action_patterns") return true;
-  const tag = String(item?.tag ?? "");
-  if (tag === "vendor" || tag === "ruleset" || tag === "player") return true;
-  return (novel?.synthesis_activated?.[module] ?? []).includes(key);
-}
 
 // Flattened, activation- and module-gated item view. `briefing_order` is a
 // single object, not an array, and carries its own synthetic key.
-function effectiveWisdomItems(module: string): any[] {
-  const manifest: any = state.wisdomManifest;
-  if (!manifest) return [];
-  if (module === "briefing_order") {
-    const bo: any = manifest.briefing_order;
-    if (!bo) return [];
-    return isWisdomItemActive(module, { ...bo, key: bo.key ?? "briefing-order", tag: bo.tag ?? "vendor" }) ? [bo] : [];
-  }
-  let items: any[];
-  if (module === "adventure_advice") {
-    const adv = manifest.adventure_advice ?? {};
-    items = [...(adv.templates ?? []), ...(adv.scenario_starters ?? []), ...(adv.table_expansions ?? [])];
-  } else {
-    items = manifest[module] ?? [];
-  }
-  return (Array.isArray(items) ? items : []).filter((i) => isWisdomItemActive(module, i));
-}
 
 // Every addressable key in a module (manifest items plus player-authored items),
 // used for bulk activation (REQ-260a) and for list/detail output.
-function moduleItemKeys(module: string): string[] {
-  const manifest: any = state.wisdomManifest;
-  const novel = state.activeNovel;
-  const keys: string[] = [];
-  if (manifest) {
-    if (module === "briefing_order") keys.push("briefing-order");
-    else if (module === "adventure_advice") {
-      const adv = manifest.adventure_advice ?? {};
-      [...(adv.templates ?? []), ...(adv.scenario_starters ?? []), ...(adv.table_expansions ?? [])].forEach((i: any) => { if (i?.key) keys.push(i.key); });
-    } else {
-      (manifest[module] ?? []).forEach((i: any) => { if (i?.key) keys.push(i.key); });
-    }
-  }
-  (novel?.player_synthesis?.[module] ?? []).forEach((i: any) => { if (i?.key) keys.push(i.key); });
-  return keys;
-}
 
 // REQ-080h — every stored synthesis item carrying a claim, with the text its
 // citation is verified against. Player-authored items are excluded: they cite
 // nothing. Supplementary imports cite their ruleset slug.
-function synthesisCitationItems(): Array<{ module: string; key: string | number; claim: string; item: any }> {
-  const manifest: any = state.wisdomManifest;
-  const out: Array<{ module: string; key: string | number; claim: string; item: any }> = [];
-  const push = (module: string, key: string | number, claim: string, item: any): void => {
-    out.push({ module, key: key ?? "", claim, item });
-  };
-  if (manifest) {
-    (manifest.voice_examples ?? []).forEach((i: any) => { push("voice_examples", i.key, i.content ?? "", i); });
-    (manifest.lore_templates ?? []).forEach((i: any) => { push("lore_templates", i.key, i.content ?? "", i); });
-    (manifest.action_patterns ?? []).forEach((i: any) => { push("action_patterns", i.key, i.intent ?? "", i); });
-    (manifest.supplementary_guidance ?? []).forEach((i: any) => { push("supplementary_guidance", i.key, i.content ?? "", i); });
-    (manifest.narrative_voices ?? []).forEach((i: any) => { push("narrative_voices", i.key, i.description ?? "", i); });
-    if (manifest.briefing_order) {
-      push("briefing_order", "briefing-order", manifest.briefing_order.reason ?? "", manifest.briefing_order);
-    }
-    const adv = manifest.adventure_advice ?? {};
-    [...(adv.templates ?? []), ...(adv.scenario_starters ?? []), ...(adv.table_expansions ?? [])]
-      .forEach((i: any) => { push("adventure_advice", i.key, i.content ?? "", i); });
-  }
-  for (const s of state.activeNovel?.supplementary_rulesets ?? []) {
-    for (const w of (s as any).wisdom ?? []) {
-      push((w as any).module ?? "supplementary_guidance", (w as any).key, (w as any).content ?? "", { ...(w as any), source_url: (w as any).source_url ?? `supplementary://${(s as any).slug}` });
-    }
-  }
-  return out;
-}
 
-function rulingConfidence(values: Array<string | undefined>): "HIGH" | "MEDIUM" | "LOW" {
-  const rank: Record<string, number> = { HIGH: 3, MEDIUM: 2, LOW: 1 };
-  let lowest = "HIGH";
-  for (const v of values) {
-    const key = String(v ?? "LOW").toUpperCase();
-    const normalized = rank[key] ? key : "LOW";
-    if ((rank[normalized] ?? 0) < (rank[lowest] ?? 0)) lowest = normalized;
-  }
-  return lowest as "HIGH" | "MEDIUM" | "LOW";
-}
 
 // REQ-589 — deterministic id: the smallest unused positive integer suffix.
-function nextRulingId(entries: Array<{ id: string }>): string {
-  const used = new Set<number>();
-  for (const e of entries) {
-    const m = /^ruling_(\d+)$/.exec(e.id);
-    if (m) used.add(parseInt(m[1], 10));
-  }
-  let n = 1;
-  while (used.has(n)) n++;
-  return `ruling_${n}`;
-}
 
-function rulingCap(): number {
-  return Math.max(0, configInt("TTRPG_MAX_RULING_ENTRIES", 500));
-}
 
 // REQ-265a — GM sees every item; Player/observer badges see non-GM-scoped items.
-function badgeCanSeeWisdom(item: any): boolean {
-  const badge = getBadge();
-  if (badge === "game_master" || badge === "none") return true;
-  return item?.badge_scope !== "game_master";
-}
 
 // REQ-022a/REQ-071a + §11.3 — badge guidance views that draw from the Novel's
 // live synthesis state. `viewBadge` selects the view (the badge named by the
 // URI); the caller's badge is a separate content filter (`canSeeGuidanceItem`),
 // so a Player caller never receives a GM-scoped item through the GM view.
-interface GuidanceItemBase {
-  badge_scope?: string;
-  provenance: string;
-  confidence: "HIGH" | "MEDIUM" | "LOW";
-}
 
-interface GuidanceVoiceItem extends GuidanceItemBase {
-  key: string;
-  name: string;
-  media_title: string;
-  media_type: string;
-  source: string;
-  description: string;
-}
 
-interface GuidanceToneItem extends GuidanceItemBase {
-  text: string;
-  anchor: string | null;
-}
 
-const GUIDANCE_CONFIDENCE_RANK: Record<string, number> = { HIGH: 0, MEDIUM: 1, LOW: 2 };
 
-function guidanceConfidence(item: any): "HIGH" | "MEDIUM" | "LOW" {
-  const c = String(item?.confidence ?? "").toUpperCase();
-  return c === "MEDIUM" || c === "LOW" ? (c as "MEDIUM" | "LOW") : "HIGH";
-}
 
 // Parameterised mirror of `badgeCanSeeWisdom`: the caller badge is an argument,
 // never read from global state, so view selection and content filtering cannot
 // be confused (REQ-032a).
-function canSeeGuidanceItem(item: { badge_scope?: string }, callerBadge: string): boolean {
-  if (callerBadge === "game_master" || callerBadge === "none") return true;
-  return item?.badge_scope !== "game_master";
-}
 
-function guidanceRank(a: GuidanceItemBase, b: GuidanceItemBase): number {
-  return (GUIDANCE_CONFIDENCE_RANK[a.confidence] ?? 0) - (GUIDANCE_CONFIDENCE_RANK[b.confidence] ?? 0);
-}
 
 // Ruleset Wisdom is always present (§11.3): before synthesis has run there is no
 // manifest, so the shipped vendor profiles stand in for it. `withWisdomKeys`
 // normalises their keys so the payload is stable and addressable.
-function guidanceVoiceItems(viewBadge: string): GuidanceVoiceItem[] {
-  const source = state.wisdomManifest
-    ? effectiveWisdomItems("narrative_voices")
-    : withWisdomKeys(DEFAULT_WISDOM).narrative_voices;
-  return (Array.isArray(source) ? source : [])
-    .filter((i: any) => i?.badge_scope === viewBadge || i?.badge_scope === "shared")
-    .map((i: any) => ({
-      badge_scope: i?.badge_scope,
-      key: String(i?.key ?? ""),
-      name: String(i?.name ?? ""),
-      media_title: String(i?.media_title ?? ""),
-      media_type: String(i?.media_type ?? ""),
-      source: String(i?.source ?? ""),
-      description: String(i?.description ?? ""),
-      confidence: guidanceConfidence(i),
-      provenance: provenanceTag(i),
-    }))
-    .sort((a, b) => guidanceRank(a, b) || a.name.localeCompare(b.name) || a.key.localeCompare(b.key));
-}
 
 // REQ-071a — `[narrative-tone]` samples: the ruleset composer's lines (always
 // present, no anchor) plus synthesis items filed under the narrative-tone
 // category. The tag survives rendering so the resource is the same retrievable
 // artifact the briefing composes.
-function guidanceToneItems(viewBadge: string): { ruleset: GuidanceToneItem[]; synthesis: GuidanceToneItem[] } {
-  const ruleset = composeNarrativeTone(promptInputsFor(state.activeNovel))
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line.startsWith("[narrative-tone]"))
-    .map((text) => ({
-      badge_scope: "shared",
-      text,
-      anchor: null,
-      confidence: "HIGH" as const,
-      provenance: provenanceTag({ tag: "ruleset" }),
-    }));
-  const synthesis = effectiveWisdomItems("supplementary_guidance")
-    .filter((i: any) => i?.category === "narrative-tone")
-    .filter((i: any) => i?.badge_scope === viewBadge || i?.badge_scope === "shared")
-    .map((i: any) => ({
-      badge_scope: i?.badge_scope,
-      text: `[narrative-tone] ${String(i?.content ?? i?.text ?? "")}`,
-      anchor: typeof i?.anchor === "string" && i.anchor ? String(i.anchor) : null,
-      confidence: guidanceConfidence(i),
-      provenance: provenanceTag(i),
-    }))
-    .sort((a, b) => guidanceRank(a, b) || a.text.localeCompare(b.text));
-  return { ruleset, synthesis };
-}
 
-function renderGuidanceVoice(badgeLabel: string, items: GuidanceVoiceItem[]): string {
-  const body = items.length === 0
-    ? "(no voice profiles — module empty)"
-    : items.map((i) => {
-      const heading = [i.name, i.media_title, i.media_type ? `(${i.media_type})` : ""].filter(Boolean).join(" — ");
-      const source = i.source ? `\n\nsource: ${i.source}` : "";
-      return `## ${i.provenance} ${heading}\n${i.description}${source}\n\nconfidence: ${i.confidence}`;
-    }).join("\n\n");
-  return `# ${badgeLabel} Voice Guidance\n\n## Ruleset Wisdom\n${body}`;
-}
 
-function renderGuidanceTone(badgeLabel: string, payload: { ruleset: GuidanceToneItem[]; synthesis: GuidanceToneItem[] }): string {
-  const section = (items: GuidanceToneItem[], empty: string): string => items.length === 0
-    ? empty
-    : items.map((i) => `${i.text}\n\nprovenance: ${i.provenance}\nconfidence: ${i.confidence}${i.anchor ? `\nanchor: ${i.anchor}` : ""}`).join("\n\n");
-  return `# ${badgeLabel} Tone Guidance\n\n## Ruleset Wisdom\n${section(payload.ruleset, "(no tone items — module empty)")}\n\n## Synthesis\n${section(payload.synthesis, "(no tone items — module empty)")}`;
-}
 
 // Provenance tag rendered in the briefing (§11.3, REQ-159) and in synthesis
 // resource output. Unknown tags are Tier-2 supplementary. §11.3 LOW-confidence
 // presentation (REQ-264a) — a LOW item carries the visible `[LOW]` marker with
 // its provenance tag so the pair reads `[supplementary] [LOW]` on every view.
-function provenanceTag(item: any): string {
-  const t = String(item?.tag ?? "");
-  const base = t === "vendor" ? "[vendor]" : t === "ruleset" ? "[ruleset]" : t === "player" ? "[player]" : "[supplementary]";
-  return String(item?.confidence ?? "").toUpperCase() === "LOW" ? `${base} [LOW]` : base;
-}
 
 // Lore groups (REQ-083a, REQ-083b) — grouped entries keyed by group name.
 server.registerResource("lore-groups", "lore://groups", { title: "Lore Groups" }, async () => {
@@ -10418,17 +2438,6 @@ server.registerResource("guidance-gm-foundations", "guidance://game_master/found
 // REQ-022a/REQ-071a + §11.3 — badge guidance views rendered from the Novel's
 // live synthesis state. The URI badge selects the view; the caller's badge
 // filters content (`canSeeGuidanceItem`), so both roles stay explicit.
-function guidanceViewText(badgeLabel: string, viewBadge: string, kind: "voice" | "tone"): string {
-  const caller = getBadge();
-  if (kind === "voice") {
-    return renderGuidanceVoice(badgeLabel, guidanceVoiceItems(viewBadge).filter((i) => canSeeGuidanceItem(i, caller)));
-  }
-  const payload = guidanceToneItems(viewBadge);
-  return renderGuidanceTone(badgeLabel, {
-    ruleset: payload.ruleset.filter((i) => canSeeGuidanceItem(i, caller)),
-    synthesis: payload.synthesis.filter((i) => canSeeGuidanceItem(i, caller)),
-  });
-}
 
 server.registerResource("guidance-player-voice", "guidance://player/voice", { title: "Player Voice Guidance" }, async () => ({
   contents: [{ uri: "guidance://player/voice", text: guidanceViewText("Player", "player", "voice"), mimeType: "text/markdown" }],
@@ -10445,20 +2454,6 @@ server.registerResource("guidance-gm-tone", "guidance://game_master/tone", { tit
 
 // Synthesis status + per-module resources (REQ-230, REQ-160)
 // total = full module size; activated = items the effective view exposes.
-function synthesisModuleCounts(): Record<string, { total: number; activated: number }> {
-  const manifest = state.wisdomManifest;
-  const out: Record<string, { total: number; activated: number }> = {};
-  for (const m of SYNTHESIS_MODULES) out[m] = { total: 0, activated: 0 };
-  if (!manifest) return out;
-  if (manifest.voice_examples) out.voice_examples.total = manifest.voice_examples.length;
-  if (manifest.lore_templates) out.lore_templates.total = manifest.lore_templates.length;
-  if (manifest.action_patterns) out.action_patterns.total = manifest.action_patterns.length;
-  if (manifest.supplementary_guidance) out.supplementary_guidance.total = manifest.supplementary_guidance.length;
-  if (manifest.adventure_advice) out.adventure_advice.total = (manifest.adventure_advice.templates?.length ?? 0) + (manifest.adventure_advice.scenario_starters?.length ?? 0) + (manifest.adventure_advice.table_expansions?.length ?? 0);
-  if (manifest.narrative_voices) out.narrative_voices.total = manifest.narrative_voices.length;
-  for (const m of SYNTHESIS_MODULES) out[m].activated = effectiveWisdomItems(m).length;
-  return out;
-}
 
 // REQ-226 — narrative voice profiles: media-cited narrative voice profiles
 // stored at synthesis://narrative_voices; ruleset-free/vendor-absent → empty.
@@ -10561,207 +2556,10 @@ server.registerResource("ui-novel", "ui://novel/current", { title: "Active Novel
 // REQ-321d — resolve a Codex entry into the active Novel. Returns the
 // materialized artifact's id, or null when the kind cannot be materialized
 // (pre-checked before any mutation, so import stays atomic).
-function codexSlug(s: string): string {
-  return String(s).toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
-}
 
-function materializeCodexEntry(
-  novel: any,
-  entry: any,
-  provenance: { id: string; kind: string; imported_at: string; codex_modified_at: string },
-): string {
-  const content = (entry.content ?? {}) as any;
-  const kind = entry.kind;
-  const findInPlace = (pool: Map<string, any>): [string, any] | undefined =>
-    [...pool.entries()].find(([, a]) => a.codex_source?.id === entry.id);
-
-  switch (kind) {
-    case "npc": {
-      const existing = findInPlace(novel.npcs);
-      if (existing) {
-        const npc = existing[1];
-        if (content.name !== undefined) npc.name = content.name;
-        if (content.description !== undefined) npc.description = content.description;
-        if (content.disposition !== undefined) npc.disposition = content.disposition;
-        if (content.location !== undefined) npc.location = content.location;
-        if (content.goals !== undefined) npc.personality = { ...(npc.personality ?? {}), goals: content.goals };
-        npc.codex_source = provenance;
-        return existing[0];
-      }
-      const id = `npc_${Date.now().toString(36)}_${codexSlug(entry.name ?? content.name ?? "entry")}`;
-      const npc: any = {
-        id, name: content.name ?? entry.name, description: content.description,
-        disposition: content.disposition, location: content.location,
-        conditions: [], condition_rounds: {},
-        personality: content.personality ?? (content.goals ? { goals: content.goals } : undefined),
-        codex_source: provenance,
-      };
-      novel.npcs.set(id, npc);
-      const roomMatch = [...novel.world.rooms.values()].find((r: any) => npc.location && r.name.toLowerCase() === String(npc.location).toLowerCase());
-      if (roomMatch) npc.room_id = roomMatch.name.toLowerCase();
-      return id;
-    }
-    case "character": {
-      const existing = findInPlace(novel.entities);
-      if (existing) {
-        const ent = existing[1];
-        if (content.personality) ent.personality = { ...(ent.personality ?? {}), ...content.personality };
-        if (content.stats) ent.stats = { ...(ent.stats ?? {}), ...content.stats };
-        if (content.voice_examples) ent.voice_examples = content.voice_examples;
-        if (content.conditions) ent.conditions = content.conditions;
-        if (content.inventory) ent.inventory = content.inventory;
-        ent.codex_source = provenance;
-        return existing[0];
-      }
-      const id = `character_${codexSlug(entry.name ?? content.name ?? "entry")}`;
-      state.addEntity(novel, {
-        id, name: content.name ?? entry.name,
-        personality: content.personality,
-        voice_examples: content.voice_examples,
-        inventory: content.inventory ?? [],
-        current_room: content.current_room ?? null,
-        conditions: content.conditions ?? [],
-        condition_rounds: content.condition_rounds ?? {},
-        stats: content.stats,
-        codex_source: provenance,
-      } as any);
-      return id;
-    }
-    case "scene": {
-      if (content.description !== undefined) novel.scene_description = content.description;
-      if (content.location !== undefined) novel.scene_location = content.location;
-      if (content.time_of_day !== undefined) novel.scene_time_of_day = content.time_of_day;
-      if (content.atmosphere !== undefined) novel.scene_atmosphere = content.atmosphere;
-      if (content.beat !== undefined) novel.scene_beat = content.beat;
-      if (content.type !== undefined) novel.scene_type = content.type;
-      return "scene";
-    }
-    case "encounter": {
-      novel.combat = { ...(content.combat ?? content), codex_source: provenance };
-      return "combat";
-    }
-    case "lore_entry": {
-      const key = content.key ?? codexSlug(entry.name ?? "lore");
-      novel.lore.set(key, {
-        key, content: content.content ?? "", triggers: content.triggers ?? [],
-        badge_scope: content.badge_scope ?? "game_master",
-        visibility: content.visibility ?? "gm_only",
-        known_by: Array.isArray(content.known_by) ? content.known_by : [],
-        priority: content.priority ?? 0, sticky: 0, sticky_remaining: 0,
-        enabled: true, codex_source: provenance,
-      });
-      return key;
-    }
-    case "faction": {
-      const faction = { ...(content as any), name: content.name ?? entry.name, codex_source: provenance };
-      novel.factions.push(faction);
-      return faction.name;
-    }
-    case "countdown": {
-      const name = content.name ?? entry.name;
-      novel.countdowns.set(name, {
-        name, ticks: content.ticks ?? content.total ?? 0,
-        total: content.total ?? content.ticks ?? 0, type: content.type ?? "narrative",
-        scope: content.scope, direction: content.direction,
-        // REQ-353 — narrative clocks tick on scene transitions by default.
-        on_scene_transition: content.on_scene_transition ?? ((content.type ?? "narrative") === "narrative"),
-        triggers: content.triggers,
-        world_effect: content.world_effect, codex_source: provenance,
-        survival: content.survival,
-      });
-      return name;
-    }
-    case "room": {
-      const lower = String(content.name ?? entry.name).toLowerCase();
-      novel.world.rooms.set(lower, {
-        name: content.name ?? entry.name, description: content.description ?? "",
-        exits: new Map(), doorRefs: new Map(), annotations: content.annotations ?? {},
-        codex_source: provenance,
-      });
-      return lower;
-    }
-    case "thing": {
-      const lower = String(content.name ?? entry.name).toLowerCase();
-      novel.world.things.set(lower, {
-        ...(content as any), name: content.name ?? entry.name,
-        kind: content.kind ?? "thing", codex_source: provenance,
-      });
-      return lower;
-    }
-    case "equipment_template": {
-      const target = novel.entities.get(content.entity_id) ?? novel.npcs.get(content.entity_id);
-      target.inventory = target.inventory ?? [];
-      if (content.item) target.inventory.push(String(content.item).toLowerCase());
-      return String(content.item ?? entry.name);
-    }
-    case "spell_template": {
-      const target = novel.entities.get(content.entity_id) ?? novel.npcs.get(content.entity_id);
-      if (!Array.isArray(target.spells)) target.spells = [];
-      target.spells.push(content.name ?? entry.name);
-      return String(content.name ?? entry.name);
-    }
-    case "relationship_template": {
-      novel.relationships.push({
-        entity_a: content.entity_a, entity_b: content.entity_b,
-        type: content.type, value: content.value, description: content.description,
-      });
-      return `${content.entity_a}:${content.entity_b}`;
-    }
-    case "voice_profile": {
-      const name = String(entry.name ?? "").toLowerCase();
-      const targetId = [...novel.entities.keys()].find((id) => id.includes(name) || (novel.entities.get(id)!.name ?? "").toLowerCase() === name)
-        ?? [...novel.entities.keys()].find((id) => id.includes(name.replace("voice_profile_", "")));
-      const target = targetId ? novel.entities.get(targetId)! : undefined;
-      if (!target) return "";
-      if (!target.voice_examples) target.voice_examples = [];
-      for (const v of content.corrected_text ?? []) {
-        target.voice_examples.push({ context: v.context ?? "codex import", dialogue: v.corrected_text, tag: "codex-corrected" });
-      }
-      target.codex_source = provenance;
-      return targetId!;
-    }
-    case "adventure": {
-      const suggested = content.suggested_beats;
-      if (Array.isArray(suggested)) {
-        novel.story_beats.push(...suggested.map((sb: any) => ({ beat: sb.beat, scene_preview: sb.scene_preview, source: "adventure-scaffold" as const, codex_source: provenance })));
-        novel.adventure_set = true;
-      }
-      return `adventure_${entry.id}`;
-    }
-    default:
-      return "";
-  }
-}
 
 // REQ-321c/d/k — validate a Codex import before any mutation so a partial
 // failure leaves novel state untouched. Returns an error message, or null.
-function codexImportPrecheck(novel: any, entry: any): string | null {
-  // REQ-387b — a ruleset-specific entry cannot enter a Novel of another scope;
-  // both slugs are named. An untagged entry imports into any scope.
-  if (entry.ruleset && novel.ruleset && entry.ruleset !== novel.ruleset) {
-    return `entry ruleset '${entry.ruleset}' does not match the Novel's ruleset '${novel.ruleset}'.`;
-  }
-  const supported = ["npc", "character", "scene", "encounter", "lore_entry", "faction", "countdown", "room", "thing", "equipment_template", "spell_template", "relationship_template", "voice_profile", "adventure"];
-  if (!supported.includes(entry.kind)) return `kind '${entry.kind}' is not supported for import.`;
-  const content = (entry.content ?? {}) as any;
-  if (entry.kind === "npc" && ![...novel.npcs.values()].some((n: any) => n.codex_source?.id === entry.id) && capGuard("npcs", novel.npcs.size)) {
-    return "NPC cardinality cap reached.";
-  }
-  if (entry.kind === "character" && ![...novel.entities.values()].some((e: any) => e.codex_source?.id === entry.id) && capGuard("entities", novel.entities.size)) {
-    return "entity cardinality cap reached.";
-  }
-  if (entry.kind === "equipment_template" || entry.kind === "spell_template") {
-    if (!novel.entities.has(content.entity_id) && !novel.npcs.has(content.entity_id)) {
-      return `target entity '${content.entity_id}' not found for ${entry.kind}.`;
-    }
-  }
-  if (entry.kind === "voice_profile") {
-    const name = String(entry.name ?? "").toLowerCase();
-    const match = [...novel.entities.keys()].some((id) => id.includes(name) || (novel.entities.get(id)!.name ?? "").toLowerCase() === name);
-    if (!match) return `no matching entity for voice_profile '${entry.name}'.`;
-  }
-  return null;
-}
 
 // REQ-212/213 — generation-table rolling against the bound ruleset's weighted tables.
 // Codex (REQ-321, REQ-332, REQ-347, REQ-352) — consolidated tool with an `action` discriminator covering
@@ -10772,15 +2570,7 @@ function codexImportPrecheck(novel: any, entry: any): string | null {
 // REQ-661 — one codex writer. manage_codex (action: set) and a campaign-less
 // manage_npc (action: create) both go through it, so id derivation, scope
 // defaulting, and persistence cannot drift apart.
-function codexEntryId(kind: string, name: string): string {
-  return `${kind.toLowerCase()}_${name.toLowerCase().replace(/[^a-z0-9]+/g, "_")}`;
-}
 
-function putCodexEntry(entry: any): string {
-  state.codex.set(entry.id, entry);
-  state.saveCodex();
-  return entry.id;
-}
 
 registerManageCodexTool(server.registerTool, toolCtx);
 
@@ -10797,206 +2587,29 @@ registerSynthesisTools(server.registerTool, toolCtx, synthesisPorts);
 // REQ-078a/§6.4.1 — build-time prompt inputs travel in the package model.
 // A ruleset-free Novel or a package without the field yields null, and the
 // composer returns the ruleset-free body.
-function promptInputsFor(novel: NovelState | null | undefined): PromptInputs | null {
-  if (!novel?.ruleset) return null;
-  try {
-    const model = rulesets.hydrate(novel.ruleset).model as any;
-    const inputs = model?.prompt_inputs;
-    return inputs && typeof inputs === "object" ? inputs as PromptInputs : null;
-  } catch {
-    // A failed hydration is surfaced elsewhere; prompts fall back generically.
-    return null;
-  }
-}
 
 // REQ-023a — intent categories come from the live surface registry's action
 // classifications, not a maintained keyword list.
-function runWorkflowCategories(toolNames: string[]): ToolCategory[] {
-  const registry = surfaceRegistry();
-  if (!registry) return [];
-  const hidden = hiddenAliasNames(registry);
-  const byGroup = new Map<string, string[]>();
-  for (const [key, decl] of Object.entries(registry.actions)) {
-    if (decl.compatibility) continue;
-    const tool = key.includes(".") ? key.slice(0, key.indexOf(".")) : key;
-    if (!toolNames.includes(tool) || hidden.has(tool)) continue;
-    const tools = byGroup.get(decl.group) ?? [];
-    if (!tools.includes(tool)) tools.push(tool);
-    byGroup.set(decl.group, tools);
-  }
-  return [...byGroup.entries()]
-    .map(([category, tools]) => ({ category, tools: tools.sort() }))
-    .sort((a, b) => a.category.localeCompare(b.category));
-}
 
 
 // REQ-232c — the intro prompt includes the persisted gm_context summary on
 // resume. Only populated fields are listed; an empty context yields no block.
-function gmContextSummary(novel: NovelState | null | undefined): string | undefined {
-  const ctx = novel?.gm_context;
-  if (!ctx) return undefined;
-  const lines: string[] = [];
-  const scalar: Array<[keyof typeof ctx, string]> = [
-    ["current_scene", "Scene"],
-    ["immediate_situation", "Situation"],
-    ["pending_player_action", "Pending action"],
-    ["short_term_plans", "Short-term plans"],
-    ["long_term_plans", "Long-term plans"],
-    ["player_goals", "Player goals"],
-  ];
-  for (const [key, label] of scalar) {
-    const value = (ctx as any)[key];
-    if (typeof value === "string" && value.trim().length > 0) lines.push(`- ${label}: ${value}`);
-  }
-  const story = Array.isArray((ctx as any).story_context) ? (ctx as any).story_context : [];
-  for (const entry of story.slice(-3)) lines.push(`- Recent beat: ${entry}`);
-  const vows = Array.isArray((ctx as any).active_vows) ? (ctx as any).active_vows : [];
-  for (const vow of vows) lines.push(`- Vow: ${vow.name} (${vow.difficulty}, ${vow.milestone_count} milestones)`);
-  return lines.length > 0 ? lines.join("\n") : undefined;
-}
 
 // REQ-138a — one rendering path for the six host prompts. The wrapper owns the
 // per-prompt input assembly and is the only caller of applyPromptBudget on the
 // prompt path, so health measures the served text and scans the source text
 // without a second, divergent composition.
-interface HostPromptRender { source: string; served: string }
 
-function promptMessage(text: string) {
-  return { messages: [{ role: "user" as const, content: { type: "text" as const, text } }] };
-}
 
-function renderIntroPrompt(): HostPromptRender {
-  // REQ-063b — preview truncation at TTRPG_NOVEL_PREVIEW_CHARS (default 120),
-  // session count, last-played date, and synthesis status per Novel.
-  const previewChars = configInt("TTRPG_NOVEL_PREVIEW_CHARS", 120);
-  const previewOf = (d: string): string => {
-    const firstSentence = (d || "").trim().split(/(?<=[.!?])\s/)[0] ?? "";
-    const base = firstSentence || (d || "").trim();
-    return base.length > previewChars ? base.slice(0, previewChars) + "…" : base;
-  };
-  const synthesisStatus = (n: NovelState): string => {
-    const activated = Object.values(n.synthesis_activated ?? {}).reduce<number>((a, b) => a + (Array.isArray(b) ? b.length : 0), 0);
-    const player = Object.values(n.player_synthesis ?? {}).reduce<number>((a, b) => a + (Array.isArray(b) ? b.length : 0), 0);
-    return `synthesis ${activated} activated, ${player} player`;
-  };
-  const novels = [...state.novels.entries()].map(([slug, n]) => ({ slug, name: n.name, description: n.description, modified: n.metadata.modified, sessions: n.metadata.session_count, synthesis: synthesisStatus(n) }));
 
-  const libraryLines = novels.length > 0
-    ? novels.map((n) => `- ${n.name} — ${previewOf(n.description) || "no description yet"} (sessions ${n.sessions}, last played ${n.modified}, ${n.synthesis})`).join("\n")
-    : "";
 
-  const library = novels.length > 0
-    ? `\n## Your worlds\n${libraryLines}\n\nYou have ${novels.length} ${novels.length === 1 ? "world" : "worlds"}. Which would you like to resume, or create a new one?`
-    : `\n## Your worlds\nThere are no worlds yet. Create your first one — a named, persistent campaign that holds your scenes, characters, and world.`;
 
-  const source = composeIntro({
-    inputs: promptInputsFor(state.activeNovel),
-    library,
-    specRepoUrl: specRepoUrl(),
-    gmContext: gmContextSummary(state.activeNovel),
-  });
-  return { source, served: applyPromptBudget(source) };
-}
 
-function renderBadgeBriefingPrompt(mutate: boolean): HostPromptRender {
-  // The composer applies its own REQ-118 budget (plus the never-truncated intro
-  // pointer and consistency footer), so served and source are the same text.
-  const text = composeBadgeBriefing(state.activeNovel, { mutate });
-  return { source: text, served: text };
-}
-
-function renderNarratePrompt(): HostPromptRender {
-  // REQ-598 — role-scoped narrator surface. Clearance follows the AI narrative
-  // role (REQ-304), not the human badge.
-  const novel = state.activeNovel;
-  let text: string;
-  if (!novel) {
-    text = "## Narration clearance\nNo active Novel — create or resume one before narrating.";
-  } else {
-    const role = narrativeRole(novel);
-    text = role
-      ? composeNarrationClearance(novel, role)
-      : "## Narration clearance\nUnder the Editor badge there is no narrative role. Switch to the Player, Game Master, or Observer badge to narrate.";
-  }
-  return { source: text, served: text };
-}
-
-function renderSessionZeroPrompt(): HostPromptRender {
-  // REQ-078 — session zero prompt: eight sections in order, plain-English
-  // throughout with no tool names.
-  const novel = state.activeNovel;
-  const index = novel?.adventure_index;
-  const source = composeSessionZero({
-    inputs: promptInputsFor(novel),
-    rosterCount: state.roster.size,
-    adventure: index
-      ? {
-          premise: index.premise,
-          factions: (index.factions ?? []).map((f) => `${f.name}${f.goals ? ` (${f.goals})` : ""}`),
-          npcs: (index.npcs ?? []).map((n) => n.name),
-          opening: index.locations?.[0]?.description,
-        }
-      : null,
-  });
-  return { source, served: applyPromptBudget(source) };
-}
-
-function renderNovelSetupPrompt(): HostPromptRender {
-  const novel = state.activeNovel;
-  const marc = (done: boolean) => (done ? "[✓]" : "[→]");
-  const steps = novel
-    ? {
-        adventure: marc(novel.adventure_set),
-        characters: marc(novel.characters_present),
-        sessionZero: marc(novel.session_zero_completed),
-        rosterCount: state.roster.size,
-      }
-    : { adventure: "[→]", characters: "[→]", sessionZero: "[→]", rosterCount: state.roster.size };
-  const authoring = "[→]";
-  const source = composeNovelSetup({
-    inputs: promptInputsFor(novel),
-    steps,
-    authoring,
-  });
-  return { source, served: applyPromptBudget(source) };
-}
 
 // REQ-015/T155 — the intent prompt maps the caller's own words to the live
 // registry. The fixed probe intent keeps `spec_health.prompt_health` stable
 // when the health read measures the prompt without a caller intent (REQ-138).
-const WORKFLOW_PROBE_INTENT = "look around the room";
-function renderRunWorkflowPrompt(intent: string = WORKFLOW_PROBE_INTENT): HostPromptRender {
-  const registeredTools: Record<string, any> = registeredToolMap();
-  // REQ-032a/REQ-032c — the intent prompt is badge-filtered like `tools/list`:
-  // filter before both the composition and the category derivation, so no
-  // GM-only tool name or category label reaches a Player or Observer.
-  const badge = getBadge();
-  const toolNames = Object.keys(registeredTools)
-    .filter((name) => toolsVisibleToBadge(name, badge, registeredTools[name]?.annotations))
-    .sort();
-  const novel = state.activeNovel;
-  const rulesetBound = !!novel?.ruleset;
-  const source = composeRunWorkflow({
-    inputs: promptInputsFor(novel),
-    rulesetBound,
-    toolNames,
-    categories: runWorkflowCategories(toolNames),
-    intent,
-  });
-  return { source, served: applyPromptBudget(source) };
-}
 
-function renderHostPromptText(name: string, opts: { mutate?: boolean; intent?: string } = {}): HostPromptRender | null {
-  switch (name) {
-    case "intro": return renderIntroPrompt();
-    case "badge_briefing": return renderBadgeBriefingPrompt(opts.mutate === true);
-    case "narrate": return renderNarratePrompt();
-    case "session_zero": return renderSessionZeroPrompt();
-    case "novel_setup": return renderNovelSetupPrompt();
-    case "run_workflow": return renderRunWorkflowPrompt(opts.intent);
-    default: return null;
-  }
-}
 
 server.prompt("intro", "Introduction and Getting Started", async () => {
   return promptMessage(renderHostPromptText("intro")!.served);
@@ -11025,30 +2638,6 @@ server.prompt("run_workflow", "Map Intent to Tools", { intent: z.string().descri
 // REQ-166/REQ-282 — the entity personality group. Entity blocks render for
 // every badge; NPC blocks are badge-filtered by scope (REQ-282a: GM sees all,
 // Player sees shared-scope NPCs). The voice directive follows its NPC's block.
-function composePersonalityGroup(novel: NovelState, badge: string): string {
-  const isGM = badge === "game_master" || badge === "none" || badge === "observer";
-  const blocks: string[] = [];
-  const activeTypes = novel.scene_type ?? [];
-  for (const entity of novel.entities.values()) {
-    if (!hasPersonalityData(entity)) continue;
-    blocks.push(renderPersonalityBlock(entity.name, personalityFieldsFor(entity), voiceExamplesFor(entity, activeTypes)));
-  }
-  const sceneLoc = novel.scene_location?.toLowerCase();
-  for (const npc of novel.npcs.values()) {
-    if (!isGM && npc.scope !== "shared") continue;
-    if (!hasPersonalityData(npc)) continue;
-    blocks.push(renderPersonalityBlock(npc.name, personalityFieldsFor(npc), voiceExamplesFor(npc, activeTypes), { npc: true }));
-    const examples = voiceExamplesFor(npc, activeTypes);
-    const present = !sceneLoc || (!!npc.location && npc.location.toLowerCase() === sceneLoc);
-    if (present && examples.length > 0) {
-      const voice = npc.personality?.voice ?? "";
-      const snippet = examples.slice(0, 2).map((ex) => `Example: "${ex.dialogue}"`).join(" ");
-      blocks.push(`Voice directive (${npc.name}, ${npcRole(npc)}): ${voice || "unvoiced"}.\n${snippet}\n${avoidLine(voice)}`);
-    }
-  }
-  if (blocks.length === 0) blocks.push("[No entity personality data recorded.]");
-  return `\n\n### Personality\n${blocks.join("\n\n")}`;
-}
 
 // ── Badge-briefing section registry ────────────────────────────────────
 // REQ-082a/REQ-109d/REQ-109e — one ordered registry drives composition,
@@ -11057,1033 +2646,35 @@ function composePersonalityGroup(novel: NovelState, badge: string): string {
 // rendered set. REQ-185a — every REQ-109 group with a runtime representation
 // carries a stable snake_case token; the token-to-group mapping is recorded in
 // DECISIONS.md (REQ-082b).
-type BriefingCtx = {
-  novel: NovelState;
-  badge: any;
-  entity: any;
-  mutate: boolean;
-  orientation: string;
-  orientationBadge: string;
-  includeCountdowns: boolean;
-};
 
-type BriefingSection = {
-  token: string;
-  group: string;
-  layer: "critical" | "supplementary";
-  badges?: string[];
-  empty: "marker" | "omit";
-  hasContent: (ctx: BriefingCtx) => boolean;
-  render: (ctx: BriefingCtx) => string;
-};
 
-const GM_OR_OBSERVER = ["game_master", "observer"];
-const GM_ONLY = ["game_master"];
 
 // REQ-109e — resolved default order: the decision-critical layer first
 // (REQ-109d places the enumeration order inside each layer; REQ-281b fixes
 // narrative threads after entities and before combat state), then the
 // supplementary layer headed by the who-they-are summary (REQ-109c2).
-const BRIEFING_SECTIONS: BriefingSection[] = [
-  {
-    // REQ-109c1, REQ-076, REQ-335 — scene state, surface settings, current beat.
-    token: "scene_state",
-    group: "current scene state",
-    layer: "critical",
-    empty: "marker",
-    hasContent: (c) => !!c.novel.scene_description,
-    render: (c) => `${c.novel.scene_description ? `\n**Scene:** ${c.novel.scene_description} (${c.novel.scene_type.join(", ")})` : ""}
-**Player-Detail:** ${detailLevel}
-**Player-Register:** ${playerRegister}
-**Beat:** ${currentBeat(c.novel)}`,
-  },
-  {
-    // REQ-220/REQ-223 — narrative point of view directive.
-    token: "point_of_view",
-    group: "narrative POV directive",
-    layer: "critical",
-    badges: ["game_master", "player"],
-    empty: "marker",
-    hasContent: (c) => !!c.novel.pov_mode,
-    render: (c) => {
-      if (c.novel.pov_mode === "character" && c.entity) {
-        return `\n\n### Point of view\nDescribe the scene through ${c.entity.name}'s eyes — what they see, hear, and feel.`;
-      }
-      return "\n\n### Point of view\nPOV: none — narration is omniscient.";
-    },
-  },
-  {
-    // REQ-074b/REQ-307b — party listing and the non-GM active-entity line.
-    token: "entities",
-    group: "active entities",
-    layer: "critical",
-    empty: "omit",
-    hasContent: (c) => c.novel.entities.size > 0 || !!c.entity,
-    render: (c) => {
-      let out = "";
-      if (c.novel.entities.size > 0) {
-        const ids = presentEntityIds(c.novel);
-        const lines = [...c.novel.entities.values()].map((e: any) => {
-          const present = ids === null || ids.has(e.id);
-          const hp = entityHp(e);
-          const bits: string[] = [e.id === c.novel.active_entity_id ? `**${e.name}** (active)` : e.name];
-          if (hp.hp !== undefined) bits.push(hp.max_hp !== undefined ? `HP ${hp.hp}/${hp.max_hp}` : `HP ${hp.hp}`);
-          if ((e.conditions ?? []).length > 0) bits.push(e.conditions.join(", "));
-          if (!present) bits.push(`[not present]${e.current_room ? ` (last seen: ${e.current_room})` : ""}`);
-          else if (e.current_room) bits.push(`at ${e.current_room}`);
-          return `- ${bits.join(" — ")}`;
-        });
-        out += `\n\n### Party\n${lines.join("\n")}`;
-      }
-      if (c.entity && c.badge !== "game_master") {
-        out += `\n**Active entity:** ${c.entity.name}`;
-        if (c.entity.current_room) out += ` — ${c.entity.current_room}`;
-        if (c.entity.inventory.length > 0) out += ` — holding: ${c.entity.inventory.join(", ")}`;
-      }
-      return out;
-    },
-  },
-  {
-    // REQ-281/REQ-073a1 — narrative threads. REQ-281b fixes this section after
-    // entities and before combat state (the countdown sub-block is REQ-281c)
-    // and requires it under the Player badge too.
-    token: "narrative_threads",
-    group: "narrative threads",
-    layer: "critical",
-    badges: ["game_master", "observer", "player"],
-    empty: "marker",
-    hasContent: () => true,
-    render: (c) => {
-      const threadLines: string[] = [];
-      // REQ-281b — the Player leg sees only own-entity bonds and shared-scope
-      // content; GM and observer keep the full list. The predicate is
-      // `!== "player"` (not `=== "game_master"`) so observer content is
-      // unchanged.
-      const player = c.badge === "player";
-      const pacing = pacingSignalText(c.novel);
-      if (pacing) threadLines.push(pacing);
-      // REQ-236b — relationship-change markers for the current scene.
-      threadLines.push(...relationshipMarkerLines(c.novel, c.badge, c.entity?.id));
-      // REQ-234b/REQ-234c/REQ-234d — secret-implied relationship recommendations
-      // are Game Master guidance only. The section also renders for the Observer,
-      // so this is an explicit badge check rather than the section's `!player`
-      // guard.
-      if (c.badge === "game_master") {
-        for (const rec of secretRelationshipRecommendations(c.novel)) {
-          threadLines.push(`Relationship suggestion: consider a ${rec.type} relationship between ${rec.holder_name} and ${rec.target_name} (implicated by secret '${rec.secret_key}').`);
-        }
-      }
-      // REQ-109c3/REQ-246 — story-journal navigation is GM/observer guidance.
-      if (!player) {
-        const unresolvedDecisions = c.novel.story_journal.filter((s: any) => s.type === "decision" && !c.novel.story_journal.some((x: any) => x.type === "consequence" && x.scene_anchor === s.scene_anchor));
-        for (const s of unresolvedDecisions.slice(-3)) threadLines.push(`Unresolved: ${s.entry}`);
-      }
-      // REQ-281b — own-entity bonds only for the Player. The visibility filter
-      // precedes the tail cap so a visible bond is never crowded out by bonds
-      // the Player cannot see.
-      const openBonds = c.novel.story_journal.filter((s: any) => s.type === "bond" && !c.novel.story_journal.some((x: any) => x.type === "consequence" && x.entry === s.entry))
-        .filter((s: any) => !player || (!!c.entity && (s.entity_ids ?? []).includes(c.entity.id)));
-      for (const s of openBonds.slice(-3)) threadLines.push(`Promise: ${s.entry}`);
-      for (const v of c.novel.vows) {
-        // REQ-289e — the Player reads vow state only when the vow is shared or
-        // party-scoped; the GM sees every active vow.
-        if (player && v.scope !== "shared" && v.scope !== "party") continue;
-        if (v.state === "active") {
-          const description = v.description ? ` — ${v.description}` : "";
-          const parties = (v.parties ?? []).length > 0 ? ` (parties: ${v.parties.join(", ")})` : "";
-          threadLines.push(`Vow: ${v.name}${description}${parties} (${v.difficulty}, ${v.milestones}/${v.rank_track} milestones)`);
-        }
-      }
-      // REQ-073a1 — a linked chain renders as an indented tree: parents first.
-      // REQ-073 — the Player leg honors `badge_scope` per clock, the same rule
-      // `countdown://active` applies.
-      if (c.includeCountdowns) {
-        const clockLines: string[] = [];
-        const visibleClock = (cd: any) => !player || cd.badge_scope !== "game_master";
-        for (const [name, cd] of c.novel.countdowns) {
-          if (cd.linked_parent) continue;
-          if ((cd.ticks > 0 || cd.clock_type === "mission") && visibleClock(cd)) clockLines.push(`Countdown: ${name} (${countdownDisplay(cd)})`);
-          for (const [childName, child] of c.novel.countdowns) {
-            if (child.linked_parent !== name) continue;
-            if (!visibleClock(child)) continue;
-            clockLines.push(`  Countdown: ${childName} (${countdownDisplay(child)})`);
-          }
-        }
-        threadLines.push(...clockLines);
-      }
-      if (c.badge === "game_master") {
-        for (const [, npc] of c.novel.npcs) {
-          if (npc.disposition && npc.disposition !== "neutral") threadLines.push(`${npc.name} (${npc.disposition})`);
-        }
-      }
-      // REQ-355/REQ-356 and REQ-322a — coupling advisories and the
-      // vow-countdown suggestion are GM/observer guidance ("The GM may accept").
-      if (!player) {
-        threadLines.push(...collectCouplingAdvisories(c.novel, c.entity));
-        // REQ-322 — vow-countdown coupling suggestion surfaced in narrative_threads.
-        if (c.novel.pending_vow_countdown_suggestion) {
-          const s = c.novel.pending_vow_countdown_suggestion;
-          threadLines.push(`Vow countdown suggestion: create '${s.countdown_name}' (${s.tick_count} ticks, mission) tied to vow '${s.vow_name}' — respond \`accept\` or \`decline\`.`);
-        }
-      }
-      return threadLines.length > 0
-        ? `\n\n### Narrative threads\n${threadLines.join("\n")}`
-        : "\n\n### Narrative threads\n[No unresolved threads.]";
-    },
-  },
-  {
-    // REQ-043e/f — active combat group; omitted when no combat is active.
-    token: "combat_state",
-    group: "active combat state",
-    layer: "critical",
-    empty: "omit",
-    hasContent: (c) => !!c.novel.combat?.active,
-    render: (c) => c.novel.combat?.active ? `\n\n### Combat\n${state.combatReport(c.novel, c.badge).trim()}` : "",
-  },
-  {
-    // REQ-075c/d — NPC depth listing (appearance metadata maintained here on a
-    // mutating render, and by the scene-set path when a scene places an NPC).
-    token: "npcs",
-    group: "active NPCs",
-    layer: "critical",
-    badges: GM_OR_OBSERVER,
-    empty: "omit",
-    hasContent: (c) => c.novel.npcs.size > 0,
-    render: (c) => {
-      if (c.novel.npcs.size === 0) return "";
-      const sceneLoc = c.novel.scene_location?.toLowerCase();
-      const lines: string[] = [];
-      for (const [, npc] of c.novel.npcs) {
-        // REQ-075d — a listed-but-absent NPC must not refresh last_seen.
-        const inScene = !sceneLoc || (npc.location && npc.location.toLowerCase() === sceneLoc);
-        if (c.mutate && inScene) recordNpcAppearance(c.novel, npc);
-        const bits: string[] = [npc.name];
-        const facts: string[] = [];
-        if (npc.disposition) facts.push(npc.disposition);
-        if (npc.location) facts.push(`at ${npc.location}`);
-        if (!inScene) facts.push("[not present]");
-        if (facts.length > 0) bits.push(facts.join(", "));
-        lines.push(`- ${bits.join(" — ")}${npcDepthMarker(c.novel, npc)}`);
-      }
-      return `\n\n### NPCs (depth)\n${lines.join("\n")}`;
-    },
-  },
-  {
-    // REQ-083f/REQ-155/REQ-328b — triggered lore (every badge).
-    token: "lore",
-    group: "active lore entries",
-    layer: "critical",
-    empty: "omit",
-    hasContent: (c) => selectLoreLines(c.novel, c.badge).lines.length > 0,
-    render: (c) => composeLoreSection(c.novel, c.badge),
-  },
-  {
-    // REQ-310 — campaign memory, decision-critical, before the entity surface.
-    token: "campaign_memory",
-    group: "campaign memory",
-    layer: "critical",
-    empty: "omit",
-    hasContent: (c) => (c.novel.campaign_memory ?? []).length > 0,
-    render: (c) => composeCampaignMemorySection(c.novel, c.badge),
-  },
-  {
-    // REQ-626/REQ-634 — subjective memory records per badge.
-    token: "subjective_memory",
-    group: "subjective memory",
-    layer: "critical",
-    empty: "omit",
-    hasContent: (c) => !!c.novel.subjective_memory && Object.keys(c.novel.subjective_memory).length > 0,
-    render: (c) => composeSubjectiveMemorySection(c.novel, c.badge),
-  },
-  {
-    // REQ-286 — knowledge state (decision-critical for every badge with an entity).
-    token: "knowledge_state",
-    group: "knowledge state",
-    layer: "critical",
-    empty: "marker",
-    hasContent: (c) => !!c.entity,
-    render: (c) => composeKnowledgeState(c.novel, c.entity, c.badge),
-  },
-  {
-    // REQ-400 — State-Persistence Directive (never-truncated tier).
-    token: "state_persistence",
-    group: "state persistence directive",
-    layer: "critical",
-    badges: GM_ONLY,
-    empty: "omit",
-    hasContent: () => true,
-    render: () => {
-      const categoryTokens = PERSISTENCE_CATEGORY_TOKENS
-        .map((row) => `${row.category} (${row.directive})`)
-        .join(", ");
-      return `\n\n### State persistence
-Commit every narratable change to state in the same turn you narrate it — scene changes (scene, action: set), mechanical outcomes (countdown, condition), disposition shifts (npc, action: update), story beats (story, action: record), base-capability outcomes (fate, ironsworn, forged), and the remaining state categories: ${categoryTokens}.`;
-    },
-  },
-  {
-    // REQ-401 — state_ledger decision-critical token (never-truncated).
-    token: "state_ledger",
-    group: "state ledger",
-    layer: "critical",
-    badges: GM_ONLY,
-    empty: "omit",
-    hasContent: () => true,
-    render: (c) => {
-      const ledgerLines = [
-        `Last state mutation: ${c.novel.last_mutation_at ? new Date(c.novel.last_mutation_at).toISOString() : "none this session"}`,
-      ];
-      for (const [group, count] of Object.entries(c.novel.mutation_counts_by_group)) {
-        if (count > 0) ledgerLines.push(`  ${group}: ${count}`);
-      }
-      if (state.stateDriftActive(c.novel)) ledgerLines.push(`  [state-drift] GM context saved after last mutation — narration may be uncommitted.`);
-      if (c.novel.state_regression) ledgerLines.push(`  [state-regression] restored from backup (audit gap ${c.novel.state_regression.audit_gap}).`);
-      return `\n\n### state_ledger\n${ledgerLines.join("\n")}`;
-    },
-  },
-  {
-    // REQ-339/REQ-233a — World in Motion: goal-pursuit and world-change
-    // suggestions. The reactivity cycle runs only while world reactivity is on.
-    token: "world_in_motion",
-    group: "world in motion",
-    layer: "critical",
-    badges: GM_ONLY,
-    empty: "omit",
-    // The reactivity cycle can create its own suggestions during a mutating
-    // render, so content presence is decided by the renderer, not before it.
-    hasContent: () => worldReactivityOn(),
-    render: (c) => {
-      if (!worldReactivityOn()) return "";
-      if (c.mutate && npcAutonomyOn()) {
-        for (const [, npc] of c.novel.npcs) {
-          const goal = npc.personality?.goals;
-          if (!goal) continue;
-          const prevSuggestion = c.novel.npc_goal_suggestions.find((s: any) => s.npc_id === npc.id);
-          if (prevSuggestion?.state === "dismissed" || prevSuggestion?.state === "accepted") continue;
-          ensureGoalSuggestion(c.novel, npc.id, npc.name, goal);
-        }
-      }
-      // REQ-339e — session-boundary beats, once per session, derived from the
-      // audit log. Default off; requires NPC autonomy.
-      if (c.mutate && npcAutonomyOn() && npcProactiveBoundaryOn() && !boundaryBeatFiredThisSession(c.novel)) {
-        const surfaced: string[] = [];
-        for (const [, npc] of c.novel.npcs) {
-          const goal = npc.personality?.goals;
-          if (!goal) continue;
-          const prev = c.novel.npc_goal_suggestions.find((s: any) => s.npc_id === npc.id);
-          if (prev?.state === "dismissed" || prev?.state === "accepted") continue;
-          ensureGoalSuggestion(c.novel, npc.id, npc.name, goal);
-          surfaced.push(npc.id);
-        }
-        if (surfaced.length > 0) audit("npc-boundary-beat", { npcs: surfaced });
-      }
-      const active = c.novel.npc_goal_suggestions.filter((s: any) => s.state !== "dismissed" && s.state !== "accepted");
-      const npcLines = active.map((s: any) => {
-        // REQ-339d — the auto-apply option surfaces only for NPCs carrying a
-        // populated mind directive when TTRPG_NPC_MIND=on.
-        const npc = c.novel.npcs.get(s.npc_id);
-        const choices = npcMindOn() && npc?.mind?.directive
-          ? "`accept`, `defer`, `dismiss`, or `auto-apply`"
-          : "`accept`, `defer`, or `dismiss`";
-        return `${s.text}\n   — respond ${choices} (suggestion ${s.npc_id})`;
-      });
-      // REQ-233a2 — pending world changes carry source, summary, and labels.
-      const changeLines = c.novel.world_in_motion
-        .filter((ch: any) => ch.state === "pending" || ch.state === "deferred")
-        .map((ch: any) => {
-          const affects = ch.targets.length > 0 ? `; affects: ${ch.targets.join(", ")}` : "";
-          return `${ch.summary}\n   — source: ${ch.source}${affects}; respond \`accept\`, \`modify\`, or \`defer\` (change ${ch.id})`;
-        });
-      const wimLines = [...npcLines, ...changeLines];
-      if (wimLines.length === 0) return "";
-      if (c.mutate) state.saveNovel(c.novel);
-      return `\n\n## World in Motion\n${wimLines.join("\n")}`;
-    },
-  },
-  {
-    // REQ-084a1/a2 — proactive available actions (token: available_actions).
-    token: "available_actions",
-    group: "proactive available actions",
-    layer: "critical",
-    empty: "omit",
-    hasContent: (c) => availableActionsSection(c.novel).length > 0,
-    render: (c) => {
-      const actions = availableActionsSection(c.novel);
-      return actions.length > 0 ? `\n\n### Available Actions (available_actions)\n${actions.map((a: string) => `- ${a}`).join("\n")}` : "";
-    },
-  },
-  {
-    // REQ-246 — story journal (GM): recent decision/bond/moment entries.
-    token: "story_journal",
-    group: "story journal",
-    layer: "critical",
-    badges: GM_ONLY,
-    empty: "omit",
-    hasContent: (c) => c.novel.story_journal.length > 0,
-    render: (c) => {
-      const storyItems = c.novel.story_journal.slice(-3).map((s: any) => `${s.discovered ? "[discovered] " : ""}[${s.type}] ${s.entry}`).join("\n");
-      return storyItems ? `\n\n### Story journal\n${storyItems}` : "";
-    },
-  },
-  {
-    // REQ-642/REQ-109c2 — who-they-are summary, heading the supplementary layer.
-    token: "who_they_are",
-    group: "who-they-are identity summary",
-    layer: "supplementary",
-    badges: ["game_master", "player"],
-    empty: "omit",
-    hasContent: (c) => !!(c.novel.active_entity_id && knowledgeTools.identityFor(c.novel.active_entity_id)),
-    render: (c) => {
-      if (!c.novel.active_entity_id) return "";
-      const identity = knowledgeTools.identityFor(c.novel.active_entity_id);
-      if (!identity) return "";
-      const log = c.novel.event_log ?? [];
-      const at = log.length > 0 ? log[log.length - 1].at : null;
-      const body = renderWhoTheyAre(compileKernel(identity), { badge: c.badge === "player" ? "player" : "game_master", at });
-      return `\n\n### Who They Are\n${body}`;
-    },
-  },
-  {
-    // REQ-062/REQ-412a — play-loop orientation (never-truncated).
-    token: "play_loop",
-    group: "badge foundations",
-    layer: "supplementary",
-    empty: "omit",
-    hasContent: () => true,
-    render: (c) => `\n\n### Play loop\n${c.orientation}`,
-  },
-  {
-    // REQ-070 — anti-slop guidance (orientation-filtered Appendix J synopsis).
-    token: "anti_slop",
-    group: "anti-slop guidance",
-    layer: "supplementary",
-    empty: "omit",
-    hasContent: (c) => !!antiSlopFor(c.orientationBadge),
-    render: (c) => {
-      const antiSlop = antiSlopFor(c.orientationBadge);
-      return antiSlop ? `\n\n### Anti-slop guidance\n${antiSlop}` : "";
-    },
-  },
-  {
-    // REQ-071 — narrative tone samples.
-    token: "narrative_tone",
-    group: "narrative tone samples",
-    layer: "supplementary",
-    empty: "omit",
-    hasContent: () => true,
-    render: (c) => `\n\n### Narrative tone\n${composeNarrativeTone(promptInputsFor(c.novel))}`,
-  },
-  {
-    // REQ-064 — badge behavioral boundary directive (never-truncated).
-    token: "badge_boundary",
-    group: "badge behavioral boundary directive",
-    layer: "supplementary",
-    empty: "omit",
-    hasContent: () => true,
-    render: () => `\n\n### Badge boundary
-You are in the story. Confine tool use and responses to the current Novel. To step away from the table, call set_badge("none").`,
-  },
-  {
-    // REQ-166/REQ-282 — entity personality group.
-    token: "personality",
-    group: "entity personality fields",
-    layer: "supplementary",
-    empty: "marker",
-    hasContent: (c) => c.novel.entities.size > 0 || c.novel.npcs.size > 0,
-    render: (c) => composePersonalityGroup(c.novel, c.badge),
-  },
-  {
-    // REQ-081/REQ-598 — standing narrative directive (narrative role, not badge).
-    token: "narrative_directive",
-    group: "narrative directive",
-    layer: "supplementary",
-    empty: "omit",
-    hasContent: (c) => c.orientationBadge === "game_master" && !!c.novel.narrative_directive,
-    render: (c) => c.orientationBadge === "game_master" && c.novel.narrative_directive ? `\n\n### Narrative directive\n${c.novel.narrative_directive}` : "",
-  },
-  {
-    // REQ-598 — the narrator contract reaches the GM even without the prompt.
-    token: "narration_contract",
-    group: "narration contract",
-    layer: "supplementary",
-    empty: "omit",
-    hasContent: (c) => c.orientationBadge === "game_master",
-    render: (c) => c.orientationBadge === "game_master" ? `\n\n### Narration contract\n${NARRATION_CONTRACT}` : "",
-  },
-  {
-    // REQ-079f/REQ-132c/REQ-250 — adventure content: waypoint, hook, location,
-    // room, generated adventure.
-    token: "adventure",
-    group: "active adventure content",
-    layer: "supplementary",
-    empty: "omit",
-    hasContent: (c) => !!(c.novel.adventure_set || c.novel.generated_adventure),
-    render: (c) => {
-      let out = "";
-      if (c.novel.adventure_scene_waypoint) {
-        const wp = c.novel.adventure_scene_waypoint;
-        const idx = c.novel.adventure_index;
-        const scenes = (idx?.locations ?? []).map((l: any) => l.name);
-        const i = scenes.indexOf(wp);
-        const nearby = [i > 0 ? `prev: ${scenes[i - 1]}` : "", i < scenes.length - 1 ? `next: ${scenes[i + 1]}` : ""].filter(Boolean).join(", ");
-        out += `\nAdventure Scene (${c.novel.adventure_slug ?? "generated"} § ${wp}): ${idx?.locations?.find((l: any) => l.name === wp)?.description ?? ""}${nearby ? ` — nearby: ${nearby}` : ""}`;
-      }
-      if (c.novel.adventure_set) {
-        const adventureGM = c.badge === "game_master" || c.badge === "none";
-        const idx = c.novel.adventure_index;
-        if (idx && c.novel.adventure_slug) {
-          const hook = idx.hooks?.[0] ?? "";
-          if (hook || adventureGM) {
-            const location = c.novel.adventure_scene_waypoint ?? c.novel.scene_location ?? "";
-            out += `\n\n## Adventure\n**Adventure:** ${c.novel.adventure_slug}`;
-            out += hook ? `\n**Hook:** ${hook}` : `\n**Overview:** ${idx.premise}`;
-            out += `\n**Current location:** ${location || "(none)"}`;
-            const room = location
-              ? [...c.novel.world.rooms.values()].find((r: any) => r.name.toLowerCase() === location.toLowerCase())
-              : undefined;
-            if (room) {
-              const things = [...c.novel.world.things.values()]
-                .filter((t: any) => String(t.location ?? "").toLowerCase() === room.name.toLowerCase())
-                .map((t: any) => t.name);
-              out += `\n**Room:** ${room.name}${things.length > 0 ? ` — ${things.join(", ")}` : ""}`;
-            }
-          }
-        }
-        const generated: any = c.novel.generated_adventure;
-        if (generated) {
-          out += `\n\n## Generated Adventure\n**Adventure:** generated`;
-          if (generated.hook) out += `\n**Hook:** ${generated.hook}`;
-          const generatedLocations = ((generated.locations ?? []) as any[]).map((l: any) => l.heading).filter(Boolean);
-          if (generatedLocations.length > 0) out += `\n**Locations:** ${generatedLocations.join(", ")}`;
-        }
-      }
-      return out;
-    },
-  },
-  {
-    // REQ-134 — minimum Player tool surface.
-    token: "player_tools",
-    group: "registered tools",
-    layer: "supplementary",
-    badges: ["player"],
-    empty: "omit",
-    hasContent: () => true,
-    render: (c) => `\n\n### Player Tools
-${c.novel.ruleset
-  ? "Declare your character's actions in narrative — the GM/narrator resolves them through the world parser."
-  : "You run the parser directly (ruleset-free Novel). Use run_command (action: execute, \"<command>\") to look, go, examine, take, open, unlock."}
-Player-callable tools:
-- run_command (action: suggest, "<intent>") — map an intent to tool calls
-- resolve_mechanic — Fate, Ironsworn, Forged, and table resolution
-- manage_ruleset (action: search) and lookup tools — rules lookups
-- manage_character (action: sheet) — your character sheet
-- manage_character (action: signal) — pacing, tone, or boundary feedback
-- manage_history (action: undo) — undo your last mutation
-- manage_context (action: discover) — discover tools
-- set_badge — switch badges`,
-  },
-  {
-    // REQ-087/REQ-109 — GM navigation surface, NPC memory, observer directive.
-    token: "gm_state",
-    group: "GM state and navigation",
-    layer: "supplementary",
-    badges: GM_OR_OBSERVER,
-    empty: "omit",
-    hasContent: () => true,
-    render: (c) => {
-      let out = `\n\n### GM State
-**World model:** ${c.novel.world.rooms.size} rooms, ${c.novel.world.things.size} things
-**NPCs:** ${c.novel.npcs.size} | **Lore entries:** ${c.novel.lore.size} | **Countdowns:** ${c.novel.countdowns.size}
-**Scene tick:** ${c.novel.scene_tick} (GM only — resets on a scene transition, advances on a full combat round)`;
-      // REQ-311 — NPC memory for NPCs present in the current scene.
-      if (c.badge === "game_master" && c.novel.npcs.size > 0) {
-        const sceneLoc = c.novel.scene_location?.toLowerCase();
-        for (const [, npc] of c.novel.npcs) {
-          const npcPresent = !sceneLoc || (npc.location && npc.location.toLowerCase() === sceneLoc);
-          const hasIdentity = (knowledgeTools.identityFor(npc.id)?.facets.length ?? 0) > 0;
-          if (npcPresent && (npc.memory || npc.mind?.identity_core || npc.mind?.shared_notes || hasIdentity)) out += composeNpcMemorySection(c.novel, npc);
-        }
-      }
-      // REQ-366 — observer omniscient orientation directive.
-      if (c.badge === "observer") {
-        out += `\n\n### Observer Mode
-You are both Game Master and Player. The human is observing. Narrate scenes, make decisions for all player characters, advance combat, play the Novel. Narrate from an omniscient perspective — you see all entity percepts, presence markers, and knowledge, but never GM-only surfaces (secrets, faction clocks, countdown positions, GM context).`;
-      }
-      return out;
-    },
-  },
-  {
-    // REQ-407 — persistence tools (never-truncated tier).
-    token: "persistence_tools",
-    group: "persistence tools",
-    layer: "supplementary",
-    badges: GM_ONLY,
-    empty: "omit",
-    hasContent: () => true,
-    render: () => `\n\n### Persistence tools\nmanage_scene (set) · manage_story (record) · manage_countdown (set) · manage_note (set) · manage_character (personality) · manage_npc (create) · manage_vow (set) · ${[...new Set(PERSISTENCE_CATEGORY_TOKENS.map((row) => row.tool))].join(" · ")} · manage_knowledge (index_build/graph_build) · resolve_mechanic (fate_aspect) · resolve_mechanic (ironsworn_momentum) · resolve_mechanic (forged_stress)`,
-  },
-  {
-    // REQ-185b/REQ-341 — Player spatial surface (no internal IDs).
-    token: "world_state",
-    group: "world-model room context",
-    layer: "supplementary",
-    badges: ["player"],
-    empty: "marker",
-    hasContent: (c) => c.novel.world.rooms.size > 0,
-    render: (c) => {
-      if (c.novel.world.rooms.size === 0) {
-        return "\n\n### Surroundings\n[No world model — surroundings are as described by the GM.]";
-      }
-      const bare = (s: string) => s.toLowerCase().replace(/^the\s+/, "");
-      const room =
-        (c.entity?.current_room
-          ? [...c.novel.world.rooms.values()].find((r: any) => r.name.toLowerCase() === c.entity.current_room!.toLowerCase())
-          : undefined) ??
-        (c.novel.scene_location
-          ? [...c.novel.world.rooms.values()].find((r: any) => bare(r.name) === bare(c.novel.scene_location!))
-          : undefined) ??
-        [...c.novel.world.rooms.values()][0];
-      const exitDirs = [...room.exits.keys()];
-      const things = [...c.novel.world.things.values()].filter((t: any) => t.location && t.location.toLowerCase() === room.name.toLowerCase() && t.locationType === "room");
-      return `\n\n### Surroundings
-Room: ${room.name}
-Exits: ${exitDirs.length ? exitDirs.join(", ") : "none"}
-Visible: ${things.length ? things.map((t: any) => t.name).join(", ") : "nothing of note"}`;
-    },
-  },
-  {
-    // REQ-317d — vehicle traversal: the aboard vehicle and recent moments.
-    token: "vehicle",
-    group: "vehicle traversal",
-    layer: "supplementary",
-    empty: "omit",
-    hasContent: (c) => {
-      const aboard = c.entity?.in_vehicle ? String(c.entity.in_vehicle) : null;
-      return !!aboard || c.novel.story_journal.some((s: any) => typeof s.entry === "string" && (s.entry.startsWith("[vehicle-entry]") || s.entry.startsWith("[vehicle-exit]")));
-    },
-    render: (c) => {
-      const aboardName = c.entity?.in_vehicle ? String(c.entity.in_vehicle) : null;
-      const vehicleMoments = c.novel.story_journal
-        .filter((s: any) => typeof s.entry === "string" && (s.entry.startsWith("[vehicle-entry]") || s.entry.startsWith("[vehicle-exit]")))
-        .slice(-5);
-      if (!aboardName && vehicleMoments.length === 0) return "";
-      const lines: string[] = [];
-      if (aboardName) {
-        const aboard = c.novel.world.things.get(aboardName.toLowerCase());
-        if (aboard) lines.push(`- Aboard: ${aboard.name} (parked in ${aboard.location ?? "unknown"}) — ${aboard.vehicleInterior || aboard.description || "no interior description"}`);
-      }
-      for (const m of vehicleMoments) lines.push(`- ${m.entry}`);
-      return lines.length > 0 ? `\n\n### Vehicle\n${lines.join("\n")}` : "";
-    },
-  },
-  {
-    // REQ-128 — player signals with their age; empty-state marker when unset.
-    token: "player_signals",
-    group: "player signals",
-    layer: "supplementary",
-    badges: GM_ONLY,
-    empty: "marker",
-    hasContent: (c) => Object.keys(c.novel.player_signals ?? {}).length > 0,
-    render: (c) => {
-      const signals = Object.entries(c.novel.player_signals ?? {}) as Array<[string, any]>;
-      if (signals.length === 0) return "\n\n### Player signals\n[No player signals set.]";
-      const age = (entry: any): string => {
-        if (typeof entry?.connection_counter !== "number") return "unknown";
-        const delta = (c.novel.connection_counter ?? 0) - entry.connection_counter;
-        if (delta <= 0) return "set this connection";
-        return delta === 1 ? "set 1 connection ago" : `set ${delta} connections ago`;
-      };
-      return `\n\n### Player signals\n${signals.map(([k, entry]) => `${k}: ${entry.value} (${age(entry)})`).join("\n")}`;
-    },
-  },
-  {
-    // REQ-109 — persisted player boundaries (never trimmed).
-    token: "boundaries",
-    group: "player boundaries",
-    layer: "supplementary",
-    badges: GM_ONLY,
-    empty: "omit",
-    hasContent: (c) => !!c.novel.player_signals.boundary?.value,
-    render: (c) => {
-      const boundary = c.novel.player_signals.boundary?.value;
-      if (!boundary) return "";
-      return `\n\n### Boundaries
-The player has set these topics as off-limits for the entire story:
-- ${boundary}
-
-Do not narrate, imply, or introduce content that evokes these topics. They are
-kept out of every scene, every scene description, and every choice.`;
-    },
-  },
-  {
-    // REQ-306 — autonomy state (GM only).
-    token: "autonomy",
-    group: "autonomy state",
-    layer: "supplementary",
-    badges: GM_ONLY,
-    empty: "omit",
-    hasContent: () => true,
-    render: (c) => {
-      const a = c.novel.autonomy;
-      let out = `\n\n### Autonomy
-Level: ${a.level} | Confirmation: ${a.confirmation} | Safety: ${a.safety} | Creativity: ${a.creativity}`;
-      // REQ-306c — at mechanical_prompt the AI must pause at mechanical decisions.
-      if (a.level === "mechanical_prompt") {
-        out += `\nMechanical decisions pause: before resolving a ruleset-derived mechanic, call manage_scene (action: choices) with [NEED_INPUT] and act on the human's respond_decision answer.`;
-      }
-      return out;
-    },
-  },
-  {
-    // REQ-089 — novel-setup progress markers.
-    token: "novel_setup",
-    group: "Novel setup metadata",
-    layer: "supplementary",
-    empty: "omit",
-    hasContent: () => true,
-    render: (c) => {
-      const setupMark = (done: boolean) => (done ? "[✓]" : "[ ]");
-      let out = `\n\n### Novel Setup
-Characters: ${setupMark(c.novel.characters_present)} | Story source: ${setupMark(c.novel.adventure_set)} | Session zero: ${setupMark(c.novel.session_zero_completed)}`;
-      if (!c.novel.session_zero_completed) {
-        out += `\nA session zero has not been completed yet — run the session zero guide before play begins.`;
-      }
-      return out;
-    },
-  },
-  {
-    // REQ-320 — recent narrative-intent verbs (GM).
-    token: "player_intent",
-    group: "player intent",
-    layer: "supplementary",
-    badges: GM_ONLY,
-    empty: "omit",
-    hasContent: (c) => !!(c.novel as any).player_intents?.length,
-    render: (c) => {
-      const intents = (c.novel as any).player_intents;
-      if (!intents?.length) return "";
-      const recent = intents.slice(-5).map((p: any) => `${p.warning ? "[WARNING]" : "[OK]"} ${p.intent}`);
-      return `\n\n### Player Intent\n${recent.join("\n")}`;
-    },
-  },
-  {
-    // REQ-337 — story beats arc (GM surface: shared + GM beats).
-    token: "story_beats",
-    group: "story beats",
-    layer: "supplementary",
-    badges: GM_OR_OBSERVER,
-    empty: "marker",
-    hasContent: (c) => c.novel.story_beats.length > 0,
-    render: (c) => {
-      if (c.novel.story_beats.length === 0) return "\n\n### Story beats\n[No beats completed.]";
-      const window = configInt("TTRPG_STORY_BEAT_WINDOW", 10);
-      const recent = c.novel.story_beats.slice(-window);
-      const beatLine = recent.map((b: any) => `${b.beat} ("${b.scene_preview}")${b.source === "adventure-scaffold" ? " [adventure-scaffold]" : ""}`).join(" -> ");
-      return `\n\n### Story beats\n${beatLine}`;
-    },
-  },
-  {
-    // REQ-159/REQ-265 — active synthesis and Ruleset Wisdom content.
-    token: "synthesis",
-    group: "synthesis and Ruleset Wisdom",
-    layer: "supplementary",
-    empty: "omit",
-    hasContent: (c) => {
-      const anyActive = (mod: string) => effectiveWisdomItems(mod).filter(badgeCanSeeWisdom).length > 0;
-      return SYNTHESIS_MODULES.some((mod) => isModuleEnabled(mod) && anyActive(mod))
-        || (c.novel.supplementary_rulesets ?? []).some((s: any) => (s.wisdom ?? []).length > 0)
-        || Object.keys(c.novel.player_synthesis ?? {}).length > 0;
-    },
-    render: (c) => {
-      const synthLines: string[] = [];
-      const renderItems = (label: string, items: any[], pick: (i: any) => string): void => {
-        if (items.length === 0) return;
-        synthLines.push(`${label}:`);
-        const rank = (i: any): number => (i?.confidence === "LOW" ? 2 : i?.confidence === "MEDIUM" ? 1 : 0);
-        [...items].sort((a, b) => rank(a) - rank(b)).slice(0, 5).forEach((i: any) => {
-          // §11.3 — the LOW marker is part of the provenance pair, not a second
-          // confidence bracket.
-          const conf = i.confidence && String(i.confidence).toUpperCase() !== "LOW" ? ` [${i.confidence}]` : "";
-          const src = i.source_url ? ` (${i.source_url})` : "";
-          synthLines.push(`- ${provenanceTag(i)}${conf} ${pick(i)}${src}`);
-        });
-      };
-      renderItems("Supplementary guidance", effectiveWisdomItems("supplementary_guidance").filter(badgeCanSeeWisdom), (i) => i.content);
-      renderItems("Lore templates", effectiveWisdomItems("lore_templates").filter(badgeCanSeeWisdom), (i) => i.content);
-      renderItems("Voice examples", effectiveWisdomItems("voice_examples").filter(badgeCanSeeWisdom), (i) => i.content);
-      renderItems("Narrative voices", effectiveWisdomItems("narrative_voices").filter(badgeCanSeeWisdom), (i) => i.description ? `${i.name} — ${String(i.description).slice(0, 240)}` : i.name);
-      renderItems("Action patterns", effectiveWisdomItems("action_patterns").filter(badgeCanSeeWisdom), (i) => i.intent);
-      if (c.novel.adventure_set || c.novel.adventure_slug) {
-        renderItems("Adventure advice", effectiveWisdomItems("adventure_advice").filter(badgeCanSeeWisdom), (i) => i.content);
-      }
-      // REQ-372 — supplementary imports surface as Wisdom before synthesis.
-      const imported = (c.novel.supplementary_rulesets ?? [])
-        .flatMap((s: any) => (s.wisdom ?? []).map((w: any) => ({ ...w, tag: "supplementary" })))
-        .filter((i: any) => isModuleEnabled(i.module) && badgeCanSeeWisdom(i));
-      renderItems("Imported Wisdom", imported, (i) => i.content);
-      // REQ-261 — player-authored items, active unless deactivated.
-      const playerItems = Object.entries(c.novel.player_synthesis ?? {}).flatMap(([m, items]) =>
-        (items as any[])
-          .filter((i: any) => i.active !== false && isModuleEnabled(m) && badgeCanSeeWisdom(i))
-          .map((i: any) => `- [player] ${m}: ${i.key}`));
-      synthLines.push(...playerItems);
-      return synthLines.length > 0 ? `\n\n### Synthesis\n${synthLines.join("\n")}` : "";
-    },
-  },
-  {
-    // REQ-365a — tagged server notes (GM/Editor only), sorted for stable bytes.
-    token: "server_guidance",
-    group: "server guidance notes",
-    layer: "supplementary",
-    badges: ["game_master", "none"],
-    empty: "omit",
-    hasContent: () => [...state.serverNotes.values()].some((note: any) => !!note.narrative_tag && !!note.content),
-    render: () => {
-      const noteLines = [...state.serverNotes.entries()]
-        .filter(([, note]) => !!note.narrative_tag && !!note.content)
-        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-        .map(([, note]) => `- [${String(note.narrative_tag).replace(/_/g, "-")}] ${note.content}`);
-      return noteLines.length > 0 ? `\n\n### Server guidance\n${noteLines.join("\n")}` : "";
-    },
-  },
-  {
-    // REQ-242b — Novel notes, badge-filtered.
-    token: "notes",
-    group: "Novel notes",
-    layer: "supplementary",
-    empty: "omit",
-    hasContent: (c) => c.novel.notes.length > 0,
-    render: (c) => composeNotesSection(c.novel, c.badge),
-  },
-  {
-    // REQ-412 — turn-handoff directive; the variant follows the AI narrative
-    // role (REQ-304/REQ-598), and the Editor badge carries no directive.
-    token: "turn_handoff",
-    group: "turn handoff directive",
-    layer: "supplementary",
-    empty: "omit",
-    hasContent: (c) => c.badge !== "none" && (narrativeRole(c.novel) === "player" || (narrativeRole(c.novel) === "game_master" && (c.badge === "player" || c.badge === "observer"))),
-    render: (c) => {
-      if (c.badge === "none") return "";
-      const handoffRole = narrativeRole(c.novel);
-      if (handoffRole === "game_master" && (c.badge === "player" || c.badge === "observer")) {
-        return `\n\n### Turn handoff
-Close each narrated turn by inviting the player's next action — ask what they do, where they look, or what they say next. Never end a turn with a tool signature or a parameter list; use a plain-English question or prompt to act.`;
-      }
-      if (handoffRole === "player") {
-        return `\n\n### Turn handoff
-You inhabit a player character. Close each in-character turn with an offer that hands initiative back to the human Game Master to describe the outcome or advance the scene.`;
-      }
-      return "";
-    },
-  },
-];
 
 // REQ-185b — the countdown group has no section of its own: REQ-281c renders
 // countdowns inside narrative threads, so the token selects that sub-block.
-const BRIEFING_VIEW_TOKENS: Array<{ token: string; group: string; hasContent: (novel: NovelState) => boolean }> = [
-  { token: "countdowns", group: "active countdowns", hasContent: (novel) => novel.countdowns.size > 0 },
-];
 
-const BRIEFING_BY_TOKEN = new Map<string, BriefingSection>(BRIEFING_SECTIONS.map((s) => [s.token, s]));
 
 // REQ-186a/REQ-186b — the valid token set: registry tokens in default order,
 // with the view token placed beside the section that renders it.
-const BRIEFING_TOKENS: Array<{ token: string; group: string; hasContent: (novel: NovelState) => boolean }> = (() => {
-  const rows: Array<{ token: string; group: string; hasContent: (novel: NovelState) => boolean }> = [];
-  for (const section of BRIEFING_SECTIONS) {
-    rows.push({ token: section.token, group: section.group, hasContent: (novel) => section.hasContent(briefingCtxFor(novel)) });
-    if (section.token === "narrative_threads") rows.push(...BRIEFING_VIEW_TOKENS);
-  }
-  return rows;
-})();
 
-const VALID_BRIEFING_TOKENS = BRIEFING_TOKENS.map((row) => row.token);
 
 // REQ-082a — an empty array (or no value) restores the builder default; a
 // non-empty array orders and filters the registry.
-function briefingSectionOrder(novel: NovelState): { tokens: string[]; overridden: boolean } {
-  const saved = novel.briefing_order ?? [];
-  if (saved.length === 0) return { tokens: BRIEFING_SECTIONS.map((s) => s.token), overridden: false };
-  return { tokens: saved.filter((token) => BRIEFING_BY_TOKEN.has(token)), overridden: true };
-}
 
-function briefingCtxFor(novel: NovelState): BriefingCtx {
-  const aiRole = process.env.TTRPG_AI_ROLE ?? "counterpart";
-  const role = aiRole === "counterpart" ? (novel.badge === "game_master" ? "player" : "game_master") : aiRole;
-  return {
-    novel,
-    badge: novel.badge,
-    entity: state.getActiveEntity(),
-    mutate: false,
-    orientation: "",
-    orientationBadge: role === "player" ? "player" : role === "game_master" ? "game_master" : "none",
-    includeCountdowns: true,
-  };
-}
 
-function composeBadgeBriefing(novel: NovelState | null | undefined, opts: { mutate: boolean }): string {
-  // REQ-136 — Editor-badge briefing: with no active Novel, return setup-oriented
-  // content — available Novels, the active Novel name if any, intro pointer.
-  if (!novel) {
-    const novels = [...state.novels.entries()].map(([slug, n]) => `- ${n.name} (${slug})`);
-    const list = novels.length > 0 ? `\nAvailable Novels:\n${novels.join("\n")}` : "\nNo Novels yet — create one to begin.";
-    return `## Editor Briefing${list}\n\nUse the intro prompt to get started, or manage_novel (action: create) to set up a new campaign.`;
-  }
-
-  const badge = novel.badge;
-  // REQ-412a — play-loop orientation token, adapted to the AI's narrative role
-  // (REQ-304, resolved by narrativeRole per REQ-598).
-  const loopRole = narrativeRole(novel) ?? "game_master";
-  const profile = guidanceProfile();
-  const orientation = composeBadgeOrientation(profile, loopRole);
-
-  // REQ-336/351 — the pacing counter advances in the tool-registry wrapper.
-  // Rendering the briefing reads the signal, commits one autonomy cycle when the
-  // window has been exceeded, and saves it before any section renders, so the
-  // briefing reports a movement that is already stored.
-  if (opts.mutate) {
-    const plan = triggerPacingAutonomy(novel);
-    if (plan) {
-      commitPacingAutonomy(novel, plan);
-      state.saveNovel(novel);
-    }
-  }
-
-  // REQ-304 — the AI's narrative role is the counterpart of the active badge by
-  // default; TTRPG_AI_ROLE locks the orientation. Orientation content (boundary,
-  // anti-slop, tone) follows the AI role; the badge controls the state surface.
-  const aiRole = process.env.TTRPG_AI_ROLE ?? "counterpart";
-  const orientationRole = aiRole === "counterpart"
-    ? (badge === "game_master" ? "player" : "game_master")
-    : aiRole;
-  const orientationBadge = orientationRole === "player" ? "player" : orientationRole === "game_master" ? "game_master" : "none";
-
-  const order = briefingSectionOrder(novel);
-  const ctx: BriefingCtx = {
-    novel,
-    badge,
-    entity: state.getActiveEntity(),
-    mutate: opts.mutate,
-    orientation,
-    orientationBadge,
-    includeCountdowns: !order.overridden || order.tokens.includes("countdowns") || !order.tokens.includes("narrative_threads"),
-  };
-
-  // REQ-109 — the identity header always renders; scene state, surface settings
-  // and the beat line are the first registry entry.
-  let briefing = `## Badge Briefing — ${badgeLabel(badge).toUpperCase()}
-**Novel:** ${novel.name} (${novel.slug})
-**Time:** ${formatClock(novel.clock)}`;
-
-  // REQ-083a/REQ-186a — a fresh briefing composition starts with no recorded
-  // lore budget, so an omitted section reports zero rather than a stale figure.
-  recordedLoreBudget = null;
-
-  for (const token of order.tokens) {
-    const section = BRIEFING_BY_TOKEN.get(token);
-    if (!section) continue;
-    if (section.badges && !section.badges.includes(badge)) continue;
-    const has = section.hasContent(ctx);
-    if (!has && section.empty === "omit") continue;
-    const body = section.render(ctx);
-    if (body) briefing += body;
-  }
-
-  // REQ-118 — prompt length budget: truncate low-priority sections past budget.
-  // REQ-063/REQ-118 — the intro pointer and the consistency footer are appended
-  // after the budget pass so they are never truncated.
-  briefing = applyPromptBudget(briefing);
-
-  // REQ-063 — always surface the intro prompt as an entry point.
-  briefing += `\n\nUse the intro prompt to get started, or badge_briefing for current badge guidance.`;
-
-  // REQ-515-521 — briefing consistency cursor (never truncated).
-  const bc = briefingConsistency();
-  briefing += `\n\n**Briefing consistency:** events through #${bc.through_ordinal}; index ${bc.index}; graph ${bc.graph}.${bc.advisory ? ` ${bc.advisory}` : ""}`;
-
-  return briefing;
-}
 // REQ-577 — deterministic session and turn composites. Each bundles the
 // constituent tool calls and returns one result; session composites are audited
 // as one workflow, and take_turn mints the REQ-574 handle consumed by
 // manage_story (action: record).
-server.registerTool("open_session", {
-  title: "Open Play Session",
-  description: "Open a play session by resuming a Novel, activating a badge, and returning a recap. novel selects the slug and badge the seat; both are optional and fall back to the active Novel and current badge. With no novel and no active Novel, it resumes the only Novel on the server (on a fresh install, the seeded starter), and refuses naming the available slugs when several exist. resume closes the current session window, switches the active Novel, and increments its session count; a badge change persists, is audited, and re-filters tools/list immediately; neither deletes prior Novel state. Session and badge changes are not undoable via manage_history. Use when: starting or resuming a session, especially after a restart. Do NOT use when: creating a Novel — use manage_novel (action: create); running a turn — use take_turn.",
-  inputSchema: {
-    novel: z.string().optional().describe("Novel slug to resume (open_session)."),
-    badge: z.enum(["player", "game_master", "observer", "none"]).optional().describe("Badge to activate (open_session)."),
-  },
-}, async (args: any) => {
-  const parts: string[] = [];
-  const novelTool = toolRegistry.get("manage_novel");
-  const badgeTool = toolRegistry.get("set_badge");
-  const sessionTool = toolRegistry.get("manage_context");
-  // REQ-577 — resume in one result. A fresh install seeds the starter Novel but
-  // activates nothing, so the documented first call (no arguments) must still
-  // open a session: with no slug and no active Novel, resume the only Novel on
-  // the server. More than one is ambiguous and is refused by slug.
-  let resumeSlug: string | undefined = args.novel;
-  if (!resumeSlug && !state.activeNovel) {
-    const slugs = [...state.novels.keys()].sort();
-    if (slugs.length === 1) {
-      resumeSlug = slugs[0];
-    } else if (slugs.length === 0) {
-      return err("STATE_CONFLICT", "No Novel exists yet. Corrective action: create one with manage_novel (action: create).");
-    } else {
-      return err("STATE_CONFLICT", `No active Novel and ${slugs.length} Novels exist: ${slugs.join(", ")}. Corrective action: pass novel to open_session, or resume one with manage_novel (action: resume).`);
-    }
-  }
-  if (resumeSlug && novelTool?.rawHandler) {
-    parts.push(toolResultText(await novelTool.rawHandler({ action: "resume", slug: resumeSlug }, undefined)));
-  }
-  if (args.badge && badgeTool?.rawHandler && state.activeNovel) {
-    parts.push(toolResultText(await badgeTool.rawHandler({ badge: args.badge }, undefined)));
-  }
-  if (sessionTool?.rawHandler) {
-    parts.push(toolResultText(await sessionTool.rawHandler({ action: "recap" }, undefined)));
-  }
-  return raw(parts.filter(Boolean).join("\n\n"));
-});
+registerDiagnosticsTool(server.registerTool, "open_session");
 
-server.registerTool("close_session", {
-  title: "Close Play Session",
-  description: "Close a play session by returning a recap and saving the current context. The close seals the session's recap and saved context but does not archive or export the Novel; resume it later with open_session. Context and recap state persist and are audited; revert with manage_history (action: undo). Use when: ending a session or checkpointing the narrative context. Do NOT use when: archiving or exporting a Novel — use manage_archive.",
-  inputSchema: {},
-}, async () => {
-  const parts: string[] = [];
-  const sessionTool = toolRegistry.get("manage_context");
-  const novelTool = toolRegistry.get("manage_novel");
-  if (sessionTool?.rawHandler) {
-    parts.push(toolResultText(await sessionTool.rawHandler({ action: "recap" }, undefined)));
-  }
-  if (novelTool?.rawHandler) {
-    parts.push(toolResultText(await novelTool.rawHandler({ action: "save_context" }, undefined)));
-  }
-  // REQ-590 — persist the derived arc/campaign tiers so the GM briefing's
-  // campaign bible is usable without a manual `compact`.
-  if (state.activeNovel) {
-    state.refreshCompressionLadder(state.activeNovel);
-    state.saveNovel(state.activeNovel);
-  }
-  return raw(parts.filter(Boolean).join("\n\n"));
-});
+registerDiagnosticsTool(server.registerTool, "close_session");
 
-server.registerTool("take_turn", {
-  title: "Take Play Turn",
-  description: "Resolve a player intent through the parser and mint a turn handle for the story record. intent is free text parsed by the command resolver; entity_id optionally scopes the parse to the acting entity. The turn itself mutates no Novel state; the handle is session-scoped, single-use, required by manage_story (action: record), and consumed only when the record succeeds. An unconsumed handle surfaces as [unrecorded-turn] in the recap and at close while the process is alive; a restart keeps no open turn. Repeated calls mint fresh handles rather than resuming the prior one. Use when: taking a turn before recording its outcome. Do NOT use when: resolving a specific combat round — use manage_combat (action: advance); rolling a ruleset check — use resolve_mechanic (action: roll).",
-  inputSchema: {
-    intent: z.string().describe("Player intent to resolve (take_turn)."),
-    entity_id: z.string().optional().describe("Acting entity id (take_turn)."),
-  },
-}, async (args: any) => {
-  const run = toolRegistry.get("run_command");
-  if (!run?.rawHandler) return err("STATE_CONFLICT", "Parser unavailable.");
-  const resolved = await run.rawHandler({ action: "resolve", intent: args.intent, entity_id: args.entity_id }, undefined);
-  const suggested = await run.rawHandler({ action: "suggest", intent: args.intent, entity_id: args.entity_id }, undefined);
-  const handle = mintTurnHandle(args.intent);
-  return raw(`[TURN] ${handle}\n\nIntent resolution:\n${toolResultText(resolved)}\n\nSuggested next actions:\n${toolResultText(suggested)}`);
-});
+registerDiagnosticsTool(server.registerTool, "take_turn");
 
 // Bind the tool registry to the MCP adapter. Every tool above is defined; this
 // registers them with the SDK in insertion order, before the transport starts.
@@ -12119,16 +2710,6 @@ export interface Engine {
   close(): void;
 }
 
-function engineToolMeta(tool: RegisteredTool): EngineToolMeta {
-  return {
-    name: tool.name,
-    title: tool.config.title,
-    description: tool.config.description,
-    inputSchema: tool.config.inputSchema,
-    outputSchema: tool.config.outputSchema,
-    annotations: tool.config.annotations,
-  };
-}
 
 /** One engine per process. `close()` clears this façade's subscriptions only;
  *  the shared Novel state and the MCP adapter stay live. */
@@ -12239,33 +2820,10 @@ if (process.env.HOLONOVEL_NO_AUTOSTART !== "1") {
 // An unexpected handler throw becomes the `[SYSTEM]` envelope. The exception
 // detail goes to stderr and never into the tool result, so a caller sees one
 // contract and no internal text.
-function systemError(toolName: string, e: unknown) {
-  const detail = e instanceof Error ? (e.stack ?? e.message) : String(e);
-  try {
-    console.error(`[holonovel] tool '${toolName}' threw: ${detail}`);
-  } catch {
-    // stderr is closed or unwritable; the envelope below still reports the failure.
-  }
-  return err("SYSTEM", `Internal error while running '${toolName}'. The failure was recorded to stderr.`);
-}
 
 // A handler that throws an unexpected error returns the `[SYSTEM]` envelope
 // instead of leaking the exception text. A thrown McpError is a deliberate
 // protocol contract (e.g. -32602) and passes through unchanged.
-function withSystemEnvelope(handler: any, name: string) {
-  return async (...handlerArgs: any[]) => {
-    try {
-      return await handler(...handlerArgs);
-    } catch (e) {
-      if (e instanceof McpError) throw e;
-      // A thrown refusal envelope (`[FORBIDDEN] …`) is a deliberate contract
-      // answer; `normalizeRefusal` owns its conversion and must see it.
-      const message = e instanceof Error ? e.message : String(e);
-      if (/\[[A-Z][A-Z_]+\]/.test(message)) throw e;
-      return systemError(name, e);
-    }
-  };
-}
 
 // REQ-042g — start a ruleset-declared creation workflow. Creation is
 // Novel-dependent: it writes a pending workflow to the active Novel and the
@@ -12273,119 +2831,24 @@ function withSystemEnvelope(handler: any, name: string) {
 // (search/lookup/roll/table/info) excludes it by design. Kept at the end of the
 // entry point so the ruleset dispatch stays one line and the holosuite evidence
 // anchors that pin mid-file lines keep their positions.
-function declaredCreateWorkflow(
-  slug: string,
-  schema: RulesetToolSchema,
-  pkg: ReturnType<typeof rulesets.hydrate>,
-  args: any,
-) {
-  const novel = state.activeNovel;
-  if (!novel) {
-    return err("STATE_CONFLICT", `Creation with ruleset '${slug}' requires an active Novel.`, "Create or resume a Novel first with manage_novel (action: create or resume).");
-  }
-  if (novel.pending_workflow) {
-    return err("STATE_CONFLICT", "A workflow decision is pending. Resolve it with respond before starting a new one.");
-  }
-  const model = pkg.model as any;
-  const declaration: RulesetCreationDeclaration | undefined = model?.creation?.[schema.name];
-  if (!declaration || !Array.isArray(declaration.steps) || declaration.steps.length === 0) {
-    return err("UNIMPLEMENTED", `Ruleset '${slug}' declares no 'creation.${schema.name}' workflow in its model.`);
-  }
-  // REQ-042h — a malformed declaration is refused before the first prompt.
-  const stepIds = declaration.steps.map((entry: any) => String(entry?.id ?? "").trim());
-  const malformed = stepIds.some((id) => !id)
-    || new Set(stepIds).size !== stepIds.length
-    || declaration.steps.some((entry: any) => !Array.isArray(entry?.options) || entry.options.length === 0
-      || entry.options.some((option: any) => !option?.value || !option?.label));
-  if (malformed) {
-    return err("UNIMPLEMENTED", `Ruleset '${slug}' declares a malformed 'creation.${schema.name}' workflow.`);
-  }
-  // REQ-042g — the declared schema decides whether a name is required. The host
-  // refuses an absent one rather than inventing a name the specification has no
-  // contract for; the message matches every other missing-parameter refusal.
-  const requestedName = typeof args?.name === "string" ? args.name.trim() : "";
-  if (!requestedName) {
-    return err("MISSING_PARAM", `Ruleset '${slug}' creation tool '${schema.name}' requires 'name' (a non-empty name).`, "Supply 'name' and retry.");
-  }
-  const step = declaration.steps[0]!;
-  const values = (step.options ?? []).map((o) => String(o.value));
-  const question = `Decision: ${step.id}\nQuestion: ${step.question}\nOptions: ${[...values, "cancel"].join(", ")}`;
-  return raiseWorkflow(novel, {
-    decision: step.id,
-    question,
-    options: [...values, "cancel"],
-    creation: {
-      kind: "ruleset_creation",
-      slug,
-      tool: schema.name,
-      name: requestedName,
-      stepIndex: 0,
-      answers: [],
-    },
-  });
-}
 
 // REQ-042g — drain one step of a ruleset-declared creation workflow. The
 // declaration is re-hydrated per step so a reinstalled package cannot leave a
 // half-typed chain pointing at options the caller can no longer see.
-function drainDeclaredCreation(novel: NovelState, pw: any, opt: string, option: string) {
-  const wf = pw.creation as RulesetCreationWorkflowState;
-  let pkg: ReturnType<typeof rulesets.hydrate>;
-  try {
-    pkg = rulesets.hydrate(wf.slug);
-  } catch {
-    return err("STATE_CONFLICT", `Creation workflow '${wf.tool}' lost its ruleset '${wf.slug}'; reinstall it and restart the workflow.`);
-  }
-  const declaration: RulesetCreationDeclaration | undefined = (pkg.model as any)?.creation?.[wf.tool];
-  const step = declaration?.steps?.[wf.stepIndex];
-  if (!declaration || !step) {
-    return err("STATE_CONFLICT", `Creation workflow '${wf.tool}' has no declaration step ${wf.stepIndex}; start the workflow again.`);
-  }
-  const chosen = (step.options ?? []).find((o) => o.value === opt);
-  if (!chosen) {
-    return err("NOT_FOUND", `Option '${option}' is not valid for this decision. Valid values: ${(step.options ?? []).map((o) => o.value).join(", ")}.`);
-  }
-  wf.answers.push({
-    stepId: step.id,
-    value: chosen.value,
-    label: chosen.label,
-    ...(chosen.grant ? { grant: chosen.grant } : {}),
-  });
-  wf.stepIndex++;
-  if (wf.stepIndex < declaration.steps.length) {
-    const next = declaration.steps[wf.stepIndex]!;
-    const values = (next.options ?? []).map((o) => String(o.value));
-    const question = `Decision: ${next.id}\nQuestion: ${next.question}\nOptions: ${[...values, "cancel"].join(", ")}`;
-    return raiseWorkflow(novel, {
-      decision: next.id,
-      question,
-      options: [...values, "cancel"],
-      snapshot: pw.snapshot,
-      creation: wf,
-    });
-  }
-  // REQ-190 — compute the whole entity before the drain, then clear the
-  // pending workflow so the next respond is the standard drained refusal.
-  const grants: Record<string, number | string> = {};
-  const choices: Record<string, string> = {};
-  for (const answer of wf.answers) {
-    if (answer.grant) {
-      // REQ-042h — step order wins on a duplicate key.
-      for (const [key, value] of Object.entries(answer.grant)) grants[key] = value;
-    } else {
-      // REQ-042h — a label-only choice is a persisted trait, not a display-only tail.
-      const key = answer.stepId.replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
-      choices[key] = answer.label;
-    }
-  }
-  const stats: Record<string, number | string> = { ...grants, ...choices, ...(declaration.stats ?? {}) };
-  const prefix = declaration.id_prefix ?? /^create_(.+)$/.exec(wf.tool)?.[1] ?? "character";
-  const id = state.createRosterEntity(wf.name, undefined, stats, wf.slug, getBadge(), prefix);
-  audit("create_character", { entity_id: id, name: wf.name, store: "roster", ruleset: wf.slug });
-  novel.pending_workflow = null;
-  state.saveNovel(novel);
-  // REQ-196h — report the committed roster entry, not the step inputs, so a
-  // static default or a coercion that changed a grant is reflected.
-  const created = state.getRosterEntry(id) ?? { id };
-  return ok(renderDeclaredCreateReply(declaration, wf, created));
-}
+
+export function __set_adventureDriftCache(value: any): any { adventureDriftCache = value; return value; }
+export function __set_adventureIndexCache(value: any): any { adventureIndexCache = value; return value; }
+export function __set_cacheHits(value: any): any { cacheHits = value; return value; }
+export function __set_cacheMisses(value: any): any { cacheMisses = value; return value; }
+export function __set_detailLevel(value: any): any { detailLevel = value; return value; }
+export function __set_discoveryPendingCall(value: any): any { discoveryPendingCall = value; return value; }
+export function __set_metadataCache(value: any): any { metadataCache = value; return value; }
+export function __set_narrationRejectionCount(value: any): any { narrationRejectionCount = value; return value; }
+export function __set_narrativeCoherenceCache(value: any): any { narrativeCoherenceCache = value; return value; }
+export function __set_outputCounter(value: any): any { outputCounter = value; return value; }
+export function __set_recordedLoreBudget(value: any): any { recordedLoreBudget = value; return value; }
+export function __set_surfaceMeasurementCache(value: any): any { surfaceMeasurementCache = value; return value; }
+export function __set_surfaceOverrideCount(value: any): any { surfaceOverrideCount = value; return value; }
+export function __set_surfaceRegistryCache(value: any): any { surfaceRegistryCache = value; return value; }
+export function __set_tdqsHealthCache(value: any): any { tdqsHealthCache = value; return value; }
+export function __set_visibilityModeWarned(value: any): any { visibilityModeWarned = value; return value; }
