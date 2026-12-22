@@ -65,6 +65,21 @@ export function configString(name: string, dflt: string): string {
   return raw;
 }
 
+/** Read a BCP 47 language tag (REQ-669). Absent or empty returns `dflt`; invalid warns once. */
+export function configLocale(name: string, dflt: string): string {
+  const raw = process.env[name];
+  if (raw === undefined || raw.trim() === "") return dflt;
+  const value = raw.trim();
+  try {
+    const canonical = Intl.getCanonicalLocales(value)[0];
+    if (canonical) return canonical;
+  } catch {
+    // Invalid BCP 47 syntax falls through to the default with one warning.
+  }
+  warnOnce(name, raw, dflt, "a BCP 47 language tag");
+  return dflt;
+}
+
 /** Read one of a fixed set of tokens. Absent or empty returns `dflt`. */
 export function configEnum<T extends string>(name: string, allowed: readonly T[], dflt: T): T {
   const raw = process.env[name];

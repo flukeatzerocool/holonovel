@@ -25,7 +25,10 @@ also bounds save size and synchronous save time.
 Behavioral tuning changes how the engine responds during play, including pacing,
 autonomy, world reactivity, belief reconciliation, narration validation, and
 memory scoring. Defaults favor a deterministic, rules-grounded table. Safety gates keep their
-documented §7.6 defaults; changing one is a measured change. Seat labels are
+documented §7.6 defaults; changing one is a measured change. Narrative and
+prompt prose default to US English, and a deployment can select another valid
+BCP 47 language tag through the environment while built-in diagnostics remain
+English. Seat labels are
 campaign-scoped: the Editor seat (`none`) remains the default authoring seat on
 Novel creation and resume, and play assumes a human Player with an AI Game
 Master unless the user says otherwise. Set these deliberately per deployment or

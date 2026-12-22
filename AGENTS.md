@@ -412,7 +412,7 @@ This runs (the table is generated from the gate manifest):
 | `check-fixture-emitter` | yes | yes | Covered reference package re-emits byte-identically |
 | `test:conformance` | yes | yes | G0b MCP conformance (Appendix D) against the Appendix W fixture |
 | `test:artifact-registry` | yes | yes | Artifact admission, registry, and the refusal corpus |
-| `test:all` | no | yes | Server harness suite: 66 commands incl. the Pattern Buffer, harness guard, and G0b conformance |
+| `test:all` | no | yes | Server harness suite: 67 commands incl. the Pattern Buffer, harness guard, and G0b conformance |
 | `test:loop-artifacts` | yes | yes | Self-tests for the increment artifact contract |
 | `test:holosuite-mutation` (advisory) | yes | yes | Holosuite mutation-audit catch rate (report-only) |
 | `check-package-manifest` | yes | yes | Published package manifest assertions |
@@ -426,7 +426,6 @@ This runs (the table is generated from the gate manifest):
 | `check-anchors` | yes | yes | Evidence anchors resolve by identity; fix-anchors repaths a move declared by --offset |
 | `test:anchor-tooling` | yes | yes | Self-tests for the anchor resolver and refresh-predicates |
 | `typecheck` | yes | yes | TypeScript type checking |
-
 <!-- gate-manifest:end -->
 
 `test:all` is full-only: it runs the 60-command server harness suite (about three

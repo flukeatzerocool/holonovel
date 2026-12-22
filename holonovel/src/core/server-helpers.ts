@@ -8,7 +8,7 @@ import { REQ022_URI_CATALOG, briefingConsistency } from "../tools/diagnostics.js
 import { appendsAuditEntry } from "./audit-gate.js";
 import { badgeRefusalFor, toolObserverVisible } from "./badge-gate.js";
 import { stripCofConsent } from "./cof.js";
-import { configBool, configInt, configEnum } from "./config.js";
+import { configBool, configInt, configEnum, configLocale } from "./config.js";
 import { allocateContextBudget, buildContextLedger } from "./context-ledger.js";
 import { compileKernel, renderWhoTheyAre } from "./identity.js";
 import { evaluateLoreCondition } from "./lore-condition.js";
@@ -16,7 +16,7 @@ import { deriveRecentTier } from "./memory.js";
 import { validateParams } from "./param-contract.js";
 import { avoidLine, hasPersonalityData, npcRole, personalityFieldsFor, renderPersonalityBlock, voiceExamplesFor } from "./personality.js";
 import { type PromptInputs, type ToolCategory } from "./prompt-composition.js";
-import { composeBadgeOrientation, composeIntro, composeNarrativeTone, composeNovelSetup, composeRunWorkflow, composeSessionZero } from "./prompt-composition.js";
+import { composeBadgeOrientation, composeIntro, composeNarrativeTone, composeNovelSetup, composeRunWorkflow, composeSessionZero, languageDirective } from "./prompt-composition.js";
 import { dedupeRelationships, isRelationshipInvolving, relationshipEndpoints, secretRelationshipRecommendations } from "./relationships.js";
 import { type Rng } from "./rng.js";
 import { rollNotationWithRng } from "./rng.js";
@@ -1159,6 +1159,10 @@ export function toolResultText(result: any): string {
 export function surfaceProfile(): "full" | "standard" | "small" {
   return configEnum<"full" | "standard" | "small">("TTRPG_SURFACE_PROFILE", ["full", "standard", "small"], "full");
 }
+// REQ-669 — output language governs narrative and prompt prose only.
+export function activeLanguage(): string {
+  return configLocale("TTRPG_LANGUAGE", "en-US");
+}
 export function activeSurfaceGroup(): string {
   const novel = state.activeNovel;
   if (!novel) return "table";
@@ -1931,6 +1935,7 @@ export function renderIntroPrompt(): HostPromptRender {
     library,
     specRepoUrl: specRepoUrl(),
     gmContext: gmContextSummary(state.activeNovel),
+    language: activeLanguage(),
   });
   return { source, served: applyPromptBudget(source) };
 }
@@ -1949,7 +1954,8 @@ export function renderNarratePrompt(): HostPromptRender {
       ? composeNarrationClearance(novel, role)
       : "## Narration clearance\nUnder the Editor badge there is no narrative role. Switch to the Player, Game Master, or Observer badge to narrate.";
   }
-  return { source: text, served: text };
+  const withLanguage = text + languageDirective(activeLanguage());
+  return { source: withLanguage, served: withLanguage };
 }
 export function renderSessionZeroPrompt(): HostPromptRender {
   const novel = state.activeNovel;
@@ -1957,6 +1963,7 @@ export function renderSessionZeroPrompt(): HostPromptRender {
   const source = composeSessionZero({
     inputs: promptInputsFor(novel),
     rosterCount: state.roster.size,
+    language: activeLanguage(),
     adventure: index
       ? {
           premise: index.premise,
@@ -1984,6 +1991,7 @@ export function renderNovelSetupPrompt(): HostPromptRender {
     inputs: promptInputsFor(novel),
     steps,
     authoring,
+    language: activeLanguage(),
   });
   return { source, served: applyPromptBudget(source) };
 }
@@ -2002,6 +2010,7 @@ export function renderRunWorkflowPrompt(intent: string = WORKFLOW_PROBE_INTENT):
     toolNames,
     categories: runWorkflowCategories(toolNames),
     intent,
+    language: activeLanguage(),
   });
   return { source, served: applyPromptBudget(source) };
 }
@@ -2806,7 +2815,7 @@ export function composeBadgeBriefing(novel: NovelState | null | undefined, opts:
   if (!novel) {
     const novels = [...state.novels.entries()].map(([slug, n]) => `- ${n.name} (${slug})`);
     const list = novels.length > 0 ? `\nAvailable Novels:\n${novels.join("\n")}` : "\nNo Novels yet — create one to begin.";
-    return `## Editor Briefing${list}\n\nUse the intro prompt to get started, or manage_novel (action: create) to set up a new campaign.`;
+    return `## Editor Briefing${list}\n\nUse the intro prompt to get started, or manage_novel (action: create) to set up a new campaign.${languageDirective(activeLanguage())}`;
   }
   const badge = novel.badge;
   const loopRole = narrativeRole(novel) ?? "game_master";
@@ -2847,6 +2856,7 @@ export function composeBadgeBriefing(novel: NovelState | null | undefined, opts:
     const body = section.render(ctx);
     if (body) briefing += body;
   }
+  briefing += languageDirective(activeLanguage());
   briefing = applyPromptBudget(briefing);
   briefing += `\n\nUse the intro prompt to get started, or badge_briefing for current badge guidance.`;
   const bc = briefingConsistency();

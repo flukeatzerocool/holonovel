@@ -33,10 +33,19 @@ export interface PromptInputs {
   narrative_tone?: string[];
 }
 
+export const DEFAULT_LANGUAGE = "en-US";
+
+/** Append the narrative/prompt language directive only for a non-default language. */
+export function languageDirective(language: string | undefined): string {
+  if (!language || language === DEFAULT_LANGUAGE) return "";
+  return `\n\n[language] Respond in ${language} for narrative and prompt prose. Keep tool names, parser keywords, built-in diagnostics, and error text in English.`;
+}
+
 export interface IntroContext {
   inputs?: PromptInputs | null;
   library: string;
   specRepoUrl: string;
+  language?: string;
   // REQ-232c — the resume briefing's GM context summary, rendered when the
   // caller has persisted gm_context.
   gmContext?: string;
@@ -44,6 +53,7 @@ export interface IntroContext {
 
 export interface SessionZeroContext {
   inputs?: PromptInputs | null;
+  language?: string;
   rosterCount?: number;
   adventure?: {
     premise?: string;
@@ -55,6 +65,7 @@ export interface SessionZeroContext {
 
 export interface NovelSetupContext {
   inputs?: PromptInputs | null;
+  language?: string;
   steps: {
     adventure: string;
     characters: string;
@@ -71,6 +82,7 @@ export interface ToolCategory {
 
 export interface RunWorkflowContext {
   inputs?: PromptInputs | null;
+  language?: string;
   rulesetBound: boolean;
   toolNames: string[];
   categories?: ToolCategory[];
@@ -175,13 +187,13 @@ ${gmContext}
 3. Choose your role — player, game master, or observer.
 4. Enter the story and begin your first scene.
 
-For the latest specification, see ${specRepoUrl}.`;
+For the latest specification, see ${specRepoUrl}.${languageDirective(ctx.language)}`;
 }
 
 export function composeSessionZero(ctx: SessionZeroContext = {}): string {
   const inputs = ctx.inputs ?? null;
-  if (!inputs) return rulesetFreeSessionZero();
-  return modelSessionZero(inputs, ctx);
+  if (!inputs) return rulesetFreeSessionZero() + languageDirective(ctx.language);
+  return modelSessionZero(inputs, ctx) + languageDirective(ctx.language);
 }
 
 function rulesetFreeSessionZero(): string {
@@ -352,7 +364,7 @@ Run the session zero guide to agree on tone, difficulty, pace, focus, and
 boundaries, and to confirm the opening scene.
 
 When the tracked steps show [✓], the world is ready. A summary follows
-describing what is ready and how to begin your first scene.`;
+describing what is ready and how to begin your first scene.${languageDirective(ctx.language)}`;
 }
 
 export function composeRunWorkflow(ctx: RunWorkflowContext): string {
@@ -374,7 +386,7 @@ ${selected}## Intent to Tool Mapping
 - **Narrative / scene**: ${[catalog(["manage_scene"]), catalog(["manage_story"])].filter(Boolean).join(", ") || "manage_scene (set/directive), manage_story (record)"}
 - **Lookup**: ${[catalog(["manage_ruleset"]), catalog(["manage_context"]), catalog(["run_command"])].filter(Boolean).join(", ") || "ruleset (search), context (recap), command (suggest)"}
 
-Select the tool whose registered action classification matches the intent.`;
+Select the tool whose registered action classification matches the intent.${languageDirective(ctx.language)}`;
   }
 
   const mapping = categories
@@ -392,7 +404,7 @@ ${selected}## Intent to Tool Mapping
 
 ${mapping}
 
-Select the tool whose registered action classification matches the intent.`;
+Select the tool whose registered action classification matches the intent.${languageDirective(ctx.language)}`;
 }
 
 export function composeBadgeOrientation(profile: string, loopRole: string): string {

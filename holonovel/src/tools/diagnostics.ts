@@ -1,6 +1,6 @@
 // Diagnostics, context, resolution, and session registrations and helpers (entry-point split L4).
 
-import { BRIEFING_TOKENS, PARAMETER_CEILING, VALID_BRIEFING_TOKENS, cachedMetadata, collectVisibilityTargets, contextLedgerReport, drainDeclaredCreation, forgetPacingSession, hostToolQuality, liveSurfaceActions, measuredSurface, mintTurnHandle, moduleItemKeys, narrativeCoherenceReport, narratorVisibilityMode, npcMindOn, pickParams, registeredToolMap, renderHostPromptText, scanDraft, schemaSurfaceMetrics, searchMaxTokens, selectLoreLines, specRepoUrl, surfaceProfile, surfaceRegistry, synthesisModuleCounts, tdqsHealth, toolResultText, visibilityAudienceScans } from "../core/server-helpers.js";
+import { BRIEFING_TOKENS, PARAMETER_CEILING, VALID_BRIEFING_TOKENS, activeLanguage, cachedMetadata, collectVisibilityTargets, contextLedgerReport, drainDeclaredCreation, forgetPacingSession, hostToolQuality, liveSurfaceActions, measuredSurface, mintTurnHandle, moduleItemKeys, narrativeCoherenceReport, narratorVisibilityMode, npcMindOn, pickParams, registeredToolMap, renderHostPromptText, scanDraft, schemaSurfaceMetrics, searchMaxTokens, selectLoreLines, specRepoUrl, surfaceProfile, surfaceRegistry, synthesisModuleCounts, tdqsHealth, toolResultText, visibilityAudienceScans } from "../core/server-helpers.js";
 import { DATA_DIR, NARRATION_CONTRACT_SHORT, STATE_IN_TREE_WARNING, STATE_LOCATION, __set_detailLevel, adventureDriftCache, cacheHits, cacheMisses, declaredFormats, detailLevel, enumerationVerbosity, eventHub, knowledgeTools, narrationRejectionCount, packagePromptErrors, packagePrompts, performanceRecord, recordedLoreBudget, rulesetSurface, rulesets, searchBudgetStats, selectionTelemetry, server, state, surfaceOverrideCount, toolRegistry, turnHandles, worldCrudTools } from "../index.js";
 import { type AdventureIndexEntry } from "./combat-states.js";
 import { INTERCHANGE_FORMATS, MANAGE_WORLD_SCHEMA_ACTIONS, SESSION_FORMATS, STATBLOCK_FORMATS, UNIVERSAL_FORMATS, advanceFactionClock, adventureDirs, adventureIndexSnapshot, appsNegotiated, audit, badgeLabel, briefingBudget, buildCharacterStats, canon, countAdventureModules, countdownDisplay, creationError, effectiveRoomDescriptionMode, entityHp, err, factionFillNotices, findAdventureFile, fmtEntitySheet, kebabOptionValue, kwMatch, narrationValidationOn, ok, okWith, packagePromptList, packageToolVisible, parseAbilityScores, parseClassLevels, raiseWorkflow, raw, recordCampaignMemory, recordEvent, rulesetDeathCondition, seedWarningSuffix, skippedAdventureSlugs, stateDriftWarning, toolDiscovery, worldSnapshot } from "./combat-states.js";
@@ -2596,6 +2596,7 @@ export function buildSpecHealth(): Record<string, unknown> {
     return { overall, entries, totals, per_file: perFile, per_category: perCategory };
   })();
   const health: Record<string, unknown> = {
+    language: activeLanguage(),
     spec_repo_url: specRepoUrl(),
     spec_version: state.buildFingerprint.specVersion,
     spec_hash: state.storedFingerprint?.specHash ?? state.buildFingerprint.specHash,

@@ -623,4 +623,5 @@ Bucket legend: A = certain gap (no source citation) · B = needs review (cited, 
 | REQ-666 | Dated countdowns | 5.36 Time and the World Clock | C | T812 | — |
 | REQ-667 | Backup inventory (2 sub-parts) | 5.7 Determinism, Safety, and Performance | C | T817 | — |
 | REQ-668 | Empty-result reason | 5.1 Output and Error Contracts | C | T818 | — |
+| REQ-669 | Output language | 5.3 Tools, Resources, and Lookups | C | T819 | — |
 

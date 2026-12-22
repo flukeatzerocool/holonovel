@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-22 — Output language setting REQ-669
+
+Adds the `TTRPG_LANGUAGE` environment setting with a US English default, BCP 47 validation, `spec_health.language` reporting, and a narrative/prompt-only directive.
+
+- Adds `configLocale` and the `TTRPG_LANGUAGE` §7.6 row with Presentation — non-behavioral annotation.
+- Adds REQ-669 and T819 to the requirements, Appendix E, and Appendix F.
+- Appends the language directive to intro, session-zero, novel-setup, run-workflow, narrate, and badge-briefing surfaces for non-default languages.
+- Adds `test:language` to the server suite and regenerates the gate table, coverage register, requirement index, and performance record.
+
 ## 2026-12-22 — Configuration defaults parity and documentation
 
 The §7.6 defaults audit now recognizes enum, string, nested, and local-reader shapes, reports conflicting or unparsed defaults, and matches expanded explicit defaults.

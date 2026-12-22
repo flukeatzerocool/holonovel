@@ -8,7 +8,7 @@ Sub-REQs (XXXa, XXXb) handle composable concerns. Enforced by `npm run check`._
 |---------|-------------------------------------|-----------------------------------------------------|
 | 5.1    | Output and Error Contracts                              | 001–004, 060–062, 064, 070, 071, 101, 113, 118, 179, 184, 194, 277, 280, 425, 548, 659, 668 |
 | 5.2    | Extraction and Confidence                               | 010–018, 099, 102, 111, 146, 147, 153, 154, 207, 209, 210, 212, 214, 215, 225, 270–272, 315, 324, 354, 452–454, 551, 559, 562, 582, 585 |
-| 5.3    | Tools, Resources, and Lookups                           | 020–025, 057–059, 063, 067, 078, 105–107, 110, 112, 138, 139, 160–164, 169, 182, 183, 187, 269, 278, 296, 323, 388, 408, 411, 413–415, 426, 427, 450, 552–555, 567–581, 583–584, 587–588, 606–610 |
+| 5.3    | Tools, Resources, and Lookups                           | 020–025, 057–059, 063, 067, 078, 105–107, 110, 112, 138, 139, 160–164, 169, 182, 183, 187, 269, 278, 296, 323, 388, 408, 411, 413–415, 426, 427, 450, 552–555, 567–581, 583–584, 587–588, 606–610, 669 |
 | 5.4    | Decision Workflows                                      | 042, 056, 104, 140, 151, 152, 181, 190–193, 224, 235, 399, 548 |
 | 5.5    | Badges and Access                                       | 030–032, 066, 109, 133–137, 148–150, 159, 180, 211, 216, 220, 223, 275, 276, 281, 286, 304–306, 598–600 |
 | 5.6    | State, Lifecycle, Entities, and Adventure Content       | 040, 041, 043, 044, 065, 069, 072–077, 079, 116, 119–124, 126–129, 132, 156, 165–168, 170–178, 203–206, 217, 221, 229, 232, 233, 236, 237, 239, 241, 242, 247–250, 252, 255, 279, 282, 285, 289, 292, 302, 307, 308, 311, 313, 314, 321, 322, 329, 330, 332, 660 |
@@ -1083,6 +1083,9 @@ The server SHALL expose deterministic composite actions for session open, turn r
 
 **REQ-574 — Turn handles.**
 The server SHALL mint a turn handle when a composite turn is resolved and SHALL require that handle on the story-record action, consuming it on success. An absent, unknown, or already-consumed handle SHALL refuse with `[STATE_CONFLICT]` and a next step naming the turn action. An unconsumed handle SHALL be reported as `[unrecorded-turn]` in the recap and at close while the process is alive, and SHALL NOT survive a restart. *Acceptance criterion:* `take_turn` returns a handle; recording with it succeeds once; replaying the same handle refuses; recording without a handle refuses; a taken-but-unrecorded turn is reported at close. _Check:_ T667.
+
+**REQ-669 — Output language.**
+The server SHALL read `TTRPG_LANGUAGE` from the existing environment configuration, defaulting to `en-US`. A valid BCP 47 tag SHALL select the active output language, and an invalid tag SHALL fall back to `en-US` with one stderr warning. The active language SHALL be reported as `spec_health.language`. A language directive SHALL be appended to narrative and prompt surfaces only for a non-default language, and built-in tool text, parser keywords, and diagnostics SHALL remain English. *Acceptance criterion:* the default reports `en-US` and leaves prompt output unchanged; a non-default tag reports itself and appends the directive to `badge_briefing`, `narrate`, and `intro`; an invalid tag falls back with one warning. _Check:_ T819.
 
 ### 5.4 Decision workflows
 

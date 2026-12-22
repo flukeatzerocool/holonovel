@@ -126,6 +126,7 @@
     "test:responsiveness": "tsx scripts/test-responsiveness.ts",
     "test:upgrade": "tsx scripts/test-upgrade.ts",
     "test:empty-results": "tsx scripts/test-empty-results.ts",
+    "test:language": "tsx scripts/test-language.ts",
     "test:lean-narrator": "tsx scripts/test-lean-narrator.ts",
     "score:tools": "tsx scripts/score-tool-definitions.ts",
     "test:all": "tsx scripts/run-test-suite.ts",

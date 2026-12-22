@@ -591,7 +591,7 @@ Sub-REQs (XXXa, XXXb) handle composable concerns. Enforced by `npm run check`._
 |---------|-------------------------------------|-----------------------------------------------------|
 | 5.1    | Output and Error Contracts                              | 001–004, 060–062, 064, 070, 071, 101, 113, 118, 179, 184, 194, 277, 280, 425, 548, 659, 668 |
 | 5.2    | Extraction and Confidence                               | 010–018, 099, 102, 111, 146, 147, 153, 154, 207, 209, 210, 212, 214, 215, 225, 270–272, 315, 324, 354, 452–454, 551, 559, 562, 582, 585 |
-| 5.3    | Tools, Resources, and Lookups                           | 020–025, 057–059, 063, 067, 078, 105–107, 110, 112, 138, 139, 160–164, 169, 182, 183, 187, 269, 278, 296, 323, 388, 408, 411, 413–415, 426, 427, 450, 552–555, 567–581, 583–584, 587–588, 606–610 |
+| 5.3    | Tools, Resources, and Lookups                           | 020–025, 057–059, 063, 067, 078, 105–107, 110, 112, 138, 139, 160–164, 169, 182, 183, 187, 269, 278, 296, 323, 388, 408, 411, 413–415, 426, 427, 450, 552–555, 567–581, 583–584, 587–588, 606–610, 669 |
 | 5.4    | Decision Workflows                                      | 042, 056, 104, 140, 151, 152, 181, 190–193, 224, 235, 399, 548 |
 | 5.5    | Badges and Access                                       | 030–032, 066, 109, 133–137, 148–150, 159, 180, 211, 216, 220, 223, 275, 276, 281, 286, 304–306, 598–600 |
 | 5.6    | State, Lifecycle, Entities, and Adventure Content       | 040, 041, 043, 044, 065, 069, 072–077, 079, 116, 119–124, 126–129, 132, 156, 165–168, 170–178, 203–206, 217, 221, 229, 232, 233, 236, 237, 239, 241, 242, 247–250, 252, 255, 279, 282, 285, 289, 292, 302, 307, 308, 311, 313, 314, 321, 322, 329, 330, 332, 660 |
@@ -1666,6 +1666,9 @@ The server SHALL expose deterministic composite actions for session open, turn r
 
 **REQ-574 — Turn handles.**
 The server SHALL mint a turn handle when a composite turn is resolved and SHALL require that handle on the story-record action, consuming it on success. An absent, unknown, or already-consumed handle SHALL refuse with `[STATE_CONFLICT]` and a next step naming the turn action. An unconsumed handle SHALL be reported as `[unrecorded-turn]` in the recap and at close while the process is alive, and SHALL NOT survive a restart. *Acceptance criterion:* `take_turn` returns a handle; recording with it succeeds once; replaying the same handle refuses; recording without a handle refuses; a taken-but-unrecorded turn is reported at close. _Check:_ T667.
+
+**REQ-669 — Output language.**
+The server SHALL read `TTRPG_LANGUAGE` from the existing environment configuration, defaulting to `en-US`. A valid BCP 47 tag SHALL select the active output language, and an invalid tag SHALL fall back to `en-US` with one stderr warning. The active language SHALL be reported as `spec_health.language`. A language directive SHALL be appended to narrative and prompt surfaces only for a non-default language, and built-in tool text, parser keywords, and diagnostics SHALL remain English. *Acceptance criterion:* the default reports `en-US` and leaves prompt output unchanged; a non-default tag reports itself and appends the directive to `badge_briefing`, `narrate`, and `intro`; an invalid tag falls back with one warning. _Check:_ T819.
 
 ### 5.4 Decision workflows
 
@@ -7703,6 +7706,7 @@ default; an unrecognized value keeps that default and is reported once on stderr
 | Environment variable | Required | Meaning                                            |
 | -------------------- | -------- | -------------------------------------------------- |
 | `TTRPG_BADGE`      | No       | Default active badge on startup (default `none`; one of `player`, `game_master`, `observer`, `none`). `none` is the Editor badge — full access, default on Novel creation and resume. |
+| `TTRPG_LANGUAGE` | No | Output language for narrative and prompt prose (default `en-US`; BCP 47 tag; an invalid tag falls back to `en-US` with one warning). Built-in tool text, parser keywords, and diagnostics remain English. Presentation — non-behavioral. |
 | `TTRPG_AI_ROLE`   | No       | AI narrative role — `counterpart` (default, opposite of active badge), `game_master`, or `player`. Determines orientation content in `badge_briefing` per REQ-304. Read at startup, applies to all connections. |
 | `TTRPG_AUTONOMY`   | No       | Launch-time seed for new-Novel autonomy slider defaults, comma-separated `level,confirmation,safety,creativity` (e.g. `mechanical_prompt,prompt,safe,standard`). Read at startup; overridable per-Novel via `manage_staging (action: autonomy)` (REQ-306). The four slider defaults are `mechanical_prompt`, `prompt`, `safe`, `standard` when absent. Behavioral — couples per P45. |
 | `TTRPG_GUIDANCE_PROFILE` | No | Runtime guidance and presentation posture — `full` (default) or `lean`. `lean` prioritizes orientation scaffolding, terse enumeration defaults, and summary-first catalogs for constrained narrators (REQ-388, REQ-412a). Behavioral — couples per P58. |
@@ -11116,6 +11120,7 @@ date-stamps matching CHANGELOG entries.
 | REQ-667a | Backup inventory | 2026-12-21 |
 | REQ-667b | Free-space preflight | 2026-12-21 |
 | REQ-668 | Empty-result reason | 2026-12-21 |
+| REQ-669 | Output language | 2026-12-22 |
 | REQ-083g | State-condition activation | 2026-11-30 |
 | REQ-083h | Constant lore entries | 2026-11-30 |
 | REQ-622 | Room hazard annotations | 2026-10-30 |
@@ -11968,6 +11973,7 @@ diet.
 | T816 | Automated | Registry lifecycle self-consistency: every §7.7.0a row carries at least one lifecycle token, every token is in the vocabulary, and a property group whose set departs from the default appears as a `property-group exception` row. The consumer guarantee is behavioural, not textual: checkpoint is exercised by T279, export by T100, clone by T278, and archive by T381; a missing consumer is a test failure, not a prose match. | REQ-370c |
 | T817 | Automated | Upgrade fixtures cover v1 with sidecar, v2, v3, gzip, old flat artifacts, and old package manifests; `spec_health.data_health.backup_inventory` reports four locations with counts, bytes, timestamps, sorted names, and symlink skipping; injected insufficient space refuses artifact and package writes with bytes unchanged, and a null probe skips with one warning. | REQ-667a, REQ-667b |
 | T818 | Automated | Covered empty list/search actions carry `structuredContent.no_results_reason` from the fixed action vocabulary; text still explains, terse preserves it, and the shared table covers every declared action. | REQ-668 |
+| T819 | Automated | Output language: the default `spec_health.language` is `en-US` and leaves prompt output unchanged; `TTRPG_LANGUAGE=fr-FR` reports `fr-FR` and appends the directive to `badge_briefing`, `narrate`, and `intro`; an invalid tag falls back to `en-US` with one stderr warning; built-in error text stays English. | REQ-669 |
 
 ---
 

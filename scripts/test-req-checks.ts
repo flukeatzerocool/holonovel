@@ -1134,6 +1134,15 @@ test("default parity: a parenthetical default token is parsed, not skipped as de
   }
 });
 
+test("default parity: configLocale defaults are recognized", () => {
+  const findings = auditDefaults({
+    sources: { "fixture.ts": 'const lang = configLocale("TTRPG_PROBE_LOCALE", "en-US");' },
+    runtimeSpec: runtimeSpecRow("TTRPG_PROBE_LOCALE", "Output language (default `en-US`)."),
+    exemptions: { version: 1, entries: {} },
+  });
+  if (findings.length !== 0) throw new Error(`unexpected findings: ${JSON.stringify(findings)}`);
+});
+
 test("default parity: live §7.6 carries parseable defaults for badge, snapshot depth, and briefing tokens", () => {
   const findings = auditDefaults({
     sources: {

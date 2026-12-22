@@ -4145,7 +4145,7 @@ specification cites nothing. This index reports the specification's citations, n
 record's evidence inventory. Checked by `npm run check-req-index` against T29's row and
 test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is H6's scope.
 
-1352 requirements; 742 name a test id, 4 name a non-test surface, 606 name nothing.
+1353 requirements; 743 name a test id, 4 name a non-test surface, 606 name nothing.
 
 | REQ | Title | Appendix E date | Evidence |
 | --- | --- | --- | --- |
@@ -5468,6 +5468,7 @@ test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is 
 | REQ-667a | Backup inventory | 2026-12-21 | T817 |
 | REQ-667b | Free-space preflight | 2026-12-21 | T817 |
 | REQ-668 | Empty-result reason | 2026-12-21 | T818 |
+| REQ-669 | Output language | 2026-12-22 | T819 |
 | REQ-083g | State-condition activation | 2026-11-30 | T813 |
 | REQ-083h | Constant lore entries | 2026-11-30 | T813 |
 | REQ-622 | Room hazard annotations | 2026-10-30 | T741 |
