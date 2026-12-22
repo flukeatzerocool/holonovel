@@ -26,6 +26,13 @@
 
 **Trigger:** the programme plan is approved; starts with the next fresh session and closes when all fifteen increments land or the programme stops at a recorded stop point.
 
+## Review remediation programme (P1)
+
+- Execute `docs/plans/2026-12-22-review-remediation-programme.md` increment by increment (A–G), each as its own approved plan and single commit.
+- Keep increment records local under `.holonovel-state/plans/`, record terminal dispositions in `spec/audit/review-register.md`, and stop at the first red baseline or failed gate and report it.
+
+**Trigger:** the programme plan is approved; starts with the next fresh session and closes when all seven increments land or the programme stops at a recorded stop point.
+
 ## Torre Nosferatu follow-ups (P1)
 
 - Run the observed human sessions in `holonovel/scripts/playtest/observed.md` (five players, two sittings) and fold the failed-probe log into the authoring brief.
