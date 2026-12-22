@@ -11,6 +11,25 @@ condition — not a gate's emitted message; a message alone is not evidence.
 
 ## Resolved
 
+### 2026-12-22 review remediation programme
+
+Closed by `docs/plans/2026-12-22-review-remediation-programme.md` (increments A–G).
+Findings RR-2026-12-22-CR-1 through RR-2026-12-22-CR-10 from the 2026-12-22
+follow-up review, plus the accepted language and defaults-guide recommendations.
+
+- **RR-2026-12-22-CR-1 — Defaults parity audit blind spots and missing explicit defaults. Resolved 2026-12-22.** Increment A `8c103782`: `scripts/lib/config-defaults.ts` parses balanced/nested enum/string/locale readers and reports conflicting/unparsed defaults; §7.6 carries explicit defaults for badge, snapshot depth, and briefing tokens with three reviewed exemptions; defaults guide corrected.
+- **RR-2026-12-22-CR-2 — Play-quality gate does not verify examine coverage. Resolved 2026-12-22.** Increment D `251caf43`: `holonovel/scripts/playtest-quality.ts` derives examine coverage from the transcript and validates skipped-room claims; `scripts/lib/play-quality.ts` compares examine_count and sorted skipped_rooms against the regenerated baseline; `--json` removed.
+- **RR-2026-12-22-CR-3 — Compressed Novels fail reconciliation and future-format refusal. Resolved 2026-12-22.** Increment C `337b9c19`: shared gzip magic-byte decode/compression-preserving encode in `holonovel/src/core/state.ts` and `scripts/migrate-user-data.ts`; gzip stale migration, gzip future refusal with unchanged bytes, and mixed backup inventory tests.
+- **RR-2026-12-22-CR-4 — Goal-evidence figures are stale and unpinned. Resolved 2026-12-22.** Increment E `a7d9d500`: `scripts/check-goal-evidence.ts` derives 67 commands from `run-test-suite.ts` and 31823 full-surface tokens from `tool-definitions.json`, rejecting stale Signal claims; `docs/goal-evidence.md` updated.
+- **RR-2026-12-22-CR-5 — Branch-coverage baseline can be bypassed after commit. Resolved 2026-12-22.** Increment E `a7d9d500`: `scripts/lib/clause-coverage.ts` requires `bodyHash` and invalidates mismatched/missing hashes; `.githooks/pre-push` exports `HOLONOVEL_VALIDATE_BASE=origin/main`; baseline regenerated with hashes.
+- **RR-2026-12-22-CR-6 — Temp-root discipline incomplete in new harnesses. Resolved 2026-12-22.** Increment F `26e13ca8`: local `holonovel/scripts/lib/temp.ts` plus mirrored root prefixes; harnesses and `scripts/test-validate-readme.ts` migrated to registered helpers; `test-clean-tmp` alignment assertions.
+- **RR-2026-12-22-CR-7 — `TTRPG_RULESET_DIRS` path semantics inconsistent. Resolved 2026-12-22.** Increment F `26e13ca8`: `backupInventory` treats the setting as one path with `<dataDir>/rulesets` fallback; delimiter-path coverage.
+- **RR-2026-12-22-CR-8 — Free-space null-probe warning repeats per artifact. Resolved 2026-12-22.** Increment F `26e13ca8`: `preflightFreeSpace` accepts `onUnavailable`; `reconcileUserData` and `upgradeInstalledPackage` carry `onSpaceProbeUnavailable`; shared once callbacks in `cli/update.ts` and `scripts/migrate-user-data.ts`; warning-once tests.
+- **RR-2026-12-22-CR-9 — Circular imports and `any` context seam. Resolved 2026-12-22.** Increment G `819e16f9`: `core/host-state.ts` and `core/shared-helpers.ts` remove `../index.js` imports and static cycles; `test-surface-guards.ts` adds the cycle guard; named `ToolContext` fields tightened; tool surface unchanged.
+- **RR-2026-12-22-CR-10 — Advisory audit script shebang does not match tsx usage. Resolved 2026-12-22.** Increment F `26e13ca8`: `holonovel/scripts/audit-session-logs.ts` runs directly under tsx; `--help` verified.
+- **Language recommendation — Default US English setting with user override. Resolved 2026-12-22.** Increment B `aad6da06`: REQ-669/T819 with `TTRPG_LANGUAGE` default `en-US`, BCP 47 fallback, `spec_health.language`, and narrative/prompt-only directive.
+- **Defaults-guide and badge recommendation — Correct guide wording; keep Editor default and campaign-scoped seats. Resolved 2026-12-22.** Increment A `8c103782` and B `aad6da06`: guide states retention caps, safety defaults, campaign-scoped seat labels, Editor default, human Player plus AI Game Master assumption, and the language setting.
+
 ### 2026-12-11 unpushed-delta review remediation
 
 Closed by `.holonovel-state/plans/2026-12-11-review-findings-remediation/`.

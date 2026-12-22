@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-22 — Close the 2026-12-22 review remediation programme
+
+Records terminal dispositions for every 2026-12-22 review finding and accepted recommendation in the review register after all seven increments landed.
+
+- Maps RR-2026-12-22-CR-1 through CR-10 to closing increments A–G and their commits.
+- Records the language and defaults-guide/badge recommendations as resolved.
+- Closes the programme with a clean tree and no push.
+
 ## 2026-12-22 — Entry-point cycle removal and context seam
 
 Removes entry-point imports and static cycles by moving shared host state and helpers into dedicated core modules, tightening ToolContext, with unchanged tool surface and behavior.
