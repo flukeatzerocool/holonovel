@@ -11,7 +11,7 @@
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { gunzipSync } from "node:zlib";
+import { gunzipSync, gzipSync } from "node:zlib";
 import { DATA_FORMAT, PACKAGE_FORMAT } from "../src/generated/contract-fingerprints.js";
 import { backupInventory, NOVEL_FORMAT_VERSION, reconcileUserData, StateManager } from "../src/core/state.js";
 import { computeContentHash, upgradeInstalledPackage } from "../src/rulesets.js";
@@ -145,6 +145,66 @@ try {
     assert(manifestAfter.package_format === PACKAGE_FORMAT, "package format not updated");
     const backups = readdirSync(dir).filter((name) => name.startsWith("rulesets-backup-oldpkg-"));
     assert(backups.length === 1, `expected one backup dir, got ${backups.length}`);
+  });
+
+  test("T817/REQ-667a: a compressed stale v3 Novel is updated, stays compressed, and loads", () => {
+    const dir = tempDir("holonovel-upgrade-gzip-stale-");
+    mkdirSync(join(dir, "novels"), { recursive: true });
+    const wrapper = fixture("novel-v3-gzip.json");
+    const payload = JSON.parse(gunzipSync(Buffer.from(wrapper.payload, "base64")).toString("utf-8"));
+    payload.slug = "gzip-stale";
+    payload.name = "gzip-stale";
+    payload.data_format = "stale-data-format";
+    const primary = join(dir, "novels", "gzip-stale.json");
+    writeFileSync(primary, gzipSync(Buffer.from(JSON.stringify(payload), "utf-8")));
+    const outcomes = reconcileUserData(dir, { apply: true });
+    const outcome = outcomes.find((o) => o.name === "gzip-stale");
+    assert(outcome?.outcome === "updated", `expected updated: ${JSON.stringify(outcomes)}`);
+    const after = readFileSync(primary);
+    assert(after.length > 1 && after[0] === 0x1f && after[1] === 0x8b, "rewritten Novel lost gzip magic bytes");
+    const decoded = JSON.parse(gunzipSync(after).toString("utf-8"));
+    assert(decoded.data_format === DATA_FORMAT, "compressed Novel was not re-stamped");
+    const state = new StateManager(dir);
+    const novel = state.resumeNovel("gzip-stale");
+    assert(novel.slug === "gzip-stale", "compressed migrated Novel did not load");
+  });
+
+  test("T817/REQ-092g: a compressed future-format Novel is deferred with STATE_CONFLICT and unchanged", () => {
+    const dir = tempDir("holonovel-upgrade-gzip-future-");
+    mkdirSync(join(dir, "novels"), { recursive: true });
+    const payload = fixture("novel-v3.json");
+    payload.slug = "future-gzip";
+    payload.name = "future-gzip";
+    payload.novel_format_version = 4;
+    payload.data_format = "stale-data-format";
+    const primary = join(dir, "novels", "future-gzip.json");
+    writeFileSync(primary, gzipSync(Buffer.from(JSON.stringify(payload, null, 2) + "\n", "utf-8")));
+    const backup = `${primary}.bak.1`;
+    writeFileSync(backup, "backup");
+    const beforePrimary = readFileSync(primary);
+    const beforeBackup = readFileSync(backup);
+    const outcomes = reconcileUserData(dir, { apply: true });
+    const outcome = outcomes.find((o) => o.name === "future-gzip");
+    assert(outcome?.outcome === "deferred", `expected deferred: ${JSON.stringify(outcomes)}`);
+    assert(outcome.reason?.includes("[STATE_CONFLICT]") === true, `missing STATE_CONFLICT: ${outcome.reason}`);
+    assert(outcome.reason?.includes(primary) === true, `refusal did not name save path: ${outcome.reason}`);
+    assert(outcome.reason?.includes("Backups: future-gzip.json.bak.1") === true, `refusal did not list backup: ${outcome.reason}`);
+    assert(readFileSync(primary).equals(beforePrimary), "compressed future Novel bytes changed");
+    assert(readFileSync(backup).equals(beforeBackup), "future Novel backup changed");
+  });
+
+  test("T817/REQ-667a: backup inventory counts mixed plain and compressed novel backups", () => {
+    const dir = tempDir("holonovel-upgrade-mixed-backups-");
+    const novels = join(dir, "novels");
+    mkdirSync(novels, { recursive: true });
+    const plain = Buffer.from("plain-backup", "utf-8");
+    const compressed = gzipSync(Buffer.from("compressed-backup", "utf-8"));
+    writeFileSync(join(novels, "a.json.bak.1"), plain);
+    writeFileSync(join(novels, "b.json.bak.1"), compressed);
+    const inventory = backupInventory(dir, join(dir, "rulesets-alt"));
+    assert(inventory.locations[0]!.count === 2, `novels count ${inventory.locations[0]!.count}`);
+    assert(inventory.locations[0]!.bytes === plain.length + compressed.length, `novels bytes ${inventory.locations[0]!.bytes}`);
+    assert(inventory.locations[0]!.names.join(",") === "a.json.bak.1,b.json.bak.1", `names ${inventory.locations[0]!.names.join(",")}`);
   });
 
   test("T77/REQ-092g: a future-format Novel stays read-only and byte-identical", () => {

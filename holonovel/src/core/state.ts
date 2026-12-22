@@ -205,6 +205,18 @@ const FLAT_ARTIFACTS: ReadonlyArray<[PersistedArtifactKind, string]> = [
   ["server-notes", "server-notes.json"],
 ];
 
+/** REQ-092g — decode gzip magic bytes while preserving the source compression flag. */
+export function decodePersistedArtifactBytes(buf: Buffer): { text: string; compressed: boolean } {
+  const compressed = buf.length > 1 && buf[0] === 0x1f && buf[1] === 0x8b;
+  const text = compressed ? zlib.gunzipSync(buf).toString("utf-8") : buf.toString("utf-8");
+  return { text, compressed };
+}
+
+/** REQ-092g — encode artifact text, preserving gzip when the source was compressed. */
+export function encodePersistedArtifactText(text: string, compressed: boolean): Buffer {
+  return compressed ? zlib.gzipSync(Buffer.from(text, "utf-8")) : Buffer.from(text, "utf-8");
+}
+
 export function findPersistedArtifacts(dataDir: string): PersistedArtifact[] {
   const artifacts: PersistedArtifact[] = [];
   const novelsDir = path.join(dataDir, "novels");
@@ -213,7 +225,8 @@ export function findPersistedArtifacts(dataDir: string): PersistedArtifact[] {
       if (!file.endsWith(".json") || file.includes(".bak")) continue;
       const p = path.join(novelsDir, file);
       try {
-        const data = JSON.parse(fs.readFileSync(p, "utf-8"));
+        const { text } = decodePersistedArtifactBytes(fs.readFileSync(p));
+        const data = JSON.parse(text);
         artifacts.push({ kind: "novel", name: data.slug ?? file.replace(/\.json$/, ""), path: p, stored: data.data_format ?? null });
       } catch {
         // Unparseable artifacts are surfaced by hydration (corruptData), not here.
@@ -225,7 +238,8 @@ export function findPersistedArtifacts(dataDir: string): PersistedArtifact[] {
     const p = path.join(dataDir, file);
     if (!fs.existsSync(p)) continue;
     try {
-      const data = JSON.parse(fs.readFileSync(p, "utf-8"));
+      const { text } = decodePersistedArtifactBytes(fs.readFileSync(p));
+      const data = JSON.parse(text);
       artifacts.push({ kind, name: file, path: p, stored: data[STALE_META_KEY]?.data_format ?? null });
     } catch {
       artifacts.push({ kind, name: file, path: p, stored: null });
@@ -274,8 +288,9 @@ export function preflightFreeSpace(
   return null;
 }
 
-function prepareRestampedArtifact(artifact: PersistedArtifact): string {
-  const raw = JSON.parse(fs.readFileSync(artifact.path, "utf-8"));
+function prepareRestampedArtifact(artifact: PersistedArtifact): { text: string; compressed: boolean } {
+  const { text: serialized, compressed } = decodePersistedArtifactBytes(fs.readFileSync(artifact.path));
+  const raw = JSON.parse(serialized);
   // REQ-065 — apply the current model first; inert fields survive the spread.
   const data = artifact.kind === "novel" ? migrateNovelData(raw) : raw;
   if (artifact.kind === "novel") {
@@ -289,13 +304,13 @@ function prepareRestampedArtifact(artifact: PersistedArtifact): string {
     delete payload._checksum;
     data._checksum = crypto.createHash("sha256").update(JSON.stringify(payload)).digest("hex");
   }
-  return JSON.stringify(data, null, 2) + "\n";
+  return { text: JSON.stringify(data, null, 2) + "\n", compressed };
 }
 
-function writeRestampedArtifact(artifact: PersistedArtifact, backup: boolean, text: string): void {
+function writeRestampedArtifact(artifact: PersistedArtifact, backup: boolean, bytes: Buffer): void {
   if (backup) fs.copyFileSync(artifact.path, `${artifact.path}.bak-${Date.now()}`);
   const tmp = `${artifact.path}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, text, "utf-8");
+  fs.writeFileSync(tmp, bytes);
   fs.renameSync(tmp, artifact.path);
 }
 
@@ -316,7 +331,8 @@ export function reconcileUserData(
     }
     try {
       if (artifact.kind === "novel") {
-        const raw = JSON.parse(fs.readFileSync(artifact.path, "utf-8"));
+        const { text: serialized } = decodePersistedArtifactBytes(fs.readFileSync(artifact.path));
+        const raw = JSON.parse(serialized);
         const storedFormat = typeof raw.novel_format_version === "number" ? raw.novel_format_version : 1;
         if (storedFormat > NOVEL_FORMAT_VERSION) {
           out.push({
@@ -329,9 +345,10 @@ export function reconcileUserData(
           continue;
         }
       }
-      const replacement = prepareRestampedArtifact(artifact);
+      const prepared = prepareRestampedArtifact(artifact);
+      const replacement = encodePersistedArtifactText(prepared.text, prepared.compressed);
       const backupBytes = opts.backup !== false ? fs.statSync(artifact.path).size : 0;
-      const requiredBytes = backupBytes + Buffer.byteLength(replacement, "utf8");
+      const requiredBytes = backupBytes + replacement.length;
       const refusal = preflightFreeSpace(opts.freeSpaceBytes, dataDir, requiredBytes);
       if (refusal) {
         out.push({ kind: artifact.kind, name: artifact.name, outcome: "deferred", stored: artifact.stored, reason: refusal });

@@ -19,6 +19,7 @@ import { spawnSync, execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync, rmSync, mkdtempSync, mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
+import { gunzipSync, gzipSync } from "node:zlib";
 import { tmpdir } from "node:os";
 import { installHarnessGuard, harnessComplete } from "./lib/harness-guard.js";
 import { renderFingerprintDelta, type FingerprintDelta } from "../../scripts/lib/spec-update.js";
@@ -140,6 +141,10 @@ function main(): void {
     mkdirSync(join(RECONCILE_DIR, "novels"), { recursive: true });
     mkdirSync(join(RECONCILE_DIR, "rulesets", "stale"), { recursive: true });
     writeFileSync(join(RECONCILE_DIR, "novels", "n1.json"), JSON.stringify({ slug: "n1", data_format: "old", lore: { k: { text: "x", hat_scope: "player" } } }));
+    writeFileSync(
+      join(RECONCILE_DIR, "novels", "n2.json"),
+      gzipSync(Buffer.from(JSON.stringify({ slug: "n2", data_format: "old", lore: { k: { text: "gz", hat_scope: "player" } } }), "utf-8")),
+    );
     writeFileSync(join(RECONCILE_DIR, "roster.json"), JSON.stringify({ hero: {}, __holonovel_meta: { data_format: "old" } }));
     writeFileSync(join(RECONCILE_DIR, "codex.json"), JSON.stringify({ c: {} }));
     writeFileSync(join(RECONCILE_DIR, "server-notes.json"), JSON.stringify({ n: 1, __holonovel_meta: { data_format: "old" } }));
@@ -154,6 +159,11 @@ function main(): void {
       const novel = JSON.parse(readFileSync(join(RECONCILE_DIR, "novels", "n1.json"), "utf-8"));
       if (novel.data_format !== dataFormat) throw new Error("Novel not re-stamped to the current fingerprint");
       if (novel.lore?.k?.badge_scope !== "player") throw new Error("Novel field migration (REQ-065) not materialized on disk");
+      const gzPath = join(RECONCILE_DIR, "novels", "n2.json");
+      const gzBytes = readFileSync(gzPath);
+      if (!(gzBytes.length > 1 && gzBytes[0] === 0x1f && gzBytes[1] === 0x8b)) throw new Error("compressed Novel lost gzip compression on migration");
+      const gzNovel = JSON.parse(gunzipSync(gzBytes).toString("utf-8"));
+      if (gzNovel.data_format !== dataFormat) throw new Error("compressed Novel not re-stamped to the current fingerprint");
       for (const f of ["roster.json", "codex.json", "server-notes.json"]) {
         const d = JSON.parse(readFileSync(join(RECONCILE_DIR, f), "utf-8"));
         if (d.__holonovel_meta?.data_format !== dataFormat) throw new Error(`${f} not re-stamped to the current fingerprint`);

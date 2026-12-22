@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-22 — Compressed Novel reconciliation and future-format handling
+
+Compressed Novels now decode by gzip magic bytes, reconcile and re-stamp while preserving compression, and defer future-format saves with the refusal contract and unchanged bytes.
+
+- Adds `decodePersistedArtifactBytes` and `encodePersistedArtifactText` in core state.
+- Uses the shared helpers in `findPersistedArtifacts`, future-format checks, restamped writes, and `scripts/migrate-user-data.ts`.
+- Adds gzip stale-migration, gzip future-format refusal, and mixed backup inventory coverage.
+
 ## 2026-12-22 — Output language setting REQ-669
 
 Adds the `TTRPG_LANGUAGE` environment setting with a US English default, BCP 47 validation, `spec_health.language` reporting, and a narrative/prompt-only directive.

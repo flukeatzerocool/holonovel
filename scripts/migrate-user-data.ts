@@ -29,11 +29,13 @@ const apply = process.argv.includes("--apply");
 // dynamically so the spec-repo tooling does not statically pull the server
 // package into its TypeScript program; the relative path resolves to the
 // deployed server's model when the entry point runs from a deployed tree.
-const { migrateNovelData, preflightFreeSpace } = (await import(
+const { migrateNovelData, preflightFreeSpace, decodePersistedArtifactBytes, encodePersistedArtifactText } = (await import(
   new URL("../holonovel/src/core/state.ts", import.meta.url).href
 )) as {
   migrateNovelData: (data: unknown) => any;
   preflightFreeSpace: (probe: unknown, path: string, requiredBytes: number) => string | null;
+  decodePersistedArtifactBytes: (buf: Buffer) => { text: string; compressed: boolean };
+  encodePersistedArtifactText: (text: string, compressed: boolean) => Buffer;
 };
 
 const META_KEY = "__holonovel_meta";
@@ -82,7 +84,8 @@ function findArtifacts(): Artifact[] {
       if (!f.endsWith(".json")) continue;
       const p = join(novelsDir, f);
       try {
-        const data = JSON.parse(readFileSync(p, "utf-8"));
+        const { text } = decodePersistedArtifactBytes(readFileSync(p));
+        const data = JSON.parse(text);
         artifacts.push({ kind: "novel", name: data.slug ?? f.replace(/\.json$/, ""), path: p, data_format: data.data_format });
       } catch {
         artifacts.push({ kind: "novel", name: f.replace(/\.json$/, ""), path: p });
@@ -93,7 +96,8 @@ function findArtifacts(): Artifact[] {
     const p = join(dataDir, filename);
     if (!existsSync(p)) continue;
     try {
-      const data = JSON.parse(readFileSync(p, "utf-8"));
+      const { text } = decodePersistedArtifactBytes(readFileSync(p));
+      const data = JSON.parse(text);
       artifacts.push({ kind, name: filename, path: p, data_format: data[META_KEY]?.data_format });
     } catch {
       artifacts.push({ kind, name: filename, path: p });
@@ -103,7 +107,8 @@ function findArtifacts(): Artifact[] {
 }
 
 function reStamp(artifact: Artifact): void {
-  const raw = JSON.parse(readFileSync(artifact.path, "utf-8"));
+  const { text: serializedInput, compressed } = decodePersistedArtifactBytes(readFileSync(artifact.path));
+  const raw = JSON.parse(serializedInput);
   // REQ-065 — apply the host's current model to the persisted payload before
   // re-serializing. migrateNovelData spreads its input, so inert fields survive.
   const data = artifact.kind === "novel" ? migrateNovelData(raw) : raw;
@@ -123,12 +128,13 @@ function reStamp(artifact: Artifact): void {
     data._checksum = createHash("sha256").update(JSON.stringify(payload)).digest("hex");
   }
   const serialized = JSON.stringify(data, null, 2) + "\n";
-  const requiredBytes = statSync(artifact.path).size + Buffer.byteLength(serialized, "utf8");
+  const encoded = encodePersistedArtifactText(serialized, compressed);
+  const requiredBytes = statSync(artifact.path).size + encoded.length;
   const refusal = preflightFreeSpace(undefined, dataDir, requiredBytes);
   if (refusal) throw new Error(refusal);
   copyFileSync(artifact.path, `${artifact.path}.bak-${Date.now()}`);
   const tmp = artifact.path + `.${process.pid}.tmp`;
-  writeFileSync(tmp, serialized, "utf-8");
+  writeFileSync(tmp, encoded);
   renameSync(tmp, artifact.path);
 }
 
@@ -137,7 +143,8 @@ const incompatible: Array<{ artifact: Artifact; reason: string }> = [];
 const stale = artifacts.filter((a) => {
   if (a.kind === "novel") {
     try {
-      const data = JSON.parse(readFileSync(a.path, "utf-8"));
+      const { text } = decodePersistedArtifactBytes(readFileSync(a.path));
+      const data = JSON.parse(text);
       const reason = novelCompatibilityWarning(data);
       if (reason) {
         incompatible.push({ artifact: a, reason });
