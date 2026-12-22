@@ -107,6 +107,15 @@ src/tools/ruleset-surface.ts
                         read; the module owns the package resource maps and the `loadErrors` list
                         `spec_health` reports, and exports `visibleIndexEntry` for the `ruleset://`
                         resource.
+src/tools/scene-character.ts
+                        Scene, staging, playable characters, and NPCs — manage_scene,
+                        manage_staging, manage_character, and manage_npc, moved from
+                        index.ts (split stage 8 / L1) behind one register*Tool(register, ctx)
+                        per tool at its original index.ts registration order. The shared
+                        ToolContext carries the index-local helpers the bodies read; the
+                        module owns the scene schemas (MANAGE_SCENE_SCHEMA,
+                        MANAGE_SCENE_STAGING_PARAMS, MANAGE_SCENE_SCHEMA_ACTIONS) and
+                        BEAT_VALUES.
 src/tools/ruleset-packages.ts
                         The `manage_ruleset` surface — search, install, remove, list, bind,
                         roll, import_supplementary, and remove_supplementary — moved from
@@ -125,8 +134,10 @@ src/index.ts            McpServer adapter: 37 action-discriminator tools, 6 host
                         from src/tools/synthesis.ts, the MCP request-handler wrappers
                         from src/tools/transport.ts, the ruleset-derived tool/resource
                         surface from src/tools/ruleset-surface.ts, and the package-management
-                        surface from src/tools/ruleset-packages.ts; index.ts is 15,515 lines
-                        after the stage-7 split (target: no file above 3,000).
+                        surface from src/tools/ruleset-packages.ts, and the scene/character/NPC surface
+                        from src/tools/scene-character.ts; index.ts is 14,486 lines
+                        after the stage-8 split (L1 ceiling 14,597; target: no file
+                        above 3,000).
                         Entry point for STDIO transport, guarded by
                         HOLONOVEL_NO_AUTOSTART. Badge gating via
                         requireGM()/requirePlayer()/requireNotObserver().

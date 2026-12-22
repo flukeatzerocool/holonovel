@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-21 — Split scene, staging, character, and NPC registrations from the entry point
+
+Moves four tool registrations out of `holonovel/src/index.ts` behind a shared context seam, with an enforced entry-point ceiling and unchanged tool definitions.
+
+- Adds `holonovel/src/tools/scene-character.ts` (1,279 lines) and extends `ToolContext` with explicit helpers and session-state accessors.
+- Adds the red-first `ENTRY_SPLIT_CEILING` (14,597) and ≤3,000-line split-module assertion to `test-surface-guards`; `index.ts` lands at 14,484 lines.
+- Includes the new module in the REQ-661 context audit and refreshes holosuite predicate anchors.
+- Keeps `tool-definitions.json` byte-identical and passes `test:all` (66/66), `build-order`, `check-tool-surface`, and `check:fast`.
+
 ## 2026-12-21 — Centralized root-script temp roots, reaper, and inode advisory
 
 Root scripts now create temp roots only through a registered helper, a safe reaper clears stale roots with dry-run default, and the gate runner warns on high temp-filesystem inode use without failing.

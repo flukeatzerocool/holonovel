@@ -19,6 +19,7 @@ import type { WorldKind, WorldModel, AnnotationDirective } from "../world/model.
 import type { WorldGenRole, GeneratedSecret, GeneratedWitness, WorldGenTable, WorldGenRoll } from "../world/generation-types.js";
 import type { DivergenceResult } from "../core/divergence.js";
 import type { ReinforcementEntry, SubjectiveMemoryRecord, ValidityWindow } from "../core/subjective.js";
+import type { ToolRegistry } from "../tool-registry.js";
 
 /** Session-local command-parser state, shared by reference with the world-model module.
  *
@@ -112,6 +113,64 @@ export interface ToolContext {
   seedWarningSuffix(seed: unknown): string;
   /** The knowledge-tool helpers, resolved lazily because they are created after this literal. */
   knowledgeTools(): any;
+
+  // ── Scene, staging, character, and NPC surface (entry-point split L1) ──
+  /** REQ-425a — statblock formats accepted by the character surface. */
+  STATBLOCK_FORMATS: readonly string[];
+  buildCharacterStats: (...args: any[]) => any;
+  capGuard: (...args: any[]) => any;
+  contextFor: (...args: any[]) => any;
+  creationError: (...args: any[]) => any;
+  getCharacterRules: (...args: any[]) => any;
+  fmtEntitySheet: (...args: any[]) => any;
+  entitySheetJson: (...args: any[]) => any;
+  rosterListingFields: (...args: any[]) => any;
+  escapeRegExpLiteral: (...args: any[]) => any;
+  getCharacterRulesForSlug: (...args: any[]) => any;
+  maxVoiceCorrections: (...args: any[]) => any;
+  parseAbilityScores: (...args: any[]) => any;
+  parseClassLevels: (raw: string | any[]) => Array<{ className: string; levels: number }>;
+  raiseWorkflow: (...args: any[]) => any;
+  removeEntity: (...args: any[]) => any;
+  resolveEntity: (...args: any[]) => any;
+  resolveEntityOrNpc: (...args: any[]) => any;
+  resolveFormat: (...args: any[]) => any;
+  setNpcDescription: (...args: any[]) => any;
+  toHtml: (...args: any[]) => any;
+  warn: (...args: any[]) => any;
+  withUiLinkage: (...args: any[]) => any;
+  advanceSceneTransitionCountdowns: (...args: any[]) => any;
+  appendBoundaryWarning: (...args: any[]) => any;
+  currentBeat: (...args: any[]) => any;
+  deriveSceneDescription: (...args: any[]) => any;
+  emitEvent: (...args: any[]) => any;
+  factionAutonomousAdvance: (...args: any[]) => any;
+  firstSentence: (...args: any[]) => any;
+  npcTalkativeness: (...args: any[]) => any;
+  presentIdsForLedger: (...args: any[]) => any;
+  recordBeatTransition: (...args: any[]) => any;
+  recordEvent: (...args: any[]) => any;
+  recordNpcAppearance: (...args: any[]) => any;
+  recordStoryMoment: (...args: any[]) => any;
+  relationshipLorePrompts: Map<string, Array<{ text: string; entity_ids: string[] }>>;
+  relationshipMarkers: Map<string, Array<{ text: string; entity_ids: string[] }>>;
+  resetPacing: (...args: any[]) => any;
+  resolvePendingDiscoveries: (...args: any[]) => any;
+  resolvedSceneTypes: (...args: any[]) => any;
+  runWorldReactivityCycle: (...args: any[]) => any;
+  codexEntryId: (...args: any[]) => any;
+  npcIdentitySummary: (...args: any[]) => any;
+  putCodexEntry: (...args: any[]) => any;
+  recordCampaignMemory: (...args: any[]) => any;
+  recordNpcInteraction: (...args: any[]) => any;
+  sanitizeNpcForBadge: (...args: any[]) => any;
+  toolRegistry: ToolRegistry;
+  getDetailLevel(): "terse" | "normal" | "rich";
+  setDetailLevel(level: "terse" | "normal" | "rich"): void;
+  getPlayerRegister(): "character" | "meta";
+  setPlayerRegister(register: "character" | "meta"): void;
+  getWorldReactivityOverride(): boolean | null;
+  setWorldReactivityOverride(value: boolean | null): void;
 }
 
 /** Re-exported for module signatures that name the badge. */

@@ -13,6 +13,9 @@ import { installHarnessGuard, harnessComplete } from "./lib/harness-guard.js";
 installHarnessGuard();
 
 const SERVER = join(import.meta.dirname, "..", "src", "index.ts");
+// Entry-point split ceiling (L1): max(1000, 15686 - 1189 + 100) = 14597.
+const ENTRY_SPLIT_CEILING = 14597;
+const ENTRY_SPLIT_MODULES = ["src/tools/scene-character.ts"];
 const DATA_DIR = mkdtempSync(join(tmpdir(), "holonovel-surface-guards-"));
 
 let passed = 0;
@@ -106,6 +109,16 @@ function assert(condition: unknown, message: string): void {
 }
 
 async function run(): Promise<void> {
+  await test("entry split L1: index.ts stays under its ceiling and split modules stay under 3,000 lines", async () => {
+    const lineCount = (path: string): number => readFileSync(path, "utf8").split("\n").length - 1;
+    const indexLines = lineCount(SERVER);
+    assert(indexLines <= ENTRY_SPLIT_CEILING, `index.ts is ${indexLines} lines (ceiling ${ENTRY_SPLIT_CEILING})`);
+    for (const rel of ENTRY_SPLIT_MODULES) {
+      const moduleLines = lineCount(join(import.meta.dirname, "..", rel));
+      assert(moduleLines <= 3000, `${rel} is ${moduleLines} lines (max 3000)`);
+    }
+  });
+
   const proc = await boot("small");
   try {
     await call(proc, "manage_novel", { action: "create", name: "surface-guards" });
