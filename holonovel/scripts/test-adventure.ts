@@ -769,6 +769,81 @@ The Vault is a room. "A vault."
       }
     });
 
+    await test("T821/REQ-242e: import validates structured endings and refuses prose-only ending_contract flags", async () => {
+      const endings = JSON.stringify([
+        {
+          id: "e_publish",
+          requires: {
+            vows: [{ name: "Publish the truth", state: "resolved", outcome_contains: "published" }],
+            terminal_beat: "resolution",
+            inventory_present: ["manuscript"],
+            inventory_absent: ["sealed envelope"],
+            countdowns: [{ name: "The Hour", ticks: 0, min_ticks: 0, max_ticks: 3 }],
+          },
+        },
+        {
+          id: "e_leave",
+          requires: {
+            vows: [{ name: "Leave the city", state: "forsaken" }],
+            terminal_beat: ["resolution", "denouement"],
+            inventory_present: ["jeep"],
+            countdowns: [{ name: "The Hour", present: false, max_ticks: 5 }],
+          },
+        },
+      ]);
+      const payloadWithNotes = (notes: any[]) => ({ ...basePayload(), notes });
+      const endingsNote = { key: "endings", content: endings, badge_scope: "game_master" };
+      const unbackedProse = { key: "ending_contract", content: "ENDINGS\n\nflag unbacked_one\nFlag unbacked_two", badge_scope: "game_master" };
+
+      const refused = await call(proc, "manage_archive", {
+        action: "import", mode: "replace", data: JSON.stringify(payloadWithNotes([endingsNote, unbackedProse])),
+      });
+      assertContains(refused, "STATE_CONFLICT");
+      assertContains(refused, `notes["ending_contract"]`);
+      assertContains(refused, "unbacked_one");
+      assertContains(refused, "unbacked_two");
+
+      const accepted = await call(proc, "manage_archive", {
+        action: "import", mode: "replace", strict: true, data: JSON.stringify(payloadWithNotes([endingsNote])),
+      });
+      assertNotContains(accepted, "STATE_CONFLICT");
+      assertNotContains(accepted, "[ERROR]");
+
+      const invalidStructured = await call(proc, "manage_archive", {
+        action: "import", mode: "replace",
+        data: JSON.stringify({ ...basePayload(), notes: [{ key: "endings", content: JSON.stringify([{ id: "e_bad", requires: { flag: "x" } }]), badge_scope: "game_master" }] }),
+      });
+      assertContains(invalidStructured, "STATE_CONFLICT");
+      assertContains(invalidStructured, `notes["endings"].content[0].requires.flag`);
+
+      const matchingProse = { key: "ending_contract", content: "ENDINGS\n\nflag e_publish\nFlags E_LEAVE", badge_scope: "game_master" };
+      const matched = await call(proc, "manage_archive", {
+        action: "import", mode: "replace", strict: true, data: JSON.stringify(payloadWithNotes([endingsNote, matchingProse])),
+      });
+      assertNotContains(matched, "STATE_CONFLICT");
+      assertNotContains(matched, "[ERROR]");
+    });
+
+    await test("T821/REQ-242e: ending import failures appear in dry-run reports", async () => {
+      const endings = JSON.stringify([{ id: "e_publish", requires: { terminal_beat: "resolution" } }]);
+      const unbackedProse = { key: "ending_contract", content: "ENDINGS\n\nflag missing_one\nflag missing_two", badge_scope: "game_master" };
+      const payload = { ...basePayload(), name: "Dry Ending", slug: "dry-ending", notes: [{ key: "endings", content: endings, badge_scope: "game_master" }, unbackedProse] };
+      const before = await call(proc, "manage_archive", { action: "export", format: "json" });
+      const dry = await call(proc, "manage_archive", {
+        action: "import", mode: "dry-run", strict: true, data: JSON.stringify(payload),
+      });
+      const parsed = JSON.parse(dry);
+      const report = String(parsed.report ?? dry);
+      assertContains(report, `notes["ending_contract"]`);
+      assertContains(report, "missing_one");
+      assertContains(report, "missing_two");
+      if (parsed.isError === true) throw new Error("dry-run report marked isError true");
+      const after = await call(proc, "manage_archive", { action: "export", format: "json" });
+      const beforeNotes = JSON.stringify(JSON.parse(before).novel.notes ?? []);
+      const afterNotes = JSON.stringify(JSON.parse(after).novel.notes ?? []);
+      if (afterNotes !== beforeNotes) throw new Error("dry-run ending validation mutated state");
+    });
+
     await test("T100/REQ-096f: playability driver imports temp fixtures strictly with no non-strict retry", async () => {
       const novelPath = join(REF_DATA, "novel.json");
       const scriptPath = join(REF_DATA, "script.json");

@@ -615,6 +615,7 @@ date-stamps matching CHANGELOG entries.
 | REQ-242b | Notes (Part b) | 2026-08-11 |
 | REQ-242c | Notes (Part c) | 2026-08-11 |
 | REQ-242d | Notes (Part d) | 2026-08-11 |
+| REQ-242e | Structured ending declarations | 2026-12-22 |
 | REQ-285a | Server notes (Part a) | 2026-08-11 |
 | REQ-285b | Server notes (Part b) | 2026-08-11 |
 | REQ-285c | Server notes (Part c) | 2026-08-11 |
@@ -2275,6 +2276,7 @@ diet.
 | T818 | Automated | Covered empty list/search actions carry `structuredContent.no_results_reason` from the fixed action vocabulary; text still explains, terse preserves it, and the shared table covers every declared action. | REQ-668 |
 | T819 | Automated | Output language: the default `spec_health.language` is `en-US` and leaves prompt output unchanged; `TTRPG_LANGUAGE=fr-FR` reports `fr-FR` and appends the directive to `badge_briefing`, `narrate`, and `intro`; an invalid tag falls back to `en-US` with one stderr warning; built-in error text stays English. | REQ-669 |
 | T820 | Automated | World-graph validation: import, create_exit/update, adventure load, and generated-world apply refuse unresolved exits, unreachable rooms, and unannotated non-reciprocal exits; explicit `oneWayExits` passes; already-persisted malformed Novels warn without mutation and accept strict-subset repairs. | REQ-198, REQ-198a |
+| T821 | Automated | Structured endings validation: multi-ending `endings` declarations validate and import; prose-only `ending_contract` flags without matching `endings` ids are refused with exact note/flag details on creation and import; persisted prose-only Novels load and warn through `manage_diagnostics (action: verify)`; authoring guidance names the `endings` note. | REQ-242e |
 
 ---
 

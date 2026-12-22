@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "artifact_sha256": "0263a51a3011225a57411e6d1c7511dda5d1a19a53d6a84fa3b1bd036723e9fe",
-  "reason": "REQ-198/REQ-198a world-graph validation starter artifact refresh",
+  "artifact_sha256": "ef1ac4cb3ceedc219c803c2587b05b847b0b333b28d6fd6233aca618e41655dd",
+  "reason": "REQ-242e structured endings validation starter artifact refresh",
   "examine_count": 29,
   "skipped_rooms": [
     "beyond the threshold"

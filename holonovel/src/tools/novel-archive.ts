@@ -14,6 +14,7 @@ import { codexPackHash, registryCounts, type ArtifactKind } from "../core/artifa
 import { withContext } from "../core/context.js";
 import { isSafeSlug, resolveInboxDir, resolveWithin } from "../core/data-dir.js";
 import { withNoResultsReason } from "../core/empty-result.js";
+import { formatEndingFindings, validateEndingNotes } from "../core/endings.js";
 import { sliceThrough } from "../core/event-log.js";
 import { createRng } from "../core/rng.js";
 import { getBadge, novelSnapshot, requireGM, requireNotObserver, requireNovel } from "../core/server.js";
@@ -798,10 +799,13 @@ Options: yes, cancel${driftWarn}`;
         }
       };
       validateRefs(flat);
+      const endingFailures = flat && typeof flat === "object" && Array.isArray((flat as any).notes)
+        ? formatEndingFindings(validateEndingNotes((flat as any).notes)).split("\n").filter(Boolean)
+        : [];
       const name = flat.name ?? manifest?.name ?? "unknown";
       const slug = flat.slug ?? manifest?.slug ?? "—";
       if (m === "dry-run") {
-        const reportFailures = [...integrityFailures, ...graphFailures, ...failures];
+        const reportFailures = [...integrityFailures, ...graphFailures, ...endingFailures, ...failures];
         if (playerReplace && strictMode) reportFailures.push("[player-scope-import] replace would clear GM-only tiers");
         if (reportFailures.length > 0) {
           const report = `Dry-run: novel '${name}' (${slug}) — ${reportFailures.length} failure(s):\n${reportFailures.map(f => `  - ${f}`).join("\n")}${integrityWarnings.length ? `\nWarnings:\n${integrityWarnings.map(w => `  - ${w}`).join("\n")}` : ""}`;
@@ -812,6 +816,9 @@ Options: yes, cancel${driftWarn}`;
         return ok(`Dry-run: novel '${name}' (${slug}) would be imported (valid manifest, no reference failures).${warningText}`);
       }
       const novel = requireNovel();
+      if (endingFailures.length > 0) {
+        return err("STATE_CONFLICT", `Import blocked by ending validation failures:\n${endingFailures.map(f => `  - ${f}`).join("\n")}`);
+      }
       if (graphFailures.length > 0) {
         return err("STATE_CONFLICT", `Import blocked by validation failures:\n${graphFailures.map(f => `  - ${f}`).join("\n")}`);
       }

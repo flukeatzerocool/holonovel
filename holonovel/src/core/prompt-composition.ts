@@ -353,7 +353,11 @@ creatures before fine detail, lore before relationships, relationships before
 clocks. Work down the list with the author, confirming each surface as it is
 populated. A world is ready to play once it has enough structure to begin; the
 rest is optional and can be added at any time. Because characters come next,
-leave anything that depends on them for later.
+leave anything that depends on them for later. Declare endings in the GM note
+key \`endings\` as a JSON array of \`{id, requires}\` entries over vow outcome,
+terminal beats, inventory presence/absence, and countdown ticks; prose-only
+\`ending_contract\` flags without matching \`endings\` ids are refused on creation
+and import.
 
 ## Step 3 — Characters   ${steps.characters}
 You have ${steps.rosterCount} ${steps.rosterCount === 1 ? "character" : "characters"} in your roster.

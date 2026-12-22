@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-22 — Structured endings validated from the endings GM note
+
+Adds a pure structured ending declaration validator over existing engine state and refuses unbacked prose-only ending contracts on creation and import while persisted Novels load with read-only warnings.
+
+- Adds `holonovel/src/core/endings.ts` to parse and validate structured `endings` GM notes (JSON `{id, requires}` entries over vow state/outcome, terminal beats, inventory presence/absence, and countdown ticks) and to report prose-only `ending_contract` flags unbacked by a declaration id (REQ-242e).
+- Refuses invalid `endings` declarations and unbacked prose ending contracts on `manage_note (action: set)`, on `manage_archive (action: import)` in every mode (reported in dry-run with `isError: false`), and reports read-only `Ending declarations` findings through `manage_diagnostics (action: verify)` while persisted prose-only Novels load unchanged (REQ-242e).
+- Names the structured `endings` note in the `novel_setup` Step 2 authoring guidance and adds red/green `T821` cases in `test-adventure.ts` and `test-narrative.ts`.
+- Adds REQ-242e with `_Check:_ T821`, updates the §5.6 section map, and adds Appendix E/F rows.
+- Regenerates `holonovel.md`, `spec/build-phase-map.md`, requirement index and `holonovel/DECISIONS.md`, G7 attestation, contract fingerprints, starter artifact metadata, play-quality/performance baselines, and holosuite predicate anchors.
+
 ## 2026-12-22 — World graph validated on creation, edit, import, and load
 
 Validates the Novel room graph through one shared pure validator on creation/edit, import, adventure load, and generated-world apply, with warnings for already-persisted Novels.

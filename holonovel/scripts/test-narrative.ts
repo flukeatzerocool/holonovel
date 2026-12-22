@@ -1776,6 +1776,104 @@ async function main() {
     }
   }
 
+  // ── Increment G: structured endings validation ──
+  {
+    const proc = await boot();
+    await call(proc, "manage_novel", { action: "create", name: "narrative-endings-notes" });
+    await call(proc, "set_badge", { badge: "game_master" });
+    const endings = JSON.stringify([
+      {
+        id: "e_publish",
+        requires: {
+          vows: [{ name: "Publish the truth", state: "resolved", outcome_contains: "published" }],
+          terminal_beat: "resolution",
+          inventory_present: ["manuscript"],
+          inventory_absent: ["sealed envelope"],
+          countdowns: [{ name: "The Hour", ticks: 0, min_ticks: 0, max_ticks: 3 }],
+        },
+      },
+      {
+        id: "e_leave",
+        requires: {
+          vows: [{ name: "Leave the city", state: "forsaken" }],
+          terminal_beat: ["resolution", "denouement"],
+          inventory_present: ["jeep"],
+          countdowns: [{ name: "The Hour", present: false, max_ticks: 5 }],
+        },
+      },
+    ]);
+    await test("T821/REQ-242e: manage_note set validates endings and refuses prose-only ending_contract on creation", async () => {
+      const refused = await call(proc, "manage_note", { action: "set", key: "ending_contract", content: "ENDINGS\n\nflag filed_with_evidence" });
+      assertContains(refused, "STATE_CONFLICT");
+      assertContains(refused, `notes["ending_contract"]`);
+      assertContains(refused, "filed_with_evidence");
+      const listed = await call(proc, "manage_note", { action: "list" });
+      assertNotContains(listed, "ending_contract");
+
+      const badJson = await call(proc, "manage_note", { action: "set", key: "endings", content: "{not-json" });
+      assertContains(badJson, "INVALID_INPUT");
+      assertContains(badJson, `notes["endings"]`);
+
+      const badKey = await call(proc, "manage_note", { action: "set", key: "endings", content: JSON.stringify([{ id: "e_bad", requires: { flag: "x" } }]) });
+      assertContains(badKey, "INVALID_INPUT");
+      assertContains(badKey, `notes["endings"].content[0].requires.flag`);
+
+      const valid = await call(proc, "manage_note", { action: "set", key: "endings", content: endings });
+      assertContains(valid, "[OK]");
+      const list = await call(proc, "manage_note", { action: "list" });
+      assertContains(list, "endings");
+      const exported = JSON.parse(await call(proc, "manage_archive", { action: "export", format: "json" }));
+      const note = (exported.novel.notes ?? []).find((n: any) => n.key === "endings");
+      if (!note || note.content !== endings) throw new Error(`endings note not preserved: ${JSON.stringify(exported.novel.notes)}`);
+
+      const promptResp = await send(proc, { method: "prompts/get", params: { name: "novel_setup", arguments: {} } });
+      const promptText = (promptResp.result?.messages ?? []).map((m: any) => m?.content?.text ?? "").join("\n");
+      assertContains(promptText, "Declare endings in the GM note");
+      assertContains(promptText, "`endings`");
+      assertContains(promptText, "ending_contract");
+    });
+    await kill(proc);
+  }
+
+  {
+    const PROSE_DATA = mkdtempSync(join(tmpdir(), "holonovel-prose-endings-"));
+    mkdirSync(join(PROSE_DATA, "novels"), { recursive: true });
+    const now = new Date().toISOString();
+    const proseContent = "ENDINGS — v4\n\ne_publish ... flag filed_with_evidence.\ne_filed_hole ... Flag filed_with_hole.\ne_leave ... Flag took_the_jeep.\ne_bargain ... Flag struck_deal_with_ainsley.\ne_reckoning ... Flags recovered_memory, confronted_calder.";
+    writeFileSync(join(PROSE_DATA, "novels", "prose-endings.json"), JSON.stringify({
+      slug: "prose-endings",
+      name: "Prose Endings",
+      badge: "game_master",
+      scene_location: "",
+      entities: {},
+      npcs: {},
+      world: { rooms: {}, things: {} },
+      notes: [{ key: "ending_contract", content: proseContent, badge_scope: "game_master" }],
+      metadata: { created: now, modified: now, session_count: 0 },
+    }));
+    const proc = await boot({ TTRPG_DATA_DIR: PROSE_DATA });
+    try {
+      const resumed = await call(proc, "manage_novel", { action: "resume", slug: "prose-endings" });
+      assertContains(resumed, "[OK]");
+      await call(proc, "set_badge", { badge: "game_master" });
+      await test("T821/REQ-242e: persisted prose-only ending_contract loads with verify warning", async () => {
+        const exported = JSON.parse(await call(proc, "manage_archive", { action: "export", format: "json" }));
+        const note = (exported.novel.notes ?? []).find((n: any) => n.key === "ending_contract");
+        if (!note || note.content !== proseContent) throw new Error(`persisted prose note changed: ${JSON.stringify(exported.novel.notes)}`);
+        const verified = await call(proc, "manage_diagnostics", { action: "verify" });
+        assertContains(verified, "Ending declarations: 6 finding(s)");
+        assertContains(verified, "[ending-validation]");
+        assertContains(verified, `notes["ending_contract"]`);
+        for (const flag of ["filed_with_evidence", "filed_with_hole", "took_the_jeep", "struck_deal_with_ainsley", "recovered_memory", "confronted_calder"]) {
+          assertContains(verified, flag);
+        }
+      });
+    } finally {
+      await kill(proc);
+      rmSync(PROSE_DATA, { recursive: true, force: true });
+    }
+  }
+
   harnessComplete();
   console.log(`\n${passed} passed, ${failed} failed`);
   rmSync(DATA_DIR, { recursive: true, force: true });

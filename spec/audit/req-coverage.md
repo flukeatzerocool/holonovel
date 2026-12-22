@@ -217,7 +217,7 @@ Bucket legend: A = certain gap (no source citation) · B = needs review (cited, 
 | REQ-239 | Audit log compaction (Part a) (4 sub-parts) | 5.6 State, Lifecycle, Entities, and Adventure Content | C | T277 | — |
 | REQ-240 | Clone Novel (Part a) (3 sub-parts) | 5.9 Novel Persistence and Transport | C | T278 | — |
 | REQ-241 | Checkpoints (Part a) (3 sub-parts) | 5.6 State, Lifecycle, Entities, and Adventure Content | C | T279 | — |
-| REQ-242 | Notes (Part a) (4 sub-parts) | 5.6 State, Lifecycle, Entities, and Adventure Content | C | T280 | — |
+| REQ-242 | Notes (Part a) (5 sub-parts) | 5.6 State, Lifecycle, Entities, and Adventure Content | C | T280, T821 | — |
 | REQ-243 | Synthesis population during spec-driven updates (Part a) (4 sub-parts) | 5.8 Synthesis, Lore, and Macros | E | — | — |
 | REQ-244 | Convergence cache key (Part a) (5 sub-parts) | 5.8 Synthesis, Lore, and Macros | E | T309 | — |
 | REQ-245 | Pre-computed synthesis manifest (Part a) (5 sub-parts) | 5.8 Synthesis, Lore, and Macros | E | — | — |

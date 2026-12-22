@@ -7,6 +7,7 @@ import { z } from "zod";
 import { withContext } from "../core/context.js";
 import { withNoResultsReason } from "../core/empty-result.js";
 import { summaryEntries } from "../core/enumeration.js";
+import { formatEndingFindings, validateEndingNotes } from "../core/endings.js";
 import { parseLoreCondition } from "../core/lore-condition.js";
 import { getBadge, novelSnapshot, requireGM, requireNotObserver, requireNovel } from "../core/server.js";
 import type { LoreEntry } from "../core/state.js";
@@ -557,7 +558,6 @@ register("manage_note", {
     case "set": {
       requireNotObserver();
       const novel = requireNovel();
-      novelSnapshot();
       const existing = novel.notes.find(n => n.key === args.key);
       const scope = args.badge_scope ?? existing?.badge_scope ?? "game_master";
       if (novel.badge === "player" && scope === "game_master") {
@@ -567,6 +567,25 @@ register("manage_note", {
         if (novel.badge === "player" && existing.badge_scope === "game_master") {
           return err("FORBIDDEN", "The Player badge cannot modify a game_master-scoped note.");
         }
+      }
+      if (args.key === "endings" || args.key === "ending_contract") {
+        const incoming = { key: args.key, content: args.content ?? existing?.content, badge_scope: scope };
+        const prospective = novel.notes.map(n => ({ ...n }));
+        const idx = prospective.findIndex(n => n.key === args.key);
+        if (idx === -1) prospective.push(incoming);
+        else prospective[idx] = incoming;
+        const findings = validateEndingNotes(prospective);
+        const invalid = findings.filter(f => f.class === "ending_declaration_invalid");
+        if (invalid.length > 0) {
+          return err("INVALID_INPUT", `Ending declaration validation failed:\n${formatEndingFindings(invalid)}`);
+        }
+        const unbacked = findings.filter(f => f.class === "ending_contract_unbacked");
+        if (unbacked.length > 0) {
+          return err("STATE_CONFLICT", `Ending contract validation failed:\n${formatEndingFindings(unbacked)}`);
+        }
+      }
+      novelSnapshot();
+      if (existing) {
         existing.content = args.content ?? existing.content;
         existing.badge_scope = scope;
       } else {

@@ -15,6 +15,7 @@ import { claimClassHealth } from "../core/claim-classes.js";
 import { configBool, configInt } from "../core/config.js";
 import { isSafeSlug, resolveInboxDir, resolveWithin } from "../core/data-dir.js";
 import { type EventSource } from "../core/event-log.js";
+import { validateEndingNotes } from "../core/endings.js";
 import { describeEntry, sliceThrough, supersedeEvent } from "../core/event-log.js";
 
 import { groupCaps } from "../core/limits.js";
@@ -1833,6 +1834,15 @@ Options: yes, cancel`;
         `checkpoints: ${report.checkpoints.length} checked, ${report.checkpoints.filter((c) => c.recorded !== null && !c.match).length} mismatched`,
       ];
       if (report.unhashed_checkpoints.length) lines.push(`unhashed checkpoints: ${report.unhashed_checkpoints.join(", ")}`);
+      const endingFindings = validateEndingNotes(novel.notes);
+      if (endingFindings.length === 0) {
+        lines.push("Ending declarations: clean");
+      } else {
+        lines.push(`Ending declarations: ${endingFindings.length} finding(s)`);
+        for (const finding of endingFindings) {
+          lines.push(`[ending-validation] ${finding.pointer}: ${finding.detail}`);
+        }
+      }
       return ok(lines.join("\n"));
     }
     case "replay": {

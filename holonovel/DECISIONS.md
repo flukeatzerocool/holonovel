@@ -4145,7 +4145,7 @@ specification cites nothing. This index reports the specification's citations, n
 record's evidence inventory. Checked by `npm run check-req-index` against T29's row and
 test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is H6's scope.
 
-1354 requirements; 745 name a test id, 4 name a non-test surface, 605 name nothing.
+1355 requirements; 746 name a test id, 4 name a non-test surface, 605 name nothing.
 
 | REQ | Title | Appendix E date | Evidence |
 | --- | --- | --- | --- |
@@ -4664,6 +4664,7 @@ test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is 
 | REQ-242b | Notes (Part b) | 2026-08-11 | — |
 | REQ-242c | Notes (Part c) | 2026-08-11 | — |
 | REQ-242d | Notes (Part d) | 2026-08-11 | T280 |
+| REQ-242e | Structured ending declarations | 2026-12-22 | T821 |
 | REQ-285a | Server notes (Part a) | 2026-08-11 | — |
 | REQ-285b | Server notes (Part b) | 2026-08-11 | — |
 | REQ-285c | Server notes (Part c) | 2026-08-11 | T334 |
