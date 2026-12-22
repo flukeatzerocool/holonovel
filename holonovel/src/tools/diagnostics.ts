@@ -1,9 +1,9 @@
 // Diagnostics, context, resolution, and session registrations and helpers (entry-point split L4).
 
-import { BRIEFING_TOKENS, PARAMETER_CEILING, VALID_BRIEFING_TOKENS, activeLanguage, cachedMetadata, collectVisibilityTargets, contextLedgerReport, drainDeclaredCreation, forgetPacingSession, hostToolQuality, liveSurfaceActions, measuredSurface, mintTurnHandle, moduleItemKeys, narrativeCoherenceReport, narratorVisibilityMode, npcMindOn, pickParams, registeredToolMap, renderHostPromptText, scanDraft, schemaSurfaceMetrics, searchMaxTokens, selectLoreLines, specRepoUrl, surfaceProfile, surfaceRegistry, synthesisModuleCounts, tdqsHealth, toolResultText, visibilityAudienceScans } from "../core/server-helpers.js";
-import { DATA_DIR, NARRATION_CONTRACT_SHORT, STATE_IN_TREE_WARNING, STATE_LOCATION, __set_detailLevel, adventureDriftCache, cacheHits, cacheMisses, declaredFormats, detailLevel, enumerationVerbosity, eventHub, knowledgeTools, narrationRejectionCount, packagePromptErrors, packagePrompts, performanceRecord, recordedLoreBudget, rulesetSurface, rulesets, searchBudgetStats, selectionTelemetry, server, state, surfaceOverrideCount, toolRegistry, turnHandles, worldCrudTools } from "../index.js";
+import { BRIEFING_TOKENS, PARAMETER_CEILING, VALID_BRIEFING_TOKENS, activeLanguage, cachedMetadata, collectVisibilityTargets, contextLedgerReport, drainDeclaredCreation, forgetPacingSession, hostToolQuality, liveSurfaceActions, measuredSurface, mintTurnHandle, moduleItemKeys, narrativeCoherenceReport, narratorVisibilityMode, npcMindOn, pickParams, renderHostPromptText, scanDraft, schemaSurfaceMetrics, searchMaxTokens, selectLoreLines, specRepoUrl, synthesisModuleCounts, tdqsHealth, toolResultText, visibilityAudienceScans } from "../core/server-helpers.js";
+import { DATA_DIR, NARRATION_CONTRACT_SHORT, STATE_IN_TREE_WARNING, STATE_LOCATION, __set_detailLevel, adventureDriftCache, cacheHits, cacheMisses, declaredFormats, detailLevel, enumerationVerbosity, eventHub, narrationRejectionCount, packagePromptErrors, packagePrompts, performanceRecord, recordedLoreBudget, rulesetSurface, rulesets, searchBudgetStats, selectionTelemetry, server, state, surfaceOverrideCount, toolRegistry, turnHandles, worldCrudTools } from "../core/host-state.js";
 import { type AdventureIndexEntry } from "./combat-states.js";
-import { INTERCHANGE_FORMATS, MANAGE_WORLD_SCHEMA_ACTIONS, SESSION_FORMATS, STATBLOCK_FORMATS, UNIVERSAL_FORMATS, advanceFactionClock, adventureDirs, adventureIndexSnapshot, appsNegotiated, audit, badgeLabel, briefingBudget, buildCharacterStats, canon, countAdventureModules, countdownDisplay, creationError, effectiveRoomDescriptionMode, entityHp, err, factionFillNotices, findAdventureFile, fmtEntitySheet, kebabOptionValue, kwMatch, narrationValidationOn, ok, okWith, packagePromptList, packageToolVisible, parseAbilityScores, parseClassLevels, raiseWorkflow, raw, recordCampaignMemory, recordEvent, rulesetDeathCondition, seedWarningSuffix, skippedAdventureSlugs, stateDriftWarning, toolDiscovery, worldSnapshot } from "./combat-states.js";
+import { INTERCHANGE_FORMATS, MANAGE_WORLD_SCHEMA_ACTIONS, SESSION_FORMATS, STATBLOCK_FORMATS, UNIVERSAL_FORMATS, adventureDirs, adventureIndexSnapshot, appsNegotiated, buildCharacterStats, canon, countAdventureModules, creationError, effectiveRoomDescriptionMode, findAdventureFile, fmtEntitySheet, kwMatch, parseAbilityScores, parseClassLevels, raw, recordCampaignMemory, recordEvent, rulesetDeathCondition, seedWarningSuffix, skippedAdventureSlugs, stateDriftWarning, toolDiscovery, worldSnapshot } from "./combat-states.js";
 import { type AdventureProvenance } from "../core/adventure-provenance.js";
 import { ADVENTURE_PROVENANCE_KEYS, parseAdventureProvenance } from "../core/adventure-provenance.js";
 import { type AdventureStructure } from "../core/adventure.js";
@@ -16,14 +16,14 @@ import { configBool, configInt } from "../core/config.js";
 import { isSafeSlug, resolveInboxDir, resolveWithin } from "../core/data-dir.js";
 import { type EventSource } from "../core/event-log.js";
 import { describeEntry, sliceThrough, supersedeEvent } from "../core/event-log.js";
-import { fingerprintGraph } from "../core/graph.js";
+
 import { groupCaps } from "../core/limits.js";
 import { renderCompressLonelog, renderRecapLonelog } from "../core/lonelog.js";
 import { evaluateLoreCondition, validConditionRoots } from "../core/lore-condition.js";
 import { type TierCandidate } from "../core/memory.js";
 import { assembleByBudget, deriveArcTier, deriveCampaignTier, deriveRecentTier, deriveSessionTier, traverse } from "../core/memory.js";
 import { createRng, sessionRoll } from "../core/rng.js";
-import { fingerprintItems } from "../core/semantic.js";
+
 import { getBadge, novelSnapshot, requireGM, requireNotObserver, requireNovel } from "../core/server.js";
 import { STATE_HASH_PROJECTION_VERSION, canonicalJson, stateHash } from "../core/state-hash.js";
 import { AUDIT_CAP_CORRECTIVE, Badge, FATE_REFRESH, FORGED_STRESS_MAX, IRONSWORN_MOMENTUM_DEFAULT, IRONSWORN_MOMENTUM_MAX, IRONSWORN_MOMENTUM_MIN, IRONSWORN_TRACK_BOXES, NovelState, applyNovelState, backupInventory, importNovelJSON } from "../core/state.js";
@@ -39,6 +39,9 @@ import * as crypto from "crypto";
 import * as fs from "fs";
 import * as path from "path";
 import type { RegisterTool } from "./context.js";
+
+import { REQ022_URI_CATALOG, advanceFactionClock, audit, badgeLabel, briefingBudget, briefingConsistency, countdownDisplay, entityHp, err, factionFillNotices, kebabOptionValue, narrationValidationOn, ok, okWith, packagePromptList, packageToolVisible, raiseWorkflow, registeredToolMap, surfaceProfile, surfaceRegistry } from "../core/shared-helpers.js";
+export { BEAT_COMMIT_TOOLS, REQ022_URI_CATALOG, briefingConsistency, stateDriftBeatLines, stateDriftBlockMessage } from "../core/shared-helpers.js";
 
 export function registerDiagnosticsTool(register: RegisterTool, name: string): void {
   if (name === "set_badge") {
@@ -2135,68 +2138,8 @@ export function artifactDependencyError(kind: ArtifactKind, slug: string): strin
   }
   return null;
 }
-export const REQ022_URI_CATALOG: { template: string; title: string }[] = [
-  { template: "novel://current", title: "Active Novel" },
-  { template: "novel://setup", title: "Novel Setup" },
-  { template: "entity://current", title: "Active Entity" },
-  { template: "entity://{id}/personality", title: "Entity Personality" },
-  { template: "entity://{id}/voice_examples", title: "Entity Voice Examples" },
-  { template: "entities://", title: "All Novel Entities" },
-  { template: "party://current", title: "Current Party" },
-  { template: "roster://current", title: "Character Roster" },
-  { template: "roster://{id}", title: "Roster Character" },
-  { template: "scene://current", title: "Current Scene" },
-  { template: "scene://history", title: "Scene History" },
-  { template: "countdown://active", title: "Active Countdowns" },
-  { template: "npc://{id}", title: "NPC Record" },
-  { template: "npcs://", title: "All NPCs" },
-  { template: "lore://active", title: "Active Lore" },
-  { template: "lore://{key}", title: "Lore Entry" },
-  { template: "lore://templates", title: "Lore Templates" },
-  { template: "lore://groups", title: "Lore Groups" },
-  { template: "audit://novel", title: "Audit Log" },
-  { template: "audit://novel/archive", title: "Audit Archive" },
-  { template: "guidance://player", title: "Player Guidance" },
-  { template: "guidance://game_master", title: "GM Guidance" },
-  { template: "guidance://{badge}/anti-slop", title: "Anti-Slop Guidance" },
-  { template: "guidance://{badge}/foundations", title: "Badge Foundations" },
-  { template: "guidance://{badge}/voice", title: "Badge Voice Guidance" },
-  { template: "guidance://{badge}/tone", title: "Badge Tone Guidance" },
-  { template: "guidance://shared/badge-switch", title: "Badge Switch Guidance" },
-  { template: "room://{id}", title: "Room" },
-  { template: "thing://{id}", title: "Thing" },
-  { template: "world://map", title: "World Map" },
-  { template: "world://kinds", title: "World Kinds" },
-  { template: "graph://novel", title: "Knowledge Graph" },
-  { template: "spec://build", title: "Build Specification" },
-  { template: "output://{tool}/{counter}", title: "Tool Output" },
-  { template: "notes://{key}", title: "Note Management" },
-  { template: "server-notes://{key}", title: "Server Note" },
-  { template: "codex://{id}", title: "Codex Entry" },
-  { template: "faction://{id}", title: "Faction Management" },
-  { template: "factions://", title: "All Factions" },
-  { template: "secrets://active", title: "Active Secrets" },
-  { template: "synthesis://status", title: "Synthesis Status" },
-  { template: "synthesis://voice_examples", title: "Synthesis Voice Examples" },
-  { template: "synthesis://briefing_order", title: "Synthesis Briefing Order" },
-  { template: "synthesis://lore_templates", title: "Synthesis Lore Templates" },
-  { template: "synthesis://action_patterns", title: "Synthesis Action Patterns" },
-  { template: "synthesis://supplementary_guidance", title: "Synthesis Supplementary Guidance" },
-  { template: "synthesis://adventure_advice", title: "Synthesis Adventure Advice" },
-  { template: "synthesis://narrative_voices", title: "Synthesis Narrative Voices" },
-  { template: "constraints://active", title: "Constraint Overrides" },
-];
-export function briefingConsistency(): Record<string, unknown> {
-  const novel = state.activeNovel;
-  if (!novel) return { available: false };
-  const through_ordinal = novel.event_log.length ? novel.event_log[novel.event_log.length - 1].ordinal : 0;
-  const index = !state.semanticIndex ? "unbuilt" : (fingerprintItems(knowledgeTools.gatherIndexSources(novel)) === state.semanticIndex.fingerprint ? "current" : "stale");
-  const graph = !state.knowledgeGraph ? "unbuilt" : (fingerprintGraph(knowledgeTools.gatherGraphSources(novel)) === state.knowledgeGraph.fingerprint ? "current" : "stale");
-  const advisory = index === "stale" || graph === "stale"
-    ? "[stale-derived] rebuild with manage_knowledge (index_build/graph_build) for current advisory surfaces"
-    : null;
-  return { available: true, through_ordinal, index, graph, advisory };
-}
+
+
 export interface HolodeckConfigEntry { variable: string; tunable: boolean; path?: string; }
 export const HOLODECK_BEHAVIORAL: HolodeckConfigEntry[] = [
   { variable: "autonomy", tunable: true, path: "manage_staging (action: autonomy)" },
@@ -2248,33 +2191,9 @@ export function storageCapStatus(count: number, raw: string | undefined, fallbac
   const bounded = Number.isFinite(cap) && cap > 0;
   return { count, cap: bounded ? cap : null, warning: bounded && count >= Math.ceil(cap * 0.8) };
 }
-export const BEAT_COMMIT_TOOLS: Record<string, string> = {
-  current_scene: "manage_scene (action: set)",
-  immediate_situation: "manage_story (action: record)",
-  pending_player_action: "manage_story (action: record)",
-  short_term_plans: "manage_story (action: record)",
-  long_term_plans: "manage_story (action: record)",
-  player_goals: "manage_note (action: set)",
-};
-export function stateDriftBeatLines(novel: NovelState): string[] {
-  const beats = novel.gm_context?.saved_beats ?? [];
-  const lines: string[] = [];
-  for (const key of beats) {
-    const tool = BEAT_COMMIT_TOOLS[key];
-    if (!tool) continue;
-    const value = (novel.gm_context as any)?.[key];
-    if (value === undefined || value === null || value === "") continue;
-    const text = typeof value === "string" ? value : JSON.stringify(value);
-    lines.push(`${key} ("${text.substring(0, 60)}") → ${tool}`);
-    if (lines.length >= 5) break;
-  }
-  return lines;
-}
-export function stateDriftBlockMessage(novel: NovelState, when: string): string {
-  const beats = stateDriftBeatLines(novel);
-  const beatList = beats.length > 0 ? ` Uncommitted beats: ${beats.join("; ")}.` : "";
-  return `[state-drift] uncommitted narration detected — commit the narrated state, then retry; manage_context (action: recap) lists the uncommitted beats.${beatList} (${when})`;
-}
+
+
+
 export function buildRulesetHealthSections(): Record<string, any> {
   const out: Record<string, any> = {};
   const alerts = rulesets.toolQualityAlerts();
@@ -2616,7 +2535,7 @@ export function buildSpecHealth(): Record<string, unknown> {
     ruleset_package_alerts: isGM
       ? [
           ...rulesets.incompatibleSlugs(),
-          ...rulesetSurface.loadErrors.map((e) => ({ slug: e.slug, reason: `[load-rejected] ${e.reason}` })),
+          ...(rulesetSurface as any).loadErrors.map((e: any) => ({ slug: e.slug, reason: `[load-rejected] ${e.reason}` })),
           ...rulesets.loadFailuresFor(),
           ...rulesets.toolQualityAlerts().map((a) => ({ slug: a.slug, reason: `[tool-quality] ${a.tool}: ${a.defects.join("; ")}` })),
         ]

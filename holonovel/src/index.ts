@@ -14,103 +14,131 @@ import * as fs from "fs";
 import * as path from "path";
 import { surfaceAliasList } from "./core/surface-aliases.js";
 import { configInt } from "./core/config.js";
-import { StateManager, resolveDataDir, locateStateDir, reconcileUserData, autoMigrateEnabled } from "./core/state.js";
-import { personalityFieldsFor, voiceExamplesFor, } from "./core/personality.js";
-import { isPresent, } from "./core/scene-ledger.js";
-import { EventHub } from "./core/event-hub.js";
-import { compileKernel, playerIdentityProjection, } from "./core/identity.js";
-import {
-  initServer, getBadge, 
-  withForbiddenAudit, 
-} from "./core/server.js";
-import {
-  SYNTHESIS_MODULES,
-  synthesisCapStatus,
-} from "./core/synthesis.js";
-import {worldMap, worldKinds, containmentChain, deriveClock, 
-} from "./world/model.js";
+import { reconcileUserData, autoMigrateEnabled } from "./core/state.js";
+import { personalityFieldsFor, voiceExamplesFor } from "./core/personality.js";
+import { isPresent } from "./core/scene-ledger.js";
+import { compileKernel, playerIdentityProjection } from "./core/identity.js";
+import { initServer, getBadge, withForbiddenAudit } from "./core/server.js";
+import { SYNTHESIS_MODULES, synthesisCapStatus } from "./core/synthesis.js";
+import { worldMap, worldKinds, containmentChain, deriveClock } from "./world/model.js";
 import { createParserState, type ParserState, type ToolContext } from "./tools/context.js";
 import { registerWorldCrudTools } from "./tools/world-crud.js";
 import { registerWorldModelTools, type WorldModelPorts } from "./tools/world-model.js";
 import { registerSynthesisTools, type SynthesisPorts } from "./tools/synthesis.js";
 import { createTransportSurface, type TransportPorts } from "./tools/transport.js";
-import { createRulesetSurface, } from "./tools/ruleset-surface.js";
+import { createRulesetSurface } from "./tools/ruleset-surface.js";
 import { registerRulesetPackageTool } from "./tools/ruleset-packages.js";
 import { bareName } from "./world/parser.js";
-import {
-  RulesetManager, 
-} from "./rulesets.js";
-import { ToolRegistry, bindMcp, type ToolAnnotations } from "./tool-registry.js";
+import { bindMcp } from "./tool-registry.js";
 import { registerKnowledgeTools } from "./tools/knowledge.js";
-import {
-  registerManageCharacterTool,
-  registerManageNpcTool,
-  registerManageSceneTool,
-  registerManageStagingTool,
-} from "./tools/scene-character.js";
-import {
-  registerManageAdventureTool,
-  registerManageArchiveTool,
-  registerManageArtifactTool,
-  registerManageNovelTool,
-} from "./tools/novel-archive.js";
-import {
-  registerManageCodexTool,
-  registerManageCorpusTool,
-  registerManageLoreTool,
-  registerManageNoteTool,
-  registerManageStoryTool,
-} from "./tools/lore-codex.js";
-import { extractAdventureStructure, } from "./core/adventure.js";
+import { registerManageCharacterTool, registerManageNpcTool, registerManageSceneTool, registerManageStagingTool } from "./tools/scene-character.js";
+import { registerManageAdventureTool, registerManageArchiveTool, registerManageArtifactTool, registerManageNovelTool } from "./tools/novel-archive.js";
+import { registerManageCodexTool, registerManageCorpusTool, registerManageLoreTool, registerManageNoteTool, registerManageStoryTool } from "./tools/lore-codex.js";
+import { extractAdventureStructure } from "./core/adventure.js";
 import { parseAdventureProvenance, type AdventureProvenance } from "./core/adventure-provenance.js";
-import { deriveSlug, fitSlug, } from "./core/slug.js";
-import { type NarrativeCoherenceReport, } from "./narrative-coherence.js";
+import { deriveSlug, fitSlug } from "./core/slug.js";
 
-import { type AdventureIndexEntry, type TurnHandle } from "./tools/combat-states.js";
+
+
 import { INTERCHANGE_FORMATS, OUTPUT_NOT_FOUND, STATBLOCK_FORMATS, advanceSceneTransitionCountdowns, adventureAugmentation, adventureFiles, adventureIndexSnapshot, adventureStructureFor, annotateRulesetScope, antiSlopFor, appendBoundaryWarning, appendPerceptionRecord, applyPromptBudget, appsNegotiated, audit, badgeDisplayLabel, buildCharacterStats, capGuard, closestMatch, codexEntryMarkdown, contextFor, countReport, creationError, deriveSceneDescription, discoverCrossRefs, effectiveRoomDescriptionMode, enqueueWorldChange, entityHp, entitySheetJson, err, factionAutonomousAdvance, factionProjection, findAdventureFile, fireCountdown, firstSentence, fmtEntitySheet, getCharacterRules, getCharacterRulesForSlug, installSurfaceGuards, materializeAnnotations, memoryScoreInputs, mergeScopedArgs, needInput, normId, npcIdentitySummary, ok, outputReadable, outputStore, packagePromptList, packageSlugForTool, packageToolVisible, parseAbilityScores, parseClassLevels, prepopulateAdventure, presentIdsForLedger, raiseWorkflow, raw, recordBeatTransition, recordCampaignMemory, recordEvent, recordNpcAppearance, recordNpcInteraction, recordStoryMoment, reloadPackagePrompts, removeEntity, removeRoomsByName, resetPacing, resolveEntity, resolveEntityOrNpc, resolveFormat, resolveIntentWorld, resolvePendingDiscoveries, resolveSecretHolder, resolvedSceneTypes, resourceFormat, resourceKey, rosterListingFields, runWorldReactivityCycle, seedWarningSuffix, setNpcDescription, skippedAdventureSlugs, sourceAnchor, sourceBlock, stateDriftWarning, toHtml, truncateHandler, uiResourceResult, visibleConstraintOverrides, wantsDetail, warmAdventureIndex, warn, windowAwareVerdict, withCapacityAbort, withSeedWarning, withUiLinkage, worldSnapshot } from "./tools/combat-states.js";
-import { adventureIsActive, adventureStructureBySlug, artifactDependencyError, artifactRegistry, assessGenerationGuard, bundleHashes, computeBundleIntegrity, embeddedAdventureContent, generatedAdventureStructure, inboxSourcePath, isGmView, materializeEmbeddedAdventure, populatedPropertyGroups, redactNovelForPlayer, renderAdventureHit, searchAdventureProse, shareLicenseRefusal, slugifyPremise, stateDriftBlockMessage } from "./tools/diagnostics.js";
-import { type EventListener, type MeasuredSurface, type MetadataCache, type PacingSession, type PackagePromptEntry, type RelationshipMarker, type SurfaceRegistry, type ToolAnnotation } from "./core/server-helpers.js";
-import { MUTATING, PLAYER_READONLY_VERBS, READ_ONLY, WORLD_GEN_ROLES, activeLoreKeys, auditArgsForBadge, badgeCanSeeWisdom, buildNovelGraph, bumpPacing, cachedMetadata, codexEntryId, codexImportPrecheck, composeBadgeBriefing, computeSpecHash, computeTdqsHealth, currentBeat, declaredCreateWorkflow, effectiveWisdomItems, emitEvent, engineToolMeta, ensureStructured, escapeRegExpLiteral, forgetPacingSession, generationObjectKind, groupDirectory, guardToolCall, guidanceViewText, isModuleEnabled, isWisdomItemActive, loreVisible, materializeCodexEntry, maxVoiceCorrections, moduleItemKeys, nextRulingId, normalizeRefusal, normalizeToolSchema, npcAutonomyOn, npcProactiveBoundaryOn, npcTalkativeness, pickParams, projectToolList, promptMessage, provenanceTag, putCodexEntry, renamePacingSession, renderHostPromptText, rollGenerationTable, roomVisibleThings, rosterTypeGroups, rulingCap, rulingConfidence, sanitizeGenerationName, sanitizeGenerationText, sanitizeNpcForBadge, scopedCatalog, searchMaxTokens, surfaceProfile, surfaceRegistry, synthesisCitationItems, synthesisModuleCounts, systemError, toolsVisibleToBadge, uriSegment, validateGeneratedWorld, withSystemEnvelope, worldGenMaxRooms, worldGenRoleOf } from "./core/server-helpers.js";
+import { adventureIsActive, adventureStructureBySlug, artifactDependencyError, artifactRegistry, assessGenerationGuard, bundleHashes, computeBundleIntegrity, embeddedAdventureContent, generatedAdventureStructure, inboxSourcePath, isGmView, materializeEmbeddedAdventure, populatedPropertyGroups, redactNovelForPlayer, renderAdventureHit, searchAdventureProse, shareLicenseRefusal, slugifyPremise, stateDriftBeatLines, stateDriftBlockMessage } from "./tools/diagnostics.js";
+import { type EventListener } from "./core/server-helpers.js";
+import { PLAYER_READONLY_VERBS, WORLD_GEN_ROLES, activeLoreKeys, auditArgsForBadge, badgeCanSeeWisdom, buildNovelGraph, bumpPacing, cachedMetadata, codexEntryId, codexImportPrecheck, composeBadgeBriefing, currentBeat, declaredCreateWorkflow, effectiveWisdomItems, emitEvent, engineToolMeta, ensureStructured, escapeRegExpLiteral, forgetPacingSession, generationObjectKind, groupDirectory, guardToolCall, guidanceViewText, isModuleEnabled, isWisdomItemActive, loreVisible, materializeCodexEntry, maxVoiceCorrections, moduleItemKeys, nextRulingId, normalizeRefusal, normalizeToolSchema, npcAutonomyOn, npcProactiveBoundaryOn, npcTalkativeness, pickParams, projectToolList, promptMessage, provenanceTag, putCodexEntry, renamePacingSession, renderHostPromptText, rollGenerationTable, roomVisibleThings, rosterTypeGroups, rulingCap, rulingConfidence, sanitizeGenerationName, sanitizeGenerationText, sanitizeNpcForBadge, scopedCatalog, searchMaxTokens, surfaceProfile, surfaceRegistry, synthesisCitationItems, synthesisModuleCounts, systemError, toolsVisibleToBadge, uriSegment, validateGeneratedWorld, withSystemEnvelope, worldGenMaxRooms, worldGenRoleOf } from "./core/server-helpers.js";
 import { registerCombatStatesTool } from "./tools/combat-states.js";
 import { registerDiagnosticsTool } from "./tools/diagnostics.js";
+
+import { __dirname, DATA_DIR, detailLevel, eventHub, knowledgeTools, packagePrompts, playerRegister, registeredPackageSlugs, relationshipLorePrompts, relationshipMarkers, roomDescriptionMode, rulesetSurface, rulesets, server, setDetailLevel, setKnowledgeTools, setPlayerRegister, setRoomDescriptionMode, setRulesetSurface, setSearchBudgetStats, setServer, setSurfaceMeasurementCache, setLiveToolCache, setWorldCrudTools, setWorldModelTools, setWorldReactivityOverride, SPEC_HASH, state, TOOL_ANNOTATIONS, toolRegistry, turnHandles, worldModelTools, worldReactivityOverride, type EngineToolMeta } from "./core/host-state.js";
+export {
+  __dirname,
+  __filename,
+  __set_adventureDriftCache,
+  __set_adventureIndexCache,
+  __set_cacheHits,
+  __set_cacheMisses,
+  __set_detailLevel,
+  __set_discoveryPendingCall,
+  __set_metadataCache,
+  __set_narrationRejectionCount,
+  __set_narrativeCoherenceCache,
+  __set_outputCounter,
+  __set_recordedLoreBudget,
+  __set_surfaceMeasurementCache,
+  __set_surfaceOverrideCount,
+  __set_surfaceRegistryCache,
+  __set_tdqsHealthCache,
+  __set_visibilityModeWarned,
+  adventureDriftCache,
+  adventureIndexCache,
+  cacheHits,
+  cacheMisses,
+  DATA_DIR,
+  declaredFormats,
+  detailLevel,
+  discoveryPendingCall,
+  enumerationVerbosity,
+  eventHub,
+  GM_ONLY_TOOLS,
+  knowledgeTools,
+  liveToolCache,
+  metadataCache,
+  NARRATION_CONTRACT,
+  NARRATION_CONTRACT_SHORT,
+  narrativeCoherenceCache,
+  narrationRejectionCount,
+  outputCounter,
+  pacingSessions,
+  packagePromptErrors,
+  packagePrompts,
+  performanceRecord,
+  playerRegister,
+  PLAYER_ONLY_TOOLS,
+  recordedLoreBudget,
+  registeredPackageSlugs,
+  relationshipLorePrompts,
+  relationshipMarkers,
+  roomDescriptionMode,
+  rulesetSurface,
+  rulesets,
+  SCENE_TONE,
+  searchBudgetStats,
+  selectionTelemetry,
+  server,
+  setDetailLevel,
+  setKnowledgeTools,
+  setPlayerRegister,
+  setRecordedLoreBudget,
+  setRoomDescriptionMode,
+  setRulesetSurface,
+  setSearchBudgetStats,
+  setServer,
+  setSurfaceMeasurementCache,
+  setLiveToolCache,
+  setVisibilityModeWarned,
+  setWorldCrudTools,
+  setWorldModelTools,
+  setWorldReactivityOverride,
+  SPEC_HASH,
+  STATE_IN_TREE_WARNING,
+  STATE_LOCATION,
+  state,
+  surfaceMeasurementCache,
+  surfaceOverrideCount,
+  surfaceRegistryCache,
+  tdqsHealthCache,
+  TOOL_ANNOTATIONS,
+  toolRegistry,
+  turnHandles,
+  visibilityModeWarned,
+  worldCrudTools,
+  worldModelTools,
+  worldReactivityOverride
+} from "./core/host-state.js";
+export type { EngineToolMeta } from "./core/host-state.js";
 
 // ── Constants ──────────────────────────────────────────────────────
 //
 // REQ-051 — no runtime network access: the server performs no outbound network
 // calls; all content is drawn from indexed ruleset data and vendor Ruleset Wisdom.
-
-export const __filename = import.meta.filename;
-export const __dirname = path.dirname(__filename);
-
-// REQ-052 — path containment: all filesystem access resolves under the data
-// dir or the server's own install dir, never an arbitrary caller-supplied path.
-export const DATA_DIR = resolveDataDir(path.join(__dirname, ".."));
-
-// REQ-397 — state placed inside a git work tree survives an ordinary run, but a
-// `git clean -fdx` or `git reset --hard` can delete it. The warning is
-// informational and never blocks startup; `spec_health.state_location` carries
-// the same fact for the GM.
-export const STATE_LOCATION = locateStateDir(path.join(__dirname, ".."));
-export const STATE_IN_TREE_WARNING = STATE_LOCATION.inGitWorkTree
-  ? `[state-in-tree] state directory ${STATE_LOCATION.dir} is inside git work tree ${STATE_LOCATION.workTreeRoot}; git clean or reset can delete it (REQ-397)`
-  : null;
-if (STATE_IN_TREE_WARNING) process.stderr.write(`[holonovel] ${STATE_IN_TREE_WARNING}\n`);
-
-
-export const SPEC_HASH = computeSpecHash();
-
-// REQ-586 — an installed pipeline performance record is reported by
-// spec_health as the most recent measurement. A malformed record is treated as
-// absent rather than failing startup.
-export let performanceRecord: Record<string, any> | null = null;
-try {
-  const recordPath = path.join(DATA_DIR, "performance-record.json");
-  if (fs.existsSync(recordPath)) performanceRecord = JSON.parse(fs.readFileSync(recordPath, "utf-8"));
-} catch {
-  // malformed or unreadable record: report as absent
-}
-
-const RULESET_DIR = process.env.TTRPG_RULESET_DIRS ?? path.join(DATA_DIR, "rulesets");
 
 // ── State ──────────────────────────────────────────────────────────
 
@@ -126,7 +154,6 @@ if (autoMigrateEnabled()) {
   }
 }
 
-export const state = new StateManager(DATA_DIR);
 state.loadRoster();
 state.loadServerNotes();
 state.seedStarterNovel();
@@ -136,7 +163,7 @@ state.buildFingerprint.lastSpecReview = new Date().toISOString();
 
 // ── Server ─────────────────────────────────────────────────────────
 
-export const server = new McpServer({
+const createdServer = new McpServer({
   name: "holonovel",
   version: "2026.12.22",
 }, {
@@ -145,6 +172,7 @@ export const server = new McpServer({
   // counters, or parameters beyond the action needed to start.
   instructions: "Holonovel runs a persistent tabletop world: scenes, characters, and objects live on the server and survive restarts. Start with the intro prompt, then call open_session — with no arguments it resumes the only Novel on the server, which on a fresh install is the seeded tutorial. Play with take_turn. End with close_session. Tools are grouped by category; manage_context (action: discover) lists them.",
 });
+setServer(createdServer);
 
 // REQ-426c — MCP Apps capability negotiation: the server declares the
 // `io.modelcontextprotocol/ui` extension in its capabilities; a client that
@@ -167,52 +195,8 @@ server.server.registerCapabilities({ extensions: { "io.modelcontextprotocol/ui":
 // class across their actions (command overrides state-reading, hybrid overrides
 // generation): only `help` is read-only — every other tool has at least one
 // mutating action and is classified command/hybrid.
-export const TOOL_ANNOTATIONS: Record<string, ToolAnnotation> = {
-  set_badge: MUTATING,
-  respond_decision: MUTATING,
-  manage_history: MUTATING,
-  manage_character: MUTATING,
-  manage_npc: MUTATING,
-  manage_world: MUTATING,
-  manage_causality: MUTATING,
-  run_command: MUTATING,
-  manage_combat: MUTATING,
-  manage_scene: MUTATING,
-  manage_staging: MUTATING,
-  manage_countdown: MUTATING,
-  manage_lore: MUTATING,
-  manage_corpus: MUTATING,
-  manage_condition: MUTATING,
-  manage_faction: MUTATING,
-  manage_relationship: MUTATING,
-  manage_vow: MUTATING,
-  resolve_fate: MUTATING,
-  resolve_ironsworn: MUTATING,
-  resolve_forged: MUTATING,
-  resolve_mechanic: MUTATING,
-  manage_story: MUTATING,
-  manage_note: MUTATING,
-  manage_context: MUTATING,
-  manage_session: MUTATING,
-  manage_diagnostics: MUTATING,
-  open_session: MUTATING,
-  close_session: MUTATING,
-  take_turn: READ_ONLY,
-  manage_adventure: MUTATING,
-  manage_novel: MUTATING,
-  manage_archive: MUTATING,
-  manage_artifact: MUTATING,
-  manage_ruleset: MUTATING,
-  manage_codex: MUTATING,
-  manage_synthesis: MUTATING,
-  manage_belief: MUTATING,
-  manage_identity: MUTATING,
-  manage_knowledge: MUTATING,
-  manage_agent: MUTATING,
-};
 const _registerTool = server.registerTool.bind(server);
 // The tool registry is the definition site; MCP is one adapter over it.
-const toolRegistry = new ToolRegistry();
 // REQ-548b — every registered tool declares an output schema in `tools/list`
 // describing its structured result. The shared schema is permissive so
 // ruleset-derived result fields remain unconstrained. REQ-548a — a handler that
@@ -263,8 +247,6 @@ server.registerTool = ((name: string, config: any, handler: any) => {
 // REQ-137a/REQ-137b — gate classification. The DECISIONS.md gate table records
 // un-gated / GM-only / Player for every registered tool; these sets mirror it
 // and drive badge-filtered tools/list. T151 asserts the two agree.
-export const GM_ONLY_TOOLS = new Set(["manage_world", "manage_causality", "manage_relationship", "manage_story"]);
-export const PLAYER_ONLY_TOOLS = new Set<string>([]);
 // REQ-137b/REQ-032c — Game Master and no-badge see every tool; Player sees
 // un-gated and Player-only tools, never GM-only tools; Observer sees only tools
 // holding at least one state-reading action (REQ-032c, `badge-gate.ts`).
@@ -276,7 +258,6 @@ export const PLAYER_ONLY_TOOLS = new Set<string>([]);
 // generated attestation data (coverage register at build time). A spec the
 // attestation was not generated against reports `stale`, so `pass` is
 // unreachable when the two disagree. See `narrative-coherence.ts`.
-export let narrativeCoherenceCache: NarrativeCoherenceReport | null = null;
 
 // REQ-335 — fixed beat vocabulary; the six values are the only valid beats.
 // REQ-309h — read-only parser commands the Player badge MAY issue on a
@@ -301,7 +282,6 @@ if (npcProactiveBoundaryOn() && !npcAutonomyOn()) {
 // REQ-233a — World in Motion reactivity master switch (default active). A
 // narrative directive carrying reactivity keywords overrides it for the
 // session (P46: "the world reacts" enables, "freeze the world" disables).
-export let worldReactivityOverride: boolean | null = null;
 
 // REQ-431 — generation tables carry no role marker. Roles come from an explicit
 // options.roles override, else from documented name/title tokens. Unmatched
@@ -339,7 +319,6 @@ export let worldReactivityOverride: boolean | null = null;
 // REQ-433 — per-consumer event subscriptions. The MCP notification channel and
 // each in-process façade hold their own topic set, so subscribing or closing
 // one consumer never clears another's subscriptions.
-export const eventHub = new EventHub();
 let transportConnected = false;
 let engineSequence = 0;
 eventHub.add("mcp", [], (topic, payload) => {
@@ -364,18 +343,15 @@ eventHub.add("mcp", [], (topic, payload) => {
 // session-scoped in memory: incrementing a persisted Novel field on every
 // read-only call would change the live state hash (REQ-601) and make
 // `manage_diagnostics (action: verify)` report divergence (REQ-605).
-export const pacingSessions = new Map<string, PacingSession>();
 
 // REQ-236b — scene-scoped relationship-change markers. The list lives for the
 // current scene and is cleared on the next scene transition, matching the
 // pacing session. It is deliberately in memory: a persisted Novel field would
 // need a §7.7 class contract for a transient briefing line.
-export const relationshipMarkers = new Map<string, RelationshipMarker[]>();
 
 // REQ-236a — an ally↔rival flip prompts the GM to consider a lore entry. Like
 // the marker list, the prompt lives for the current scene and is deliberately
 // in memory (a persisted Novel field would need a §7.7 class contract).
-export const relationshipLorePrompts = new Map<string, RelationshipMarker[]>();
 
 
 // Called by the tool-registry wrapper after every completed tool call.
@@ -428,7 +404,6 @@ export const relationshipLorePrompts = new Map<string, RelationshipMarker[]>();
 // then the state condition (a positive signal; OR, not a keyword gate).
 
 // REQ-083a/REQ-328b — rendered budget accounting, read by spec_health.
-export let recordedLoreBudget: { max_tokens: number | null; used_tokens: number; omitted_entries: number } | null = null;
 
 
 // REQ-083a/REQ-083f/REQ-083g/REQ-083h/REQ-186a/REQ-328b — the single pure
@@ -467,7 +442,6 @@ export let recordedLoreBudget: { max_tokens: number | null; used_tokens: number;
 
 
 // REQ-599 — visibility mode. An unknown value falls back to advisory once.
-export let visibilityModeWarned = false;
 
 
 // REQ-598 — derive narration facts from the existing knowledge-state composer
@@ -477,27 +451,6 @@ export let visibilityModeWarned = false;
 // REQ-598 — narrator-facing contract. The tool surface hands the host raw
 // state (counters, exits, inventory); this contract keeps that state out of
 // the prose and out of unvisited-place spoilers.
-export const NARRATION_CONTRACT_SHORT =
-  "Prose only: never state counters, dials, resource numbers, dispositions, inventory or exit lists, or tool output in the narration; name no floor, room, or destination the character has not entered or been told about, and no authorial theme; keep any permitted numeric status on a separate line after the prose.";
-export const NARRATION_CONTRACT =
-  `${NARRATION_CONTRACT_SHORT} Tool output lines beginning "You can see:" and "Exits:" are UI state, not narration.`;
-
-// REQ-598 — the narrator prompt. `badge_briefing` stays the human-badge
-// briefing (REQ-220/286); this surface is role-scoped.
-// REQ-598a — scene-type anchoring (§7.3a). The narrator receives a tone
-// directive per active scene type; because the tags are Novel state re-read on
-// every render, the directive persists for the scene's duration without a
-// second stored surface. Scene types outside this table (ruleset-extracted
-// tags) contribute no directive of their own.
-export const SCENE_TONE: Record<string, string> = {
-  combat: "danger and momentum — short sentences, physical stakes, no comic relief",
-  social: "interpersonal tension — subtext, posture, and what characters avoid saying",
-  exploration: "discovery — unfamiliar detail, distance, and the cost of moving",
-  neutral: "observational — steady pacing, no dramatic emphasis",
-};
-
-
-
 // REQ-599 — verbatim visibility scan. Only exact key or content disclosure is
 // matched; paraphrase and implication are out of scope. Common-noun keys are
 // suppressed so a generic key such as "trap" does not redact ordinary prose.
@@ -526,12 +479,7 @@ initServer(state);
 // scaffolding) are derived from live registrations and re-render only when the
 // registration set changes (registration fingerprint). Cache entries hold the
 // rendered bytes plus the fingerprint they were rendered from.
-export const packagePrompts = new Map<string, PackagePromptEntry>();
-export const packagePromptErrors: Array<{ slug: string; reason: string }> = [];
 
-export let metadataCache: MetadataCache | null = null;
-export let cacheHits = 0;
-export let cacheMisses = 0;
 
 // REQ-392 — tool-description budget: descriptions fit a recorded budget;
   // spec_health reports `tools_list_bytes` (aggregate default tools/list size).
@@ -555,8 +503,6 @@ export let cacheMisses = 0;
 // active Novel's ruleset. Package tools are slug-namespaced (REQ-430). With no
 // Novel active, no package tools appear, so the default size does not grow with
 // the installed-package count.
-export let surfaceMeasurementCache: { fingerprint: string; activeGroup: string; activeSlug: string; result: MeasuredSurface } | null = null;
-export let liveToolCache: any[] | null = null;
 
 // REQ-606, REQ-607 — the serialized active catalog is the stable naming surface
 // the ledger hashes. It uses the same projection as measuredSurface so the
@@ -574,34 +520,22 @@ export let liveToolCache: any[] | null = null;
 // ruleset_tool_quality), so they are excluded here rather than blended into the
 // host's verb_noun and tool-count proxies.
 
-export let tdqsHealthCache: { fingerprint: string; result: ReturnType<typeof computeTdqsHealth> } | null = null;
 
 
 
 // Return cached metadata when registrations are unchanged; recompute otherwise.
 // ── Tool Surface Contract (REQ-567, REQ-568, REQ-570, REQ-571, REQ-572, REQ-580) ──
-export let surfaceRegistryCache: SurfaceRegistry | null | undefined;
-export let surfaceOverrideCount = 0;
 
 // REQ-583 — observed selection signals, accumulated since startup from the
 // refusal and dispatch paths. Reported in spec_health beside the static surface
 // report; no outbound inference is involved.
-export const selectionTelemetry = {
-  projection_refusals: 0,
-  undeclared_cross_group_calls: 0,
-  unknown_tool_calls: 0,
-  discovery_to_call: 0,
-};
-export let discoveryPendingCall = false;
 
 // REQ-588 — search result budget. Presentation-only: bounds the context one
 // search call returns; excess results are suppressed and counted.
-export let searchBudgetStats = { max_tokens: searchMaxTokens(), last_returned: 0, last_suppressed: 0 };
 
 // REQ-574/577 — composite turn handles. A handle is minted by `take_turn` and
 // consumed by `manage_story (action: record)`; it is session-scoped, bounded,
 // and never persisted.
-export const turnHandles = new Map<string, TurnHandle>();
 
 // REQ-573/575 — mechanical refusal before a tool handler runs. Returns a
 // refusal envelope or null. The Editor bypass lives in surfaceGuard.
@@ -630,19 +564,15 @@ export const turnHandles = new Map<string, TurnHandle>();
 
 // REQ-409 — enumeration verbosity, session-scoped. Lean (summary) is the
 // default; a per-call `detail: true` requests full entries for a single call.
-export let enumerationVerbosity: "summary" | "detail" = "summary";
 
 // REQ-197c/d — session detail level. `normal` is the default; `terse` and
 // `rich` are evaluation-time overrides over the player's chosen room mode
 // (`roomDescriptionMode`, set only by brief/verbose/normal), so leaving an
 // override always falls back to what the player actually chose.
-export let detailLevel: "terse" | "normal" | "rich" = "normal";
 // REQ-064c/d/f — the player register is session presentation state: it is
 // discarded on connection close and does NOT survive a restart, so it lives
 // beside detailLevel rather than in Novel state.
-export let playerRegister: "character" | "meta" = "character";
 // REQ-197 — room description mode, session-scoped (brief/verbose/normal).
-export let roomDescriptionMode: "brief" | "verbose" | "normal" = "normal";
 // REQ-197b / REQ-319 / REQ-196e — session-local command-parser state, shared
 // with the world-model tool module by reference (one object, not five `let`s).
 const parserState: ParserState = createParserState();
@@ -655,11 +585,9 @@ const parserState: ParserState = createParserState();
 
 // ── Ruleset packages (REQ-389, REQ-390, REQ-379) ───────────────────
 
-export const rulesets = new RulesetManager(RULESET_DIR);
 // REQ-389c — package tools registered at startup remain in the SDK registry
 // after removal (the SDK has no unregister), so visibility is filtered by this
 // set plus the current install set.
-export const registeredPackageSlugs = new Set<string>();
 
 // Prime the metadata cache once the install set is known, so the first
 // tools/list read is warm without the fingerprint touching `rulesets` in TDZ.
@@ -751,13 +679,14 @@ if (startupNovel) {
 // tool/resource registration live in `tools/ruleset-surface.ts`. `index.ts`
 // keeps the manager and the shared slug registry; the surface owns the package
 // resource maps and the load-error list it exposes to spec_health.
-export const rulesetSurface = createRulesetSurface(server, {
+const createdRulesetSurface = createRulesetSurface(server, {
   rulesets, registeredPackageSlugs,
   ok, err, raw, normId, closestMatch, sourceAnchor, sourceBlock,
   discoverCrossRefs, countReport, seedWarningSuffix, withSeedWarning,
   declaredCreateWorkflow,
 });
-rulesetSurface.registerInstalledPackages();
+setRulesetSurface(createdRulesetSurface);
+createdRulesetSurface.registerInstalledPackages();
 
 // REQ-310 — campaign memory: engine-recorded facts derived from state-changing
 // tool calls, per-NPC/thread/location, prioritized by scene relevance in
@@ -829,8 +758,6 @@ rulesetSurface.registerInstalledPackages();
 
 
 
-export let adventureIndexCache: Record<string, AdventureIndexEntry> | null = null;
-export let adventureDriftCache: Array<{ flag: string; slug: string; stored_hash: string; current_hash: string; detected_at: string }> = [];
 
 
 
@@ -900,7 +827,6 @@ export let adventureDriftCache: Array<{ flag: string; slug: string; stored_hash:
 // REQ-054 — input safety: all tool inputs are validated server-side (Zod);
 // adversarial free-text is stored and echoed verbatim as inert data with no
 // behavior change. The server trusts nothing client-supplied.
-export let narrationRejectionCount = 0;
 // REQ-312 — pre-narration validation gate: TTRPG_NARRATION_VALIDATION (on|off)
 // controls mechanical-claim validation of AI narration; rejected proposals
 // increment narration_rejection_count and surface a [REJECTED] corrective.
@@ -925,7 +851,6 @@ export let narrationRejectionCount = 0;
 // on read via REQ-179/REQ-179c); the store evicts the oldest entry past the
 // session limit, after which the pointer resolves to `[ERROR] [NOT_FOUND]`.
 // REQ-180b — the limit is measured in UTF-8 bytes of the joined text content.
-export let outputCounter = 0;
 // REQ-179c — a payload records the badge that produced it; only that badge (or
 // the Editor badge) may read it, through any reader.
 // REQ-004 — the single channel every tool result passes through (host and
@@ -1005,7 +930,6 @@ export let outputCounter = 0;
 // Ruleset-declared formats (REQ-425d). Packages register additional format
 // identifiers here at load time; they are surfaced in spec_health and in the
 // `[INVALID_INPUT]` enumeration of every surface.
-export const declaredFormats = new Set<string>([]);
 
 
 // REQ-425b — validate a requested format against a surface's supported set;
@@ -1139,17 +1063,17 @@ const toolCtx: ToolContext = {
   codexEntryId, npcIdentitySummary, putCodexEntry, recordCampaignMemory,
   recordNpcInteraction, sanitizeNpcForBadge, toolRegistry,
   getDetailLevel: () => detailLevel,
-  setDetailLevel: (level) => { detailLevel = level; },
+  setDetailLevel: (level) => { setDetailLevel(level); },
   getPlayerRegister: () => playerRegister,
-  setPlayerRegister: (register) => { playerRegister = register; },
+  setPlayerRegister: (register) => { setPlayerRegister(register); },
   getWorldReactivityOverride: () => worldReactivityOverride,
-  setWorldReactivityOverride: (value) => { worldReactivityOverride = value; },
+  setWorldReactivityOverride: (value) => { setWorldReactivityOverride(value); },
   DATA_DIR, INTERCHANGE_FORMATS, adventureAugmentation, adventureFiles, adventureIndexSnapshot,
   adventureStructureFor, assessGenerationGuard, findAdventureFile, prepopulateAdventure,
   removeRoomsByName, skippedAdventureSlugs, slugifyPremise, badgeDisplayLabel,
   composeBadgeBriefing, computeBundleIntegrity, embeddedAdventureContent, forgetPacingSession,
   materializeEmbeddedAdventure, populatedPropertyGroups, redactNovelForPlayer, renamePacingSession,
-  shareLicenseRefusal, stateDriftBlockMessage, stateDriftWarning, artifactDependencyError,
+  shareLicenseRefusal, stateDriftBeatLines, stateDriftBlockMessage, stateDriftWarning, artifactDependencyError,
   artifactRegistry, bundleHashes, inboxSourcePath, isGmView, reloadPackagePrompts,
   rulesetSurface,
   get worldModelTools() { return worldModelTools; },
@@ -1188,11 +1112,12 @@ const worldModelPorts: WorldModelPorts = {
   detailLevel: () => detailLevel,
   playerRegister: () => playerRegister,
   roomDescriptionMode: () => roomDescriptionMode,
-  setRoomDescriptionMode: (mode) => { roomDescriptionMode = mode; },
+  setRoomDescriptionMode: (mode) => { setRoomDescriptionMode(mode); },
 };
-export const worldModelTools = registerWorldModelTools(server.registerTool, toolCtx, worldModelPorts);
+const createdWorldModelTools = registerWorldModelTools(server.registerTool, toolCtx, worldModelPorts);
+setWorldModelTools(createdWorldModelTools);
 
-export const worldCrudTools = registerWorldCrudTools(server.registerTool, toolCtx);
+setWorldCrudTools(registerWorldCrudTools(server.registerTool, toolCtx));
 // --- resolve_intent (REQ-323, §5.12) ---
 // Resolves a spatial intent against the world model without mutating state.
 // Three phases: constraint check → override check → scene composition.
@@ -1402,7 +1327,7 @@ registerManageNoteTool(server.registerTool, toolCtx);
 
 // Session (REQ-025, REQ-072, REQ-082, REQ-086, REQ-173, REQ-174, REQ-175, REQ-186, REQ-253, REQ-279) — consolidated recap/verbosity/
 // briefing_order/compress/compact/health surface.
-export const knowledgeTools = registerKnowledgeTools(server.registerTool, toolCtx);
+setKnowledgeTools(registerKnowledgeTools(server.registerTool, toolCtx));
 
 // REQ-603 — divergence verification: compare live state to the save-time
 // digest, and each checkpoint snapshot to its recorded digest.
@@ -1631,7 +1556,7 @@ registerManageNovelTool(server.registerTool, toolCtx);
 registerRulesetPackageTool(server, toolCtx, {
   rulesetSurface,
   contextFor, countReport, normId, sourceAnchor, sourceBlock, warn,
-  searchMaxTokens, setSearchBudgetStats: (stats) => { searchBudgetStats = stats; },
+  searchMaxTokens, setSearchBudgetStats: (stats) => { setSearchBudgetStats(stats); },
   searchAdventureProse, renderAdventureHit, reloadPackagePrompts,
 });
 
@@ -2679,21 +2604,12 @@ registerDiagnosticsTool(server.registerTool, "take_turn");
 // Bind the tool registry to the MCP adapter. Every tool above is defined; this
 // registers them with the SDK in insertion order, before the transport starts.
 bindMcp(server, toolRegistry, _registerTool);
-export { toolRegistry };
 
 // ── In-process engine façade ───────────────────────────────────────
 // REQ-032/REQ-040a/REQ-054 — the façade drives the same registered handlers
 // through the same guard path as the MCP adapter. It adds no state authority
 // and no transport; resources, prompts, and `tools/list` stay adapter concerns.
 
-export interface EngineToolMeta {
-  name: string;
-  title?: string;
-  description?: string;
-  inputSchema?: unknown;
-  outputSchema?: unknown;
-  annotations: ToolAnnotations;
-}
 
 export type EngineEventListener = (event: { topic: string; [key: string]: unknown }) => void;
 
@@ -2776,8 +2692,8 @@ export function createEngine(): Engine {
 // seam as a setter and an invalidator; the active Novel crosses as an accessor.
 const transportPorts: TransportPorts = {
   activeNovel: () => state.activeNovel,
-  setLiveCatalog: (tools) => { liveToolCache = tools; },
-  invalidateSurfaceMeasurement: () => { surfaceMeasurementCache = null; },
+  setLiveCatalog: (tools) => { setLiveToolCache(tools); },
+  invalidateSurfaceMeasurement: () => { setSurfaceMeasurementCache(null); },
   surfaceRegistry, toolRegistry, toolsVisibleToBadge, annotateRulesetScope,
   packageToolVisible, packageSlugForTool, rulesets, scopedCatalog,
   projectToolList, packagePrompts, packagePromptList, applyPromptBudget,
@@ -2835,20 +2751,3 @@ if (process.env.HOLONOVEL_NO_AUTOSTART !== "1") {
 // REQ-042g — drain one step of a ruleset-declared creation workflow. The
 // declaration is re-hydrated per step so a reinstalled package cannot leave a
 // half-typed chain pointing at options the caller can no longer see.
-
-export function __set_adventureDriftCache(value: any): any { adventureDriftCache = value; return value; }
-export function __set_adventureIndexCache(value: any): any { adventureIndexCache = value; return value; }
-export function __set_cacheHits(value: any): any { cacheHits = value; return value; }
-export function __set_cacheMisses(value: any): any { cacheMisses = value; return value; }
-export function __set_detailLevel(value: any): any { detailLevel = value; return value; }
-export function __set_discoveryPendingCall(value: any): any { discoveryPendingCall = value; return value; }
-export function __set_metadataCache(value: any): any { metadataCache = value; return value; }
-export function __set_narrationRejectionCount(value: any): any { narrationRejectionCount = value; return value; }
-export function __set_narrativeCoherenceCache(value: any): any { narrativeCoherenceCache = value; return value; }
-export function __set_outputCounter(value: any): any { outputCounter = value; return value; }
-export function __set_recordedLoreBudget(value: any): any { recordedLoreBudget = value; return value; }
-export function __set_surfaceMeasurementCache(value: any): any { surfaceMeasurementCache = value; return value; }
-export function __set_surfaceOverrideCount(value: any): any { surfaceOverrideCount = value; return value; }
-export function __set_surfaceRegistryCache(value: any): any { surfaceRegistryCache = value; return value; }
-export function __set_tdqsHealthCache(value: any): any { tdqsHealthCache = value; return value; }
-export function __set_visibilityModeWarned(value: any): any { visibilityModeWarned = value; return value; }

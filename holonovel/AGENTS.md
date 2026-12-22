@@ -46,6 +46,20 @@ src/tool-registry.ts    Tool registry: the single definition site. `ToolRegistry
                         `bindMcp` binds them to the MCP adapter. Dynamic
                         definitions register immediately once bound.
         ↓
+src/core/host-state.ts  Shared host constants and live mutable state for index.ts,
+                        core helpers, and tool modules: path/spec constants, the
+                        StateManager singleton, MCP server handle, ruleset manager,
+                        event hub, tool registry, maps/sets, caches/counters, and
+                        late-created tool surfaces, with typed setters so index.ts
+                        remains the initialization owner and no module imports
+                        ../index.js (cycle removal).
+src/core/shared-helpers.ts
+                        Cross-module helper pool used by both server-helpers.ts and
+                        the split tool modules: envelopes and structured results,
+                        audit/event helpers, prompt budgeting, surface/catalog
+                        guards, subjective-memory composition, faction clocks, and
+                        state-drift helpers. Never imports index.ts, server-helpers.ts,
+                        or a tool module.
 src/tools/context.ts    ToolContext — the host services a tool module destructures: the
                         StateManager singleton, the OK/raw/error envelope builders, the
                         audit writer, the behavioral `TTRPG_*` readers, the detail
@@ -146,9 +160,10 @@ src/core/server-helpers.ts
                         Shared non-tool helper pool (config readers, formatting, visibility,
                         briefing composition, surface/catalog measurement, generation and
                         adventure helpers), moved from index.ts (split stage 11 / L4). It
-                        imports the host state bindings it reads live from index.ts; entry
-                        state, toolCtx, registration order, resources, prompts, and startup
-                        composition stay in index.ts.
+                        imports host state from core/host-state.ts and cross-module
+                        helpers from core/shared-helpers.ts; entry state, toolCtx,
+                        registration order, resources, prompts, and startup composition
+                        stay in index.ts.
 src/tools/ruleset-packages.ts
                         The `manage_ruleset` surface — search, install, remove, list, bind,
                         roll, import_supplementary, and remove_supplementary — moved from

@@ -6,8 +6,8 @@
 // Exit codes: 0 = pass, 1 = one or more assertions failed.
 
 import { spawn, type ChildProcess } from "node:child_process";
-import { mkdtempSync, rmSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { mkdtempSync, readdirSync, rmSync, readFileSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { installHarnessGuard, harnessComplete } from "./lib/harness-guard.js";
 installHarnessGuard();
@@ -115,7 +115,72 @@ function assert(condition: unknown, message: string): void {
   if (!condition) throw new Error(message);
 }
 
+function staticImportGraph(): { edges: Map<string, string[]>; coreToolIndexImports: string[] } {
+  const srcRoot = join(import.meta.dirname, "..", "src");
+  const tracked = new Set<string>([
+    "src/index.ts",
+    ...readdirSync(join(srcRoot, "core")).filter((f) => f.endsWith(".ts")).map((f) => `src/core/${f}`),
+    ...readdirSync(join(srcRoot, "tools")).filter((f) => f.endsWith(".ts")).map((f) => `src/tools/${f}`),
+  ]);
+  const edges = new Map<string, string[]>();
+  const coreToolIndexImports: string[] = [];
+  for (const rel of tracked) {
+    const full = join(srcRoot, "..", rel);
+    const text = readFileSync(full, "utf-8");
+    const targets = new Set<string>();
+    for (const match of text.matchAll(/(?:^|\n)\s*(import|export)\s+(type\s+)?([\s\S]*?)\s+from\s+["']([^"']+)["']/g)) {
+      if (match[2]) continue;
+      const spec = match[4]!;
+      if (!spec.startsWith(".")) continue;
+      if ((rel.startsWith("src/core/") || rel.startsWith("src/tools/")) && spec === "../index.js") {
+        coreToolIndexImports.push(`${rel} -> ${spec}`);
+      }
+      const target = relative(join(srcRoot, ".."), resolve(dirname(full), spec)).split("\\").join("/");
+      const tsTarget = target.endsWith(".ts") ? target : target.replace(/\.js$/, ".ts");
+      if (tracked.has(tsTarget)) targets.add(tsTarget);
+    }
+    edges.set(rel, [...targets].sort());
+  }
+  return { edges, coreToolIndexImports };
+}
+
+function findImportCycle(edges: Map<string, string[]>): string[] | null {
+  const state = new Map<string, "visiting" | "done">();
+  const stack: string[] = [];
+  const visit = (node: string): string[] | null => {
+    state.set(node, "visiting");
+    stack.push(node);
+    for (const next of edges.get(node) ?? []) {
+      if (state.get(next) === "visiting") {
+        const start = stack.indexOf(next);
+        return [...stack.slice(start), next];
+      }
+      if (!state.has(next)) {
+        const found = visit(next);
+        if (found) return found;
+      }
+    }
+    stack.pop();
+    state.set(node, "done");
+    return null;
+  };
+  for (const node of [...edges.keys()].sort()) {
+    if (!state.has(node)) {
+      const found = visit(node);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
 async function run(): Promise<void> {
+  await test("static import graph: no ../index.js imports from core/tools and no import cycle", async () => {
+    const { edges, coreToolIndexImports } = staticImportGraph();
+    assert(coreToolIndexImports.length === 0, `core/tools still import the entry point: ${coreToolIndexImports.join("; ")}`);
+    const cycle = findImportCycle(edges);
+    assert(cycle === null, `static import cycle: ${cycle?.join(" -> ")}`);
+  });
+
   await test("entry split ceiling: index.ts stays under its recorded ceiling and split modules stay under 3,000 lines", async () => {
     const lineCount = (path: string): number => readFileSync(path, "utf8").split("\n").length - 1;
     const indexLines = lineCount(SERVER);

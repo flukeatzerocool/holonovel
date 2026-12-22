@@ -1,19 +1,16 @@
 // Server helper pool — non-tool helpers extracted from src/index.ts (entry-point split L4).
 
-import { type EngineToolMeta } from "../index.js";
-import { GM_ONLY_TOOLS, NARRATION_CONTRACT, PLAYER_ONLY_TOOLS, SCENE_TONE, SPEC_HASH, TOOL_ANNOTATIONS, __dirname, __filename, __set_cacheHits, __set_cacheMisses, __set_discoveryPendingCall, __set_metadataCache, __set_narrativeCoherenceCache, __set_recordedLoreBudget, __set_surfaceMeasurementCache, __set_surfaceOverrideCount, __set_surfaceRegistryCache, __set_tdqsHealthCache, __set_visibilityModeWarned, cacheHits, cacheMisses, detailLevel, discoveryPendingCall, eventHub, knowledgeTools, liveToolCache, metadataCache, narrativeCoherenceCache, pacingSessions, packagePrompts, playerRegister, rulesets, selectionTelemetry, server, state, surfaceMeasurementCache, surfaceOverrideCount, surfaceRegistryCache, tdqsHealthCache, toolRegistry, turnHandles, visibilityModeWarned, worldReactivityOverride } from "../index.js";
-import { type GuardRefusal } from "../tools/combat-states.js";
-import { PERSISTENCE_CATEGORY_TOKENS, advanceFactionClock, antiSlopFor, applyPromptBudget, audit, availableActionsSection, badgeLabel, capGuard, capacityRefusalFor, composeCampaignMemorySection, composeNpcMemorySection, composeSubjectiveMemorySection, countdownDisplay, dispatcherRefusal, entityHp, err, guidanceProfile, hasFactionClock, npcDepthMarker, ok, outputReadable, outputStore, packagePromptList, packageSlugForTool, packageToolVisible, raiseWorkflow, recordNpcAppearance, relationshipMarkerLines, rosterListingFields } from "../tools/combat-states.js";
-import { REQ022_URI_CATALOG, briefingConsistency } from "../tools/diagnostics.js";
-import { appendsAuditEntry } from "./audit-gate.js";
-import { badgeRefusalFor, toolObserverVisible } from "./badge-gate.js";
+
+import { NARRATION_CONTRACT, SCENE_TONE, SPEC_HASH, TOOL_ANNOTATIONS, __dirname, __filename, __set_cacheHits, __set_cacheMisses, __set_metadataCache, __set_narrativeCoherenceCache, __set_recordedLoreBudget, __set_surfaceMeasurementCache, __set_tdqsHealthCache, __set_visibilityModeWarned, cacheHits, cacheMisses, detailLevel, knowledgeTools, liveToolCache, metadataCache, narrativeCoherenceCache, pacingSessions, packagePrompts, playerRegister, rulesets, server, state, surfaceMeasurementCache, tdqsHealthCache, turnHandles, visibilityModeWarned, type EngineToolMeta, type PacingSession, type MetadataCache, type CatalogSize, type MeasuredSurface, } from "./host-state.js";
+
+
 import { stripCofConsent } from "./cof.js";
-import { configBool, configInt, configEnum, configLocale } from "./config.js";
+import { configBool, configInt, configLocale } from "./config.js";
 import { allocateContextBudget, buildContextLedger } from "./context-ledger.js";
 import { compileKernel, renderWhoTheyAre } from "./identity.js";
 import { evaluateLoreCondition } from "./lore-condition.js";
 import { deriveRecentTier } from "./memory.js";
-import { validateParams } from "./param-contract.js";
+
 import { avoidLine, hasPersonalityData, npcRole, personalityFieldsFor, renderPersonalityBlock, voiceExamplesFor } from "./personality.js";
 import { type PromptInputs, type ToolCategory } from "./prompt-composition.js";
 import { composeBadgeOrientation, composeIntro, composeNarrativeTone, composeNovelSetup, composeRunWorkflow, composeSessionZero, languageDirective } from "./prompt-composition.js";
@@ -24,8 +21,8 @@ import { isPresent, presentEntityIds } from "./scene-ledger.js";
 import { getBadge } from "./server.js";
 import { Badge, LoreEntry, NovelState } from "./state.js";
 import { disclosureScanTargets } from "./subjective.js";
-import { hiddenAliasNames, retiredAliasRefusal } from "./surface-aliases.js";
-import { SURFACE_GLOBALS, projectToolList as projectSurfaceTools, toolGroups as surfaceToolGroups } from "./surface-projection.js";
+import { hiddenAliasNames } from "./surface-aliases.js";
+import { projectToolList as projectSurfaceTools } from "./surface-projection.js";
 import { SYNTHESIS_MODULES } from "./synthesis.js";
 import { type ToolDefinition } from "./tdqs.js";
 import { conformanceReport } from "./tdqs.js";
@@ -33,7 +30,7 @@ import { DEFAULT_WISDOM, withWisdomKeys } from "./wisdom.js";
 import { ATTESTATION_RECORDED, ATTESTED_PARENTS, SPEC_HASH as G7_SPEC_HASH } from "../generated/g7-attestation.js";
 import { type NarrativeCoherenceReport, type Section512Req } from "../narrative-coherence.js";
 import { narrativeCoherence, parseSection512 } from "../narrative-coherence.js";
-import { RulesetCreationDeclaration, RulesetCreationWorkflowState, RulesetPrompt, RulesetToolSchema } from "../rulesets.js";
+import { RulesetCreationDeclaration, RulesetCreationWorkflowState, RulesetToolSchema } from "../rulesets.js";
 import { type RegisteredTool } from "../tool-registry.js";
 import { renderDeclaredCreateReply } from "../tools/ruleset-surface.js";
 import { type GeneratedSecret, type GeneratedWitness, type WorldGenRole, type WorldGenRoll, type WorldGenTable } from "../world/generation-types.js";
@@ -45,6 +42,12 @@ import * as crypto from "crypto";
 import * as fs from "fs";
 import * as path from "path";
 
+import { PERSISTENCE_CATEGORY_TOKENS, REQ022_URI_CATALOG, activeSurfaceGroup, advanceFactionClock, antiSlopFor, applyPromptBudget, audit, availableActionsSection, badgeLabel, briefingConsistency, capGuard, classifyStatus, composeCampaignMemorySection, composeNpcMemorySection, composeSubjectiveMemorySection, countdownDisplay, currentBeat, entityHp, err, guidanceProfile, hasFactionClock, isOptionalShape, npcDepthMarker, ok, outputReadable, outputStore, packagePromptList, packageSlugForTool, packageToolVisible, raiseWorkflow, recordNpcAppearance, registeredToolMap, relationshipMarkerLines, rosterListingFields, surfaceProfile, surfaceRegistry, systemError, toolsVisibleToBadge, worldReactivityOn, zodToJsonSchema } from "./shared-helpers.js";
+export { DECLARED_STATUSES, DEFAULT_BEAT, activeSurfaceGroup, classifyStatus, climaxAcceleration, currentBeat, emitEvent, factionAutonomyInterval, groupDirectory, guardToolCall, isOptionalShape, notifyForBadge, registeredToolMap, surfaceGuard, surfaceProfile, surfaceRefusal, surfaceRegistry, systemError, toolGate, toolGroupSet, toolsVisibleToBadge, worldReactivityOn, zodBaseType, zodToJsonSchema } from "./shared-helpers.js";
+export type { DeclaredStatus, GroupDirectoryEntry } from "./shared-helpers.js";
+export { READ_ONLY, MUTATING } from "./host-state.js";
+export type { ToolAnnotation, PacingSession, RelationshipMarker, MetadataCache, PackagePromptEntry, CatalogSize, MeasuredSurface, SurfaceDeclaration, SurfaceRegistry } from "./host-state.js";
+
 export function computeSpecHash(): string {
   try {
     const specPath = path.join(__dirname, "..", "holonovel.md");
@@ -52,18 +55,9 @@ export function computeSpecHash(): string {
     return crypto.createHash("sha256").update(fs.readFileSync(specPath)).digest("hex");
   } catch { return "unknown"; }
 }
-export type ToolAnnotation = { readOnlyHint: boolean; destructiveHint: boolean; idempotentHint: boolean; openWorldHint: boolean };
-export const READ_ONLY: ToolAnnotation = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
-export const MUTATING: ToolAnnotation = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false };
-export const DECLARED_STATUSES = ["OK", "NEED_INPUT", "WARNING", "PARTIAL", "ERROR"] as const;
-export type DeclaredStatus = (typeof DECLARED_STATUSES)[number];
-export function classifyStatus(text: string): DeclaredStatus {
-  const first = text.split("\n").find((line) => line.trim().length > 0) ?? "";
-  for (const status of ["WARNING", "PARTIAL", "NEED_INPUT", "ERROR"] as const) {
-    if (first.trimStart().startsWith(`[${status}]`)) return status;
-  }
-  return "OK";
-}
+
+
+
 export function ensureStructured(handler: any) {
   return async (...args: any[]) => {
     const result = await handler(...args);
@@ -100,27 +94,9 @@ export function normalizeToolSchema(schema: any): any {
   }
   return z.object(schema);
 }
-export function registeredToolMap(): Record<string, any> {
-  const out: Record<string, any> = {};
-  for (const tool of toolRegistry.list()) {
-    out[tool.name] = { ...tool.config, name: tool.name, handler: tool.handler };
-  }
-  return out;
-}
-export function toolGate(name: string): "un-gated" | "GM-only" | "Player" {
-  if (GM_ONLY_TOOLS.has(name)) return "GM-only";
-  if (PLAYER_ONLY_TOOLS.has(name)) return "Player";
-  return "un-gated";
-}
-export function toolsVisibleToBadge(
-  name: string,
-  badge: Badge,
-  annotations?: { readOnlyHint?: boolean },
-): boolean {
-  if (badge === "game_master" || badge === "none") return true;
-  if (badge === "observer") return toolObserverVisible(surfaceRegistry(), name, annotations);
-  return toolGate(name) !== "GM-only";
-}
+
+
+
 export function narrativeCoherenceReport(): NarrativeCoherenceReport {
   if (narrativeCoherenceCache) return narrativeCoherenceCache;
   let reqs: Section512Req[] = [];
@@ -135,7 +111,7 @@ export function narrativeCoherenceReport(): NarrativeCoherenceReport {
   return narrativeCoherenceCache!;
 }
 export const PLAYER_READONLY_VERBS = new Set(["look", "examine", "x", "search", "inventory", "i"]);
-export const DEFAULT_BEAT = "mid_scene";
+
 export function pickParams<T extends Record<string, unknown>>(schema: T, keys: readonly string[]): Partial<T> {
   const picked: Record<string, unknown> = {};
   for (const key of keys) {
@@ -147,8 +123,8 @@ export function specRepoUrl(): string {
   return process.env.TTRPG_SPEC_REPO_URL ?? "https://git.gay/flukeatzerocool/Holonovel";
 }
 export function pacingWindow(): number { return configInt("TTRPG_PACING_WINDOW", 21); }
-export function climaxAcceleration(): number { return configInt("TTRPG_CLIMAX_ACCELERATION", 2); }
-export function factionAutonomyInterval(): number { return configInt("TTRPG_FACTION_AUTONOMY_INTERVAL", 0); }
+
+
 export function npcAutonomyOn(): boolean { return configBool("TTRPG_NPC_AUTONOMY", false); }
 export function npcMindOn(): boolean { return configBool("TTRPG_NPC_MIND", false); }
 export function npcProactiveBoundaryOn(): boolean { return configBool("TTRPG_NPC_PROACTIVE_BOUNDARY", false); }
@@ -156,10 +132,7 @@ export function npcTalkativeness(npc: any): number {
   const value = Number(npc?.talkativeness);
   return Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 50;
 }
-export function worldReactivityOn(): boolean {
-  if (worldReactivityOverride !== null) return worldReactivityOverride;
-  return configBool("TTRPG_WORLD_REACTIVITY", true);
-}
+
 export function worldGenMaxRooms(): number { return configInt("TTRPG_WORLD_GEN_MAX_ROOMS", 20); }
 export const WORLD_GEN_ROLES: WorldGenRole[] = ["room", "objects", "persons", "hazards", "secrets"];
 export const WORLD_GEN_ROLE_TOKENS: Record<WorldGenRole, string[]> = {
@@ -278,23 +251,14 @@ export function rollGenerationTable(rng: Rng, table: WorldGenTable): WorldGenRol
 export function maxVoiceCorrections(): number { return configInt("TTRPG_MAX_VOICE_CORRECTIONS_PER_SESSION", 3); }
 export function vowSuggestionMinChars(): number { return configInt("TTRPG_VOW_SUGGESTION_GOAL_MIN_CHARS", 20); }
 export type EventListener = (topic: string, payload: Record<string, unknown>) => void;
-export function emitEvent(topic: string, payload: Record<string, unknown>): void {
-  eventHub.dispatch(topic, payload);
-}
-export function notifyForBadge(topic: string, payload: Record<string, unknown>, badge: Badge | undefined, gmOnly: boolean): void {
-  if (gmOnly && badge !== "game_master" && badge !== "none") return;
-  emitEvent(topic, payload);
-}
+
+
 export function sanitizeNpcForBadge(npc: any, isGM: boolean): any {
   if (isGM) return npc;
   const { mind, talkativeness, ...rest } = npc;
   return stripCofConsent(rest);
 }
-export function currentBeat(novel: NovelState): string {
-  return novel.scene_beat || DEFAULT_BEAT;
-}
-export interface PacingSession { count: number; fired: boolean }
-export interface RelationshipMarker { text: string; entity_ids: string[] }
+
 export function pacingSession(novel: NovelState): PacingSession {
   let session = pacingSessions.get(novel.slug);
   if (!session) {
@@ -806,36 +770,7 @@ export function scanDraft(draft: string, targets: VisibilityTarget[]): { text: s
   return { text, kinds };
 }
 export const PARAMETER_CEILING = 8;
-export interface MetadataCache {
-  fingerprint: string;
-  toolsListBytes: number;
-  toolParameterCounts: Record<string, number>;
-  toolRequiredParamCounts: Record<string, number>;
-  actionToolNames: Set<string>;
-  promptBytes: number;
-}
-export interface PackagePromptEntry { slug: string; prompt: RulesetPrompt }
-export function registrationFingerprint(): string {
-  const tools = registeredToolMap();
-  const prompts = (server as any)._registeredPrompts ?? {};
-  return crypto.createHash("sha1")
-    .update([...Object.keys(tools)].sort().join(","))
-    .update("|")
-    .update([...Object.keys(prompts)].sort().join(","))
-    .update("|")
-    .update([...packagePrompts.keys()].sort().join(","))
-    .update("|")
-    .update([...rulesets.installedSlugs()].sort().join(","))
-    .digest("hex");
-}
-export function isOptionalShape(schema: any, key: string): boolean {
-  const field = schema?.shape?.[key];
-  if (!field) return true;
-  const def = field._def ?? field._zod?.def ?? {};
-  const typeName = def.typeName ?? field.constructor?.name ?? "";
-  if (typeName === "ZodOptional") return true;
-  return !!def.innerType || !!field.isOptional?.();
-}
+
 export function computeToolMetrics() {
   const tools: Record<string, any> = registeredToolMap();
   let bytes = 0;
@@ -901,49 +836,8 @@ export function hostToolQuality() {
   }
   return { checked: hostNames.length, defective: Object.keys(defects).length, defects };
 }
-export function zodBaseType(value: any): any {
-  let current = value;
-  for (let i = 0; i < 4 && current; i++) {
-    if (current.type === "optional" || current.type === "default" || current.type === "nullable") {
-      current = current.unwrap?.() ?? current._def?.innerType ?? null;
-      continue;
-    }
-    break;
-  }
-  return current;
-}
-export function zodToJsonSchema(schema: any, depth = 0): any {
-  if (!schema || typeof schema !== "object" || depth > 4) return { type: "string" };
-  const base = zodBaseType(schema);
-  const description =
-    typeof schema?.description === "string" ? schema.description
-    : typeof base?.description === "string" ? base.description
-    : undefined;
-  const shape = base?.shape;
-  if (shape && typeof shape === "object") {
-    const properties: Record<string, any> = {};
-    const required: string[] = [];
-    for (const [key, value] of Object.entries(shape)) {
-      if (!isOptionalShape(base, key)) required.push(key);
-      properties[key] = zodToJsonSchema(value, depth + 1);
-    }
-    return { type: "object", properties, required, ...(description ? { description } : {}) };
-  }
-  if (base?.type === "array") {
-    const element = base._def?.element ?? base.element;
-    const items = element ? zodToJsonSchema(element, depth + 1) : { type: "string" };
-    return { type: "array", items, ...(description ? { description } : {}) };
-  }
-  if (base?.type === "enum") {
-    const values = base.options ?? Object.values(base.enum ?? {});
-    return { type: "string", enum: [...values], ...(description ? { description } : {}) };
-  }
-  const type = base?.type === "number" || base?.type === "bigint" ? "number"
-    : base?.type === "boolean" ? "boolean"
-    : base?.type === "object" ? "object"
-    : "string";
-  return { type, ...(description ? { description } : {}) };
-}
+
+
 export function registeredToolDefinitions(): ToolDefinition[] {
   const tools: Record<string, any> = registeredToolMap();
   const hidden = hiddenAliasNames(surfaceRegistry());
@@ -957,8 +851,19 @@ export function registeredToolDefinitions(): ToolDefinition[] {
     _meta: { ruleset: packageSlugForTool(name) ?? null },
   }));
 }
-export interface CatalogSize { bytes: number; tokens: number; }
-export interface MeasuredSurface { full: CatalogSize; standard: CatalogSize; small: CatalogSize; active: CatalogSize; }
+export function registrationFingerprint(): string {
+  const tools = registeredToolMap();
+  const prompts = (server as any)._registeredPrompts ?? {};
+  return crypto.createHash("sha1")
+    .update([...Object.keys(tools)].sort().join(","))
+    .update("|")
+    .update([...Object.keys(prompts)].sort().join(","))
+    .update("|")
+    .update([...packagePrompts.keys()].sort().join(","))
+    .update("|")
+    .update([...rulesets.installedSlugs()].sort().join(","))
+    .digest("hex");
+}
 export function scopedCatalog<T extends { name: string }>(tools: T[], all = false): T[] {
   if (all) return tools;
   const slugs = rulesets.installedSlugs();
@@ -1113,32 +1018,7 @@ export function cachedMetadata(): MetadataCache {
   });
   return metadataCache!;
 }
-export interface SurfaceDeclaration {
-  group: string;
-  phases: string[];
-  entry: boolean;
-  mutation_class: string;
-  ruleset: string | null;
-  preconditions: string[];
-  successors: string[];
-  edges: string[];
-  compatibility?: { replacement: string; retired?: boolean };
-}
-export interface SurfaceRegistry {
-  schema_version: number;
-  taxonomy: { groups: string[]; phases: string[]; mutation_classes: string[] };
-  actions: Record<string, SurfaceDeclaration>;
-}
-export function surfaceRegistry(): SurfaceRegistry | null {
-  if (surfaceRegistryCache !== undefined) return surfaceRegistryCache;
-  try {
-    const file = path.join(__dirname, "..", "tool-surface-registry.json");
-    __set_surfaceRegistryCache(JSON.parse(fs.readFileSync(file, "utf8")) as SurfaceRegistry);
-  } catch {
-    __set_surfaceRegistryCache(null);
-  }
-  return surfaceRegistryCache!;
-}
+
 export function searchMaxTokens(): number {
   const raw = process.env.TTRPG_SEARCH_MAX_TOKENS;
   const n = raw === undefined ? NaN : Number(raw);
@@ -1156,22 +1036,13 @@ export function mintTurnHandle(intent: string): string {
 export function toolResultText(result: any): string {
   return (result?.content ?? []).map((part: any) => part?.text ?? "").join("\n");
 }
-export function surfaceProfile(): "full" | "standard" | "small" {
-  return configEnum<"full" | "standard" | "small">("TTRPG_SURFACE_PROFILE", ["full", "standard", "small"], "full");
-}
+
 // REQ-669 — output language governs narrative and prompt prose only.
 export function activeLanguage(): string {
   return configLocale("TTRPG_LANGUAGE", "en-US");
 }
-export function activeSurfaceGroup(): string {
-  const novel = state.activeNovel;
-  if (!novel) return "table";
-  if (novel.combat?.active) return "resolve";
-  return "explore";
-}
-export function toolGroupSet(name: string): Set<string> {
-  return surfaceToolGroups(surfaceRegistry(), name);
-}
+
+
 export function projectToolList<T extends { name: string }>(
   tools: T[],
   group?: string,
@@ -1186,33 +1057,8 @@ export function projectToolList<T extends { name: string }>(
     registry: surfaceRegistry(),
   }) as T[];
 }
-export interface GroupDirectoryEntry {
-  group: string;
-  entry: string | null;
-  tools: string[];
-  actions: number;
-}
-export function groupDirectory(): GroupDirectoryEntry[] {
-  const reg = surfaceRegistry();
-  if (!reg) return [];
-  const badge = getBadge();
-  const out: GroupDirectoryEntry[] = [];
-  for (const group of reg.taxonomy.groups) {
-    const members = Object.entries(reg.actions).filter(([key, decl]) => {
-      if (decl.compatibility) return false;
-      if (decl.group !== group) return false;
-      const tool = key.includes(".") ? key.slice(0, key.indexOf(".")) : key;
-      return toolsVisibleToBadge(tool, badge, toolRegistry.get(tool)?.config.annotations);
-    });
-    if (members.length === 0) continue;
-    const entry = members.find(([, decl]) => decl.entry)?.[0] ?? null;
-    const tools = new Set(
-      members.map(([key]) => (key.includes(".") ? key.slice(0, key.indexOf(".")) : key)),
-    );
-    out.push({ group, entry, tools: [...tools].sort(), actions: members.length });
-  }
-  return out;
-}
+
+
 export function liveSurfaceActions(): Set<string> {
   const live = new Set<string>();
   for (const [name, tool] of Object.entries(registeredToolMap())) {
@@ -1227,101 +1073,9 @@ export function liveSurfaceActions(): Set<string> {
   }
   return live;
 }
-export function surfaceRefusal(name: string, args: Record<string, unknown>): string | null {
-  const reg = surfaceRegistry();
-  if (!reg) return null;
-  const action = typeof args?.action === "string" ? args.action : null;
-  const key = action ? `${name}.${action}` : name;
-  const decl = reg.actions[key] ?? reg.actions[name];
-  if (!decl) return null;
-  if (SURFACE_GLOBALS.has(name)) return null;
-  for (const precondition of decl.preconditions ?? []) {
-    if (precondition === "combat_active" && !state.activeNovel?.combat?.active) {
-      selectionTelemetry.projection_refusals++;
-      return `[ERROR] [STATE_CONFLICT] ${name} (${action}) requires an active combat. Next: manage_combat (action: init).`;
-    }
-  }
-  if (surfaceProfile() !== "small") return null;
-  const active = activeSurfaceGroup();
-  if (decl.group === active) return null;
-  if (decl.group === "lookup" || decl.group === "maintain") return null;
-  if (decl.entry) return null;
-  if ((decl.edges ?? []).includes(active)) return null;
-  selectionTelemetry.projection_refusals++;
-  selectionTelemetry.undeclared_cross_group_calls++;
-  return `[ERROR] [STATE_CONFLICT] ${name} (${action}) belongs to group '${decl.group}'. Next: activate group '${decl.group}' or set TTRPG_SURFACE_PROFILE=full.`;
-}
-export function surfaceGuard(name: string, args: Record<string, unknown>): string | null {
-  const refusal = surfaceRefusal(name, args);
-  if (!refusal) return null;
-  if (getBadge() === "none") {
-    __set_surfaceOverrideCount(surfaceOverrideCount + 1);
-    audit(
-      "surface_override",
-      { tool: name, action: args?.action ?? null, reason: "editor-badge" },
-      "[override]",
-    );
-    return null;
-  }
-  return refusal;
-}
-export function guardToolCall(name: unknown, callArgs: Record<string, any>): GuardRefusal | null {
-  const toolName = typeof name === "string" ? name : "";
-  const registered = toolRegistry.names();
-  if (toolName && registered.length > 0 && !registered.includes(toolName)) {
-    selectionTelemetry.unknown_tool_calls++;
-  }
-  if (toolName === "manage_context" && callArgs?.action === "discover") {
-    __set_discoveryPendingCall(true);
-  } else if (discoveryPendingCall && toolName !== "manage_context") {
-    selectionTelemetry.discovery_to_call++;
-    __set_discoveryPendingCall(false);
-  }
-  const retired = retiredAliasRefusal(surfaceRegistry(), toolName, callArgs);
-  if (retired) return dispatcherRefusal("NOT_FOUND", retired);
-  const activeRuleset = state.activeNovel?.ruleset;
-  if (toolName && activeRuleset) {
-    const callee = packageSlugForTool(toolName);
-    if (callee && callee !== activeRuleset) {
-      return err(
-        "INVALID_INPUT",
-        `Tool '${toolName}' belongs to ruleset '${callee}'; the active Novel uses '${activeRuleset}'.`,
-        `Call a '${activeRuleset}' tool, or create or switch to a Novel bound to '${callee}'.`,
-      );
-    }
-  }
-  const missingParam = validateParams(toolName, callArgs);
-  if (missingParam) {
-    return err(missingParam.category, missingParam.message, missingParam.correctiveAction);
-  }
-  const badgeDenial = registered.includes(toolName)
-    ? badgeRefusalFor(
-        getBadge(),
-        toolName,
-        callArgs,
-        surfaceRegistry(),
-        toolRegistry.get(toolName)?.config.annotations,
-        toolGate(toolName) === "GM-only",
-      )
-    : null;
-  if (badgeDenial) {
-    state.auditForbidden(getBadge(), toolName, callArgs);
-    return dispatcherRefusal("FORBIDDEN", badgeDenial);
-  }
-  const futureNovel = state.activeNovel;
-  if (
-    futureNovel &&
-    state.formatFuture.has(futureNovel.slug) &&
-    appendsAuditEntry(surfaceRegistry(), toolName, callArgs, toolRegistry.get(toolName)?.config.annotations)
-  ) {
-    return dispatcherRefusal("STATE_CONFLICT", state.formatFutureRefusal(futureNovel.slug));
-  }
-  const atCapacity = capacityRefusalFor(toolName, callArgs);
-  if (atCapacity) return dispatcherRefusal("STATE_CONFLICT", atCapacity);
-  const refusal = surfaceGuard(toolName, callArgs);
-  if (refusal) return dispatcherRefusal("STATE_CONFLICT", refusal);
-  return null;
-}
+
+
+
 export function uriSegment(id: string | number): string {
   return encodeURIComponent(String(id));
 }
@@ -2873,14 +2627,7 @@ export function engineToolMeta(tool: RegisteredTool): EngineToolMeta {
     annotations: tool.config.annotations,
   };
 }
-export function systemError(toolName: string, e: unknown) {
-  const detail = e instanceof Error ? (e.stack ?? e.message) : String(e);
-  try {
-    console.error(`[holonovel] tool '${toolName}' threw: ${detail}`);
-  } catch {
-  }
-  return err("SYSTEM", `Internal error while running '${toolName}'. The failure was recorded to stderr.`);
-}
+
 export function withSystemEnvelope(handler: any, name: string) {
   return async (...handlerArgs: any[]) => {
     try {

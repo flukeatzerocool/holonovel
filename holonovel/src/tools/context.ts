@@ -22,6 +22,9 @@ import type { WorldGenRole, GeneratedSecret, GeneratedWitness, WorldGenTable, Wo
 import type { DivergenceResult } from "../core/divergence.js";
 import type { ReinforcementEntry, SubjectiveMemoryRecord, ValidityWindow } from "../core/subjective.js";
 import type { ToolRegistry } from "../tool-registry.js";
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { KnowledgeHelpers } from "./knowledge.js";
+import type { WorldModelTools } from "./world-model.js";
 
 /** Session-local command-parser state, shared by reference with the world-model module.
  *
@@ -114,7 +117,7 @@ export interface ToolContext {
   /** The `(seed n)` suffix for a generated proposal. */
   seedWarningSuffix(seed: unknown): string;
   /** The knowledge-tool helpers, resolved lazily because they are created after this literal. */
-  knowledgeTools(): any;
+  knowledgeTools(): KnowledgeHelpers;
 
   // ── Scene, staging, character, and NPC surface (entry-point split L1) ──
   /** REQ-425a — statblock formats accepted by the character surface. */
@@ -188,7 +191,7 @@ export interface ToolContext {
   skippedAdventureSlugs: () => Set<string>;
   slugifyPremise: (...args: any[]) => any;
   badgeDisplayLabel: (...args: any[]) => any;
-  composeBadgeBriefing: (...args: any[]) => any;
+  composeBadgeBriefing: (novel: NovelState | null | undefined, opts: { mutate: boolean }) => string;
   computeBundleIntegrity: (...args: any[]) => any;
   embeddedAdventureContent: (...args: any[]) => any;
   forgetPacingSession: (...args: any[]) => any;
@@ -197,7 +200,8 @@ export interface ToolContext {
   redactNovelForPlayer: (...args: any[]) => any;
   renamePacingSession: (...args: any[]) => any;
   shareLicenseRefusal: (...args: any[]) => any;
-  stateDriftBlockMessage: (...args: any[]) => any;
+  stateDriftBeatLines: (novel: NovelState) => string[];
+  stateDriftBlockMessage: (novel: NovelState, when: string) => string;
   stateDriftWarning: (...args: any[]) => any;
   artifactDependencyError: (...args: any[]) => any;
   artifactRegistry: () => ArtifactEntry[];
@@ -206,8 +210,8 @@ export interface ToolContext {
   isGmView: (...args: any[]) => any;
   reloadPackagePrompts: (...args: any[]) => any;
   rulesetSurface: any;
-  readonly worldModelTools: any;
-  server: any;
+  readonly worldModelTools: WorldModelTools;
+  server: McpServer;
 
   // ── Lore, corpus, story, notes, and codex surface (entry-point split L3) ──
   appendPerceptionRecord: (...args: any[]) => any;

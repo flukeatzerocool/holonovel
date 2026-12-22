@@ -195,7 +195,7 @@ Bucket legend: A = certain gap (no source citation) · B = needs review (cited, 
 | REQ-217 | Condition tools (Part a) (4 sub-parts) | 5.6 State, Lifecycle, Entities, and Adventure Content | C | T258 | — |
 | REQ-218 | Ruleset-free build (Part a) (3 sub-parts) | 5.11 Ruleset-Free Build Mode | C | T259 | — |
 | REQ-219 | Ruleset-free entity creation (Part a1) (3 sub-parts) | 5.11 Ruleset-Free Build Mode | C | T468, T260 | — |
-| REQ-220 | Narrative point of view (Part a) (4 sub-parts) | 5.5 Badges and Access | C | T262 | — |
+| REQ-220 | Narrative point of view (Part a) (4 sub-parts) | 5.5 Badges and Access | A | T262 | — |
 | REQ-221 | Combat-navigation interaction (Part a) (2 sub-parts) | 5.6 State, Lifecycle, Entities, and Adventure Content | C | T263 | — |
 | REQ-222 | Parser command vocabulary extension (Part a) (7 sub-parts) | 5.10 World-Model Layer | C | T264, T803, T804, T805, T806 | — |
 | REQ-223 | POV mode control (Part a) (3 sub-parts) | 5.5 Badges and Access | A | T265 | — |

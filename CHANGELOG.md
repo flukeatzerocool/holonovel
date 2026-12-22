@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-22 — Entry-point cycle removal and context seam
+
+Removes entry-point imports and static cycles by moving shared host state and helpers into dedicated core modules, tightening ToolContext, with unchanged tool surface and behavior.
+
+- Adds `core/host-state.ts` with constants, live state, and typed setters; index re-exports the public surface.
+- Adds `core/shared-helpers.ts` and moves cross-module helpers; server-helpers, combat-states, and diagnostics import/re-export them.
+- Adds a static import-cycle and `../index.js` guard to `test-surface-guards.ts`.
+- Updates the holonovel layer map, anchors, and coverage register; tool definitions and contract fingerprints stay byte-identical.
+
 ## 2026-12-22 — Cleanup temp roots, ruleset path, warning seam, and audit shebang
 
 Harness temp roots are registered and reapable, `TTRPG_RULESET_DIRS` is one path in backup inventory, null free-space probes warn once per update run, and the advisory audit script runs directly.
