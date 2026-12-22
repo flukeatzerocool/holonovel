@@ -32,6 +32,7 @@ export const TEMP_PREFIXES = [
   "holonovel-empty-rules-",
   "holonovel-responsiveness-",
   "holonovel-play-quality-",
+  "holonovel-session-benchmark-",
 ] as const;
 
 export type PrefixName = (typeof TEMP_PREFIXES)[number];

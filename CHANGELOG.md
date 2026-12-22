@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-22 — Per-turn session benchmark harness
+
+Adds an informational benchmark that drives the bundled Novel's derived winning route through one persistent MCP session and reports per-turn server activity and correctness.
+
+- Adds `holonovel/scripts/benchmark-session.ts` with per-turn latency, audit-chain verification from `audit://novel`, persisted-state effect checks, lane firing/idle lists, and anomaly reporting; `--strict` exits 1 on anomalies.
+- Adds `benchmark-session` and `test:session-benchmark` scripts plus the pure helper tests in `holonovel/scripts/test-session-benchmark.ts`.
+- Registers the `holonovel-session-benchmark-` temp prefix in both temp registries.
+
 ## 2026-12-22 — Close the 2026-12-22 review remediation programme
 
 Records terminal dispositions for every 2026-12-22 review finding and accepted recommendation in the review register after all seven increments landed.
