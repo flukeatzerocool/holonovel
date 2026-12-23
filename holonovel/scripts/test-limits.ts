@@ -357,6 +357,7 @@ async function main() {
     const dir = mkdtempSync(join(tmpdir(), "holonovel-compress-"));
     const proc = await boot({ TTRPG_NOVEL_COMPRESS: "true" }, dir);
     await freshNovel(proc, "compressed");
+    // @branch REQ-092g when-ttrpg-novel-compress-is-true-novel-json-and-backups-sha
     await test("T475/REQ-092g: TTRPG_NOVEL_COMPRESS writes a gzip file that reloads", async () => {
       const files = readdirSync(join(dir, "novels")).filter((f) => f.endsWith(".json"));
       const buf = readFileSync(join(dir, "novels", files[0]));

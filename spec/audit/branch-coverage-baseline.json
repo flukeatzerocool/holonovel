@@ -104,13 +104,6 @@
         "bodyHash": "a796e0d72bb41fe8716c7de2cc64891046cb14ddf5f58f5b2c7729c758ef12f8"
       }
     ],
-    "REQ-092g": [
-      {
-        "slug": "when-ttrpg-novel-compress-is-true-novel-json-and-backups-sha",
-        "reason": "reviewed pre-existing corpus branches; J baseline",
-        "bodyHash": "56ee5047f5b68419342db3822392f57ca069520b2d53f2c4e25d50dc8eb181be"
-      }
-    ],
     "REQ-129b2": [
       {
         "slug": "manage-character-action-create",
