@@ -534,8 +534,8 @@ async function main() {
     const seedFile = join(seedDir, "novels", "fmt-source.json");
     const seedData = JSON.parse(readFileSync(seedFile, "utf-8"));
     await test("T77/REQ-092e: a saved Novel carries the current novel_format_version", async () => {
-      if (seedData.novel_format_version !== 3) {
-        throw new Error(`expected novel_format_version 3, got ${JSON.stringify(seedData.novel_format_version)}`);
+      if (seedData.novel_format_version !== 4) {
+        throw new Error(`expected novel_format_version 4, got ${JSON.stringify(seedData.novel_format_version)}`);
       }
     });
     rmSync(seedDir, { recursive: true, force: true });
@@ -572,7 +572,7 @@ async function main() {
     writeFileSync(join(novelsDir, "fmt-broken.json"), JSON.stringify(payload("fmt-broken")));
     writeFileSync(join(novelsDir, "fmt-broken.audit.jsonl"), JSON.stringify(broken[0]) + "\n");
     // newer format: loads and warns.
-    writeFileSync(join(novelsDir, "fmt-future.json"), JSON.stringify(payload("fmt-future", 4)));
+    writeFileSync(join(novelsDir, "fmt-future.json"), JSON.stringify(payload("fmt-future", 5)));
     // v2 with a clock-less payload and two audit entries: keeps the log and
     // gains a default clock (T811).
     const v2 = payload("fmt-v2", 2);
@@ -584,7 +584,7 @@ async function main() {
 
     await test("T77/REQ-092f: a v1 Novel adopts and deletes its audit sidecar", async () => {
       const data = JSON.parse(readFileSync(join(novelsDir, "fmt-v1.json"), "utf-8"));
-      if (data.novel_format_version !== 3) throw new Error(`v1 not migrated: ${JSON.stringify(data.novel_format_version)}`);
+      if (data.novel_format_version !== 4) throw new Error(`v1 not migrated: ${JSON.stringify(data.novel_format_version)}`);
       if ((data.audit_log ?? []).length !== 2) throw new Error(`adopted log length ${(data.audit_log ?? []).length}`);
       if (existsSync(join(novelsDir, "fmt-v1.audit.jsonl"))) throw new Error("audit sidecar not deleted after adoption");
     });
@@ -609,7 +609,7 @@ async function main() {
       if (!(health.data_health?.markers ?? []).includes("[format-future]")) {
         throw new Error(`[format-future] missing: ${JSON.stringify(health.data_health)}`);
       }
-      if (health.data_health?.format_future?.["fmt-future"] !== 4) {
+      if (health.data_health?.format_future?.["fmt-future"] !== 5) {
         throw new Error(`format_future did not name the stored version: ${JSON.stringify(health.data_health?.format_future)}`);
       }
       // The Novel still loads and lists.
@@ -618,8 +618,8 @@ async function main() {
 
     await test("T811/REQ-663: a version-2 Novel keeps its audit log and gains a default clock", async () => {
       const data = JSON.parse(readFileSync(join(novelsDir, "fmt-v2.json"), "utf-8"));
-      if (data.novel_format_version !== 3) {
-        throw new Error(`v2 not migrated to 3: ${JSON.stringify(data.novel_format_version)}`);
+      if (data.novel_format_version !== 4) {
+        throw new Error(`v2 not migrated to 4: ${JSON.stringify(data.novel_format_version)}`);
       }
       if ((data.audit_log ?? []).length !== 2) {
         throw new Error(`v2 audit log lost in migration: ${JSON.stringify(data.audit_log)}`);

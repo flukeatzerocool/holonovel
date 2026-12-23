@@ -18,6 +18,7 @@ import { createRng } from "./rng.js";
 import { configBool, configEnum } from "./config.js";
 import { snapshotDepth } from "./limits.js";
 import { DATA_FORMAT } from "../generated/contract-fingerprints.js";
+import { decodeCheckpointsForLoad, encodeCheckpointsForDisk } from "./checkpoint-encoding.js";
 import { stateHash, STATE_HASH_PROJECTION_VERSION } from "./state-hash.js";
 import { WorldModel, createEmptyWorldModel, NovelClock, defaultClock, clockFromJSON, deriveClock } from "../world/model.js";
 import { normalizePerceptionRecord } from "./perception.js";
@@ -41,9 +42,18 @@ const META_KEY = "__holonovel_meta";
 
 // REQ-092e — on-disk Novel schema version. Version 1 predates the embedded
 // `audit_log` (entries lived in `<slug>.audit.jsonl`); version 2 is the
-// current single-file shape. Bump this when the persisted schema changes
-// incompatibly and add the matching migration branch.
-export const NOVEL_FORMAT_VERSION = 3;
+// single-file shape; version 3 kept raw checkpoint objects; version 4 stores
+// each checkpoint state as gzip-base64 with `state_encoding` (REQ-241d) while
+// still accepting version-3 raw checkpoints. Bump this when the persisted
+// schema changes incompatibly and add the matching migration branch.
+export const NOVEL_FORMAT_VERSION = 4;
+
+// REQ-092g/REQ-092e — a stored version newer than the host's is read-only
+// (`[format-future]`). Exported so compatibility harnesses can assert the
+// prior-host refusal predicate without version arithmetic drift.
+export function isFutureFormatVersion(stored: number, host: number = NOVEL_FORMAT_VERSION): boolean {
+  return stored > host;
+}
 
 /** REQ-092g — sibling backup files matching the save primary's backup pattern. */
 function backupSiblingNames(filePath: string): string[] {
@@ -347,7 +357,7 @@ export function reconcileUserData(
         const { text: serialized } = decodePersistedArtifactBytes(fs.readFileSync(artifact.path));
         const raw = JSON.parse(serialized);
         const storedFormat = typeof raw.novel_format_version === "number" ? raw.novel_format_version : 1;
-        if (storedFormat > NOVEL_FORMAT_VERSION) {
+        if (isFutureFormatVersion(storedFormat)) {
           out.push({
             kind: artifact.kind,
             name: artifact.name,
@@ -2001,8 +2011,20 @@ export class StateManager {
     }
     // REQ-092e/f/g — bring the payload to the current on-disk format before the
     // loader reads it; a v1 Novel may adopt (and delete) its JSONL audit log.
+    const storedFormat = typeof data?.novel_format_version === "number" ? data.novel_format_version : 1;
+    const futureFormat = isFutureFormatVersion(storedFormat);
     const migration = this.migrateNovelFormat(data, filePath);
     data = migrateNovelData(data);
+    // REQ-241d — decode checkpoint states after migration; a future-format
+    // payload stays untouched on load so its read-only bytes remain identical.
+    const decodedCheckpoints = futureFormat
+      ? (data.checkpoints ?? [])
+      : decodeCheckpointsForLoad(
+          data.checkpoints ?? [],
+          "checkpoints",
+          filePath,
+          typeof data.slug === "string" ? data.slug : undefined,
+        );
     const novel: NovelState = {
       slug: data.slug,
       name: data.name,
@@ -2070,7 +2092,7 @@ export class StateManager {
       compression_ladder: data.compression_ladder ?? emptyCompressionLadder(),
       notes: data.notes ?? [],
       vows: data.vows ?? [],
-      checkpoints: data.checkpoints ?? [],
+      checkpoints: decodedCheckpoints,
       description: data.description ?? "",
       genre: data.genre ?? "",
       adventure_index: data.adventure_index ?? null,
@@ -2131,7 +2153,7 @@ export class StateManager {
   // [migration-missing-audit] entry records.
   private migrateNovelFormat(data: any, filePath: string | undefined): { migrated: boolean; missingAuditReason: string | null } {
     const stored = typeof data?.novel_format_version === "number" ? data.novel_format_version : 1;
-    if (stored > NOVEL_FORMAT_VERSION) {
+    if (isFutureFormatVersion(stored)) {
       // REQ-092g — newer format: load with the graceful rules; the warning
       // stays active until the stored version matches the server's.
       const slug = data.slug ?? "(unknown)";
@@ -3302,6 +3324,9 @@ ${turnOrder}`;
     payload.spec_version = SPEC_VERSION;
     // REQ-092e — the on-disk schema version the next load compares against.
     payload.novel_format_version = NOVEL_FORMAT_VERSION;
+    // REQ-241d — checkpoint states are gzip-base64 on disk; the checksum below
+    // covers the encoded payload while in-memory checkpoints stay decoded.
+    payload.checkpoints = encodeCheckpointsForDisk(payload.checkpoints ?? []);
     // REQ-092h1 — record the compression setting in Novel metadata; it is part
     // of the checksummed payload so an integrity check covers it.
     if (!payload.metadata) payload.metadata = {};
@@ -3829,7 +3854,17 @@ function migrateStateDigestProjection(novel: NovelState): void {
 }
 
 function novelFromJSON(data: any): NovelState {
+  const storedFormat = typeof data?.novel_format_version === "number" ? data.novel_format_version : NOVEL_FORMAT_VERSION;
+  const futureFormat = isFutureFormatVersion(storedFormat);
   data = migrateNovelData(data);
+  const decodedCheckpoints = futureFormat
+    ? (data.checkpoints ?? [])
+    : decodeCheckpointsForLoad(
+        data.checkpoints ?? [],
+        "checkpoints",
+        undefined,
+        typeof data.slug === "string" ? data.slug : undefined,
+      );
   const out: any = {
     slug: data.slug,
     name: data.name,
@@ -3897,7 +3932,7 @@ function novelFromJSON(data: any): NovelState {
     ruling_ledger: data.ruling_ledger ?? [],
     notes: data.notes ?? [],
     vows: data.vows ?? [],
-    checkpoints: data.checkpoints ?? [],
+    checkpoints: decodedCheckpoints,
     description: data.description ?? "",
     genre: data.genre ?? "",
     adventure_index: data.adventure_index ?? null,

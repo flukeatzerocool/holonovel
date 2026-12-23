@@ -21,6 +21,7 @@ import { createRng } from "../core/rng.js";
 import { getBadge, novelSnapshot, requireGM, requireNotObserver, requireNovel } from "../core/server.js";
 import { deriveSlug, fitSlug, isReservedSlugStem, SLUG_PATH_CEILING } from "../core/slug.js";
 import { applyNovelState, deriveGmContextFields, exportNovelJSON, importNovelJSON, NOVEL_FORMAT_VERSION } from "../core/state.js";
+import { validateCheckpointEntry } from "../core/checkpoint-encoding.js";
 import { STATE_HASH_PROJECTION_VERSION, stateHash } from "../core/state-hash.js";
 import { convertSource, linkAnnotations, type WorldModel } from "../world/model.js";
 import { formatWorldGraphFindings, validateRoomGraph, worldGraphStartKey } from "../core/world-validation.js";
@@ -620,6 +621,18 @@ Options: yes, cancel${driftWarn}`;
       try { parsed = JSON.parse(args.data); } catch { return err("INVALID_INPUT", "Could not parse novel data."); }
       const flat = parsed && parsed.novel && typeof parsed.novel === "object" ? parsed.novel : parsed;
       const manifest = parsed && parsed.manifest && typeof parsed.manifest === "object" ? parsed.manifest : null;
+      // REQ-241d — validate checkpoint encodings before any mutation; a
+      // corrupt or unsupported state_encoding is refused in every mode.
+      const checkpointFailures: string[] = [];
+      if (Array.isArray(flat?.checkpoints)) {
+        flat.checkpoints.forEach((entry: any, index: number) => {
+          const problem = validateCheckpointEntry(entry, `checkpoints[${index}].state`);
+          if (problem) checkpointFailures.push(problem);
+        });
+      }
+      if (checkpointFailures.length > 0) {
+        return err("STATE_CONFLICT", `Import blocked by checkpoint encoding failures:\n${checkpointFailures.map((failure) => `  - ${failure}`).join("\n")}`);
+      }
       // REQ-386a — an imported Novel's ruleset must be a slug this host knows;
       // an unknown slug is refused with the valid set enumerated.
       const incomingRuleset = flat?.ruleset ?? manifest?.ruleset ?? null;

@@ -7,14 +7,14 @@
     "ruleset_scope": "ruleset-free",
     "slug": null
   },
-  "reason": "REQ-289f vow milestone description and REQ-232e derived context consistency",
+  "reason": "Increment I checkpoint encoding and REQ-241d",
   "ruleset_content_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "schema_version": 1,
   "scope": "reference-host",
-  "spec_hash": "14791fa8d24fb865aab350b266b454c77780f1ead4fbb00347f76e120c45917a",
+  "spec_hash": "471d5ebc5aec925ccace068517755c764c641708a0549ca14b26757df75ab306",
   "terms": {
     "catalog_tokens": 31857,
-    "cold_start_ms": 570,
+    "cold_start_ms": 748,
     "conversion_fidelity": {
       "waived": "build-stage term; the record scope is the reference host and the dnd2024 package source is authored Markdown"
     },

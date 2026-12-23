@@ -29,6 +29,7 @@ import { createRng, sessionRoll } from "../core/rng.js";
 import { getBadge, novelSnapshot, requireGM, requireNotObserver, requireNovel } from "../core/server.js";
 import { STATE_HASH_PROJECTION_VERSION, canonicalJson, stateHash } from "../core/state-hash.js";
 import { AUDIT_CAP_CORRECTIVE, Badge, FATE_REFRESH, FORGED_STRESS_MAX, IRONSWORN_MOMENTUM_DEFAULT, IRONSWORN_MOMENTUM_MAX, IRONSWORN_MOMENTUM_MIN, IRONSWORN_TRACK_BOXES, NovelState, applyNovelState, backupInventory, importNovelJSON } from "../core/state.js";
+import { checkpointStorageBytes } from "../core/checkpoint-encoding.js";
 import { type SubjectiveMemoryRecord } from "../core/subjective.js";
 import { normalizeSubjectiveRecord, playerProjection } from "../core/subjective.js";
 import { hiddenAliasNames } from "../core/surface-aliases.js";
@@ -2763,7 +2764,7 @@ export function buildSpecHealth(): Record<string, unknown> {
     file_size: fileSize,
     cardinality,
     checkpoint_count: novel ? novel.checkpoints.length : 0,
-    checkpoint_bytes: novel ? JSON.stringify(novel.checkpoints).length : 0,
+    checkpoint_bytes: novel ? checkpointStorageBytes(novel.checkpoints) : 0,
     perception_ledger_count: novel ? novel.perception_ledger.length : 0,
     subjective_memory_count: isGM && novel ? (novel.subjective_memory ?? []).length : undefined,
     compression_ladder: novel ? { arc: novel.compression_ladder?.arc?.length ?? 0, campaign: !!novel.compression_ladder?.campaign } : undefined,

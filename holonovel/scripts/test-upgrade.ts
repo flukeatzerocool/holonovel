@@ -11,8 +11,10 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { delimiter, join, resolve } from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
+import { createHash } from "node:crypto";
 import { DATA_FORMAT, PACKAGE_FORMAT } from "../src/generated/contract-fingerprints.js";
-import { backupInventory, NOVEL_FORMAT_VERSION, reconcileUserData, StateManager } from "../src/core/state.js";
+import { backupInventory, isFutureFormatVersion, NOVEL_FORMAT_VERSION, reconcileUserData, StateManager } from "../src/core/state.js";
+import { decodeCheckpointState } from "../src/core/checkpoint-encoding.js";
 import { computeContentHash, upgradeInstalledPackage } from "../src/rulesets.js";
 import { mkTempRoot } from "./lib/temp.js";
 
@@ -175,7 +177,7 @@ try {
     const payload = fixture("novel-v3.json");
     payload.slug = "future-gzip";
     payload.name = "future-gzip";
-    payload.novel_format_version = 4;
+    payload.novel_format_version = 5;
     payload.data_format = "stale-data-format";
     const primary = join(dir, "novels", "future-gzip.json");
     writeFileSync(primary, gzipSync(Buffer.from(JSON.stringify(payload, null, 2) + "\n", "utf-8")));
@@ -213,7 +215,7 @@ try {
     const payload = fixture("novel-v3.json");
     payload.slug = "future-novel";
     payload.name = "future-novel";
-    payload.novel_format_version = 4;
+    payload.novel_format_version = 5;
     const primary = join(dir, "novels", "future-novel.json");
     writeFileSync(primary, JSON.stringify(payload, null, 2) + "\n");
     const backupPath = `${primary}.bak.1`;
@@ -223,7 +225,7 @@ try {
     const state = new StateManager(dir);
     const novel = state.resumeNovel("future-novel");
     assert(novel.slug === "future-novel", "future Novel did not load");
-    assert(state.formatFuture.get("future-novel") === 4, "format-future marker missing");
+    assert(state.formatFuture.get("future-novel") === 5, "format-future marker missing");
     assert(readFileSync(primary).equals(beforePrimary), "future Novel bytes changed on load");
     let message = "";
     try {
@@ -245,7 +247,7 @@ try {
     const payload = fixture("novel-v3.json");
     payload.slug = "future-reconcile";
     payload.name = "future-reconcile";
-    payload.novel_format_version = 4;
+    payload.novel_format_version = 5;
     payload.data_format = "stale-data-format";
     const path = join(dir, "novels", "future-reconcile.json");
     writeFileSync(path, JSON.stringify(payload, null, 2) + "\n");
@@ -286,6 +288,102 @@ try {
     assert(outcomes.length === 2, `expected two processed artifacts: ${JSON.stringify(outcomes)}`);
     const warnings = captured.split("\n").filter((line) => line.includes("free-space preflight skipped"));
     assert(warnings.length === 1, `expected exactly one warning, got ${warnings.length}: ${captured}`);
+  });
+
+  test("v4 encoded checkpoint fixture loads and decodes on the v4 host", () => {
+    const dir = tempDir("v4-");
+    mkdirSync(join(dir, "novels"), { recursive: true });
+    const payload = fixture("novel-v4.json");
+    writeFileSync(join(dir, "novels", "v4-novel.json"), JSON.stringify(payload));
+    const state = new StateManager(dir);
+    const novel = state.resumeNovel("v4-novel");
+    assert(NOVEL_FORMAT_VERSION === 4, `expected host format 4, got ${NOVEL_FORMAT_VERSION}`);
+    assert(novel.format_version === NOVEL_FORMAT_VERSION, "v4 format not kept");
+    assert(novel.lore.get("k")?.content === "kept", "v4 lore content lost");
+    const cp = novel.checkpoints.find((entry: any) => entry.label === "v4-encoded");
+    assert(Boolean(cp), "v4 checkpoint missing");
+    assert(cp!.state?.scene_description === "Encoded v4 checkpoint state.", "v4 checkpoint state not decoded");
+    assert(!Object.hasOwn(cp as any, "state_encoding"), "decoded checkpoint kept state_encoding");
+  });
+
+  test("v3 raw checkpoint loads on the v4 host and re-encodes on the next save", () => {
+    const dir = tempDir("v3raw-");
+    mkdirSync(join(dir, "novels"), { recursive: true });
+    const payload = fixture("novel-v3.json");
+    payload.slug = "v3-raw";
+    payload.name = "v3-raw";
+    payload.checkpoints = [{
+      label: "legacy",
+      timestamp: "2026-01-01T00:00:00.000Z",
+      ordinal: 1,
+      state: {
+        slug: "v3-raw",
+        scene_description: "Raw legacy state.",
+        world: { rooms: {}, things: {} },
+        npcs: {},
+        gm_context: {},
+      },
+    }];
+    const path = join(dir, "novels", "v3-raw.json");
+    writeFileSync(path, JSON.stringify(payload));
+    const state = new StateManager(dir);
+    const novel = state.resumeNovel("v3-raw");
+    assert(novel.format_version === NOVEL_FORMAT_VERSION, "v3 not migrated to current format");
+    const cp = novel.checkpoints.find((entry: any) => entry.label === "legacy");
+    assert(cp?.state?.scene_description === "Raw legacy state.", "raw checkpoint state lost on load");
+    const onDisk = JSON.parse(readFileSync(path, "utf-8"));
+    assert(onDisk.novel_format_version === 4, `re-encoded save version not 4: ${onDisk.novel_format_version}`);
+    const migrated = onDisk.checkpoints.find((entry: any) => entry.label === "legacy");
+    assert(migrated?.state_encoding === "gzip-base64", "v3 raw checkpoint not encoded on next save");
+    assert(typeof migrated?.state === "string", "encoded checkpoint state is not a string");
+    assert(decodeCheckpointState(migrated, "checkpoints[0].state").scene_description === "Raw legacy state.", "re-encoded state does not round-trip");
+  });
+
+  test("isFutureFormatVersion marks v4 future for a v3 host and v5 for a v4 host", () => {
+    assert(isFutureFormatVersion(4, 3) === true, "v4 must be future to a v3 host");
+    assert(isFutureFormatVersion(4, 4) === false, "v4 must not be future to a v4 host");
+    assert(isFutureFormatVersion(3, 4) === false, "v3 must not be future to a v4 host");
+    assert(isFutureFormatVersion(5, 4) === true, "v5 must be future to a v4 host");
+  });
+
+  test("v4 save backup rotation and reconcile preserve encoded checkpoints", () => {
+    const dir = tempDir("v4-backup-");
+    mkdirSync(join(dir, "novels"), { recursive: true });
+    const payload = fixture("novel-v4.json");
+    payload.slug = "v4-backup";
+    payload.name = "v4-backup";
+    payload.data_format = DATA_FORMAT;
+    const path = join(dir, "novels", "v4-backup.json");
+    writeFileSync(path, JSON.stringify(payload));
+    const state = new StateManager(dir);
+    const novel = state.resumeNovel("v4-backup");
+    state.saveNovel(novel);
+    assert(existsSync(`${path}.bak.1`), "backup rotation did not create .bak.1");
+    const backupRaw = JSON.parse(readFileSync(`${path}.bak.1`, "utf-8"));
+    assert(backupRaw.novel_format_version === 4, "backup lost format version 4");
+    const backupCp = backupRaw.checkpoints.find((entry: any) => entry.label === "v4-encoded");
+    assert(backupCp?.state_encoding === "gzip-base64" && typeof backupCp.state === "string", "backup checkpoints not encoded");
+
+    const stale = fixture("novel-v4.json");
+    stale.slug = "v4-reconcile";
+    stale.name = "v4-reconcile";
+    stale.data_format = "stale-data-format";
+    stale._checksum = "stale-checksum";
+    const stalePath = join(dir, "novels", "v4-reconcile.json");
+    writeFileSync(stalePath, JSON.stringify(stale));
+    const outcomes = reconcileUserData(dir, { apply: true });
+    const outcome = outcomes.find((o) => o.name === "v4-reconcile");
+    assert(outcome?.outcome === "updated", `expected reconcile update: ${JSON.stringify(outcomes)}`);
+    const reconciled = JSON.parse(readFileSync(stalePath, "utf-8"));
+    assert(reconciled.data_format === DATA_FORMAT, "reconcile did not re-stamp data_format");
+    assert(reconciled.novel_format_version === 4, "reconcile changed the format version");
+    const reconciledCp = reconciled.checkpoints.find((entry: any) => entry.label === "v4-encoded");
+    assert(reconciledCp?.state_encoding === "gzip-base64", "reconcile dropped checkpoint encoding");
+    assert(decodeCheckpointState(reconciledCp, "checkpoints[0].state").scene_description === "Encoded v4 checkpoint state.", "reconciled checkpoint state did not decode");
+    const expectedPayload = { ...reconciled };
+    delete expectedPayload._checksum;
+    const expectedChecksum = createHash("sha256").update(JSON.stringify(expectedPayload)).digest("hex");
+    assert(reconciled._checksum === expectedChecksum, "reconcile did not recompute the checksum");
   });
 
   test("T817/REQ-667a: backup inventory reports the four locations and skips symlinks", () => {

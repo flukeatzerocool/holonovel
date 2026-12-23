@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "artifact_sha256": "6e3c0939ce9ba9c2c41b90410a373b87feb99abc2e7f7c5eda37b83734bf19eb",
-  "reason": "REQ-289f vow milestone description and REQ-232e derived context consistency",
+  "artifact_sha256": "480fe3f5d6b09bc524ef0560f4993b4556dd24e6ccae4dd1f6b4b90f5dd43a2c",
+  "reason": "Increment I checkpoint encoding; starter artifact data_format refreshed",
   "examine_count": 29,
   "skipped_rooms": [
     "beyond the threshold"

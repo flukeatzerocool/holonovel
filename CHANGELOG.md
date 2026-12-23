@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-22 — Persistence checkpoint scaling (Increment I)
+
+Stores checkpoint states as gzip-base64 inside the single-file Novel JSON and bumps the on-disk format version to 4 while keeping v3 raw-checkpoint compatibility.
+
+- Adds `holonovel/src/core/checkpoint-encoding.ts` with deterministic gzip-base64 encode/decode, validation, disk-encoding, loud path-bearing load errors, and encoded storage-byte helpers (REQ-241d).
+- Encodes checkpoint `state` with an explicit `state_encoding: "gzip-base64"` on `saveNovel` before the checksum, decodes transparently on load/import, keeps in-memory `Checkpoint.state` decoded, accepts legacy raw-object v3 checkpoints and re-encodes them on the next save, and preserves the single-file layout with no sidecar files.
+- Bumps `NOVEL_FORMAT_VERSION` from 3 to 4 and exports `isFutureFormatVersion(stored, host)` so a v3 host refuses v4 saves as `[format-future]` read-only; updates persistence, guardrail, upgrade, event-log, and backfill harnesses and adds the deterministic `scripts/fixtures/upgrade/novel-v4.json` fixture.
+- Validates checkpoint encodings on `manage_archive (action: import)` in every mode (refusing corrupt or unsupported `state_encoding` with `[ERROR] [STATE_CONFLICT]` naming `checkpoints[<i>].state`), reports encoded storage size in `spec_health.checkpoint_bytes`, and preserves encoding across export/import, clone, backup rotation, and reconcile.
+- Measured large-history benchmark (10 checkpoints, deep undo stacks): checkpoint bytes 900,663 → 82,878 (−90.8%, target ≥70%); save payload 2,169,331 → 751,428 bytes (−65.4%); save writes per operation 2 → 2; median write latency 41.85 ms → 39.92 ms in the final verification run (+4.6%, advisory only; runs varied 35.28–40.39 ms / +3.5–15.7%, and the ≥50% latency target is not a wall-clock gate and is not claimed as met). Rejected alternative: keep raw checkpoint objects and cap history.
+- Adds REQ-241d and updates REQ-092e/REQ-092h2/REQ-241b/REQ-241c, T77/T279/T824, the Appendix E/F catalogue, and the §7.7 Novel-tier persistence cell; regenerates the assembled spec and derived artifacts.
+
 ## 2026-12-22 — Vow milestone claims and derived context made consistent
 
 Adds pure vow description validation for explicit `Milestones:` lists and recomputes derived `gm_context` clock summaries from canonical countdown and faction state on load, resume, and serialization.

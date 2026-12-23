@@ -11,6 +11,7 @@ import { createHash } from "node:crypto";
 import { installHarnessGuard, harnessComplete } from "./lib/harness-guard.js";
 import { stateHash } from "../src/core/state-hash.js";
 import { appendEvent, supersedeEvent, sliceThrough } from "../src/core/event-log.js";
+import { CHECKPOINT_STATE_ENCODING, decodeCheckpointState, encodeCheckpointState } from "../src/core/checkpoint-encoding.js";
 installHarnessGuard();
 
 const SERVER_SCRIPT = join(process.cwd(), "src", "index.ts");
@@ -255,7 +256,10 @@ async function main() {
     const payload = JSON.parse(readFileSync(file, "utf-8"));
     const cp = payload.checkpoints.find((c: any) => c.label === "cp1");
     assert(!!cp && typeof cp.state_hash === "string", "T714 checkpoint did not record a digest");
-    cp.state.scene_description = "tampered outside a save";
+    const tamperedState = decodeCheckpointState(cp, "checkpoints[0].state");
+    tamperedState.scene_description = "tampered outside a save";
+    cp.state = encodeCheckpointState(tamperedState);
+    cp.state_encoding = CHECKPOINT_STATE_ENCODING;
     delete payload._checksum;
     payload._checksum = createHash("sha256").update(JSON.stringify(payload)).digest("hex");
     writeFileSync(file, JSON.stringify(payload, null, 2));

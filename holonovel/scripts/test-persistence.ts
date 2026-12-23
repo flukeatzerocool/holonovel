@@ -1033,7 +1033,7 @@ async function main() {
           name: "future-save",
           badge: "game_master",
           ruleset: null,
-          novel_format_version: 4,
+          novel_format_version: 5,
           data_format: DATA_FORMAT,
           entities: {},
           npcs: {},
@@ -1051,7 +1051,7 @@ async function main() {
     const proc = await boot({ TTRPG_DATA_DIR: dir, TTRPG_NOVEL: "future-save", TTRPG_STARTER_NOVEL: "off" });
     try {
       const health = JSON.parse(await call(proc, "manage_diagnostics", { action: "health" }));
-      if (health.data_health?.format_future?.["future-save"] !== 4) {
+      if (health.data_health?.format_future?.["future-save"] !== 5) {
         throw new Error(`format_future missing: ${JSON.stringify(health.data_health?.format_future)}`);
       }
       const list = await call(proc, "manage_novel", { action: "list" });
@@ -1066,6 +1066,28 @@ async function main() {
         if (file !== "future-save.json" && file !== "future-save.json.bak.1") {
           throw new Error(`unexpected new backup/file created: ${file}`);
         }
+      }
+    } finally {
+      await kill(proc);
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  await test("T77/REQ-092e: a v4 save is current, not future", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "holonovel-v4-current-test-"));
+    mkdirSync(join(dir, "novels"), { recursive: true });
+    const proc = await boot({ TTRPG_DATA_DIR: dir, TTRPG_STARTER_NOVEL: "off" });
+    try {
+      await call(proc, "manage_novel", { action: "create", name: "current-v4" });
+      const file = readdirSync(join(dir, "novels")).find((name) => name.endsWith(".json"));
+      if (!file) throw new Error("no saved Novel file created");
+      const payload = JSON.parse(readFileSync(join(dir, "novels", file), "utf-8"));
+      if (payload.novel_format_version !== 4) {
+        throw new Error(`expected current v4 save, got ${payload.novel_format_version}`);
+      }
+      const health = JSON.parse(await call(proc, "manage_diagnostics", { action: "health" }));
+      if (health.data_health?.format_future?.[payload.slug] !== undefined) {
+        throw new Error(`v4 save flagged future: ${JSON.stringify(health.data_health?.format_future)}`);
       }
     } finally {
       await kill(proc);

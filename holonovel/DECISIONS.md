@@ -47,6 +47,28 @@ baseline `spec/audit/play-quality-baseline.json`. The walk is fixed seed 1,
   scores; their outputs vary between runs, so only the fixed deterministic walk
   gates.
 
+### Checkpoint state encoding and measured storage change — 2026-12-22
+
+Checkpoint states are stored on disk as gzip-base64 with `state_encoding:
+"gzip-base64"` inside the single-file Novel JSON (`NOVEL_FORMAT_VERSION` 3 → 4,
+REQ-241d). In-memory `Checkpoint.state` stays the decoded object; legacy v3 raw
+checkpoints load and re-encode on the next save; no sidecar files are created.
+
+- **Before:** synthetic large-history fixture (10 checkpoints, deep undo stacks)
+  `checkpoint_bytes` 900,663; `save_payload_bytes` 2,169,331;
+  `save_writes_per_operation` 2; median write latency 41.85 ms (advisory).
+- **After:** `checkpoint_bytes` 82,878 (−90.8%, target ≥70%);
+  `save_payload_bytes` 751,428 (−65.4%); `save_writes_per_operation` 2
+  (unchanged); median write latency 39.92 ms in the final verification run
+  (+4.6%, advisory only; runs varied 35.28–40.39 ms / +3.5–15.7% — the ≥50%
+  latency target is not a gate and is not claimed as met).
+- **Rejected alternative:** keep raw checkpoint objects and cap checkpoint
+  history. A cap reduces growth but discards user history; encoding preserves
+  history inside the same single-file layout.
+- **Rule:** records before/after figures and the rejected alternative in this
+  file and `CHANGELOG.md` even though no configuration default changed; the
+  measured storage behavior is a measured-default-class change.
+
 ### Performance record refresh and measured-default rule — 2026-12-21
 
 `spec/audit/performance-record.json` was refreshed by the new host benchmark so
@@ -4145,7 +4167,7 @@ specification cites nothing. This index reports the specification's citations, n
 record's evidence inventory. Checked by `npm run check-req-index` against T29's row and
 test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is H6's scope.
 
-1357 requirements; 748 name a test id, 4 name a non-test surface, 605 name nothing.
+1358 requirements; 749 name a test id, 4 name a non-test surface, 605 name nothing.
 
 | REQ | Title | Appendix E date | Evidence |
 | --- | --- | --- | --- |
@@ -4662,6 +4684,7 @@ test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is 
 | REQ-241a | Checkpoints (Part a) | 2026-09-04 | — |
 | REQ-241b | Checkpoints (Part b) | 2026-08-11 | — |
 | REQ-241c | Checkpoints (Part c) | 2026-08-11 | T279 |
+| REQ-241d | Checkpoint state encoding | 2026-12-22 | T279, T824 |
 | REQ-242a | Notes (Part a) | 2026-08-11 | — |
 | REQ-242b | Notes (Part b) | 2026-08-11 | — |
 | REQ-242c | Notes (Part c) | 2026-08-11 | — |

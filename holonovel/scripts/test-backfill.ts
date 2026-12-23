@@ -5,13 +5,17 @@
 // T-ID(s) it exercises so the coverage register can promote the REQ to C.
 
 import { spawn, ChildProcess } from "node:child_process";
-import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync } from "node:fs";
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, existsSync, readdirSync } from "node:fs";
+import { performance } from "node:perf_hooks";
 import { PACKAGE_FORMAT } from "../src/generated/contract-fingerprints.js";
 import { sha256Canonical } from "../../scripts/lib/hash.js";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { installHarnessGuard, harnessComplete } from "./lib/harness-guard.js";
 import { resourceReader } from "./lib/jsonrpc.js";
+import { readCounters } from "../src/core/counters.js";
+import { NOVEL_FORMAT_VERSION, StateManager } from "../src/core/state.js";
+import { decodeCheckpointState } from "../src/core/checkpoint-encoding.js";
 installHarnessGuard();
 
 const SERVER_SCRIPT = join(import.meta.dirname!, "..", "src", "index.ts");
@@ -188,6 +192,412 @@ function kill(proc: ChildProcess): Promise<void> {
   });
 }
 
+
+// ── T824 / REQ-241d — checkpoint scaling benchmark and format compatibility ──
+const CHECKPOINT_BENCH_BASELINE = {
+  checkpoint_bytes: 900663,
+  save_writes_per_operation: 2,
+  median_write_ms: 41.85,
+};
+
+const BENCH_FIXED_TIME = "2026-01-01T00:00:00.000Z";
+
+function buildLargeHistoryFixture(): any {
+  const makeState = (tag: string, rooms: number, things: number, npcs: number, loreCount: number, noteCount: number): any => {
+    const roomMap: Record<string, any> = {};
+    for (let i = 0; i < rooms; i++) {
+      roomMap[`room_${i}`] = {
+        name: `Chamber ${i}`,
+        description: `A long stone chamber number ${i} with damp walls and a repeating litany carved into the masonry.`,
+        exits: { north: `room_${(i + 1) % rooms}`, south: `room_${(i + rooms - 1) % rooms}` },
+        doorRefs: {},
+        annotations: {},
+      };
+    }
+    const thingMap: Record<string, any> = {};
+    for (let i = 0; i < things; i++) {
+      thingMap[`thing_${i}`] = {
+        name: `Relic ${i}`,
+        description: `A repetitive synthetic relic number ${i} resting in the hall.`,
+        kind: "thing",
+        location: `room_${i % rooms}`,
+        portable: true,
+      };
+    }
+    const npcMap: Record<string, any> = {};
+    for (let i = 0; i < npcs; i++) {
+      npcMap[`npc_${i}`] = {
+        id: `npc_${i}`,
+        name: `Warden ${i}`,
+        description: `A synthetic warden number ${i} keeping watch over the chamber.`,
+        disposition: "neutral",
+        room_id: `room_${i % rooms}`,
+        memory: { contacts: {}, witnessed_events: [] },
+      };
+    }
+    const loreMap: Record<string, any> = {};
+    for (let i = 0; i < loreCount; i++) {
+      loreMap[`lore_${i}`] = {
+        key: `lore_${i}`,
+        content: `Repeated synthetic lore fragment ${i} about the chamber and its wardens.`,
+        badge_scope: "gm_only",
+        visibility: "gm_only",
+        triggers: [],
+        priority: 0,
+        sticky: 0,
+        sticky_remaining: 0,
+        enabled: true,
+        known_by: [],
+      };
+    }
+    const notes: any[] = [];
+    for (let i = 0; i < noteCount; i++) {
+      notes.push({
+        key: `note_${i}`,
+        content: `A repeated synthetic note ${i} recording observations about the hall.`,
+        badge_scope: "game_master",
+      });
+    }
+    return {
+      slug: "bench-history",
+      name: "bench-history",
+      badge: "game_master",
+      ruleset: null,
+      entities: {},
+      active_entity_id: null,
+      scene_description: `Synthetic large-history fixture (${tag}).`,
+      world: { rooms: roomMap, things: thingMap },
+      npcs: npcMap,
+      lore: loreMap,
+      notes,
+    };
+  };
+  const checkpointBase = makeState("checkpoint", 100, 100, 70, 100, 100);
+  const checkpoints: any[] = [];
+  for (let i = 0; i < 10; i++) {
+    const state = JSON.parse(JSON.stringify(checkpointBase));
+    state.scene_description = `Synthetic checkpoint state ${i + 1}.`;
+    checkpoints.push({
+      label: `bench-${i + 1}`,
+      timestamp: BENCH_FIXED_TIME,
+      ordinal: null,
+      state,
+    });
+  }
+  const undoBase = makeState("undo", 30, 30, 20, 30, 30);
+  const makeUndoStack = (depth: number): any[] => {
+    const stack: any[] = [];
+    for (let i = 0; i < depth; i++) {
+      const state = JSON.parse(JSON.stringify(undoBase));
+      state.scene_description = `Synthetic undo snapshot ${i + 1}.`;
+      stack.push(state);
+    }
+    return stack;
+  };
+  return {
+    slug: "bench-history",
+    name: "bench-history",
+    badge: "game_master",
+    ruleset: null,
+    novel_format_version: 3,
+    entities: {},
+    active_entity_id: null,
+    npcs: {},
+    world: { rooms: {}, things: {} },
+    metadata: {
+      created: BENCH_FIXED_TIME,
+      modified: BENCH_FIXED_TIME,
+      session_count: 0,
+      total_combat_rounds: 0,
+      last_scene_anchor: "",
+      sessions: [],
+    },
+    undo_stacks: { game_master: makeUndoStack(12), player: makeUndoStack(8), observer: [], none: [] },
+    redo_stacks: { game_master: [], player: [], observer: [], none: [] },
+    checkpoints,
+  };
+}
+
+async function engineCall(engine: any, name: string, args: Record<string, unknown> = {}): Promise<string> {
+  const res = await engine.tools.call(name, args);
+  const text = (res?.content ?? []).map((c: any) => (c?.text ?? "")).join("\n");
+  if (res?.isError) throw new Error(`${name} failed: ${text.slice(0, 300)}`);
+  return text;
+}
+
+async function engineRawCall(engine: any, name: string, args: Record<string, unknown> = {}): Promise<string> {
+  const res = await engine.tools.call(name, args);
+  return (res?.content ?? []).map((c: any) => (c?.text ?? "")).join("\n");
+}
+
+async function runCheckpointScalingTests(): Promise<void> {
+  console.log("\n=== T824/REQ-241d checkpoint scaling benchmark and format compatibility ===\n");
+  const benchDir = mkdtempSync(join(tmpdir(), "holonovel-checkpoint-bench-"));
+  const savedEnv = {
+    TTRPG_DATA_DIR: process.env.TTRPG_DATA_DIR,
+    TTRPG_STARTER_NOVEL: process.env.TTRPG_STARTER_NOVEL,
+    TTRPG_SEED: process.env.TTRPG_SEED,
+    TTRPG_NOVEL_COMPRESS: process.env.TTRPG_NOVEL_COMPRESS,
+    TTRPG_AUTO_MIGRATE: process.env.TTRPG_AUTO_MIGRATE,
+  };
+  try {
+    mkdirSync(join(benchDir, "novels"), { recursive: true });
+    writeFileSync(join(benchDir, "novels", "bench-history.json"), JSON.stringify(buildLargeHistoryFixture(), null, 2));
+    process.env.TTRPG_DATA_DIR = benchDir;
+    process.env.TTRPG_STARTER_NOVEL = "off";
+    process.env.TTRPG_SEED = "1";
+    delete process.env.TTRPG_NOVEL_COMPRESS;
+    delete process.env.TTRPG_AUTO_MIGRATE;
+
+    const { createEngine } = await import("../src/engine.js");
+    const engine = await createEngine();
+    try {
+      assertContains(await engineCall(engine, "manage_novel", { action: "resume", slug: "bench-history" }), "[OK]");
+      await engineCall(engine, "set_badge", { badge: "game_master" });
+
+      // Warm-up write so the first-encounter backup and module caches settle.
+      await engineCall(engine, "manage_note", { action: "set", key: "bench-warmup", content: "warm-up" });
+      const beforeCounters = readCounters();
+      const latencies: number[] = [];
+      const BENCH_OPS = 5;
+      for (let i = 0; i < BENCH_OPS; i++) {
+        const start = performance.now();
+        await engineCall(engine, "manage_note", { action: "set", key: `bench-note-${i}`, content: `benchmark note ${i}` });
+        latencies.push(performance.now() - start);
+      }
+      const afterCounters = readCounters();
+      const writesPerOperation = Number(
+        ((afterCounters.save_serialize_passes - beforeCounters.save_serialize_passes) / BENCH_OPS).toFixed(2),
+      );
+      const sortedLatencies = [...latencies].sort((a, b) => a - b);
+      const medianWriteMs = Math.round(sortedLatencies[Math.floor(sortedLatencies.length / 2)] * 100) / 100;
+      const benchFile = join(benchDir, "novels", "bench-history.json");
+      const rawFile = readFileSync(benchFile);
+      const onDiskBench = JSON.parse(rawFile.toString("utf-8"));
+      const bench = {
+        save_payload_bytes: rawFile.length,
+        checkpoint_bytes: Buffer.byteLength(JSON.stringify(onDiskBench.checkpoints ?? []), "utf-8"),
+        save_writes_per_operation: writesPerOperation,
+        median_write_ms: medianWriteMs,
+      };
+      console.log(`CHECKPOINT_BENCH ${JSON.stringify(bench)}`);
+
+      await test("T824/REQ-241d: synthetic benchmark checkpoint bytes shrink at least 70%", async () => {
+        assert(CHECKPOINT_BENCH_BASELINE.checkpoint_bytes > 0, "recorded checkpoint baseline missing");
+        const limit = Math.floor(CHECKPOINT_BENCH_BASELINE.checkpoint_bytes * 0.30);
+        assert(
+          bench.checkpoint_bytes <= limit,
+          `checkpoint_bytes ${bench.checkpoint_bytes} exceeds ${limit} (70% reduction target from baseline ${CHECKPOINT_BENCH_BASELINE.checkpoint_bytes})`,
+        );
+        assert(
+          bench.save_writes_per_operation <= CHECKPOINT_BENCH_BASELINE.save_writes_per_operation,
+          `save writes per operation increased: ${bench.save_writes_per_operation} > ${CHECKPOINT_BENCH_BASELINE.save_writes_per_operation}`,
+        );
+        const improvementPct = CHECKPOINT_BENCH_BASELINE.median_write_ms > 0
+          ? Math.round((1 - bench.median_write_ms / CHECKPOINT_BENCH_BASELINE.median_write_ms) * 1000) / 10
+          : 0;
+        console.log(`CHECKPOINT_BENCH_ADVISORY ${JSON.stringify({
+          baseline_median_write_ms: CHECKPOINT_BENCH_BASELINE.median_write_ms,
+          median_write_ms: bench.median_write_ms,
+          latency_improvement_pct: improvementPct,
+        })}`);
+      });
+
+      await test("T824/REQ-241d: saved checkpoints use gzip-base64 with format version 4", async () => {
+        const onDisk = JSON.parse(readFileSync(join(benchDir, "novels", "bench-history.json"), "utf-8"));
+        assert(onDisk.novel_format_version === 4, `expected novel_format_version 4, got ${onDisk.novel_format_version}`);
+        assert(Array.isArray(onDisk.checkpoints) && onDisk.checkpoints.length === 10, `expected 10 checkpoints, got ${onDisk.checkpoints?.length}`);
+        for (const [index, cp] of onDisk.checkpoints.entries()) {
+          assert(cp.state_encoding === "gzip-base64", `checkpoints[${index}].state_encoding is ${JSON.stringify(cp.state_encoding)}`);
+          assert(typeof cp.state === "string" && cp.state.length > 0, `checkpoints[${index}].state is not an encoded string`);
+        }
+        const files = readdirSync(join(benchDir, "novels"));
+        assert(!existsSync(join(benchDir, "checkpoints")), "unexpected checkpoints directory sidecar");
+        assert(
+          files.every((file) => file === "bench-history.json" || file.startsWith("bench-history.json.bak")),
+          `unexpected checkpoint sidecar file: ${files.join(", ")}`,
+        );
+      });
+
+      await test("T824/REQ-241d: restore, list, and remove work after checkpoint decode", async () => {
+        assertContains(await engineCall(engine, "manage_archive", { action: "checkpoint_set", label: "bench-restore" }), "[OK]");
+        assertContains(await engineCall(engine, "manage_archive", { action: "checkpoint_list" }), "bench-restore");
+        const onDisk = JSON.parse(readFileSync(join(benchDir, "novels", "bench-history.json"), "utf-8"));
+        const saved = onDisk.checkpoints.find((c: any) => c.label === "bench-restore");
+        assert(saved?.state_encoding === "gzip-base64" && typeof saved.state === "string", "fresh checkpoint was not encoded on save");
+        assertContains(await engineCall(engine, "manage_archive", { action: "checkpoint_restore", label: "bench-restore" }), "[NEED_INPUT]");
+        await engineCall(engine, "respond_decision", { decision: "restore_checkpoint:bench-restore", option: "yes" });
+        assertContains(await engineCall(engine, "manage_archive", { action: "checkpoint_remove", label: "bench-restore" }), "[OK]");
+        assertNotContains(await engineCall(engine, "manage_archive", { action: "checkpoint_list" }), "bench-restore");
+      });
+
+      await test("T824/REQ-241d: v3 raw checkpoints load, restore, list, remove, and re-encode", async () => {
+        const v3Path = join(benchDir, "novels", "bench-v3raw.json");
+        const legacyCheckpointState = {
+          slug: "bench-v3raw",
+          name: "bench-v3raw",
+          scene_description: "Legacy raw checkpoint state.",
+          world: { rooms: {}, things: {} },
+          npcs: {},
+          gm_context: {},
+          combat: null,
+          notes: [],
+        };
+        const v3Payload = {
+          slug: "bench-v3raw",
+          name: "bench-v3raw",
+          badge: "game_master",
+          ruleset: null,
+          novel_format_version: 3,
+          entities: {},
+          npcs: {},
+          world: { rooms: {}, things: {} },
+          metadata: {
+            created: BENCH_FIXED_TIME,
+            modified: BENCH_FIXED_TIME,
+            session_count: 0,
+            total_combat_rounds: 0,
+            last_scene_anchor: "",
+            sessions: [],
+          },
+          checkpoints: [{
+            label: "legacy-raw",
+            timestamp: BENCH_FIXED_TIME,
+            ordinal: 1,
+            state: legacyCheckpointState,
+          }],
+        };
+        writeFileSync(v3Path, JSON.stringify(v3Payload, null, 2));
+        assertContains(await engineCall(engine, "manage_novel", { action: "switch", slug: "bench-v3raw" }), "[OK]");
+        await engineCall(engine, "set_badge", { badge: "game_master" });
+        assertContains(await engineCall(engine, "manage_archive", { action: "checkpoint_list" }), "legacy-raw");
+        const diskAfter = JSON.parse(readFileSync(v3Path, "utf-8"));
+        assert(diskAfter.novel_format_version === 4, `v3 migration did not stamp format 4: ${diskAfter.novel_format_version}`);
+        const migrated = diskAfter.checkpoints.find((c: any) => c.label === "legacy-raw");
+        assert(migrated?.state_encoding === "gzip-base64" && typeof migrated.state === "string", "v3 raw checkpoint was not re-encoded on save");
+        assertContains(await engineCall(engine, "manage_archive", { action: "checkpoint_restore", label: "legacy-raw" }), "[NEED_INPUT]");
+        await engineCall(engine, "respond_decision", { decision: "restore_checkpoint:legacy-raw", option: "yes" });
+        assertContains(await engineCall(engine, "manage_archive", { action: "checkpoint_remove", label: "legacy-raw" }), "[OK]");
+        assertNotContains(await engineCall(engine, "manage_archive", { action: "checkpoint_list" }), "legacy-raw");
+      });
+
+      await test("T824/REQ-241d: export include_checkpoints round-trips and clone preserves checkpoints", async () => {
+        assertContains(await engineCall(engine, "manage_novel", { action: "switch", slug: "bench-history" }), "[OK]");
+        await engineCall(engine, "set_badge", { badge: "game_master" });
+        const exportedText = await engineCall(engine, "manage_archive", { action: "export", format: "json", include_checkpoints: true });
+        const bundle = JSON.parse(exportedText);
+        assert(Array.isArray(bundle.novel?.checkpoints) && bundle.novel.checkpoints.length === 10, `export lost checkpoints: ${bundle.novel?.checkpoints?.length}`);
+        for (const cp of bundle.novel.checkpoints) {
+          assert(cp.state && typeof cp.state === "object" && !Array.isArray(cp.state), "export did not emit decoded raw checkpoint state objects");
+          assert(!Object.hasOwn(cp, "state_encoding"), "export carried storage state_encoding");
+        }
+        const exportedLabels = bundle.novel.checkpoints.map((c: any) => c.label).sort();
+        assertContains(
+          await engineCall(engine, "manage_archive", { action: "import", data: exportedText, mode: "replace" }),
+          "[OK]",
+        );
+        const diskAfterImport = JSON.parse(readFileSync(join(benchDir, "novels", "bench-history.json"), "utf-8"));
+        assert(
+          Array.isArray(diskAfterImport.checkpoints) && diskAfterImport.checkpoints.every((c: any) => c.state_encoding === "gzip-base64"),
+          "imported checkpoints were not re-encoded on save",
+        );
+        assertContains(
+          await engineCall(engine, "manage_archive", { action: "clone", source_slug: "bench-history", new_name: "bench-clone" }),
+          "[OK]",
+        );
+        const cloneDisk = JSON.parse(readFileSync(join(benchDir, "novels", "bench-clone.json"), "utf-8"));
+        const cloneLabels = cloneDisk.checkpoints.map((c: any) => c.label).sort();
+        assert(JSON.stringify(cloneLabels) === JSON.stringify(exportedLabels), "clone did not preserve checkpoint labels");
+        assert(
+          cloneDisk.checkpoints.every((c: any) => c.state_encoding === "gzip-base64" && typeof c.state === "string"),
+          "clone checkpoints were not stored encoded",
+        );
+      });
+
+      await test("T824/REQ-241d: corrupt or unsupported checkpoint encoding fails loudly", async () => {
+        const corruptDir = mkdtempSync(join(tmpdir(), "holonovel-checkpoint-corrupt-"));
+        try {
+          mkdirSync(join(corruptDir, "novels"), { recursive: true });
+          const base = {
+            slug: "corrupt-cp",
+            name: "corrupt-cp",
+            badge: "game_master",
+            ruleset: null,
+            novel_format_version: NOVEL_FORMAT_VERSION,
+            entities: {},
+            npcs: {},
+            world: { rooms: {}, things: {} },
+            metadata: { created: BENCH_FIXED_TIME, modified: BENCH_FIXED_TIME, session_count: 0 },
+          };
+          const unsupportedPath = join(corruptDir, "novels", "corrupt-cp.json");
+          writeFileSync(unsupportedPath, JSON.stringify({
+            ...base,
+            checkpoints: [{ label: "bad", timestamp: BENCH_FIXED_TIME, state_encoding: "brotli", state: "abc" }],
+          }, null, 2));
+          let unsupportedMessage = "";
+          try {
+            new StateManager(corruptDir).resumeNovel("corrupt-cp");
+          } catch (error) {
+            unsupportedMessage = (error as Error).message;
+          }
+          assert(unsupportedMessage.includes("[ERROR] [STATE_CONFLICT]"), `missing STATE_CONFLICT prefix: ${unsupportedMessage}`);
+          assert(unsupportedMessage.includes("checkpoints[0].state"), `error missing pointer: ${unsupportedMessage}`);
+          assert(unsupportedMessage.includes(unsupportedPath), `error missing save path: ${unsupportedMessage}`);
+          assert(unsupportedMessage.includes("brotli"), `error missing unsupported encoding: ${unsupportedMessage}`);
+
+          const corruptPath = join(corruptDir, "novels", "corrupt-b64.json");
+          writeFileSync(corruptPath, JSON.stringify({
+            ...base,
+            slug: "corrupt-b64",
+            name: "corrupt-b64",
+            checkpoints: [{ label: "badb64", timestamp: BENCH_FIXED_TIME, state_encoding: "gzip-base64", state: "!!!not-base64!!!" }],
+          }, null, 2));
+          let corruptMessage = "";
+          try {
+            new StateManager(corruptDir).resumeNovel("corrupt-b64");
+          } catch (error) {
+            corruptMessage = (error as Error).message;
+          }
+          assert(corruptMessage.includes("[ERROR] [STATE_CONFLICT]"), `corrupt base64 missing STATE_CONFLICT prefix: ${corruptMessage}`);
+          assert(corruptMessage.includes("checkpoints[0].state"), `corrupt base64 missing pointer: ${corruptMessage}`);
+          assert(corruptMessage.includes(corruptPath), `corrupt base64 missing save path: ${corruptMessage}`);
+
+          const bundle = JSON.parse(await engineCall(engine, "manage_archive", { action: "export", format: "json", include_checkpoints: true }));
+          delete bundle.integrity;
+          bundle.novel.checkpoints = [{ label: "bad-import", timestamp: BENCH_FIXED_TIME, state_encoding: "brotli", state: "abc" }];
+          const benchPath = join(benchDir, "novels", "bench-history.json");
+          const beforeImport = readFileSync(benchPath);
+          for (const mode of ["dry-run", "replace", "merge"]) {
+            const result = await engineRawCall(engine, "manage_archive", { action: "import", data: JSON.stringify(bundle), mode });
+            assertContains(result, "[ERROR] [STATE_CONFLICT]");
+            assertContains(result, "checkpoints[0].state");
+          }
+          assert(readFileSync(benchPath).equals(beforeImport), "corrupt checkpoint import mutated the save");
+        } finally {
+          rmSync(corruptDir, { recursive: true, force: true });
+        }
+      });
+
+      await test("T824/REQ-241d: isFutureFormatVersion marks v4 future on a v3 host and v5 on v4", async () => {
+        const mod: any = await import("../src/core/state.js");
+        assert(typeof mod.isFutureFormatVersion === "function", "isFutureFormatVersion is not exported");
+        assert(mod.isFutureFormatVersion(4, 3) === true, "v4 must be future to a v3 host");
+        assert(mod.isFutureFormatVersion(4, 4) === false, "v4 must be current to a v4 host");
+        assert(mod.isFutureFormatVersion(5, 4) === true, "v5 must be future to a v4 host");
+        assert(mod.NOVEL_FORMAT_VERSION === 4, `expected NOVEL_FORMAT_VERSION 4, got ${mod.NOVEL_FORMAT_VERSION}`);
+      });
+    } finally {
+      engine.close();
+    }
+  } finally {
+    rmSync(benchDir, { recursive: true, force: true });
+    for (const [key, value] of Object.entries(savedEnv)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+}
+
 async function main() {
   console.log("=== Bucket-B conformance backfill (§5.1/§5.3/§5.4/§5.5/§5.6/§5.7/§5.8/§5.9/§5.10/§5.20) ===\n");
 
@@ -358,7 +768,13 @@ async function main() {
       // REQ-241a / §7.7.0a — the snapshot carries story state and excludes
       // bookkeeping. Red until the checkpoint writer stops serializing them.
       const cpNovel = JSON.parse(readFileSync(join(DATA_DIR, "novels", "bf.json"), "utf8"));
-      const cpState = cpNovel.checkpoints.find((c: any) => c.label === "pre-combat")?.state ?? {};
+      const cpEntry = cpNovel.checkpoints.find((c: any) => c.label === "pre-combat");
+      assert(cpEntry?.state_encoding === "gzip-base64", `checkpoint state_encoding missing: ${JSON.stringify(cpEntry?.state_encoding)}`);
+      assert(typeof cpEntry?.state === "string", "checkpoint state is not an encoded string");
+      const cpState = decodeCheckpointState(cpEntry, "checkpoints[0].state") ?? {};
+      if (existsSync(join(DATA_DIR, "checkpoints")) || readdirSync(join(DATA_DIR, "novels")).some((file) => /checkpoint/i.test(file))) {
+        throw new Error("checkpoint sidecar file created");
+      }
       for (const key of ["undo_stacks", "redo_stacks", "metadata"]) {
         if (key in cpState) throw new Error(`checkpoint snapshot carries ${key}`);
       }
@@ -3045,6 +3461,8 @@ async function main() {
       rmSync(CTX_DATA, { recursive: true, force: true });
     }
   }
+
+  await runCheckpointScalingTests();
 
   harnessComplete();
   console.log(`\n${passed} passed, ${failed} failed`);
