@@ -1836,6 +1836,8 @@ export function kwMatch(canonicalDecision: string, keywords: string[]): boolean 
   return keywords.some((kw) => tokens.includes(kw.toLowerCase()));
 }
 export async function toolDiscovery(query?: string, detail: "summary" | "schema" = "summary") {
+  // REQ-415 — summary-first catalog: `help`/catalog listings return summaries;
+  // full schema and description are available on a detail request (detail:true).
   const badge = getBadge();
   const novel = state.activeNovel;
   const isGM = badge === "game_master";

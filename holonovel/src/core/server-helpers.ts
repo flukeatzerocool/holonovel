@@ -1834,6 +1834,7 @@ export const BRIEFING_SECTIONS: BriefingSection[] = [
 **Beat:** ${currentBeat(c.novel)}`,
   },
   {
+    // REQ-220/REQ-223 — narrative point of view directive.
     token: "point_of_view",
     group: "narrative POV directive",
     layer: "critical",
@@ -2239,6 +2240,7 @@ You are in the story. Confine tool use and responses to the current Novel. To st
     },
   },
   {
+    // REQ-134 — minimum Player tool surface.
     token: "player_tools",
     group: "registered tools",
     layer: "supplementary",
@@ -2348,6 +2350,7 @@ Visible: ${things.length ? things.map((t: any) => t.name).join(", ") : "nothing 
     },
   },
   {
+    // REQ-128 — player signals with their age; empty-state marker when unset.
     token: "player_signals",
     group: "player signals",
     layer: "supplementary",
@@ -2564,6 +2567,8 @@ export function briefingCtxFor(novel: NovelState): BriefingCtx {
   };
 }
 export function composeBadgeBriefing(novel: NovelState | null | undefined, opts: { mutate: boolean }): string {
+  // REQ-136 — Editor-badge briefing: with no active Novel, return setup-oriented
+  // content — available Novels, the active Novel name if any, intro pointer.
   if (!novel) {
     const novels = [...state.novels.entries()].map(([slug, n]) => `- ${n.name} (${slug})`);
     const list = novels.length > 0 ? `\nAvailable Novels:\n${novels.join("\n")}` : "\nNo Novels yet — create one to begin.";

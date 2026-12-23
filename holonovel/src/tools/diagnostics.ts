@@ -150,6 +150,8 @@ export function registerDiagnosticsTool(register: RegisterTool, name: string): v
       state.saveNovel(novel);
       return ok(`Countdown suggestion for vow '${s.vow_name}' declined — manage the vow via milestones.`);
     }
+    // REQ-190/REQ-192 — a drained workflow refuses a second respond with
+    // [STATE_CONFLICT] instead of re-applying the decision.
     if (!pw) {
       return err("STATE_CONFLICT", "No workflow decision is pending — the workflow has already been drained or cancelled.");
     }
@@ -357,6 +359,8 @@ export function registerDiagnosticsTool(register: RegisterTool, name: string): v
       for (const cl of classLevels) {
         if (!getClassData(rules, cl.className)) return err("INVALID_INPUT", `Unknown class '${cl.className}'. The workflow is still open — respond with a valid class or 'cancel'.`);
       }
+      // REQ-190 — compute the whole character before the drain, so a failing
+      // input or declared formula leaves the workflow pending.
       const defaultScores = rules.default_ability_scores?.map(String).join(" ") ?? "15 14 13 12 10 8";
       let stats: Record<string, any>;
       try {
@@ -1803,6 +1807,8 @@ Options: yes, cancel`;
       if (flagged === 0) return ok(`No GM-only disclosure detected for a ${badgeLabel(audience)} audience.\n\n${text}`);
       return ok(`[visibility] Redacted ${flagged} GM-only disclosure(s) for a ${badgeLabel(audience)} audience.\n\n${text}`);
     }
+    // REQ-600 — visibility decisions are already recorded in the existing audit
+    // log; this surface reads them without introducing a new property group.
     case "visibility_audit": {
       const novel = requireNovel();
       const limit = args.max_entries ?? 20;
@@ -2814,6 +2820,8 @@ export function buildSpecHealth(): Record<string, unknown> {
     tool_parameter_counts: cachedMetadata().toolParameterCounts,
     tool_required_param_counts: cachedMetadata().toolRequiredParamCounts,
     tools_list_bytes: measuredSurface().active.bytes,
+    // REQ-567, REQ-568, REQ-569, REQ-570, REQ-571, REQ-572, REQ-580 — Tool Surface Contract report, derived from the
+    // committed registry and the live registrations at call time.
     tool_surface: (() => {
       const measured = measuredSurface();
       const ledger = contextLedgerReport();
@@ -2831,6 +2839,8 @@ export function buildSpecHealth(): Record<string, unknown> {
           overrides: surfaceOverrideCount,
           budgets: { standard: Math.ceil(measured.full.tokens * 0.9), small: Math.ceil(measured.full.tokens * 0.1) },
         }),
+        // REQ-587, REQ-607 — the serialized default catalog is the cacheable
+        // prefix; the ledger adds its hash and token ratio.
         cacheable_prefix_bytes: measured.active.bytes,
         cacheable_prefix_sha256: ledger.stable_prefix.sha256,
         prefix_ratio: ledger.stable_prefix.ratio,
@@ -2875,6 +2885,7 @@ export function buildSpecHealth(): Record<string, unknown> {
     narration_validation: narrationValidationOn() ? "on" : "off",
     narration_rejection_count: narrationRejectionCount,
     startup_probes: { ruleset_scan: "completed", wisdom: "completed" }, // REQ-417
+    // REQ-415 — active catalog verbosity (summary default, detail on request).
     catalog_verbosity: enumerationVerbosity,
     ...schemaSurfaceMetrics(),
     token_footprint: {
