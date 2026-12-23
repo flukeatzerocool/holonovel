@@ -1,6 +1,6 @@
 # DECISIONS.md — holonovel MCP Server
 
-**Spec hash:** 1c72dbba14d939bc2fd323bb0fe0044aa186c569a4766de6b27cc65999d4b5ab
+**Spec hash:** fa8f922fdf6aab87bb9a015b4bf88c511d0b8c0312677b7f2656b39816adb695
 
 **Recorded tool budget:** 37 listed (248 canonical actions; 4 retired hidden tools + 1 retired hidden action carrying 54 tombstone declarations) (REQ-429, REQ-581)
 
@@ -1402,6 +1402,46 @@ that carries it.
   Build invocation; its emitter exists only after the Build workflow authors
   it. Registered slugs with a committed or recorded emitter are invoked
   directly.
+
+### Holonovel Spec Update — 2026-12-23 (Clear the open increment count)
+
+- **Delta class:** major. Changed surfaces: Clear the open increment count; Final cross-novel verification and closeout (Increment J); Persistence checkpoint scaling (Increment I); Vow milestone claims and derived context made consistent; Structured endings validated from the endings GM note.
+- **Fingerprint delta:** full — changed: source, config, lockfile, extraction; unchanged: surfaces; reused: surfaces; evidence: reconciliation record (19 changed REQ). Prior spec 9a14ea02 → current fa8f922f.
+
+- **Scoping advice:** typecheck then Pattern Buffer sub-workflows for the changed surfaces; dependency reinstall and typecheck only; re-index generation data only, reusing prior extraction output
+
+| REQ | Disposition | Evidence |
+|---|---|---|
+| REQ-092e | implemented | bucket C (cited, exercised) |
+| REQ-092g | implemented | bucket C (cited, exercised) |
+| REQ-092h2 | implemented | bucket C (cited, exercised) |
+| REQ-096e | implemented | bucket C (cited, exercised) |
+| REQ-125a | implemented | bucket C (cited, exercised) |
+| REQ-125b | implemented | bucket C (cited, exercised) |
+| REQ-198 | implemented | bucket C (cited, exercised) |
+| REQ-198a | implemented | bucket C (cited, exercised) |
+| REQ-232e | implemented | bucket C (cited, exercised) |
+| REQ-233b2 | implemented | bucket C (cited, exercised) |
+| REQ-241b | implemented | bucket C (cited, exercised) |
+| REQ-241c | implemented | bucket C (cited, exercised) |
+| REQ-241d | implemented | bucket C (cited, exercised) |
+| REQ-242e | implemented | bucket C (cited, exercised) |
+| REQ-289f | implemented | bucket C (cited, exercised) |
+| REQ-667a | implemented | bucket C (cited, exercised) |
+| REQ-667b | implemented | bucket C (cited, exercised) |
+| REQ-668 | implemented | bucket C (cited, exercised) |
+| REQ-669 | implemented | bucket C (cited, exercised) |
+
+| Component | Prior | Current |
+|---|---|---|
+| source | `031894e76dea6173…` | `8d9b35841025d977…` |
+| config | `a2ebc22ec4f1c013…` | `7b72c94bc675994e…` |
+| lockfile | `fe8fcbd4a90d9cdb…` | `523fe09afee6a23c…` |
+| extraction | `dd141b4662e91892…` | `16d4c5de3d71ff98…` |
+| surfaces | `2b7b56171d204e25…` | `2b7b56171d204e25…` |
+- **Verification:** Gates: full check suite passed; server harness suite ran in the build-order full check suite; spec SHA fa8f922fdf6aab87bb9a015b4bf88c511d0b8c0312677b7f2656b39816adb695; deploy verification is the deploy stage (REQ-418).
+
+<!-- @spec-update:fa8f922fdf6aab87bb9a015b4bf88c511d0b8c0312677b7f2656b39816adb695 -->
 
 ### Holonovel Spec Update — 2026-12-13 (Torre Nosferatu QC I6: the tower is documented, the save is warned)
 
