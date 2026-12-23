@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-22 — Final cross-novel verification and closeout (Increment J)
+
+Closes the 2026-12-22 novel play fidelity programme by repairing the Appendix W.5.1 fixture graph, verifying the full gate suite and server harness suite, running the clean temp-only five-scenario benchmark matrix, and recording terminal dispositions.
+
+- Repairs the Appendix W.5.1 fixture by adding `West of the Vault is Room A.` (fixture version 6, v10 changelog), making `Room A.south -> The Vault` reciprocal and preserving every W.5.2 row (REQ-196g/T799, REQ-198a/T820).
+- `test:appendix-w` passes `21 passed, 0 failed`, `test:package-parser-verbs` passes `20 passed, 0 failed`, and `test:session-benchmark` passes `16 passed, 0 failed`; `npm --prefix holonovel run test:all` passes `67 passed, 0 failed`.
+- The temp-only external benchmark matrix is clean with 0 anomalies and `verify_clean=true`: Torre default 69 turns, Ruined Hour `e_filed_hole` 41 and `e_publish` 43, Another Bug Hunt `contract` 51 and `hinton_accord` 38; original input hashes are unchanged.
+- Persisted-novel validation warnings (world-graph, six ending declarations, one vow content finding) are expected diagnostics and not benchmark anomalies; the probe confirms `[OK] State verification: clean`.
+- Records terminal `Resolved 2026-12-22` dispositions for A1–E3 in `spec/audit/review-register.md` with no deferred finding, refreshes the assembled spec and derived artifacts, and adds the Increment J local increment record.
+- Full `npm run check`, `npm run check-gate-table`, `npm run check-registers`, and `npm run check-goal-evidence` pass; no save, ruleset, scenario, or external novel content is tracked or edited.
+
 ## 2026-12-22 — Persistence checkpoint scaling (Increment I)
 
 Stores checkpoint states as gzip-base64 inside the single-file Novel JSON and bumps the on-disk format version to 4 while keeping v3 raw-checkpoint compatibility.

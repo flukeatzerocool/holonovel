@@ -14280,8 +14280,8 @@ mechanics — only parser commands, world-model state, badge gating, Novel lifec
 countdowns, and undo. Exercises the same behavioral contracts as Appendix B (REQ-001,
 REQ-032, REQ-041, REQ-042, REQ-055, REQ-072, REQ-073, REQ-092) over infrastructure-only
 surfaces._
-<!-- fixture version 5 -->
-<!-- fixture changelog: v9 (2026-11-29) — added W.6 pacing-autonomy rows (persisted faction clock, persisted suggestion, restart does not re-fire) for REQ-196h, with the `badge_briefing()` and `restart()` directives and the `faction`, `pacing`, and `suggestion` predicates; v8 (2026-11-29) — added W.8 package-claim agreement table for REQ-196h (create-report fidelity, cancel, post-drain refusal) against the committed tin-lanterns package, with the `roster` predicate; v7 (2026-11-29) — added W.6 turn-record coupling row (record without a handle refuses) for REQ-574/T667, with the `journal.length` predicate; v6 (2026-11-29) — added five W.6 narrative-intent rows (give, throw, show, ask, tell) for REQ-196h/T802, with the `inventory`, `thing`, `intent`, and `reply` predicates; v5 (2026-11-29) — added W.7 base-capability agreement table for REQ-196h (Fate, Ironsworn, Forged); v4 (2026-11-29) — added W.6 narrative-transition agreement table for REQ-196h/T802; v3 (2026-11-27) — added W.5 command-outcome agreement fixture and table for REQ-196g/T799; v2 (2026-11-27) — W.1 unwrapped so no quoted description crosses a physical line and both doors are bound to their exits with the multi-direction form (REQ-196, REQ-199, REQ-201); W.2 counts corrected; W.3 regenerated from the running server with the active-character setup and the current `context`/`end_novel` surfaces (REQ-277). -->
+<!-- fixture version 6 -->
+<!-- fixture changelog: v10 (2026-12-22) — W.5.1 adds the reciprocal return exit `West of the Vault is Room A.` so the fixture graph passes world-graph validation (REQ-196g/T799, REQ-198a/T820); v9 (2026-11-29) — added W.6 pacing-autonomy rows (persisted faction clock, persisted suggestion, restart does not re-fire) for REQ-196h, with the `badge_briefing()` and `restart()` directives and the `faction`, `pacing`, and `suggestion` predicates; v8 (2026-11-29) — added W.8 package-claim agreement table for REQ-196h (create-report fidelity, cancel, post-drain refusal) against the committed tin-lanterns package, with the `roster` predicate; v7 (2026-11-29) — added W.6 turn-record coupling row (record without a handle refuses) for REQ-574/T667, with the `journal.length` predicate; v6 (2026-11-29) — added five W.6 narrative-intent rows (give, throw, show, ask, tell) for REQ-196h/T802, with the `inventory`, `thing`, `intent`, and `reply` predicates; v5 (2026-11-29) — added W.7 base-capability agreement table for REQ-196h (Fate, Ironsworn, Forged); v4 (2026-11-29) — added W.6 narrative-transition agreement table for REQ-196h/T802; v3 (2026-11-27) — added W.5 command-outcome agreement fixture and table for REQ-196g/T799; v2 (2026-11-27) — W.1 unwrapped so no quoted description crosses a physical line and both doors are bound to their exits with the multi-direction form (REQ-196, REQ-199, REQ-201); W.2 counts corrected; W.3 regenerated from the running server with the active-character setup and the current `context`/`end_novel` surfaces (REQ-277). -->
 
 _Tool lines use the §4 fixture notation: `command { "command": "look" }` denotes
 `run_command { "action": "execute", "command": "look" }`, and the other short tokens
@@ -14485,6 +14485,7 @@ The iron door is east of the Vault and west of the Alcove.
 The Alcove is a room. "alcove"
 North of the Vault is the Pit.
 The Pit is a room. "pit"
+West of the Vault is Room A.
 A Brass Lamp is in the Vault. "lamp"
 A Silver Coin is in the Vault. "coin"
 A Wooden Chest is in the Vault. "chest"

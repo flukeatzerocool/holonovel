@@ -11,6 +11,28 @@ condition — not a gate's emitted message; a message alone is not evidence.
 
 ## Resolved
 
+### 2026-12-22 novel play fidelity programme
+
+Closed by `docs/plans/2026-12-22-novel-play-fidelity-programme.md` (increments A–J).
+Findings A1–E3 from the 2026-12-22 five-novel benchmark runs, plus the J residual
+W.5.1 fixture repair and final cross-novel verification.
+
+- **A1 — `manage_scene set` beat-only relocation moved the present party. Resolved 2026-12-22.** Increment B `a059cce9`: `holonovel/src/tools/scene-character.ts` relocates the party only when `args.location` is provided; regression coverage in `test-narrative`.
+- **A2 — Read-only parser commands took undo snapshots and trimming audits. Resolved 2026-12-22.** Increment C `daa3cce7`: `holonovel/src/tools/world-model.ts` skips `worldSnapshot()` for read-only parser verbs; `look`, `examine`, `inventory`, and `read` leave stack depth and audit length unchanged.
+- **A3/D1 — Parser movement advanced all faction clocks. Resolved 2026-12-22.** Increment D `cc8c6223`: `holonovel/src/tools/world-model.ts` and `combat-states.ts` keep only explicit `on_scene_transition` countdown ticks on parser movement while `manage_scene set` still advances faction clocks; REQ-125/REQ-233b2 and §7.7.1a rows updated.
+- **B2 — Strict import masked reference failures and did not normalize room references. Resolved 2026-12-22.** Increment E `4dc2205d`: `holonovel/src/tools/novel-archive.ts` normalizes display-name exit targets to canonical room ids and rejects unresolved references; `holonovel/scripts/lib/playability-run.ts` drops the non-strict retry.
+- **B1/D3 — Malformed room graphs were accepted at creation and import. Resolved 2026-12-22.** Increment F `976ec5e8`: `holonovel/src/core/world-validation.ts` refuses unresolved exits, unreachable rooms, and unannotated non-reciprocal exits on creation/edit/import, supports `oneWayExits` and `one_way`, and warns only on persisted Novels; findings reported through diagnostics.
+- **C1/D2 — Prose-only ending flags had no engine state. Resolved 2026-12-22.** Increment G `b2c560ac`: `holonovel/src/core/endings.ts` validates structured `endings` GM-note declarations over vow outcome, terminal beat, inventory, and countdown state, rejecting unsupported prose-only contracts on creation/import and warning on persisted Novels.
+- **C2/C3 — Vow milestone claims and derived `gm_context` could drift from canonical state. Resolved 2026-12-22.** Increment H `1d3154cb`: `holonovel/src/core/novel-validation.ts` rejects vow `Milestones:` count/`rank_track` mismatches and `holonovel/src/core/state.ts` recomputes `gm_context.countdown_positions` and faction clocks from canonical state.
+- **D1 — Checkpoint and undo history dominated save latency. Resolved 2026-12-22.** Increment I `42a89d8c`: checkpoint states store gzip-base64 with `state_encoding`, `NOVEL_FORMAT_VERSION` 3→4 with legacy load and future-format refusal, and synthetic large-history byte and latency measurements recorded.
+- **E1 — Scenario benchmark extension was uncommitted. Resolved 2026-12-22.** Increment A `51eed7c1`: `benchmark-session.ts --novel-file/--ruleset-dir/--scenario-file`, resolution predicates, and 16 helper tests landed.
+- **E2/E3 — Missing regression coverage and retained harness constraints. Resolved 2026-12-22.** Increment J (this closeout): regression coverage lands in the existing harnesses, the W.5.1 fixture adds `West of the Vault is Room A.` so world-graph validation passes (fixture version 6, v10 changelog), and the temp-only benchmark matrix runs clean across Torre default, Ruined Hour `e_filed_hole`/`e_publish`, and Another Bug Hunt `contract`/`hinton_accord`.
+
+The external persisted-novel validation warnings (world-graph, ending declaration, and vow
+diagnostics on Ruined Hour and Another Bug Hunt content) are expected diagnostics on
+read-only external content and are not benchmark anomalies; no programme finding is
+deferred.
+
 ### 2026-12-22 review remediation programme
 
 Closed by `docs/plans/2026-12-22-review-remediation-programme.md` (increments A–G).

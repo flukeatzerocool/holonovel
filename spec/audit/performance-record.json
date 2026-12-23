@@ -7,14 +7,14 @@
     "ruleset_scope": "ruleset-free",
     "slug": null
   },
-  "reason": "Increment I checkpoint encoding and REQ-241d",
+  "reason": "Appendix W.5.1 reciprocal exit for world-graph validation (REQ-196g/REQ-198a)",
   "ruleset_content_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "schema_version": 1,
   "scope": "reference-host",
-  "spec_hash": "471d5ebc5aec925ccace068517755c764c641708a0549ca14b26757df75ab306",
+  "spec_hash": "fa8f922fdf6aab87bb9a015b4bf88c511d0b8c0312677b7f2656b39816adb695",
   "terms": {
     "catalog_tokens": 31857,
-    "cold_start_ms": 748,
+    "cold_start_ms": 699,
     "conversion_fidelity": {
       "waived": "build-stage term; the record scope is the reference host and the dnd2024 package source is authored Markdown"
     },
