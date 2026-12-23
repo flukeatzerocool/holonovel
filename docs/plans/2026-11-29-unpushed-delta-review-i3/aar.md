@@ -90,4 +90,8 @@ source edit.
 
 Programme-pending: this increment closes with I5. The programme AAR owns the terminal disposition.
 
-LOOP OPEN
+## Loop disposition (2026-12-22)
+
+Closed: the programme closeout landed in I10, and the findings this review handed to I5 were fixed or disposed by I5 and the scheduled process increments I6, I8, and I9. All findings have terminal dispositions in I10's programme AAR and `spec/audit/review-register.md`; no open action remains.
+
+LOOP PAUSED

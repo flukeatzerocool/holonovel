@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-23 — Clear the open increment count
+
+Closes the five archived unpushed-delta review AARs with terminal loop dispositions so the status and loop-audit open-increment count returns to zero.
+
+- Adds dated terminal `LOOP PAUSED` dispositions to the archived I1–I5 review records, citing their I5/I6/I8/I9/I10 closure.
+- Refreshes `spec/audit/loop-audit.md` to record zero open increments.
+- No product code, specification requirement, test behavior, or external content changes.
+
 ## 2026-12-22 — Final cross-novel verification and closeout (Increment J)
 
 Closes the 2026-12-22 novel play fidelity programme by repairing the Appendix W.5.1 fixture graph, verifying the full gate suite and server harness suite, running the clean temp-only five-scenario benchmark matrix, and recording terminal dispositions.

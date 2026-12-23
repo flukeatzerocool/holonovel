@@ -117,4 +117,8 @@ commit a stale CalVer on close.
 
 Programme-pending: this increment closes when I6/I8/I9 land. The programme AAR owns the terminal disposition.
 
-LOOP OPEN
+## Loop disposition (2026-12-22)
+
+Closed: I6, I8, and I9 landed the scheduled process fixes (`A-4`, `A-3`, `A-2` respectively), and I10 closed the programme with terminal dispositions for every finding in its programme AAR and `spec/audit/review-register.md`; no open action remains.
+
+LOOP PAUSED

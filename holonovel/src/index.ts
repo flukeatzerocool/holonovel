@@ -165,7 +165,7 @@ state.buildFingerprint.lastSpecReview = new Date().toISOString();
 
 const createdServer = new McpServer({
   name: "holonovel",
-  version: "2026.12.22",
+  version: "2026.12.23",
 }, {
   // REQ-577 — the handshake carries the session-start path: a client that never
   // opens a prompt still learns the first call. Tool names only; no paths,
