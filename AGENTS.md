@@ -390,6 +390,8 @@ This runs (the table is generated from the gate manifest):
 | `check-traceability` | yes | yes | DECISIONS.md register drift against registered tools |
 | `check-req-index` | yes | yes | DECISIONS.md requirement index covers every Appendix E REQ exactly once (T29; spec §9 item 3) |
 | `check-markers` | yes | yes | README @spec: marker freshness |
+| `check-wiki` | yes | yes | Wiki markers, tool catalog, links, labels, citations, and install parity match server facts |
+| `test:wiki-gate` | yes | yes | Self-tests for the wiki checks, property extractor, and tool catalog renderer |
 | `check-registers` | yes | yes | Review and proofread register structure and dispositions |
 | `check-fingerprint-sync` | yes | yes | Committed contract fingerprints match the spec |
 | `check-tool-definitions-sync` | yes | yes | Generated tool definitions match their source |

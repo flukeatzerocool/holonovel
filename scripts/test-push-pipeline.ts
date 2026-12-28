@@ -147,6 +147,19 @@ function main(): void {
     const second = runPipeline(work, ["--yes", "--no-push", "--allow-untracked"], deploy);
     check("re-run on an unchanged tree is idempotent", second.status === 0 && second.output.includes("nothing new to commit"));
 
+    // Case 1b — wiki_refresh skips cleanly when the wiki clone is absent.
+    const wikiStep = runPipeline(work, ["--only", "wiki_refresh"], deploy);
+    check(
+      "wiki_refresh skips without a wiki clone",
+      wikiStep.status === 0 && wikiStep.output.includes("wiki clone not found"),
+      wikiStep.output.split("\n").slice(-3).join(" | "),
+    );
+    check(
+      "wiki_refresh leaves the tree clean without a clone",
+      (tryGit(work, ["status", "--porcelain"]) ?? "") === "",
+      tryGit(work, ["status", "--porcelain"]) ?? "",
+    );
+
     // Case 2 — full path: tag, push to the bare remote, deploy.
     const full = runPipeline(work, ["--yes", "--allow-untracked"], deploy);
     check("full run exits 0", full.status === 0, full.output.split("\n").slice(-3).join(" | "));

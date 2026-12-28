@@ -240,6 +240,29 @@ export const STEPS: Step[] = [
     },
   },
   {
+    id: "wiki_refresh",
+    stage: "repo",
+    run(ctx) {
+      const wiki = join(ctx.root, ".holonovel-state", "wiki");
+      if (!existsSync(join(wiki, ".git"))) {
+        ctx.log("  wiki clone not found — skipping");
+        return "skip";
+      }
+      if (ctx.stub) {
+        ctx.log("  [stub] wiki refresh skipped");
+        return "pass";
+      }
+      if (ctx.flags.dryRun) {
+        must(sh(ctx, "npm", ["run", "check-wiki"], ctx.root) === 0, "wiki check failed");
+        return "pass";
+      }
+      must(sh(ctx, "npm", ["run", "refresh-properties"], ctx.root) === 0, "wiki marker refresh failed");
+      must(sh(ctx, "npm", ["run", "render-wiki-tools"], ctx.root) === 0, "wiki tool catalog render failed");
+      must(sh(ctx, "npm", ["run", "check-wiki"], ctx.root) === 0, "wiki check failed");
+      return "pass";
+    },
+  },
+  {
     id: "build",
     stage: "repo",
     run(ctx) {

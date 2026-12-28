@@ -262,6 +262,18 @@ const RAW_GATES: Gate[] = [
     full: npm("check-markers"),
   },
   {
+    name: "check-wiki",
+    description: "Wiki markers, tool catalog, links, labels, citations, and install parity match server facts",
+    fast: npm("check-wiki"),
+    full: npm("check-wiki"),
+  },
+  {
+    name: "test:wiki-gate",
+    description: "Self-tests for the wiki checks, property extractor, and tool catalog renderer",
+    fast: npm("test:wiki-gate"),
+    full: npm("test:wiki-gate"),
+  },
+  {
     name: "check-registers",
     description: "Review and proofread register structure and dispositions",
     fast: npm("check-registers"),
