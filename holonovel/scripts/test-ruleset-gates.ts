@@ -527,30 +527,193 @@ test("T541/REQ-451: vendor manifest verification passes a clean copy and fails t
 });
 
 // T542/REQ-452 — conversion evidence: a ruleset-free record is waived, a
-// sub-90% fidelity record fails the strict check. The seam is the checker's
-// existing `--decisions` flag; no script change is needed.
-test("T542/REQ-452: conversion evidence waives a record-free build and fails a sub-90% fidelity record", () => {
+// structured record (or the defined DECISIONS.md G.5 fallback) is validated,
+// unknown flags are refused, and only --strict turns findings into exit 1.
+function conversionRecordFixture(): any {
+  return {
+    schema_version: 1,
+    source_workflow: "convert",
+    provenance: "tool",
+    justification: "",
+    converter: { name: "poppler", version: "26.08.0" },
+    source: { path: "source.pdf", sha256: "a".repeat(64) },
+    phase1: { page: 1, fidelity: 88 },
+    reading_order: { score: 62, metric: "lcs-block-sequence" },
+    ocr: { used: false, confidence: null, mean_chars_per_page: 1200 },
+    pages: [
+      { page: 1, content_type: "phase-1 trial", fidelity: 88, artifacts: [], disposition: "none" },
+      { page: 2, content_type: "table", fidelity: 94, artifacts: ["1 merged cell expanded"], disposition: "waived" },
+    ],
+    artifacts: [{ page: 2, kind: "table", description: "1 merged cell expanded", disposition: "waived" }],
+    cross_converter: {
+      comparisons: [{ page: 1, converter: "pymupdf", disagreements: 0, disposition: "none" }],
+      single_converter_justification: "",
+    },
+  };
+}
+
+function decisionsFallbackFixture(options: { cross?: string; extraEvidence?: string; omitTrial?: boolean } = {}): string {
+  const tableRows = options.omitTrial
+    ? ["| 2 | table | 94% | 1 merged cell expanded | waived |"]
+    : [
+        "| 1 | phase-1 trial | 88% | — | — |",
+        "| 2 | table | 94% | 1 merged cell expanded | waived |",
+      ];
+  return [
+    "# Decisions",
+    "",
+    "<!-- @section versions -->",
+    "converter: poppler 26.08.0",
+    "",
+    "<!-- @section waivers -->",
+    "artifact disposition: fixed",
+    options.cross ?? "cross-converter: poppler vs PyMuPDF, 0 disagreements",
+    "Justification: phase-1 trial sampled page 1 and content types 2-3",
+    "Reading order: 62% block-sequence agreement",
+    "",
+    "<!-- @section evidence -->",
+    "| Page | Content type | Fidelity % | Artifacts | Disposition |",
+    "| ---- | ------------ | ---------- | --------- | ----------- |",
+    ...tableRows,
+    options.extraEvidence ?? "",
+    "",
+  ].join("\n");
+}
+
+test("T542/REQ-452: conversion evidence waives a record-free build", () => {
   const CONVERSION_GATE = join(REPO_ROOT, "holonovel", "scripts", "check-conversion-evidence.ts");
-  const runConversion = (file: string) => {
-    const r = spawnSync("npx", ["tsx", CONVERSION_GATE, "--strict", "--decisions", file], { encoding: "utf-8" });
+  const runConversion = (args: string[]) => {
+    const r = spawnSync("npx", ["tsx", CONVERSION_GATE, ...args], { encoding: "utf-8" });
     return { code: r.status ?? -1, out: `${r.stdout ?? ""}${r.stderr ?? ""}` };
   };
   const waived = join(TMP, "decisions-waived.md");
   writeFileSync(waived, "# Decisions\n\nNo conversion records for this build.\n");
-  const waivedRun = runConversion(waived);
+  const waivedRun = runConversion(["--strict", "--decisions", waived]);
   assert(waivedRun.code === 0, "a ruleset-free record must be waived, not failed");
   assert(waivedRun.out.includes("conversion not selected"), "the waived path announces itself");
+});
 
-  const low = join(TMP, "decisions-low-fidelity.md");
+test("T542/REQ-452: unknown flags are rejected with exit 1", () => {
+  const CONVERSION_GATE = join(REPO_ROOT, "holonovel", "scripts", "check-conversion-evidence.ts");
+  const r = spawnSync("npx", ["tsx", CONVERSION_GATE, "--bogus-flag"], { encoding: "utf-8" });
+  const out = `${r.stdout ?? ""}${r.stderr ?? ""}`;
+  assert((r.status ?? -1) === 1, `expected exit 1 for unknown flag, got ${r.status}: ${out}`);
+  assert(out.includes("unknown flag"), `unknown-flag diagnostic missing: ${out}`);
+});
+
+test("T542/REQ-452: a conformant structured DECISIONS G.5 fallback passes", () => {
+  const CONVERSION_GATE = join(REPO_ROOT, "holonovel", "scripts", "check-conversion-evidence.ts");
+  const good = join(TMP, "decisions-structured-good.md");
+  writeFileSync(good, decisionsFallbackFixture());
+  const r = spawnSync("npx", ["tsx", CONVERSION_GATE, "--strict", "--decisions", good], { encoding: "utf-8" });
+  const out = `${r.stdout ?? ""}${r.stderr ?? ""}`;
+  assert((r.status ?? -1) === 0, `structured G.5 fallback must pass strict: ${out}`);
+});
+
+test("T542/REQ-452: DECISIONS fallback accepts [single-converter] and ignores threshold prose", () => {
+  const CONVERSION_GATE = join(REPO_ROOT, "holonovel", "scripts", "check-conversion-evidence.ts");
+  const single = join(TMP, "decisions-single-converter.md");
   writeFileSync(
-    low,
-    ["# Decisions", "", "<!-- @section versions -->", "converter 1.2", "",
-     "<!-- @section waivers -->", "artifact disposition: fixed", "",
-     "<!-- @section evidence -->", "fidelity 85% content", ""].join("\n"),
+    single,
+    decisionsFallbackFixture({
+      cross: "[single-converter] only poppler is available on this host",
+      extraEvidence: "Note: the content threshold is 90% and trial threshold is 70%; Reading order: 41% block-sequence agreement.",
+    }),
   );
-  const lowRun = runConversion(low);
-  assert(lowRun.code === 1, "a fidelity rate below 90% must fail the strict check");
-  assert(lowRun.out.includes("content-fidelity rate"), "the failure names the fidelity bar");
+  const r = spawnSync("npx", ["tsx", CONVERSION_GATE, "--strict", "--decisions", single], { encoding: "utf-8" });
+  const out = `${r.stdout ?? ""}${r.stderr ?? ""}`;
+  assert((r.status ?? -1) === 0, `single-converter and threshold prose must not fail: ${out}`);
+});
+
+test("T542/REQ-452: DECISIONS fallback requires a phase-1 trial row and a justification line", () => {
+  const CONVERSION_GATE = join(REPO_ROOT, "holonovel", "scripts", "check-conversion-evidence.ts");
+  const noTrial = join(TMP, "decisions-no-trial.md");
+  writeFileSync(noTrial, decisionsFallbackFixture({ omitTrial: true }));
+  const r1 = spawnSync("npx", ["tsx", CONVERSION_GATE, "--strict", "--decisions", noTrial], { encoding: "utf-8" });
+  const out1 = `${r1.stdout ?? ""}${r1.stderr ?? ""}`;
+  assert((r1.status ?? -1) === 1, `missing phase-1 trial row must fail strict: ${out1}`);
+  assert(out1.includes("phase-1 trial"), `phase-1 trial finding not named: ${out1}`);
+
+  const noJustification = join(TMP, "decisions-no-justification.md");
+  writeFileSync(
+    noJustification,
+    decisionsFallbackFixture().replace("Justification: phase-1 trial sampled page 1 and content types 2-3", "Justification:"),
+  );
+  const r2 = spawnSync("npx", ["tsx", CONVERSION_GATE, "--strict", "--decisions", noJustification], { encoding: "utf-8" });
+  const out2 = `${r2.stdout ?? ""}${r2.stderr ?? ""}`;
+  assert((r2.status ?? -1) === 1, `empty justification line must fail strict: ${out2}`);
+  assert(out2.includes("Justification"), `justification finding not named: ${out2}`);
+});
+
+test("T542/REQ-452: structured --record validates fields, thresholds, dispositions, and provenance", () => {
+  const CONVERSION_GATE = join(REPO_ROOT, "holonovel", "scripts", "check-conversion-evidence.ts");
+  const runRecord = (record: any, extraArgs: string[] = ["--strict"]) => {
+    const file = join(TMP, `record-${Math.random().toString(36).slice(2)}.json`);
+    writeFileSync(file, JSON.stringify(record, null, 2));
+    const r = spawnSync("npx", ["tsx", CONVERSION_GATE, ...extraArgs, "--record", file], { encoding: "utf-8" });
+    return { code: r.status ?? -1, out: `${r.stdout ?? ""}${r.stderr ?? ""}` };
+  };
+
+  const good = runRecord(conversionRecordFixture());
+  assert(good.code === 0, `valid structured record must pass strict: ${good.out}`);
+
+  const missing = conversionRecordFixture();
+  delete missing.pages;
+  const missingRun = runRecord(missing);
+  assert(missingRun.code === 1, `missing pages must fail strict: ${missingRun.out}`);
+
+  const wrongType = conversionRecordFixture();
+  wrongType.converter = "poppler";
+  const wrongTypeRun = runRecord(wrongType);
+  assert(wrongTypeRun.code === 1, `wrong converter type must fail strict: ${wrongTypeRun.out}`);
+
+  const emptyArray = conversionRecordFixture();
+  emptyArray.pages = [];
+  const emptyRun = runRecord(emptyArray);
+  assert(emptyRun.code === 1, `empty pages array must fail strict: ${emptyRun.out}`);
+
+  const noCross = conversionRecordFixture();
+  noCross.cross_converter = { comparisons: [], single_converter_justification: "" };
+  const noCrossRun = runRecord(noCross);
+  assert(noCrossRun.code === 1, `empty comparisons without justification must fail strict: ${noCrossRun.out}`);
+
+  const pending = conversionRecordFixture();
+  pending.pages[1].disposition = "pending";
+  const pendingRun = runRecord(pending);
+  assert(pendingRun.code === 1, `pending disposition must fail strict: ${pendingRun.out}`);
+
+  const lowFidelity = conversionRecordFixture();
+  lowFidelity.pages[1].fidelity = 85;
+  const lowRun = runRecord(lowFidelity);
+  assert(lowRun.code === 1, `content fidelity below 90% must fail strict: ${lowRun.out}`);
+  assert(lowRun.out.includes("content-fidelity"), `fidelity failure names the content bar: ${lowRun.out}`);
+
+  const lowPhase1 = conversionRecordFixture();
+  lowPhase1.phase1.fidelity = 60;
+  const lowPhase1Run = runRecord(lowPhase1);
+  assert(lowPhase1Run.code === 1, `Phase-1 fidelity below 70% must fail strict: ${lowPhase1Run.out}`);
+
+  const handAuthored = conversionRecordFixture();
+  handAuthored.provenance = "hand-authored";
+  handAuthored.justification = "";
+  const handRun = runRecord(handAuthored);
+  assert(handRun.code === 1, `hand-authored record without justification must fail strict: ${handRun.out}`);
+  assert(handRun.out.includes("justification"), `hand-authored failure names the justification: ${handRun.out}`);
+
+  const lowReadingOrder = conversionRecordFixture();
+  lowReadingOrder.reading_order.score = 5;
+  const lowReadingOrderRun = runRecord(lowReadingOrder);
+  assert(lowReadingOrderRun.code === 0, `reading-order score must not be compared to fidelity thresholds: ${lowReadingOrderRun.out}`);
+
+  const nonStrict = conversionRecordFixture();
+  nonStrict.pages = [];
+  const nonStrictRun = runRecord(nonStrict, []);
+  assert(nonStrictRun.code === 0, `without --strict findings must exit 0: ${nonStrictRun.out}`);
+  assert(nonStrictRun.out.includes("FAIL"), `report-only run prints FAIL lines: ${nonStrictRun.out}`);
+
+  const missingRecord = join(TMP, "record-missing.json");
+  const missingFile = spawnSync("npx", ["tsx", CONVERSION_GATE, "--strict", "--record", missingRecord], { encoding: "utf-8" });
+  assert((missingFile.status ?? -1) === 2, `missing --record input must exit 2, got ${missingFile.status}`);
 });
 
 // T802/REQ-196h — red row for I5. A declared create reports the stored roster

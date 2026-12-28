@@ -2093,6 +2093,10 @@ const INTENDED_GAP_REQS = new Set([
   // guard (REQ-454) are builder/verifier tooling, not server-runtime
   // behavior.
   "REQ-452", "REQ-453", "REQ-454",
+  // Source conversion tooling (REQ-670) is the generic Convert entry point
+  // and Appendix G record validator owed by scripts/convert-source.ts and
+  // scripts/lib/convert-pdf.ts, not runtime `holonovel/src` behavior.
+  "REQ-670",
   // Lean-narrator integration (2026-09-26): extraction structural verification
   // (REQ-551) and extractor divergence flags (REQ-551a) are builder/verifier
   // pipeline contracts owed by the build tooling, not the runtime server.

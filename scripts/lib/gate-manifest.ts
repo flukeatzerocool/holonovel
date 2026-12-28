@@ -159,6 +159,12 @@ const RAW_GATES: Gate[] = [
     full: npm("test:ruleset-gates"),
   },
   {
+    name: "test:convert-tooling",
+    description: "Self-tests for generic Convert PDF tooling and conversion record validation (REQ-670)",
+    fast: npm("test:convert-tooling"),
+    full: npm("test:convert-tooling"),
+  },
+  {
     name: "test:world-provider",
     description: "Gate the world://kinds provider payload",
     fast: npm("test:world-provider"),

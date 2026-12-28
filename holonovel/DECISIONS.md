@@ -2457,7 +2457,7 @@ row). All other `TTRPG_*` variables are system or presentation.
 | Field | Value |
 |-------|-------|
 | Delta class | major |
-| Spec version | 2026.12.27 |
+| Spec version | 2026.12.28 |
 | Prior baseline | 2026-09-11 at spec hash `7effb44f…` |
 | Changed | spec + implementation + tooling — the §6.7 Update workflow run in full to reconcile the deployed server with the M1–M3/N1–N3 feature-parity program delivered after the prior baseline. State model changed (§7.7 gained the Event Log, Evidence, Belief State, Causal State, Transition Ledger, Knowledge Corpus, Agent Tasks, and Perception Ledger property groups) and the tool surface advanced 26 → 34 (`manage_belief`, `manage_identity`, `manage_causal`, `manage_corpus`, `manage_index`, `manage_graph`, `manage_agent`, `manage_perception`), so the delta classifies **major** and no fingerprint component was reusable. Also folded in the conformance-remediation work (REQ-129 cardinality, REQ-239 audit compaction, REQ-097 health fields, REQ-546 corpus bounds, REQ-388 `holodeck_config`, REQ-450 tool annotations). |
 | Reused | none — all five implementation-fingerprint components changed |
@@ -4207,7 +4207,7 @@ specification cites nothing. This index reports the specification's citations, n
 record's evidence inventory. Checked by `npm run check-req-index` against T29's row and
 test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is H6's scope.
 
-1358 requirements; 749 name a test id, 4 name a non-test surface, 605 name nothing.
+1359 requirements; 750 name a test id, 4 name a non-test surface, 605 name nothing.
 
 | REQ | Title | Appendix E date | Evidence |
 | --- | --- | --- | --- |
@@ -5536,6 +5536,7 @@ test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is 
 | REQ-667b | Free-space preflight | 2026-12-21 | T817 |
 | REQ-668 | Empty-result reason | 2026-12-21 | T818 |
 | REQ-669 | Output language | 2026-12-22 | T819 |
+| REQ-670 | Source conversion tooling | 2026-12-28 | T825 |
 | REQ-083g | State-condition activation | 2026-11-30 | T813 |
 | REQ-083h | Constant lore entries | 2026-11-30 | T813 |
 | REQ-622 | Room hazard annotations | 2026-10-30 | T741 |

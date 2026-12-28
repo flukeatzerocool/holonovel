@@ -1,0 +1,280 @@
+#!/usr/bin/env npx tsx
+/**
+ * convert-source.ts — generic Convert entry point for PDF sources. [entry point]
+ *
+ * Purpose: give ruleset conversions one reusable command for the Appendix G
+ * workflow (REQ-670). `probe` reports hidden text layers, columns, tables,
+ * encryption, scan/OCR need, and TOC bookmarks; `annotate` writes ATX
+ * Markdown with page comments, derived unique anchors, front-matter exclusion,
+ * and table candidates without touching the source; `fidelity` computes
+ * order-insensitive content fidelity, separate reading order, and OCR
+ * confidence, then emits the Appendix G.5 structured record.
+ *
+ * Mandatory utilities are checked in fixed order: pdftotext, pdftohtml,
+ * pdfinfo (the OCR path also checks pdftoppm and tesseract). A missing utility
+ * exits 1 naming it. Optional PyMuPDF falls back to poppler.
+ *
+ * Usage: npx tsx scripts/convert-source.ts <probe|annotate|fidelity> ...
+ * Exit codes: 0 = success, 1 = usage/validation/missing-utility failure,
+ * 2 = fatal unreadable input or unexpected error.
+ */
+import { existsSync, rmSync, writeFileSync } from "node:fs";
+import { handleHelp, parseValueFlag, rejectUnknown } from "./lib/args.js";
+import {
+  MissingUtilityError,
+  annotatePdf,
+  buildConversionRecord,
+  defaultConverter,
+  probePdf,
+  validateConversionRecord,
+  type ConversionArtifactRow,
+  type ConversionComparison,
+} from "./lib/convert-pdf.js";
+import { mkTempRoot } from "./lib/temp.js";
+
+const USAGE = `Usage: npx tsx scripts/convert-source.ts <command> [options]
+
+Commands:
+  probe <pdf>                                  Print PDF capability probe JSON.
+  annotate <pdf> --out <md>                    Write annotated ATX Markdown.
+  fidelity <pdf> --converted <md> --out <json> Emit the Appendix G.5 record.
+
+Fidelity options:
+  --comparison <page>:<converter>:<disagreements>:<disposition>  (repeatable)
+  --artifact <page>:<kind>:<disposition>:<description>           (repeatable)
+  --single-converter-justification <text>
+  --provenance tool|hand-authored              (default: tool)
+  --justification <text>                       (required for hand-authored)
+  --source-workflow convert|markdown           (default: convert)
+  --converter <name>                           (default: poppler)
+  --converter-version <version>                (default: detected poppler version)
+  --help, -h                                   Show this message.
+`;
+
+const VALUE_FLAGS = new Set([
+  "--out",
+  "--converted",
+  "--comparison",
+  "--artifact",
+  "--single-converter-justification",
+  "--provenance",
+  "--justification",
+  "--source-workflow",
+  "--converter",
+  "--converter-version",
+]);
+
+class CliError extends Error {
+  readonly code: number;
+
+  constructor(message: string, code = 1) {
+    super(message);
+    this.name = "CliError";
+    this.code = code;
+  }
+}
+
+function fail(message: string, code = 1): never {
+  throw new CliError(message, code);
+}
+
+function firstPositional(args: string[]): string | null {
+  for (let index = 0; index < args.length; index++) {
+    const arg = args[index]!;
+    if (VALUE_FLAGS.has(arg)) {
+      index++;
+      continue;
+    }
+    if (arg.startsWith("-")) continue;
+    return arg;
+  }
+  return null;
+}
+
+function flagValue(args: string[], flag: string): string | null {
+  const value = parseValueFlag(args, flag);
+  if (args.includes(flag) && (value === null || value.trim() === "")) fail(`${flag} requires a value`);
+  return value;
+}
+
+function collectFlagValues(args: string[], flag: string): string[] {
+  const values: string[] = [];
+  for (let index = 0; index < args.length; index++) {
+    if (args[index] !== flag) continue;
+    const value = args[index + 1];
+    if (!value || value.startsWith("--")) fail(`${flag} requires a value`);
+    values.push(value);
+    index++;
+  }
+  return values;
+}
+
+function requireInput(path: string, label: string): void {
+  if (!existsSync(path)) fail(`cannot read ${label} ${path}`, 2);
+}
+
+function parseComparison(raw: string): ConversionComparison {
+  const parts = raw.split(":");
+  if (parts.length < 4) {
+    fail(`invalid --comparison '${raw}' (expected <page>:<converter>:<disagreements>:<disposition>)`);
+  }
+  const [pageRaw, converter, disagreementsRaw, ...rest] = parts;
+  const page = Number.parseInt(pageRaw!, 10);
+  const disagreements = Number.parseInt(disagreementsRaw!, 10);
+  const disposition = rest.join(":");
+  if (!Number.isInteger(page) || page < 1 || !converter || !Number.isInteger(disagreements) || disagreements < 0 || !disposition) {
+    fail(`invalid --comparison '${raw}' (expected <page>:<converter>:<disagreements>:<disposition>)`);
+  }
+  return { page, converter, disagreements, disposition };
+}
+
+function parseArtifact(raw: string): ConversionArtifactRow {
+  const parts = raw.split(":");
+  if (parts.length < 4) {
+    fail(`invalid --artifact '${raw}' (expected <page>:<kind>:<disposition>:<description>)`);
+  }
+  const [pageRaw, kind, disposition, ...rest] = parts;
+  const page = Number.parseInt(pageRaw!, 10);
+  const description = rest.join(":");
+  if (!Number.isInteger(page) || page < 1 || !kind || !disposition || !description) {
+    fail(`invalid --artifact '${raw}' (expected <page>:<kind>:<disposition>:<description>)`);
+  }
+  return { page, kind, disposition, description };
+}
+
+function runProbe(args: string[]): number {
+  rejectUnknown(args, new Set(["--help", "-h"]), USAGE);
+  const pdf = firstPositional(args);
+  if (!pdf) fail("probe: missing <pdf>");
+  requireInput(pdf, "PDF");
+  const result = probePdf(pdf);
+  console.log(JSON.stringify(result, null, 2));
+  return 0;
+}
+
+function runAnnotate(args: string[]): number {
+  rejectUnknown(
+    args,
+    new Set(["--out", "--help", "-h"]),
+    USAGE,
+    new Set(["--out"]),
+  );
+  const pdf = firstPositional(args);
+  if (!pdf) fail("annotate: missing <pdf>");
+  const out = flagValue(args, "--out");
+  if (!out) fail("annotate: --out is required");
+  requireInput(pdf, "PDF");
+  const result = annotatePdf(pdf);
+  writeFileSync(out, result.markdown);
+  console.log(`annotated ${result.page_count} page(s) → ${out}`);
+  return 0;
+}
+
+function runFidelity(args: string[]): number {
+  rejectUnknown(
+    args,
+    new Set([
+      "--out",
+      "--converted",
+      "--comparison",
+      "--artifact",
+      "--single-converter-justification",
+      "--provenance",
+      "--justification",
+      "--source-workflow",
+      "--converter",
+      "--converter-version",
+      "--help",
+      "-h",
+    ]),
+    USAGE,
+    VALUE_FLAGS,
+  );
+  const pdf = firstPositional(args);
+  if (!pdf) fail("fidelity: missing <pdf>");
+  const converted = flagValue(args, "--converted");
+  if (!converted) fail("fidelity: --converted is required");
+  const out = flagValue(args, "--out");
+  if (!out) fail("fidelity: --out is required");
+  requireInput(pdf, "PDF");
+  requireInput(converted, "converted Markdown");
+
+  const comparisons = collectFlagValues(args, "--comparison").map(parseComparison);
+  const artifacts = collectFlagValues(args, "--artifact").map(parseArtifact);
+  const singleJustification = flagValue(args, "--single-converter-justification") ?? "";
+  if (comparisons.length === 0 && singleJustification.trim().length === 0) {
+    fail("fidelity: provide at least one --comparison or a non-empty --single-converter-justification");
+  }
+  const provenanceRaw = flagValue(args, "--provenance") ?? "tool";
+  if (provenanceRaw !== "tool" && provenanceRaw !== "hand-authored") {
+    fail("--provenance must be 'tool' or 'hand-authored'");
+  }
+  const justification = flagValue(args, "--justification") ?? "";
+  if (provenanceRaw === "hand-authored" && justification.trim().length === 0) {
+    fail("--justification is required for --provenance hand-authored");
+  }
+  const sourceWorkflowRaw = flagValue(args, "--source-workflow") ?? "convert";
+  if (sourceWorkflowRaw !== "convert" && sourceWorkflowRaw !== "markdown") {
+    fail("--source-workflow must be 'convert' or 'markdown'");
+  }
+  const converterName = flagValue(args, "--converter") ?? "poppler";
+  const converterVersion = flagValue(args, "--converter-version") ?? defaultConverter().version;
+
+  const workDir = mkTempRoot("convert-tooling-");
+  try {
+    const record = buildConversionRecord({
+      pdfPath: pdf,
+      convertedPath: converted,
+      comparisons,
+      singleConverterJustification: singleJustification,
+      artifacts,
+      provenance: provenanceRaw,
+      justification,
+      sourceWorkflow: sourceWorkflowRaw,
+      converter: { name: converterName, version: converterVersion },
+      workDir,
+    });
+    const errors = validateConversionRecord(record);
+    if (errors.length > 0) {
+      for (const error of errors) console.error(`record validation: ${error}`);
+      fail("fidelity: refusing to emit an invalid Appendix G.5 record");
+    }
+    writeFileSync(out, `${JSON.stringify(record, null, 2)}\n`);
+    console.log(`wrote Appendix G.5 record → ${out}`);
+    return 0;
+  } finally {
+    rmSync(workDir, { recursive: true, force: true });
+  }
+}
+
+function main(): number {
+  const argv = process.argv.slice(2);
+  if (handleHelp(argv, USAGE)) return 0;
+  const command = argv[0];
+  if (!command) {
+    console.error(USAGE);
+    return 1;
+  }
+  const args = argv.slice(1);
+  if (command === "probe") return runProbe(args);
+  if (command === "annotate") return runAnnotate(args);
+  if (command === "fidelity") return runFidelity(args);
+  console.error(`unknown command: ${command}`);
+  console.error(USAGE);
+  return 1;
+}
+
+try {
+  process.exit(main());
+} catch (error) {
+  if (error instanceof CliError) {
+    console.error(error.message);
+    process.exit(error.code);
+  }
+  if (error instanceof MissingUtilityError) {
+    console.error(error.message);
+    process.exit(1);
+  }
+  console.error(`convert-source: fatal: ${(error as Error).message}`);
+  process.exit(2);
+}

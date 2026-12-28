@@ -62,16 +62,35 @@ builder asks only Convert's questions and validates structure (Appendix G, H).
 **Happy path.**
 
 1. Name the PDF/HTML/web source and the target ruleset.
-2. Convert each source to Markdown, preserving structure and headings.
-3. Validate structure against Appendix G (source conversion) and Appendix H
+2. Probe a PDF source for hidden text layers, columns, tables, encryption,
+   scan/OCR need, and TOC bookmarks:
+   `npm run convert-source probe -- <source.pdf>`.
+3. Convert each source to Markdown, preserving structure and headings. For a
+   PDF, write annotated Markdown with page comments, unique anchors, and table
+   candidates (source unchanged):
+   `npm run convert-source annotate -- <source.pdf> --out <converted.md>`.
+4. Validate structure against Appendix G (source conversion) and Appendix H
    (preparation checklist).
-4. Confirm the converted Markdown is Build-ready before handing off to the
+5. Emit the Appendix G.5 structured record (supply `--comparison` rows or a
+   `--single-converter-justification`, and `--artifact` rows as needed):
+   `npm run convert-source fidelity -- <source.pdf> --converted <converted.md> --out <record.json> --single-converter-justification "<reason>"`.
+6. Verify the conversion evidence:
+   `npx tsx holonovel/scripts/check-conversion-evidence.ts --strict --record <record.json>`
+   (or the DECISIONS.md G.5 table fallback when no structured record exists).
+7. Confirm the converted Markdown is Build-ready before handing off to the
    Build workflow.
 
 **Recovery.**
 
 If a converter drops headings or tables, re-run with a validated converter
 (Appendix G.6 cross-verifies converters) rather than hand-editing the output.
+A missing PDF utility fails with exit 1 naming the missing tool; install it or
+use the poppler fallback path (optional PyMuPDF only adds TOC bookmarks). When
+no second converter is available, re-run `convert-source fidelity` with a
+non-empty `--single-converter-justification`; a hand-authored record needs
+`--provenance hand-authored --justification "<reason>"`. A rejected record
+names the failing field or threshold — fix the record and re-run
+`check-conversion-evidence --strict --record <record.json>`.
 
 ### V.3 Synthesize
 

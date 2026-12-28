@@ -590,7 +590,7 @@ Sub-REQs (XXXa, XXXb) handle composable concerns. Enforced by `npm run check`._
 | §       | Title                               | REQs                                                |
 |---------|-------------------------------------|-----------------------------------------------------|
 | 5.1    | Output and Error Contracts                              | 001–004, 060–062, 064, 070, 071, 101, 113, 118, 179, 184, 194, 277, 280, 425, 548, 659, 668 |
-| 5.2    | Extraction and Confidence                               | 010–018, 099, 102, 111, 146, 147, 153, 154, 207, 209, 210, 212, 214, 215, 225, 270–272, 315, 324, 354, 452–454, 551, 559, 562, 582, 585 |
+| 5.2    | Extraction and Confidence                               | 010–018, 099, 102, 111, 146, 147, 153, 154, 207, 209, 210, 212, 214, 215, 225, 270–272, 315, 324, 354, 452–454, 551, 559, 562, 582, 585, 670 |
 | 5.3    | Tools, Resources, and Lookups                           | 020–025, 057–059, 063, 067, 078, 105–107, 110, 112, 138, 139, 160–164, 169, 182, 183, 187, 269, 278, 296, 323, 388, 408, 411, 413–415, 426, 427, 450, 552–555, 567–581, 583–584, 587–588, 606–610, 669 |
 | 5.4    | Decision Workflows                                      | 042, 056, 104, 140, 151, 152, 181, 190–193, 224, 235, 399, 548 |
 | 5.5    | Badges and Access                                       | 030–032, 066, 109, 133–137, 148–150, 159, 180, 211, 216, 220, 223, 275, 276, 281, 286, 304–306, 598–600 |
@@ -1212,6 +1212,10 @@ mechanically verified by `scripts/validate.ts`. When a spec revision adds a new
 | REQ-562 | T655 (scripts/lib/front-matter) |
 | REQ-582 | T681 |
 | REQ-585 | T685 |
+| REQ-670 | T825 (scripts/test-convert-tooling.ts) |
+
+**REQ-670 — Source conversion tooling.**
+The Convert entry point SHALL provide `convert-source` with `probe`, `annotate`, and `fidelity` subcommands for PDF sources per Appendix G.3, G.5, and G.6. Mandatory PDF utilities SHALL be checked in fixed order, and a missing utility SHALL exit 1 naming it, with optional PyMuPDF falling back to poppler. Fidelity SHALL compute order-insensitive content fidelity, separate reading order, and OCR confidence, emit the Appendix G.5 record with provenance and `source_workflow`, and require a justification for hand-authored records. Verification SHALL reject unknown flags and validate the structured record, exiting non-zero only under `--strict`. *Acceptance criterion:* T825 exercises probe, annotate, fidelity, and structured-record validation. _Check:_ T825.
 
 **REQ-551 — Extraction structural verification.**
 Before a ruleset package is assembled, the builder SHALL run deterministic structural checks over the extracted model: every indexed anchor SHALL resolve to a source heading, every extracted entry SHALL carry a source anchor, and every declared cross-reference SHALL close against the index. A failed check SHALL block assembly and name the offending entries. The checks SHALL run without model inference.
@@ -11148,6 +11152,7 @@ date-stamps matching CHANGELOG entries.
 | REQ-667b | Free-space preflight | 2026-12-21 |
 | REQ-668 | Empty-result reason | 2026-12-21 |
 | REQ-669 | Output language | 2026-12-22 |
+| REQ-670 | Source conversion tooling | 2026-12-28 |
 | REQ-083g | State-condition activation | 2026-11-30 |
 | REQ-083h | Constant lore entries | 2026-11-30 |
 | REQ-622 | Room hazard annotations | 2026-10-30 |
@@ -11725,7 +11730,7 @@ diet.
 | T539 | Automated | Pattern Buffer partial-run disposition: a Pattern Buffer execution recording fewer verdicts than the scoped set without a fingerprint-rule reason or an operator-acceptance entry naming each skipped sub-workflow fails handoff verification; with such an entry, the run passes. | REQ-141l |
 | T540 | Automated | Blocking classification single source: assert every sub-workflow marked blocking in its prose pass criterion appears in the §6.6 exit-criteria blocking list, and vice versa; a conflict is a process-compliance finding. | REQ-142c |
 | T541 | Automated | Vendor manifest verification: run `holonovel/scripts/check-vendor-manifest.ts` against `narrative_world_model/MANIFEST.md` — assert every hash-bearing row matches its source file's recomputed SHA-256, that every row carries an absolute `https://source_url`, and that a modified vendor source file or a row with its URL deleted fails the strict check until the manifest entry is re-audited or the URL restored. | REQ-451, REQ-451a |
-| T542 | Automated | Conversion evidence verification: run `holonovel/scripts/check-conversion-evidence.ts` against DECISIONS.md — assert a ruleset-free or Markdown-only build reports "conversion not selected — waived" and exits zero; assert a DECISIONS.md recording a fidelity rate below 90% or a `pending` artifact disposition fails the strict check. | REQ-452 |
+| T542 | Automated | Conversion evidence verification: run `holonovel/scripts/check-conversion-evidence.ts` against DECISIONS.md or a structured `--record <json>` — assert a ruleset-free or Markdown-only build reports "conversion not selected — waived" and exits zero; assert unknown flags exit 1; assert `--strict` alone turns findings into exit 1 (report-only exits 0); assert a structured G.5 record or DECISIONS G.5 table fallback is validated for required fields, types, non-empty arrays, thresholds (90% content, 70% Phase-1 trial row), dispositions with no `pending`, provenance justification for hand-authored records, reading-order separation, and cross-converter or `[single-converter]` recording; assert prose percentages and reading-order lines are ignored. | REQ-452 |
 | T543 | Automated | Extraction evidence-map parity: assert every REQ in §5.2 has a coverage-map row or an explicit non-harness disposition; assert a §5.2 REQ lacking both fails validation. | REQ-453 |
 | T544 | Automated | Intended-gap whitelist discipline: assert `npm run validate` exits non-zero when a whitelisted REQ is cited in server source without a disposition; assert a builder-side whitelisted REQ passes; assert REQ-067 is absent from the intended-gap whitelist and buckets to C when source-cited and exercised. | REQ-454 |
 | T545 | Automated | Event log append: append two observations and assert deterministic ordinals 1 then 2 in append order, reproduced on replay with the same inputs; after a restart the retained ordinals survive and the next append continues at the next ordinal. | REQ-455 |
@@ -12006,6 +12011,7 @@ diet.
 | T822 | Automated | Vow milestone description consistency: `manage_vow (action: set)` create and update refuse a description with an explicit `Milestones:` list whose count differs from `rank_track`, naming the vow and counts; matching lists and prose without the marker pass; import refuses mismatches in every mode and reports them in dry-run; persisted Novels load unchanged and warn through `manage_diagnostics (action: verify)`. | REQ-289f |
 | T823 | Automated | Derived context consistency: a persisted Novel whose `gm_context.countdown_positions` or `faction_clocks` disagree with canonical countdown or faction state recomputes both from canonical state on load, resume, and before serialization; `save_context` captures the same values; entries added or removed canonically appear or drop from the summary; a Novel without saved context keeps `gm_context` empty. | REQ-232e |
 | T824 | Automated | Checkpoint encoding and scaling: a saved Novel stamps `novel_format_version: 4`; checkpoints store `state_encoding: "gzip-base64"` with an encoded string `state`; v3 raw checkpoints load, restore/list/remove, and re-encode on the next save; export with `include_checkpoints` round-trips through import and clone preserves checkpoints; corrupt or unsupported `state_encoding` fails loudly naming `checkpoints[<i>].state` and the save path; `isFutureFormatVersion(4, 3)` and `(5, 4)` hold; the synthetic 10-checkpoint large-history benchmark reduces checkpoint bytes by at least 70% versus the recorded baseline with save writes per operation not increased; median write latency is advisory telemetry. | REQ-241d |
+| T825 | Automated | Source conversion tooling: `convert-source probe` detects hidden text layers, columns, tables, encryption, scan/OCR need, and TOC bookmarks (with PyMuPDF fallback recording bookmarks unavailable); mandatory utilities are checked in fixed order and a missing utility exits 1 naming it (including `pdftoppm` then `tesseract` on the OCR path); `annotate` writes ATX Markdown with page comments, derived unique anchors, front-matter exclusion, and table candidates without changing the source; `fidelity` computes order-insensitive content fidelity, separate reading order, and OCR confidence, records supplied comparisons/artifacts or a single-converter justification, emits the Appendix G.5 record with provenance and `source_workflow`, and refuses invalid or unjustified records. | REQ-670 |
 
 ---
 
@@ -12117,6 +12123,15 @@ until resolved).
 
 ### G.3 PDF-Specific Protocol
 
+**Tooling contract.** The Convert entry point SHALL use `convert-source` (REQ-670).
+Mandatory PDF utilities are checked in fixed order: `pdftotext`, `pdftohtml`, `pdfinfo`,
+then `pdftoppm` and `tesseract` on the OCR path; a missing utility exits 1 naming it.
+Optional PyMuPDF supplies TOC bookmarks; when absent the tooling falls back to poppler and
+records bookmarks unavailable. `probe` reports hidden text layers, columns, tables,
+encryption, scan/OCR need, and TOC bookmarks; `annotate` writes ATX Markdown with page
+comments, unique anchors derived by the server's anchor algorithm, front-matter exclusion,
+and table candidates without altering the source; `fidelity` emits the G.5 record.
+
 When C1 is PDF, the conversion SHALL additionally:
 
 **Hidden-text-layer detection.** Before extraction, detect a hidden text layer by
@@ -12227,6 +12242,25 @@ narrative:
 | 34   | stat-block   | 88%        | missing inline bold | fixed |
 | 56   | procedure    | 97%        | — | — |
 
+**Structured record.** The Convert entry point SHALL emit the G.5 record as JSON
+(`schema_version: 1`) from `convert-source fidelity` carrying `source_workflow`,
+`provenance` (`tool` or `hand-authored`), `justification`, `converter {name, version}`,
+`source {path, sha256}`, `phase1 {page, fidelity}`, `reading_order {score, metric}`,
+`ocr {used, confidence, mean_chars_per_page}`, non-empty `pages` rows
+`{page, content_type, fidelity, artifacts, disposition}`, `artifacts` rows
+`{page, kind, description, disposition}`, and
+`cross_converter {comparisons, single_converter_justification}`. A hand-authored record
+requires a non-empty `justification`. Content fidelity is checked at 90% per content-type
+row and the Phase-1 trial at 70%; `reading_order.score` is recorded separately and never
+compared to those thresholds; no `pending` disposition is emitted. Verification reads the
+record with `check-conversion-evidence --record <json>`.
+
+**DECISIONS.md fallback.** Where the legacy DECISIONS.md form is used, verification parses
+only the G.5 table above, requires a defined `phase-1 trial` row, and requires a non-empty
+`Justification:` line plus a cross-converter line or a `[single-converter]` finding with
+justification. Reading-order lines and prose percentages are not fidelity records and
+SHALL NOT be compared to the thresholds.
+
 Additional context (diff narrative, converter parameters, sampling-phase results) MAY
 follow the table as prose.
 
@@ -12243,6 +12277,13 @@ and disagreement count SHALL be recorded in DECISIONS.md (5).
 If no second converter satisfying the capability profile is available for the source
 format, the builder SHALL record a `[single-converter]` finding in DECISIONS.md (5)
 with the justification — informational, not blocking.
+
+`convert-source fidelity` SHALL record supplied cross-converter comparisons
+(`--comparison`) and artifact dispositions (`--artifact`) in the G.5 record; when no second
+converter is available it requires a non-empty `--single-converter-justification`, and it
+refuses to emit a record with neither. It also records provenance (`--provenance tool`,
+default, or `hand-authored`, which requires `--justification`) and `source_workflow`
+(`convert` default, or `markdown`).
 
 **Pin.** The converter and its version are recorded in DECISIONS.md (2); the same
 converter produces the frozen Markdown and any later diagnostic re-run.
@@ -14021,16 +14062,35 @@ builder asks only Convert's questions and validates structure (Appendix G, H).
 **Happy path.**
 
 1. Name the PDF/HTML/web source and the target ruleset.
-2. Convert each source to Markdown, preserving structure and headings.
-3. Validate structure against Appendix G (source conversion) and Appendix H
+2. Probe a PDF source for hidden text layers, columns, tables, encryption,
+   scan/OCR need, and TOC bookmarks:
+   `npm run convert-source probe -- <source.pdf>`.
+3. Convert each source to Markdown, preserving structure and headings. For a
+   PDF, write annotated Markdown with page comments, unique anchors, and table
+   candidates (source unchanged):
+   `npm run convert-source annotate -- <source.pdf> --out <converted.md>`.
+4. Validate structure against Appendix G (source conversion) and Appendix H
    (preparation checklist).
-4. Confirm the converted Markdown is Build-ready before handing off to the
+5. Emit the Appendix G.5 structured record (supply `--comparison` rows or a
+   `--single-converter-justification`, and `--artifact` rows as needed):
+   `npm run convert-source fidelity -- <source.pdf> --converted <converted.md> --out <record.json> --single-converter-justification "<reason>"`.
+6. Verify the conversion evidence:
+   `npx tsx holonovel/scripts/check-conversion-evidence.ts --strict --record <record.json>`
+   (or the DECISIONS.md G.5 table fallback when no structured record exists).
+7. Confirm the converted Markdown is Build-ready before handing off to the
    Build workflow.
 
 **Recovery.**
 
 If a converter drops headings or tables, re-run with a validated converter
 (Appendix G.6 cross-verifies converters) rather than hand-editing the output.
+A missing PDF utility fails with exit 1 naming the missing tool; install it or
+use the poppler fallback path (optional PyMuPDF only adds TOC bookmarks). When
+no second converter is available, re-run `convert-source fidelity` with a
+non-empty `--single-converter-justification`; a hand-authored record needs
+`--provenance hand-authored --justification "<reason>"`. A rejected record
+names the failing field or threshold — fix the record and re-run
+`check-conversion-evidence --strict --record <record.json>`.
 
 ### V.3 Synthesize
 

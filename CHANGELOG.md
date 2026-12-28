@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-28 — Convert tooling and structured conversion evidence (Increment A)
+
+Adds the generic `convert-source` PDF entry point and hardens conversion-evidence verification with a structured Appendix G.5 record so converters share one probe/annotate/fidelity path and prose percentages can no longer stand in for a record.
+
+- Adds `scripts/convert-source.ts` (`probe`, `annotate`, `fidelity`) and shared `scripts/lib/convert-pdf.ts`: fixed-order mandatory PDF utility checks with named exit-1 failures, poppler fallback when optional PyMuPDF is absent (bookmarks recorded unavailable), ATX Markdown annotation with page comments, server-derived unique anchors, front-matter exclusion, and table candidates without changing the source, order-insensitive content fidelity, separate reading order, and OCR confidence.
+- Emits the structured Appendix G.5 JSON record (`schema_version: 1`, `source_workflow`, `provenance` with hand-authored justification, converter/version, source hash, Phase-1 trial, per-page rows, artifacts, cross-converter comparisons or single-converter justification); `--record` and the DECISIONS G.5 table fallback are validated by one shared validator. No numeric default changed — 90%/70% thresholds and the 200-character scan floor are inherited; rejected alternative was loosening thresholds instead of structuring the record.
+- Hardens `holonovel/scripts/check-conversion-evidence.ts`: unknown flags exit 1, only `--strict` turns findings into exit 1, `--record` replaces DECISIONS, the fallback parses only the G.5 table with a defined `phase-1 trial` row and requires a `Justification:` line plus cross-converter or `[single-converter]` record, dispositions reject `pending`, and reading-order/threshold prose is ignored; the record-free waived path is preserved.
+- Adds REQ-670 (`_Check:_ T825`) in §5.2, amends Appendices G.3/G.5/G.6 and V.2, adds T825 in `scripts/test-convert-tooling.ts` wired as `test:convert-tooling`, extends T542, and adds REQ-670 to `INTENDED_GAP_REQS`.
+- Regenerated/updated surfaces: `holonovel.md`, `spec/build-phase-map.md`, `holonovel/src/generated/g7-attestation.ts`, `holonovel/DECISIONS.md`, `spec/audit/req-coverage.md`, `spec/audit/performance-record.json`, `AGENTS.md`, `holonovel/AGENTS.md`, `holonovel/src/index.ts`, `holonovel/package.json`, `holonovel/package-lock.json`, `holonovel/server.json`, and the four fixture package manifests/parts; CHANGELOG.md added.
+
 ## 2026-12-27 — Wiki audit remediation and drift prevention
 
 Fixes every finding from the 2026-12-27 wiki audit and adds deterministic checks and publish-pipeline refresh so the guide cannot silently drift from the server again.

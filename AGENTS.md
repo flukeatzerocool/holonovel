@@ -63,6 +63,11 @@ scripts/graph-deps.ts         REQ dependency graph (DOT/Graphviz output)
 scripts/lib/parse-spec.ts     Shared parsers (readSpec, extractReqBodies, extractReqHeaders)
 scripts/lib/parse-readme.ts   README structural parsers (headings, links, blockquotes)
 scripts/lib/hash.ts           Shared SHA-256 helpers (sha256, hashFile)
+scripts/convert-source.ts     Generic Convert entry point: PDF probe, annotate, and
+                          fidelity subcommands (REQ-670)
+scripts/lib/convert-pdf.ts    Shared PDF probe/annotate/fidelity helpers, Appendix G.5
+                          record validation, and DECISIONS fallback parser (REQ-670)
+scripts/test-convert-tooling.ts  Self-tests for the Convert PDF tooling (T825)
 scripts/lib/walk.ts           Shared recursive file walker (walkFiles, walkTsFiles)
 scripts/lib/similarity.ts     Shared tokenize + Jaccard for near-duplicate checks
 scripts/lib/script-discipline.ts Pure script-discipline detectors (contentIssues, shellIssues)
@@ -373,6 +378,7 @@ This runs (the table is generated from the gate manifest):
 | `test:workflows` | yes | yes | Self-tests for the CI workflow pin and job-hygiene detectors |
 | `test:commit-plan` | yes | yes | Self-tests for the session commit planner and subject hook |
 | `test:ruleset-gates` | yes | yes | Self-tests for the ruleset package gates |
+| `test:convert-tooling` | yes | yes | Self-tests for generic Convert PDF tooling and conversion record validation (REQ-670) |
 | `test:world-provider` | yes | yes | Gate the world://kinds provider payload |
 | `test:data-dir` | yes | yes | Portable data directory and in-work-tree state warning (REQ-397/REQ-613) |
 | `check-server-manifest` | yes | yes | Registry manifest schema validation (REQ-428) |

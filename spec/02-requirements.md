@@ -7,7 +7,7 @@ Sub-REQs (XXXa, XXXb) handle composable concerns. Enforced by `npm run check`._
 | §       | Title                               | REQs                                                |
 |---------|-------------------------------------|-----------------------------------------------------|
 | 5.1    | Output and Error Contracts                              | 001–004, 060–062, 064, 070, 071, 101, 113, 118, 179, 184, 194, 277, 280, 425, 548, 659, 668 |
-| 5.2    | Extraction and Confidence                               | 010–018, 099, 102, 111, 146, 147, 153, 154, 207, 209, 210, 212, 214, 215, 225, 270–272, 315, 324, 354, 452–454, 551, 559, 562, 582, 585 |
+| 5.2    | Extraction and Confidence                               | 010–018, 099, 102, 111, 146, 147, 153, 154, 207, 209, 210, 212, 214, 215, 225, 270–272, 315, 324, 354, 452–454, 551, 559, 562, 582, 585, 670 |
 | 5.3    | Tools, Resources, and Lookups                           | 020–025, 057–059, 063, 067, 078, 105–107, 110, 112, 138, 139, 160–164, 169, 182, 183, 187, 269, 278, 296, 323, 388, 408, 411, 413–415, 426, 427, 450, 552–555, 567–581, 583–584, 587–588, 606–610, 669 |
 | 5.4    | Decision Workflows                                      | 042, 056, 104, 140, 151, 152, 181, 190–193, 224, 235, 399, 548 |
 | 5.5    | Badges and Access                                       | 030–032, 066, 109, 133–137, 148–150, 159, 180, 211, 216, 220, 223, 275, 276, 281, 286, 304–306, 598–600 |
@@ -629,6 +629,10 @@ mechanically verified by `scripts/validate.ts`. When a spec revision adds a new
 | REQ-562 | T655 (scripts/lib/front-matter) |
 | REQ-582 | T681 |
 | REQ-585 | T685 |
+| REQ-670 | T825 (scripts/test-convert-tooling.ts) |
+
+**REQ-670 — Source conversion tooling.**
+The Convert entry point SHALL provide `convert-source` with `probe`, `annotate`, and `fidelity` subcommands for PDF sources per Appendix G.3, G.5, and G.6. Mandatory PDF utilities SHALL be checked in fixed order, and a missing utility SHALL exit 1 naming it, with optional PyMuPDF falling back to poppler. Fidelity SHALL compute order-insensitive content fidelity, separate reading order, and OCR confidence, emit the Appendix G.5 record with provenance and `source_workflow`, and require a justification for hand-authored records. Verification SHALL reject unknown flags and validate the structured record, exiting non-zero only under `--strict`. *Acceptance criterion:* T825 exercises probe, annotate, fidelity, and structured-record validation. _Check:_ T825.
 
 **REQ-551 — Extraction structural verification.**
 Before a ruleset package is assembled, the builder SHALL run deterministic structural checks over the extracted model: every indexed anchor SHALL resolve to a source heading, every extracted entry SHALL carry a source anchor, and every declared cross-reference SHALL close against the index. A failed check SHALL block assembly and name the offending entries. The checks SHALL run without model inference.
