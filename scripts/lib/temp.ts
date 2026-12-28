@@ -26,6 +26,7 @@ export const TEMP_PREFIXES = [
   "session-audit-",
   "clean-tmp-test-",
   "validate-readme-fixture-",
+  "wiki-gate-fixture-",
   "holonovel-upgrade-",
   "holonovel-empty-results-",
   "holonovel-empty-disabled-",

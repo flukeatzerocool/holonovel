@@ -6,179 +6,19 @@
  * the assembled spec and writes them into README.md and the wiki. Exit codes:
  * 0 = refreshed, 1 = a referenced property or command was missing.
  */
-import { readFileSync, writeFileSync, readdirSync, existsSync } from "node:fs";
+import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { join, basename } from "node:path";
-import { extractH2Headings, extractReqBodies } from "./lib/parse-spec";
 import { handleHelp, parseFlag } from "./lib/args.js";
+import {
+  extractProperties,
+  findStaleMarkers,
+  injectMarkers,
+  README_PATH,
+  WIKI_DIR,
+  PKG_PATH,
+} from "./lib/spec-properties.js";
 
 const root = join(import.meta.dirname, "..");
-
-const SPEC_PATH = join(root, "holonovel.md");
-const README_PATH = join(root, "README.md");
-const WIKI_DIR = join(root, ".holonovel-state", "wiki");
-const PKG_PATH = join(root, "package.json");
-const SERVER_AGENTS_PATH = join(root, "holonovel", "AGENTS.md");
-
-interface SpecProperties {
-  req_count: number;
-  line_count: number;
-  appendix_range: string;
-  main_section_count: number;
-  gate_list: string;
-  verification_workflow_count: number;
-  version: string;
-  date: string;
-  tool_count: number;
-  resource_count: number;
-  prompt_count: number;
-  [key: string]: string | number;
-}
-
-// Parse the T511-gated tool-surface line from holonovel/AGENTS.md
-// ("McpServer: 36 action-discriminator tools, 40 resources and 21 resource
-// templates, 6 host prompts ..."). Returns zeros when the line is absent or
-// unparseable, so the wiki renders nothing rather than a stale hand-written
-// number.
-function extractServerSurface(): { tool_count: number; resource_count: number; prompt_count: number } {
-  const zero = { tool_count: 0, resource_count: 0, prompt_count: 0 };
-  if (!existsSync(SERVER_AGENTS_PATH)) return zero;
-  const text = readFileSync(SERVER_AGENTS_PATH, "utf-8");
-  const m = text.match(
-    /(\d+)\s+action-discriminator tools,\s*~?(\d+)\s+resources(?:\s+and\s+\d+\s+resource templates)?,\s*(\d+)\s+(?:host\s+)?prompts/
-  );
-  if (!m) return zero;
-  return { tool_count: Number(m[1]), resource_count: Number(m[2]), prompt_count: Number(m[3]) };
-}
-
-function extractProperties(): SpecProperties {
-  const spec = readFileSync(SPEC_PATH, "utf-8");
-  const pkg = JSON.parse(readFileSync(PKG_PATH, "utf-8"));
-
-  const reqCount = new Set(
-    [...extractReqBodies(spec).keys()].map((id) => id.replace(/[a-z]\d*$/, ""))
-  ).size;
-  const surface = extractServerSurface();
-
-  const lines = spec.split("\n");
-  const lineCount = lines.length;
-
-  const appendixLetters = [...spec.matchAll(/^## Appendix ([A-Z]):/gm)]
-    .map((m) => m[1])
-    .sort();
-  const appendixRange = appendixLetters.length > 0
-    ? `${appendixLetters[0]}–${appendixLetters[appendixLetters.length - 1]}`
-    : "none";
-
-  const allH2s = extractH2Headings(spec);
-  const mainSections = allH2s.filter((h) =>
-    !h.startsWith("Appendix ") && !h.startsWith("Contents")
-  );
-  const mainSectionCount = mainSections.length;
-
-  const gateMatches = [...spec.matchAll(/\b(G\d+[a-z]?)\b/g)];
-  const uniqueGates = new Set(gateMatches.map((m) => m[1]));
-  const gatesArray = [...uniqueGates].sort((a, b) => {
-    const aNum = parseInt(a.match(/\d+/)?.[0] ?? "0");
-    const bNum = parseInt(b.match(/\d+/)?.[0] ?? "0");
-    if (aNum !== bNum) return aNum - bNum;
-    return (a.match(/[a-z]/)?.[0] ?? "").localeCompare(b.match(/[a-z]/)?.[0] ?? "");
-  });
-  const gateList = gatesArray.join(", ");
-  const verificationWorkflowCount = gatesArray.length;
-
-  const version = pkg.version;
-  const date = version.replace(/\./g, "-");
-
-  return {
-    req_count: reqCount,
-    line_count: lineCount,
-    appendix_range: appendixRange,
-    main_section_count: mainSectionCount,
-    gate_list: gateList,
-    verification_workflow_count: verificationWorkflowCount,
-    version,
-    date,
-    tool_count: surface.tool_count,
-    resource_count: surface.resource_count,
-    prompt_count: surface.prompt_count,
-  };
-}
-
-function formatNumber(n: number): string {
-  return n.toLocaleString("en-US");
-}
-
-function propertyDisplay(name: string, value: string | number): string {
-  switch (name) {
-    case "line_count":
-    case "req_count":
-      return formatNumber(Number(value));
-    default:
-      return String(value);
-  }
-}
-
-// Value-token grammar per property. Alternation order matters: gate_list and
-// appendix_range precede the bare numeric token so their leading characters
-// (G, A–Z) are not swallowed by `\d[\d,]*`; date and version precede numeric so
-// a version string like 2026.09.04 is not truncated at the first dot.
-const VALUE_TOKEN =
-  `G\\d+[a-z]?(?:,\\s*G\\d+[a-z]?)*` +
-  `|[A-Z]–[A-Z]` +
-  `|\\d{4}-\\d{2}-\\d{2}` +
-  `|\\d+\\.\\d+\\.\\d+` +
-  `|\\d[\\d,]*`;
-
-const MARKER_PATTERN = `<!--\\s*@spec:(\\w+)\\s*-->( ?)((?:${VALUE_TOKEN}))?`;
-
-// Compare the marker values in a file against the expected property values
-// without writing. Used by --check to fail when a marker has drifted from the
-// spec-derived value (e.g. a hand-edited README date).
-function findStaleMarkers(
-  filePath: string,
-  props: SpecProperties
-): { prop: string; expected: string; actual: string | undefined }[] {
-  const content = readFileSync(filePath, "utf-8");
-  const stale: { prop: string; expected: string; actual: string | undefined }[] = [];
-  for (const m of content.matchAll(new RegExp(MARKER_PATTERN, "g"))) {
-    const propName = m[1];
-    if (!(propName in props)) continue;
-    const expected = propertyDisplay(propName, props[propName]);
-    if (m[3] !== expected) stale.push({ prop: propName, expected, actual: m[3] });
-  }
-  return stale;
-}
-
-// Idempotent marker injection. A marker `<!-- @spec:NAME -->` persists; the
-// value lives immediately after it. On first injection the value is inserted
-// between the marker and the following prose; on later runs the existing value
-// (captured by the grammar above) is swapped only when it differs, so repeated
-// pipeline runs produce no churn. The single optional space between `-->` and
-// the value (present in the hand-authored template, absent once injected) is
-// preserved so inline prose stays correctly spaced.
-function injectMarkers(filePath: string, props: SpecProperties): { changed: boolean; matched: boolean } {
-  const content = readFileSync(filePath, "utf-8");
-
-  const markerRe = new RegExp(MARKER_PATTERN, "g");
-  let changed = false;
-  let matched = false;
-
-  const updated = content.replace(markerRe, (match, propName: string, gap: string, existing?: string) => {
-    matched = true;
-    if (!(propName in props)) return match;
-    const value = propertyDisplay(propName, props[propName]);
-    if (existing === value) return match;
-    changed = true;
-    return `<!-- @spec:${propName} -->${value}${gap}`;
-  });
-
-  if (changed) {
-    writeFileSync(filePath, updated);
-    const rel = filePath.replace(root + "/", "");
-    console.log(`  OK   ${rel}`);
-  }
-  return { changed, matched };
-}
 
 function getWikiPageFiles(): string[] {
   if (!existsSync(WIKI_DIR)) return [];
@@ -279,8 +119,8 @@ function main(): void {
   handleHelp(process.argv, USAGE);
   const checkMode = parseFlag(process.argv, "--check");
   const includeWiki = parseFlag(process.argv, "--include-wiki");
-  const props = extractProperties();
-  const errors: string[] = [];
+  const { props, errors: propertyErrors } = extractProperties();
+  const errors: string[] = [...propertyErrors];
   const warnings: string[] = [];
 
   console.log("=== Spec properties ===\n");
@@ -290,9 +130,15 @@ function main(): void {
   console.log(`  Appendix range:    ${props.appendix_range}`);
   console.log(`  Body sections:     ${props.main_section_count}`);
   console.log(`  Verification gates: ${props.verification_workflow_count} (${props.gate_list})`);
-  console.log(`  Tool surface:      ${props.tool_count} tools, ${props.resource_count} resources, ${props.prompt_count} prompts`);
+  console.log(`  Tool surface:      ${props.tool_count} tools, ${props.prompt_count} host prompts`);
   console.log(`  Version:           ${props.version}`);
   console.log(`  Date:              ${props.date}`);
+
+  if (propertyErrors.length > 0) {
+    for (const e of propertyErrors) console.error(`  FAIL  ${e}`);
+    console.error(`\n${propertyErrors.length} property extraction error(s).`);
+    process.exit(1);
+  }
 
   if (checkMode) {
     console.log("\n=== Checking markers ===\n");
