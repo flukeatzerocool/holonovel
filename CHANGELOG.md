@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-27 — Wiki audit remediation and drift prevention
+
+Fixes every finding from the 2026-12-27 wiki audit and adds deterministic checks and publish-pipeline refresh so the guide cannot silently drift from the server again.
+
+- Fixes spec-property extraction to derive `tool_count` from `holonovel/tool-definitions.json` and prompt names/count from `server.prompt("<name>")` registrations in `holonovel/src/index.ts`, drops the unpinned `resource_count` marker, and reports unknown or retired `@spec:` properties instead of skipping them.
+- Adds `scripts/check-wiki.ts` and `scripts/lib/wiki-checks.ts` gating markers, sidebar manifest, page labels, Tutorial/How-to/Explanation citation policy, required notices, install parity (Node 22+ and `npx -y holonovel`), exact banned claims, and generated Tools catalog freshness; adds `scripts/render-wiki-tools.ts` and `scripts/lib/wiki-tools.ts` regenerating the catalog from `tool-definitions.json`, plus `scripts/test-wiki-gate.ts` self-tests; registers `check-wiki` and `test:wiki-gate` in the gate manifest and AGENTS.md table.
+- Adds a non-optional `wiki_refresh` step before the publish build that refreshes markers, renders the Tools catalog, and runs `check-wiki`; the hermetic pipeline harness asserts a clean skip when the wiki clone is absent.
+- Rewrites the published wiki: Getting Started now uses `npx -y holonovel`, Node.js 22+, standard `mcpServers` config and the seeded starter; the false D&D 5e shipping claim and stale `.holonovel-state` restore path are removed; Tutorial/How-to/Explanation pages drop internal `REQ-###`/`§` citations; the Tools catalog is generated (37 tools, six host prompts); solo-play and ruleset-prerequisite notices are added; `Example-Session` and `Preparing-a-Session` pages are added; Style Guide and Jobs move to a Contributing group.
+- Records W1–W10 dispositions in `spec/audit/review-register.md`; no specification, server runtime, or ruleset package behavior changes.
+
 ## 2026-12-23 — Clear the open increment count
 
 Closes the five archived unpushed-delta review AARs with terminal loop dispositions so the status and loop-audit open-increment count returns to zero.

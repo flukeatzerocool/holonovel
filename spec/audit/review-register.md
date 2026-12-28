@@ -11,6 +11,21 @@ condition — not a gate's emitted message; a message alone is not evidence.
 
 ## Resolved
 
+### 2026-12-27 wiki audit remediation
+
+Closed by `.holonovel-state/plans/2026-12-27-wiki-audit-remediation/plan.md` (increments I1–I4).
+
+- **W1 — Wiki published 0 tools/resources/prompts from a silent zero fallback. Resolved 2026-12-27.** Predicate: `scripts/lib/spec-properties.ts` derives tools from `holonovel/tool-definitions.json` (37) and prompts from `server.prompt("<name>")` registrations (6), fails on missing sources, retires `resource_count`, and reports unknown markers; `scripts/test-wiki-gate.ts` covers extraction and retired markers.
+- **W2 — Tools catalog listed ghost tools and omitted live ones/actions. Resolved 2026-12-27.** Predicate: `scripts/lib/wiki-tools.ts` renders the Tools region from `tool-definitions.json` and `scripts/lib/wiki-tool-groups.ts` (all 37 tools, canonical actions, six host prompts); `check-wiki` fails on drift.
+- **W3 — Getting Started taught clone-only install and Node 24. Resolved 2026-12-27.** Predicate: `Getting-Started.md` now shows `npx -y holonovel`, Node.js 22+, standard `mcpServers` config, seeded starter first session, and data-directory locations; `FAQ.md` and `Building-a-Server.md` align; `checkInstallParity` gates the claims.
+- **W4 — False "D&D 5e ships today / Starfinder tomorrow" and "five prompts" claims. Resolved 2026-12-27.** Predicate: `What-Holonovel-Is.md` states the base server is ruleset-free; generated Tools region names six host prompts; `checkBannedClaims` gates exact phrases.
+- **W5 — Torre restore path used `.holonovel-state` instead of the data directory. Resolved 2026-12-27.** Predicate: `Playing-Torre-Nosferatu.md` now shows per-OS defaults and `TTRPG_DATA_DIR`; banned-path check covers the old literals.
+- **W6 — Tutorials/how-tos/explanations leaked internal citations. Resolved 2026-12-27.** Predicate: eleven pages stripped of `REQ-###`, `spec §`, and bare `§` references; `checkCitationPolicy` gates Tutorial/How-to/Explanation pages while Reference pages keep traceability.
+- **W7 — No upfront solo framing or ruleset prerequisites. Resolved 2026-12-27.** Predicate: Home `is-for-me` block, `requires-ruleset` anchors on Character Creation/Combat/Playing the Game, `solo-play` anchor on Game Mastering, checked by `checkRequiredNotices`.
+- **W8 — No annotated example session. Resolved 2026-12-27.** Predicate: new `Example-Session.md` Tutorial with ten turns, linked from sidebar and Getting Started.
+- **W9 — No practical preparation workflow. Resolved 2026-12-27.** Predicate: new `Preparing-a-Session.md` How-to with a fifteen-minute checklist and live-table note, linked from sidebar and Game Mastering.
+- **W10 — Maintainer pages mixed with Reference; task entry points unclear. Resolved 2026-12-27.** Predicate: Style Guide and Jobs moved to a Contributing sidebar group, both carry contributor/maintainer notes, and Building a Server links the four task pages.
+
 ### 2026-12-22 novel play fidelity programme
 
 Closed by `docs/plans/2026-12-22-novel-play-fidelity-programme.md` (increments A–J).
