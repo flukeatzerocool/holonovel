@@ -9,8 +9,11 @@
  * deterministic re-overlay. No filesystem mutation beyond the exported calls.
  */
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { dirname, join } from "node:path";
+// @ts-ignore — plain ESM shared helpers (no TS declaration); same module the emitter uses
+import { readRulesetMetadata, validateRulesetMetadata } from "./ruleset-package.mjs";
 
 export interface PackageParts {
   index: any[];
@@ -127,5 +130,132 @@ export function snapshotBase(dataDir: string, installDir: string, slug: string):
   if (existsSync(join(target, "index.json"))) return target;
   mkdirSync(target, { recursive: true });
   for (const file of PARTS_FILES) cpSync(join(installDir, slug, file), join(target, file));
+  for (const extra of ["ruleset.json", "converted-source.md"]) {
+    const src = join(installDir, slug, extra);
+    if (existsSync(src)) cpSync(src, join(target, extra));
+  }
   return target;
+}
+
+// ── REQ-671 — refreshed-base resolution and metadata overlay ────────────────
+
+export interface ResolvedBaseParts {
+  dir: string;
+  metadataDir: string;
+  metadata: Record<string, any> | null;
+  origin: "emitter" | "durable" | "snapshot";
+}
+
+function readMetaOptional(dir: string): Record<string, any> | null {
+  return readRulesetMetadata(dir);
+}
+
+function isDurablePartsDir(dir: string): boolean {
+  return PARTS_FILES.every((f) => existsSync(join(dir, f))) && existsSync(join(dir, "ruleset.json"));
+}
+
+function baseDurableSource(entry: any): string | null {
+  const candidates: string[] = [];
+  if (Array.isArray(entry?.sources)) {
+    for (const src of entry.sources) if (src?.role === "new" && typeof src.path === "string") candidates.push(src.path);
+  }
+  if (typeof entry?.source === "string" && entry.source) candidates.push(entry.source);
+  return candidates.find((p) => isDurablePartsDir(p)) ?? null;
+}
+
+// Resolve fresh base parts for a supplement overlay in order: (1) a committed
+// repo emitter's `--staged` emission, (2) the base recipe's durable parts
+// source, (3) the frozen snapshot.
+export function resolveRefreshedBase(
+  root: string,
+  installDir: string,
+  dataDir: string,
+  slug: string,
+  entry: any,
+): ResolvedBaseParts {
+  const repoEmitter = join(root, "scripts", "ruleset-builds", slug, "build-package.mjs");
+  if (existsSync(repoEmitter)) {
+    const tmpDir = join(dataDir, "tmp", `base-${slug}-${process.pid}`);
+    rmSync(tmpDir, { recursive: true, force: true });
+    const r = spawnSync("node", [repoEmitter, "--out", tmpDir, "--staged"], { cwd: root, encoding: "utf-8" });
+    if (r.status !== 0 || !PARTS_FILES.every((f) => existsSync(join(tmpDir, f)))) {
+      rmSync(tmpDir, { recursive: true, force: true });
+      const detail = `${r.stdout ?? ""}${r.stderr ?? ""}`.trim().slice(-300);
+      throw new Error(`base emitter failed (${slug}): ${detail}`);
+    }
+    let metadata = readMetaOptional(tmpDir);
+    let metadataDir = tmpDir;
+    if (!metadata) {
+      const durable = baseDurableSource(entry);
+      if (durable) {
+        metadata = readMetaOptional(durable);
+        if (metadata) metadataDir = durable;
+      }
+    }
+    return { dir: tmpDir, metadataDir, metadata, origin: "emitter" };
+  }
+  const durable = baseDurableSource(entry);
+  if (durable) {
+    return { dir: durable, metadataDir: durable, metadata: readMetaOptional(durable), origin: "durable" };
+  }
+  const snapshot = snapshotBase(dataDir, installDir, slug);
+  return { dir: snapshot, metadataDir: snapshot, metadata: readMetaOptional(snapshot), origin: "snapshot" };
+}
+
+// Merge base then supplement metadata; supplement values win.
+export function mergeMetadata(
+  base: Record<string, any> | null,
+  supplement: Record<string, any> | null,
+): Record<string, any> | null {
+  if (!base && !supplement) return null;
+  const out: Record<string, any> = { ...(base ?? {}) };
+  for (const [key, value] of Object.entries(supplement ?? {})) {
+    if (value !== undefined) out[key] = value;
+  }
+  if (out.converted_source) out.source_workflow = "convert";
+  return out;
+}
+
+// Write the overlaid parts and merged ruleset.json into mergedDir, copying the
+// effective converted_source into the work directory. Returns the metadata
+// written, or null when neither side carries metadata.
+export function writeOverlayParts({
+  mergedDir,
+  baseDir,
+  baseParts,
+  baseMetadata,
+  baseMetadataDir,
+  supplementDir,
+  supplementParts,
+  supplementMetadata,
+}: {
+  mergedDir: string;
+  baseDir: string;
+  baseParts: PackageParts;
+  baseMetadata: Record<string, any> | null;
+  baseMetadataDir: string;
+  supplementDir: string;
+  supplementParts: PackageParts;
+  supplementMetadata: Record<string, any> | null;
+}): Record<string, any> | null {
+  const merged = mergeParts(baseParts, [supplementParts]);
+  writeParts(mergedDir, merged);
+  const mergedMetadata = mergeMetadata(baseMetadata, supplementMetadata);
+  if (!mergedMetadata) return null;
+  if (mergedMetadata.converted_source) {
+    const origin = supplementMetadata?.converted_source
+      ? supplementDir
+      : baseMetadataDir;
+    const src = join(origin, mergedMetadata.converted_source);
+    if (!existsSync(src)) {
+      throw new Error(`converted_source '${mergedMetadata.converted_source}' not found in ${origin}`);
+    }
+    const dest = join(mergedDir, mergedMetadata.converted_source);
+    mkdirSync(dirname(dest), { recursive: true });
+    cpSync(src, dest);
+    mergedMetadata.source_workflow = "convert";
+  }
+  const normalized = validateRulesetMetadata(mergedMetadata, mergedDir);
+  writeFileSync(join(mergedDir, "ruleset.json"), JSON.stringify(normalized, null, 2) + "\n");
+  return normalized;
 }

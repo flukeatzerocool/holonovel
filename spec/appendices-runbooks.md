@@ -19,16 +19,25 @@ reached through §6.7, the Update job, or the `manage_artifact` action surface.
 ### V.1 Add a ruleset (Build)
 
 **Entry point.** `npm run build-ruleset <slug>=<path>` (the B1 intake form), or
-invoke the Build workflow directly on the builder with a `slug=path` pair.
+invoke the Build workflow directly on the builder with a `slug=path` pair. A
+durable parts directory (`index/model/tools/resources/prompts` plus
+`ruleset.json`) is accepted directly; the one built-in emitter
+(`node scripts/emit-ruleset-package.mjs --parts <dir> --slug <slug> --out <dir>`)
+emits, gates, installs, and records its recipe (REQ-671).
 
 **Happy path.**
 
 1. Run `build-ruleset example=/abs/path/to/books` to confirm intake and record the
-   build in `DECISIONS.md`. When the slug has a committed or recorded emitter
-   (REQ-563), `build-ruleset` emits the package immediately through it and
-   exits; the steps below apply only when extraction is still pending. The
-   covered reference fixture is emitted with `npm run build:covered-package`
-   and freshness-gated by `npm run check-fixture-emitter`.
+   build in `DECISIONS.md`. When the slug has a committed emitter or the input
+   is a durable parts directory with `ruleset.json` (REQ-563, REQ-671),
+   `build-ruleset` emits the package immediately through the resolved emitter —
+   committed emitters keep precedence and receive the durable metadata on
+   staging before gates — and exits; the steps below apply only when extraction
+   is still pending. The recipe is recorded in the source registry
+   automatically; never hand-edit `ruleset-registry.json`/`build-intake.md` or
+   copy package files into the install inbox. The covered reference fixture is
+   emitted with `npm run build:covered-package` and freshness-gated by
+   `npm run check-fixture-emitter`.
 2. Discovery (§6.3): identify the ruleset name, subsystems, and cover books in
    the source; reject source that is incomplete or unrecoverable.
 3. Construction (§6.4): write the ruleset profile, maps, and tables.
@@ -47,7 +56,15 @@ invoke the Build workflow directly on the builder with a `slug=path` pair.
 **Recovery.**
 
 - Intake rejects the path: point at a directory that exists and contains
-  Markdown; the entry point names the failure.
+  Markdown, or a durable parts directory carrying all five parts plus a valid
+  `ruleset.json` (required `name`; optional `source_license`, `creator`,
+  `attribution`, `source_workflow`, `converted_source`, `converter`, `built_at`;
+  unknown keys fail naming the key). The entry point names the failure.
+- A durable emission fails a gate or the schema: fix the named `ruleset.json`
+  key or part and re-run `build-ruleset` or the built-in emitter directly. A
+  direct invocation gates before installing, removes failed output, and leaves
+  the installed target untouched; do not copy files into the inbox or edit the
+  registry by hand.
 - Discovery flags unrecoverable source: fix or supply the source, then re-run
   Discovery — do not waive a subsystem (convergence finds gaps, it does not
   waive them).
@@ -79,6 +96,14 @@ builder asks only Convert's questions and validates structure (Appendix G, H).
    (or the DECISIONS.md G.5 table fallback when no structured record exists).
 7. Confirm the converted Markdown is Build-ready before handing off to the
    Build workflow.
+8. When the converted source is assembled into durable parts, write
+   `ruleset.json` beside the five part files: `name` is required, and the
+   relative `converted_source` path sets `source_workflow: convert` and is
+   copied to `converted-source.md` by the built-in emitter (a missing, absolute,
+   escaping, or markdown-conflicting path fails). Emit through
+   `build-ruleset <slug>=<dir>` or the built-in emitter; its recipe is recorded
+   automatically — never hand-edit the registry or copy package files into the
+   install inbox.
 
 **Recovery.**
 
@@ -90,7 +115,10 @@ no second converter is available, re-run `convert-source fidelity` with a
 non-empty `--single-converter-justification`; a hand-authored record needs
 `--provenance hand-authored --justification "<reason>"`. A rejected record
 names the failing field or threshold — fix the record and re-run
-`check-conversion-evidence --strict --record <record.json>`.
+`check-conversion-evidence --strict --record <record.json>`. A durable-parts
+emission that fails `ruleset.json` schema validation names the offending key or
+path; fix it and re-run the built-in emitter, whose direct invocation removes
+failed output and leaves the installed package untouched.
 
 ### V.3 Synthesize
 

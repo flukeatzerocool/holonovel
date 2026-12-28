@@ -21,6 +21,7 @@ import { handleHelp, parseFlag, rejectUnknown } from "./lib/args.js";
 import { readAndCompute } from "./lib/contract-fingerprint.js";
 import {
   loadRegistry, saveRegistry, installedManifests, resolveEmitter, runRebuildWithGates, baseEmissionState,
+  isSupplementEntry, repairRegistryEntry,
 } from "./lib/ruleset-registry.js";
 import { validateToolSchema } from "../holonovel/src/rulesets.js";
 import { locateStateDir } from "../holonovel/src/core/data-dir.js";
@@ -91,43 +92,78 @@ function main(): number {
   const outcomes: TierOutcome[] = [];
 
   // ── Package tier ────────────────────────────────────────────────────
+  // REQ-557/REQ-671 — one pass over the union of installed packages and
+  // registry supplement entries: rebuild stale packages, defer missing bases
+  // and every drift state by name, and repair registry shapes on --apply.
   if (!dataOnly) {
-    for (const pkg of packages) {
-      const reason = staleReason(pkg.slug, pkg, current);
-      if (!reason) {
-        outcomes.push({ tier: "package", name: pkg.slug, outcome: "current" });
-        continue;
-      }
-      const resolved = resolveEmitter(root, installDir, pkg.slug, registry[pkg.slug]);
-      if (!resolved) {
-        outcomes.push({ tier: "package", name: pkg.slug, outcome: "deferred", reason: "no recorded emitter or source" });
-        continue;
-      }
-      if (!apply) {
-        outcomes.push({ tier: "package", name: pkg.slug, outcome: "planned", reason: `${resolved.emitter} ${resolved.args.join(" ")}` });
-        continue;
-      }
-      const result = runRebuildWithGates({
-        root, installDir, slug: pkg.slug, emitter: resolved.emitter, args: resolved.args,
-      });
-      if (result.ok) {
-        registry[pkg.slug] = { ...(registry[pkg.slug] ?? { source: "" }), package_format: current, built_at: new Date().toISOString() };
-        outcomes.push({ tier: "package", name: pkg.slug, outcome: "updated" });
-      } else {
-        outcomes.push({ tier: "package", name: pkg.slug, outcome: "deferred", reason: result.reason ?? "emitter failed" });
-      }
+    const pkgBySlug = new Map(packages.map((p) => [p.slug, p]));
+    const slugs = packages.map((p) => p.slug);
+    for (const slug of Object.keys(registry)) {
+      if (isSupplementEntry(registry[slug]) && !pkgBySlug.has(slug)) slugs.push(slug);
     }
-    // REQ-557 — supplement base drift is reported separately and never
-    // silently rebuilt from the frozen overlay snapshot.
-    for (const [slug, entry] of Object.entries(registry)) {
-      const base = baseEmissionState(root, installDir, slug, entry);
-      if (base.state === "changed") {
+    const stamp = new Date().toISOString();
+    for (const slug of slugs) {
+      const pkg = pkgBySlug.get(slug);
+      const entry = registry[slug];
+      const supplement = isSupplementEntry(entry);
+      if (!pkg) {
         outcomes.push({
           tier: "package", name: slug, outcome: "deferred",
-          reason: `supplement base changed (${base.recorded?.slice(0, 12)}… → ${base.current?.slice(0, 12)}…); re-run build-ruleset ${slug}+=<path>`,
+          reason: `supplement missing installed base — install ${slug} first`,
         });
-      } else if (base.state === "unavailable" || base.state === "no-hash") {
-        outcomes.push({ tier: "package", name: slug, outcome: "deferred", reason: `base hash unresolved: ${base.reason}` });
+        continue;
+      }
+      const reason = staleReason(slug, pkg, current);
+      if (!reason) {
+        outcomes.push({ tier: "package", name: slug, outcome: "current" });
+      } else {
+        const resolved = resolveEmitter(root, installDir, slug, entry);
+        if (!resolved) {
+          outcomes.push({ tier: "package", name: slug, outcome: "deferred", reason: "no recorded emitter or source" });
+        } else if (!apply) {
+          outcomes.push({ tier: "package", name: slug, outcome: "planned", reason: `${resolved.emitter} ${resolved.args.join(" ")}` });
+        } else {
+          const result = runRebuildWithGates({
+            root, installDir, slug, emitter: resolved.emitter, args: resolved.args,
+          });
+          if (result.ok) {
+            registry[slug] = {
+              ...(registry[slug] ?? { source: "" }),
+              package_format: current,
+              built_at: new Date().toISOString(),
+            };
+            outcomes.push({ tier: "package", name: slug, outcome: "updated" });
+          } else {
+            outcomes.push({ tier: "package", name: slug, outcome: "deferred", reason: result.reason ?? "emitter failed" });
+          }
+        }
+      }
+      if (supplement) {
+        const base = baseEmissionState(root, installDir, slug, entry);
+        if (base.state === "changed") {
+          outcomes.push({
+            tier: "package", name: slug, outcome: "deferred",
+            reason: `supplement base changed (stale base hash: ${base.recorded?.slice(0, 12)}… → ${base.current?.slice(0, 12)}…); re-run build-ruleset ${slug}+=<path>`,
+          });
+        } else if (base.state === "unavailable") {
+          outcomes.push({
+            tier: "package", name: slug, outcome: "deferred",
+            reason: `supplement base hash unavailable: ${base.reason}`,
+          });
+        } else if (base.state === "no-hash") {
+          outcomes.push({
+            tier: "package", name: slug, outcome: "deferred",
+            reason: `supplement base hash no-hash: ${base.reason}`,
+          });
+        } else if (base.state === "none") {
+          outcomes.push({
+            tier: "package", name: slug, outcome: "deferred",
+            reason: `supplement base hash none — no recorded base content hash; re-run build-ruleset ${slug}+=<path>`,
+          });
+        }
+      }
+      if (apply) {
+        registry[slug] = repairRegistryEntry(registry[slug], current, stamp, pkg.package_format);
       }
     }
     if (apply) saveRegistry(dataDir, registry);

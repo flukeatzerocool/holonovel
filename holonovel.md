@@ -606,7 +606,7 @@ Sub-REQs (XXXa, XXXb) handle composable concerns. Enforced by `npm run check`._
 | 5.15   | Mechanical Coupling                                     | 377, 378 |
 | 5.16   | Multi-Ruleset Build                                     | 379–387 |
 | 5.17   | Ruleset Packages                                        | 389–394, 419, 430, 432 |
-| 5.18   | Workflow Entry Points                                   | 394a, 395–398, 418, 420–424, 428, 429, 556–561, 563, 564, 650–652 |
+| 5.18   | Workflow Entry Points                                   | 394a, 395–398, 418, 420–424, 428, 429, 556–561, 563, 564, 650–652, 671 |
 | 5.19   | State Persistence Guardrails                            | 400–407 |
 | 5.20   | Narrative Turn Conventions                              | 412, 412a, 611, 612 |
 | 5.21   | Fate Base Capabilities                                  | 434–437 |
@@ -4738,7 +4738,7 @@ Emitting a package twice from identical parts and a fixed build timestamp SHALL 
 The `build-ruleset` entry point (REQ-395a) SHALL record each accepted intake in a source registry stored under the server's state directory (REQ-397), mapping each slug to its build recipe — the ordered set of source paths and their roles (new package or supplement) — its package-format fingerprint, its build timestamp, and the emitter invocation when one is known. The registry SHALL survive deploys and host updates (REQ-396) and SHALL NOT be committed to the specification repository. Re-running `build-ruleset` for a registered slug SHALL default to the recorded recipe. *Acceptance criterion:* after a build the registry maps the slug to its recipe; a deploy preserves it; a re-run defaults to the recorded recipe. _Check:_ T499.
 
 **REQ-563 — Ruleset package emitter.**
-A reference ruleset package whose content is authored in this repository or delivered as a supplement overlay SHALL ship, in the git-tracked tree, a committed deterministic emitter and the committed durable source it consumes, such that a fresh clone re-emits it byte-identically (REQ-561) without an installed package. A ruleset deployed from outside this repository (REQ-432), or whose base content is produced only by the Build workflow's Discovery extraction, is outside this requirement. The emitter SHALL run the ruleset-package gates (REQ-430, REQ-559, REQ-560) and refuse to write on any reported defect. *Acceptance criterion:* a fresh clone re-emits each covered package byte-identically; a defective package is refused by the emitter naming the defect. _Check:_ T656.
+A reference ruleset package whose content is authored in this repository or delivered as a supplement overlay SHALL ship, in git, a committed deterministic emitter and the committed durable source it consumes, such that a fresh clone re-emits it byte-identically (REQ-561) without an installed package. A ruleset deployed from outside this repository (REQ-432), or whose base content is produced only by the Build workflow's Discovery extraction, is outside this requirement. The emitter SHALL run the ruleset-package gates (REQ-430, REQ-559, REQ-560), refusing to write on any defect; a `--staged` rebuild SHALL own the gate loop. *Acceptance criterion:* a fresh clone re-emits each covered package byte-identically; a defective package is refused by the emitter naming the defect. _Check:_ T656.
 
 **REQ-557 — Supplement-build provenance.**
 A supplement build SHALL record the base package's content hash, each supplement source's hash, and the resulting package content hash in DECISIONS.md (6) and the source registry (REQ-421). Re-running a supplement build SHALL be idempotent: with unchanged base and supplement sources it SHALL emit a byte-identical content hash, and it SHALL replace prior supplement content rather than duplicate it. `update-rulesets` SHALL report a supplement slug whose recorded base content hash no longer matches the installed base package. *Acceptance criterion:* re-running a supplement build with unchanged sources emits an identical content hash; a base-package change is reported by `update-rulesets`; prior supplement content is not duplicated. _Check:_ T650.
@@ -4766,6 +4766,9 @@ When the Update workflow runs against a deployed instance, it SHALL invoke `upda
 
 **REQ-564 — Update-workflow tool-quality remediation.**
 When the Update workflow runs against a deployed instance, it SHALL remediate every installed package surfaced in `ruleset_package_alerts` (REQ-430) through that package's committed emitter (REQ-563), rebuilding the package's durable source so the reported defect clears. A package whose remediation cannot be completed SHALL be recorded deferred with its reason. *Acceptance criterion:* a loaded package flagged for a tool-quality defect is rebuilt through its emitter and the flag clears; an un-remediable package is recorded deferred. _Check:_ T657.
+
+**REQ-671 — Durable-parts package emission.**
+The built-in emitter SHALL emit, gate, install, and record recipes from five parts plus `ruleset.json`, whose schema requires `name`, allows license/creator/attribution/workflow/converted-source/converter/built-at, and rejects unknown keys. Relative `converted_source` SHALL set convert, copy it, and fail if missing or conflicting. With `--staged` it SHALL be pure, leaving gates and hash/counts to `runRebuildWithGates`; direct invocation SHALL gate and remove failed output. Supplements SHALL overlay refreshed base, parts, then snapshot and record base/supplement/result hashes. `loadRegistry` SHALL validate while accepting legacy shapes; `update` SHALL reconcile packages and supplements once with drift deferral and missing-entry repair. *Acceptance criterion:* T826 passes. _Check:_ T826.
 
 **REQ-428 — Registry-published distribution.**
 The distribution SHALL build a container image that runs the host server and SHALL maintain a registry manifest (`server.json`) whose version and package version match the host version as published to the package registry (REQ-107a). A publish to an external registry SHALL validate the manifest against its schema and SHALL fail closed when the manifest is missing or its version does not match. Publication SHALL be gated on the package-integrity check (REQ-614). *Acceptance criterion:* the container image builds and starts the host; the manifest versions equal the host version; the publish entry point rejects a missing or mismatched manifest. _Check:_ T510.
@@ -11153,6 +11156,7 @@ date-stamps matching CHANGELOG entries.
 | REQ-668 | Empty-result reason | 2026-12-21 |
 | REQ-669 | Output language | 2026-12-22 |
 | REQ-670 | Source conversion tooling | 2026-12-28 |
+| REQ-671 | Durable-parts package emission | 2026-12-28 |
 | REQ-083g | State-condition activation | 2026-11-30 |
 | REQ-083h | Constant lore entries | 2026-11-30 |
 | REQ-622 | Room hazard annotations | 2026-10-30 |
@@ -11249,7 +11253,7 @@ diet.
 | T51   | Manual   | Badge behavioral boundaries: invoke a Player-badge session and assert the server does not prescribe world facts or narrative outcomes without Game Master confirmation; assert the server negotiates environmental details when the player asks whether elements exist. Invoke a Game-Master-badge session and assert the server describes situations and surfaces essential information without taking action or making decisions on behalf of the player. Sample output from both badges and verify the "describe richly, prescribe never" contract holds across tool responses. | REQ-064                                     |
 | T461 | Automated | Badge boundary directive and player register: invoke `badge_briefing` as Player — assert the boundary directive sentence ("You are in the story. Confine tool use and responses to the current Novel. To step away from the table, call `set_badge(\"none\")`.") appears after foundations and before anti-slop guidance. Invoke as Game Master — assert the same directive appears identically. Configure a small briefing budget — assert the directive is never truncated. Assert the `Player-Register` line defaults to `character`; set `manage_character (action: signal, signal: "register", value: "meta")` — assert the line changes and `run_command (action: suggest)` drops its "Actions for <name>:" framing while keeping the mechanical blocks; send an empty value — assert the reset to `character`; restart the server and resume the Novel — assert the register returns to `character` (REQ-064f, not persisted). | REQ-064, REQ-135 |
 | T462 | Automated | Pending-update gate: advance a Minor or Major spec delta without advancing the implementation fingerprints — assert publication tooling blocks with a pending-update notice naming the server. Run the §6.7 update — assert fingerprints advance and publication succeeds. Assert a patch-class delta publishes without the notice. Assert an operator override recorded in DECISIONS.md lifts the block. Assert that when the spec repository and the deployed server are separate directories, the gate evaluates the deployed server tree, not the spec repo's own tree. | REQ-394, REQ-398 |
-| T463 | Automated | Build entry point: invoke `build-ruleset` with no arguments — assert it prints usage and the install directory and exits 0. Invoke with a `slug=path` pair pointing at a dir without Markdown — assert a named failure and nonzero exit. | REQ-395a |
+| T463 | Automated | Build entry point: invoke `build-ruleset` with no arguments — assert it prints usage and the install directory and exits 0. Invoke with a `slug=path` pair pointing at a dir without Markdown — assert a named failure and nonzero exit. Invoke with a durable parts directory (five parts + `ruleset.json`) — assert the built-in emitter accepts it, applies metadata, copies `converted_source`, and emits a package; feed it a gate-defective durable parts directory — assert a named failure leaving the install target untouched; with a slug that has a committed emitter, assert the committed emitter keeps precedence and receives durable metadata on staging before gates. | REQ-395a |
 | T464 | Automated | Runbooks: assert Appendix V contains a runbook for each of Convert, Build, Synthesize, and Update, each naming an entry point, happy-path steps, and recovery steps; assert the reading guide (§0) references Appendix V. | REQ-395b |
 | T465 | Automated | Deploy preservation: install a package, create a Novel and a codex entry, and record byte-for-byte hashes of the install directory and the user-data directory. Run a deploy step (git pull plus a clean of untracked files) — assert the install directory, installed package, and every Novel, roster, codex, server-note, and world-model entry are byte-for-byte identical afterward. Assert a deploy step whose git operations would delete or revert the install or user-data directory is rejected before any file is removed. Assert the default data directory does not resolve inside a git work tree. | REQ-396 |
 | T466 | Automated | In-tree state guard: start a server inside a git work tree, create a Novel and a codex entry, then run `git clean -fdx` and `git reset --hard` — assert the Novel, codex, roster, server notes, and installed packages are byte-for-byte identical afterward. Assert a server that must place state in-tree reports `[state-in-tree]` in `spec_health` and on stderr at startup, and that the warning does not block startup. | REQ-397 |
@@ -11687,7 +11691,7 @@ diet.
 | T459 | Automated | Description budget: every tool description in the live registry, host and installed-package tools included, fits the build-time budget recorded in DECISIONS.md. `spec_health.tools_list_bytes` equals the byte length of the default listing's catalog projection. That projection excludes the host `_meta` annotation (REQ-379b) and the per-ruleset table-enum patch (REQ-214c). | REQ-392 |
 | T460 | Automated | Update preservation: boot with a current-fingerprint package, a prior-fingerprint package, and prior-format user artifacts — assert the compatible package stays loaded with its installed files unchanged, the incompatible one is flagged `[package-incompatible]` and held inactive while the compatible slug binds, and roster/codex/server-note files survive byte-for-byte across the restart. The Novel is compared with its `data_format` stamp removed, the one field activation may re-stamp. | REQ-393 |
 | T498 | Automated | Package-format fingerprint: build a package recording its package-format fingerprint, then advance the package-contract sections and restart the host — assert the package is flagged `[package-incompatible]` in `spec_health` with its slug and both fingerprints named, and held inactive; a package built against the current fingerprint stays loaded. | REQ-420, REQ-393 |
-| T499 | Automated | Source registry: run `build-ruleset <slug>=<path>` — assert the registry under the state directory maps the slug to the source path, fingerprint, and timestamp; a deploy step preserves it; a re-run with no path defaults to the recorded path. | REQ-421 |
+| T499 | Automated | Source registry: run `build-ruleset <slug>=<path>` — assert the registry under the state directory maps the slug to the source path, fingerprint, and timestamp; a deploy step preserves it; a re-run with no path defaults to the recorded path. For durable parts, assert the recipe records the ordered sources, built-in emitter and args, package-format, `built_at`, and metadata/`--license` `source_license` (the flag overriding `ruleset.json`); legacy `{source, package_format, built_at}` entries still load unchanged and a wrong-typed entry is refused naming the slug and field. | REQ-421 |
 | T500 | Automated | Update entry point: with one stale and one current installed package, run `update-rulesets` — assert it reports the stale slug with its recorded source and prints a Build invocation, and omits the current slug; with no arguments it prints usage, the install directory, and a per-package summary. | REQ-422 |
 | T501 | Automated | Data-format fingerprint: write a Novel, roster, codex, and server note under a prior data-format fingerprint, restart the host — assert each is flagged `[data-stale]` in `spec_health.data_health` naming the artifact and both fingerprints, and each still loads with inert fields preserved and defaults added. | REQ-423 |
 | T502 | Automated | Migration entry point: run `migrate-user-data` in default mode — assert no side effects and a report of what would change; run with the explicit migrate flag — assert stale artifacts are re-stamped with the current fingerprint and re-export after migration is unchanged; a migration that fails mid-round-trip leaves the original artifact unchanged and names it. | REQ-424 |
@@ -11857,13 +11861,13 @@ diet.
 | T647 | Automated | Shadowing-risk report: assert invocation cost is computed over the required subtree, assert an expensive qualified query against a cheap flat lookup reports a shadowing risk naming both tools and their costs, and assert an asymmetric but non-overlapping pair reports none. | REQ-555 |
 | T648 | Automated | Ruleset tool-definition conformance: assert `build-ruleset` refuses a source whose generated tool lacks a parameter description or exceeds the budget naming the tool, while a conformant source emits; assert a non-conformant installed schema is flagged in `spec_health.ruleset_package_alerts`; assert the conformance gate covers loaded package tools. | REQ-430 |
 | T649 | Automated | Update-workflow user-data reconciliation: run the §6.7 Update against a fixture deployed instance whose package and artifact fingerprints are stale — assert every installed package and persisted artifact carries the current fingerprint afterward, that a slug with an unavailable source is recorded deferred (not dropped), and that the per-tier outcome names each tier. | REQ-556 |
-| T650 | Automated | Supplement-build provenance: run `build-ruleset <slug>+=<path>` twice with unchanged sources — assert the emitted content hash is byte-identical and prior supplement content is not duplicated; change the base package — assert `update-rulesets` reports the slug whose recorded base content hash no longer matches. | REQ-395a, REQ-557 |
+| T650 | Automated | Supplement-build provenance: run `build-ruleset <slug>+=<path>` twice with unchanged sources — assert the emitted content hash is byte-identical and prior supplement content is not duplicated; change the base package — assert `update-rulesets` reports the slug whose recorded base content hash no longer matches. For durable parts, assert the overlay resolves refreshed base parts in order (committed emitter emission, then durable source, then snapshot), copies a supplement `converted_source` to `converted-source.md` with `source_workflow: convert`, merges metadata with supplement precedence, records base/supplement/result hashes in the registry and provenance log, and deferrals name missing installed base plus changed/stale, unavailable, no-hash, and none drift states in one update pass. | REQ-395a, REQ-557 |
 | T651 | Automated | Host-level ruleset content access: boot a host with an installed package and no active Novel — assert every derived lookup, roll, table, and info tool serves content, that an info tool with no backing model entry returns `[NOT_FOUND]`, that lookups and table rolls resolve by key, canonical name, and alias, that a declared `defaultDice` is honored, that `manage_ruleset (action: search)` by explicit slug returns entries, and that `spec_health` reports the installed packages and aggregate confidence. | REQ-558 |
 | T652 | Automated | Package model contract: run `check-ruleset-model` over a conformant package (pass) and over packages whose info tool lacks a backing entry, whose table keeps only an auto-generated key, and whose roll `defaultDice` contradicts its description (each fails naming the offending tool/table). | REQ-559 |
 | T653 | Automated | Build-time package replay: boot a ruleset-free host with the emitted package, list its declared tools, and call each once with a model-derived argument (first lookup key, first table name, info, roll) — assert none returns `[NOT_FOUND]` and the replay needs no bound Novel. | REQ-560 |
 | T654 | Automated | Deterministic package emission: emit the same package parts twice with a fixed timestamp — assert all six files are byte-identical and the `content_hash` is unchanged. | REQ-561 |
 | T655 | Automated | Convert front-matter exclusion: assert the shared colophon predicate (`scripts/lib/front-matter`) classifies credits, editor/artist/typography, printing dates, and ISBN headings as excluded, and ruleset headings (Combat, Mecha Damage, Random Hit Location) as kept. | REQ-562 |
-| T656 | Automated | Ruleset package emitter: from a fresh clone, re-emit each covered reference-ruleset package through its committed emitter and durable source — assert the six files are byte-identical to the committed package and `content_hash` is unchanged; feed the emitter a package whose tool schema fails a hard gate — assert it refuses to write, naming the defect. | REQ-563 |
+| T656 | Automated | Ruleset package emitter: from a fresh clone, re-emit each covered reference-ruleset package through its committed emitter and durable source — assert the six files are byte-identical to the committed package and `content_hash` is unchanged; feed the emitter a package whose tool schema fails a hard gate — assert it refuses to write, naming the defect. Assert `--staged` writes directly to `--out` without gates or backups (byte-identical for the committed fixture and pure on a gate-defective baseline) while `runRebuildWithGates` owns the staged gate loop. | REQ-563 |
 | T657 | Automated | Update-workflow tool-quality remediation: on a fixture deployed instance with a package flagged in `ruleset_package_alerts` for a tool-quality defect, run the §6.7 Update — assert the package is rebuilt through its emitter and the flag clears; assert a package whose remediation cannot complete is recorded deferred naming it. | REQ-564 |
 | T658 | Automated | Bundled starter Novel: on a fresh data directory, assert the starter seeds once and is listed and resumable under the no-ruleset server and playable through `run_command (action: execute)`; delete it and assert the sentinel prevents re-seed; set `TTRPG_STARTER_NOVEL=off` and assert nothing seeds; point it at a missing asset and assert seeding is skipped without failing startup. | REQ-565 |
 | T659 | Automated | Starter freshness and provenance: edit the committed starter artifact and assert `check-starter-freshness` fails until the build tool re-emits it; assert the gate ignores the release version; assert `spec_health` reports the starter slug, seeded-or-skipped outcome, and no `[data-stale]` entry for the seeded Novel. | REQ-566 |
@@ -12012,6 +12016,7 @@ diet.
 | T823 | Automated | Derived context consistency: a persisted Novel whose `gm_context.countdown_positions` or `faction_clocks` disagree with canonical countdown or faction state recomputes both from canonical state on load, resume, and before serialization; `save_context` captures the same values; entries added or removed canonically appear or drop from the summary; a Novel without saved context keeps `gm_context` empty. | REQ-232e |
 | T824 | Automated | Checkpoint encoding and scaling: a saved Novel stamps `novel_format_version: 4`; checkpoints store `state_encoding: "gzip-base64"` with an encoded string `state`; v3 raw checkpoints load, restore/list/remove, and re-encode on the next save; export with `include_checkpoints` round-trips through import and clone preserves checkpoints; corrupt or unsupported `state_encoding` fails loudly naming `checkpoints[<i>].state` and the save path; `isFutureFormatVersion(4, 3)` and `(5, 4)` hold; the synthetic 10-checkpoint large-history benchmark reduces checkpoint bytes by at least 70% versus the recorded baseline with save writes per operation not increased; median write latency is advisory telemetry. | REQ-241d |
 | T825 | Automated | Source conversion tooling: `convert-source probe` detects hidden text layers, columns, tables, encryption, scan/OCR need, and TOC bookmarks (with PyMuPDF fallback recording bookmarks unavailable); mandatory utilities are checked in fixed order and a missing utility exits 1 naming it (including `pdftoppm` then `tesseract` on the OCR path); `annotate` writes ATX Markdown with page comments, derived unique anchors, front-matter exclusion, and table candidates without changing the source; `fidelity` computes order-insensitive content fidelity, separate reading order, and OCR confidence, records supplied comparisons/artifacts or a single-converter justification, emits the Appendix G.5 record with provenance and `source_workflow`, and refuses invalid or unjustified records. | REQ-670 |
+| T826 | Automated | Durable-parts package emission: a durable parts directory (five parts + `ruleset.json`) emits through the built-in emitter with metadata, deterministic content hash, and counts, and is recorded as a registry recipe; schema failures (missing `name`, unknown key, invalid license or workflow, absolute/missing/escaping/conflicting `converted_source`) exit 1 naming the key or path; `converted_source` copies to `converted-source.md` and sets convert; `--staged` is pure (skips gates/backups); direct invocation gates and removes failed output naming the defect; `runRebuildWithGates` returns per-gate results, content hash, and counts and leaves the installed target untouched on failure; committed emitters keep precedence and receive metadata on staging before gates; `loadRegistry` validates entries while accepting legacy shapes; `update` reconciles installed packages and registry supplements in one pass, defers missing installed base plus changed/stale, unavailable, no-hash, and none drift, and repairs missing-entry registry shapes on `--apply`. | REQ-671 |
 
 ---
 
@@ -14019,16 +14024,25 @@ reached through §6.7, the Update job, or the `manage_artifact` action surface.
 ### V.1 Add a ruleset (Build)
 
 **Entry point.** `npm run build-ruleset <slug>=<path>` (the B1 intake form), or
-invoke the Build workflow directly on the builder with a `slug=path` pair.
+invoke the Build workflow directly on the builder with a `slug=path` pair. A
+durable parts directory (`index/model/tools/resources/prompts` plus
+`ruleset.json`) is accepted directly; the one built-in emitter
+(`node scripts/emit-ruleset-package.mjs --parts <dir> --slug <slug> --out <dir>`)
+emits, gates, installs, and records its recipe (REQ-671).
 
 **Happy path.**
 
 1. Run `build-ruleset example=/abs/path/to/books` to confirm intake and record the
-   build in `DECISIONS.md`. When the slug has a committed or recorded emitter
-   (REQ-563), `build-ruleset` emits the package immediately through it and
-   exits; the steps below apply only when extraction is still pending. The
-   covered reference fixture is emitted with `npm run build:covered-package`
-   and freshness-gated by `npm run check-fixture-emitter`.
+   build in `DECISIONS.md`. When the slug has a committed emitter or the input
+   is a durable parts directory with `ruleset.json` (REQ-563, REQ-671),
+   `build-ruleset` emits the package immediately through the resolved emitter —
+   committed emitters keep precedence and receive the durable metadata on
+   staging before gates — and exits; the steps below apply only when extraction
+   is still pending. The recipe is recorded in the source registry
+   automatically; never hand-edit `ruleset-registry.json`/`build-intake.md` or
+   copy package files into the install inbox. The covered reference fixture is
+   emitted with `npm run build:covered-package` and freshness-gated by
+   `npm run check-fixture-emitter`.
 2. Discovery (§6.3): identify the ruleset name, subsystems, and cover books in
    the source; reject source that is incomplete or unrecoverable.
 3. Construction (§6.4): write the ruleset profile, maps, and tables.
@@ -14047,7 +14061,15 @@ invoke the Build workflow directly on the builder with a `slug=path` pair.
 **Recovery.**
 
 - Intake rejects the path: point at a directory that exists and contains
-  Markdown; the entry point names the failure.
+  Markdown, or a durable parts directory carrying all five parts plus a valid
+  `ruleset.json` (required `name`; optional `source_license`, `creator`,
+  `attribution`, `source_workflow`, `converted_source`, `converter`, `built_at`;
+  unknown keys fail naming the key). The entry point names the failure.
+- A durable emission fails a gate or the schema: fix the named `ruleset.json`
+  key or part and re-run `build-ruleset` or the built-in emitter directly. A
+  direct invocation gates before installing, removes failed output, and leaves
+  the installed target untouched; do not copy files into the inbox or edit the
+  registry by hand.
 - Discovery flags unrecoverable source: fix or supply the source, then re-run
   Discovery — do not waive a subsystem (convergence finds gaps, it does not
   waive them).
@@ -14079,6 +14101,14 @@ builder asks only Convert's questions and validates structure (Appendix G, H).
    (or the DECISIONS.md G.5 table fallback when no structured record exists).
 7. Confirm the converted Markdown is Build-ready before handing off to the
    Build workflow.
+8. When the converted source is assembled into durable parts, write
+   `ruleset.json` beside the five part files: `name` is required, and the
+   relative `converted_source` path sets `source_workflow: convert` and is
+   copied to `converted-source.md` by the built-in emitter (a missing, absolute,
+   escaping, or markdown-conflicting path fails). Emit through
+   `build-ruleset <slug>=<dir>` or the built-in emitter; its recipe is recorded
+   automatically — never hand-edit the registry or copy package files into the
+   install inbox.
 
 **Recovery.**
 
@@ -14090,7 +14120,10 @@ no second converter is available, re-run `convert-source fidelity` with a
 non-empty `--single-converter-justification`; a hand-authored record needs
 `--provenance hand-authored --justification "<reason>"`. A rejected record
 names the failing field or threshold — fix the record and re-run
-`check-conversion-evidence --strict --record <record.json>`.
+`check-conversion-evidence --strict --record <record.json>`. A durable-parts
+emission that fails `ruleset.json` schema validation names the offending key or
+path; fix it and re-run the built-in emitter, whose direct invocation removes
+failed output and leaves the installed package untouched.
 
 ### V.3 Synthesize
 

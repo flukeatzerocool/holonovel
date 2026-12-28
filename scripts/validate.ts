@@ -2097,6 +2097,10 @@ const INTENDED_GAP_REQS = new Set([
   // and Appendix G record validator owed by scripts/convert-source.ts and
   // scripts/lib/convert-pdf.ts, not runtime `holonovel/src` behavior.
   "REQ-670",
+  // Durable-parts package emission (REQ-671) is repository build tooling owed
+  // by scripts/emit-ruleset-package.mjs, ruleset-package.mjs, and
+  // ruleset-registry.ts, not runtime `holonovel/src` behavior.
+  "REQ-671",
   // Lean-narrator integration (2026-09-26): extraction structural verification
   // (REQ-551) and extractor divergence flags (REQ-551a) are builder/verifier
   // pipeline contracts owed by the build tooling, not the runtime server.

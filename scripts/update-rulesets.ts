@@ -15,7 +15,7 @@
 
 import { join } from "node:path";
 import { readAndCompute } from "./lib/contract-fingerprint.js";
-import { loadRegistry, installedManifests, baseEmissionState } from "./lib/ruleset-registry.js";
+import { loadRegistry, installedManifests, supplementDrifts } from "./lib/ruleset-registry.js";
 import { locateStateDir } from "../holonovel/src/core/data-dir.js";
 
 const root = join(import.meta.dirname, "..");
@@ -55,16 +55,20 @@ if (stale.length === 0) {
   }
 }
 
-// REQ-557 — report supplement base drift against the base's current emission,
-// with the recorded and current hashes. Unresolvable states are named rather
-// than folded into "current".
+// REQ-557/REQ-671 — report supplement drift and missing installed bases via the
+// shared classifier, naming each state rather than folding it into "current".
 const drift: string[] = [];
-for (const [slug, entry] of Object.entries(registry)) {
-  const base = baseEmissionState(join(import.meta.dirname, ".."), installDir, slug, entry);
-  if (base.state === "changed") {
-    drift.push(`  ${slug}: base content hash changed — recorded ${base.recorded?.slice(0, 12)}…, current ${base.current?.slice(0, 12)}… (re-run build-ruleset ${slug}+=<path>)`);
-  } else if (base.state === "unavailable" || base.state === "no-hash") {
-    drift.push(`  ${slug}: base hash unresolved — ${base.reason}`);
+for (const d of supplementDrifts(join(import.meta.dirname, ".."), installDir, registry)) {
+  if (d.state === "missing-base") {
+    drift.push(`  ${d.slug}: supplement missing installed base — install ${d.slug} first`);
+  } else if (d.state === "changed") {
+    drift.push(`  ${d.slug}: base content hash changed — recorded ${d.recorded?.slice(0, 12)}…, current ${d.current?.slice(0, 12)}… (re-run build-ruleset ${d.slug}+=<path>)`);
+  } else if (d.state === "unavailable") {
+    drift.push(`  ${d.slug}: base hash unavailable — ${d.reason}`);
+  } else if (d.state === "no-hash") {
+    drift.push(`  ${d.slug}: base hash no-hash — ${d.reason}`);
+  } else if (d.state === "none") {
+    drift.push(`  ${d.slug}: base hash none — ${d.reason} (re-run build-ruleset ${d.slug}+=<path>)`);
   }
 }
 if (drift.length > 0) {

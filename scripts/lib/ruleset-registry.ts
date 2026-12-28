@@ -12,7 +12,7 @@
 
 import { readdirSync, existsSync, readFileSync, writeFileSync, mkdirSync, renameSync, realpathSync, unlinkSync, cpSync, rmSync } from "node:fs";
 import { spawnSync } from "node:child_process";
-import { join, sep } from "node:path";
+import { isAbsolute, join, resolve, sep } from "node:path";
 import { CORE_TOOL_GROUPS } from "../../holonovel/src/rulesets.js";
 
 export interface RecipeSource {
@@ -21,7 +21,9 @@ export interface RecipeSource {
 }
 
 export interface RegistryEntry {
-  source: string;
+  // Absent/empty when update repairs a missing registry shape without inventing
+  // a source path (REQ-671).
+  source?: string;
   sources?: RecipeSource[];
   emitter?: string;
   emitter_args?: string[];
@@ -32,6 +34,54 @@ export interface RegistryEntry {
   // REQ-432a — the Appendix U license recorded at intake, so a package built
   // from a registered source can name it.
   source_license?: string;
+  // REQ-671 — result content hash recorded after a supplement overlay.
+  result_content_hash?: string;
+}
+
+function validateRegistryEntry(slug: string, value: unknown): RegistryEntry {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error(`Invalid ruleset registry entry '${slug}': expected an object`);
+  }
+  const entry = value as Record<string, unknown>;
+  const requireString = (field: string, v: unknown) => {
+    if (v !== undefined && typeof v !== "string") {
+      throw new Error(`Invalid ruleset registry entry '${slug}': field '${field}' must be a string`);
+    }
+  };
+  for (const field of [
+    "source", "emitter", "package_format", "built_at",
+    "base_content_hash", "source_license", "result_content_hash",
+  ]) {
+    requireString(field, entry[field]);
+  }
+  if (entry.sources !== undefined) {
+    if (!Array.isArray(entry.sources)) {
+      throw new Error(`Invalid ruleset registry entry '${slug}': field 'sources' must be an array`);
+    }
+    entry.sources.forEach((src, i) => {
+      if (!src || typeof src !== "object" || Array.isArray(src)) {
+        throw new Error(`Invalid ruleset registry entry '${slug}': field 'sources[${i}]' must be an object`);
+      }
+      const s = src as Record<string, unknown>;
+      if (typeof s.path !== "string") {
+        throw new Error(`Invalid ruleset registry entry '${slug}': field 'sources[${i}].path' must be a string`);
+      }
+      if (s.role !== "new" && s.role !== "supplement") {
+        throw new Error(`Invalid ruleset registry entry '${slug}': field 'sources[${i}].role' must be 'new' or 'supplement'`);
+      }
+    });
+  }
+  if (entry.emitter_args !== undefined) {
+    if (!Array.isArray(entry.emitter_args) || entry.emitter_args.some((a) => typeof a !== "string")) {
+      throw new Error(`Invalid ruleset registry entry '${slug}': field 'emitter_args' must be an array of strings`);
+    }
+  }
+  if (entry.supplements !== undefined) {
+    if (!Array.isArray(entry.supplements) || entry.supplements.some((s) => typeof s !== "string")) {
+      throw new Error(`Invalid ruleset registry entry '${slug}': field 'supplements' must be an array of strings`);
+    }
+  }
+  return entry as unknown as RegistryEntry;
 }
 
 export function registryFile(dataDir: string): string {
@@ -58,7 +108,11 @@ export function loadRegistry(dataDir: string): Record<string, RegistryEntry> {
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
     throw new Error(`Corrupt ruleset registry ${file}: expected a JSON object`);
   }
-  return parsed as Record<string, RegistryEntry>;
+  const entries: Record<string, RegistryEntry> = {};
+  for (const [slug, value] of Object.entries(parsed as Record<string, unknown>)) {
+    entries[slug] = validateRegistryEntry(slug, value);
+  }
+  return entries;
 }
 
 export function saveRegistry(dataDir: string, entries: Record<string, RegistryEntry>): void {
@@ -120,13 +174,30 @@ export interface ResolvedEmitter {
   args: string[];
 }
 
+export interface RebuildGateResult {
+  name: string;
+  status: "pass" | "fail";
+  defect?: string;
+}
+
 export interface RebuildResult {
   ok: boolean;
   reason?: string;
+  gates: RebuildGateResult[];
+  content_hash?: string;
+  counts?: { index: number; tools: number; collections: number };
 }
 
 export interface BaseEmissionState {
   state: "none" | "current" | "changed" | "unavailable" | "no-hash";
+  recorded?: string;
+  current?: string;
+  reason?: string;
+}
+
+export interface SupplementDrift {
+  slug: string;
+  state: "missing-base" | "changed" | "unavailable" | "no-hash" | "none";
   recorded?: string;
   current?: string;
   reason?: string;
@@ -140,7 +211,7 @@ export function baseEmissionState(
   root: string, installDir: string, slug: string, entry: RegistryEntry | undefined,
 ): BaseEmissionState {
   const recorded = entry?.base_content_hash;
-  if (!recorded) return { state: "none" };
+  if (!recorded) return { state: "none", reason: "no recorded base content hash" };
   const resolved = resolveEmitter(root, installDir, slug, entry);
   if (!resolved) return { state: "unavailable", recorded, reason: "no recorded emitter or source" };
   const r = spawnSync("node", [resolved.emitter, ...resolved.args, "--dry-run", "--json"], {
@@ -160,27 +231,69 @@ export function baseEmissionState(
   }
 }
 
-// REQ-563/REQ-564 — one staged rebuild path shared by `build-ruleset` and
-// `update`: run the emitter into `<install>/<slug>.staging-<pid>` via its
-// `--out` argument, run the package gates there, then back up and swap. A gate
-// defect or emitter failure removes staging and leaves the installed package
-// untouched. An emitter that cannot stage is refused, never installed un-gated.
+// Apply durable metadata to a staged package before the gates run (REQ-671):
+// manifest fields, and the converted-source artifact copy.
+function applyStagingMetadata(
+  staging: string,
+  metadata: Record<string, any> | undefined,
+  metadataDir: string | undefined,
+): void {
+  if (!metadata) return;
+  const manifestPath = join(staging, "manifest.json");
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf-8"));
+  if (typeof metadata.name === "string" && metadata.name.trim() !== "") manifest.name = metadata.name;
+  for (const key of ["source_license", "creator", "attribution", "converter", "built_at"]) {
+    if (metadata[key] !== undefined) manifest[key] = metadata[key];
+  }
+  if (metadata.source_workflow !== undefined) manifest.source_workflow = metadata.source_workflow;
+  if (metadata.converted_source !== undefined) {
+    if (!metadataDir) throw new Error("converted_source requires metadataDir");
+    const rel = metadata.converted_source;
+    if (typeof rel !== "string" || isAbsolute(rel)) {
+      throw new Error(`converted_source '${String(rel)}' must be a relative path`);
+    }
+    const root = resolve(metadataDir);
+    const src = resolve(root, rel);
+    if (!(src.startsWith(root + sep))) {
+      throw new Error(`converted_source '${rel}' escapes the parts directory`);
+    }
+    if (!existsSync(src)) throw new Error(`converted_source '${rel}' not found in ${metadataDir}`);
+    cpSync(src, join(staging, "converted-source.md"));
+    manifest.converted_source = "converted-source.md";
+    manifest.source_workflow = "convert";
+  }
+  writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
+}
+
+// REQ-563/REQ-564/REQ-671 — one staged rebuild path shared by `build-ruleset`
+// and `update`: run the emitter into `<install>/<slug>.staging-<pid>` via its
+// `--out` argument with `--staged`, apply durable metadata, run each package
+// gate separately, then back up and swap. A gate defect or emitter failure
+// removes staging and leaves the installed package untouched. An emitter that
+// cannot stage is refused, never installed un-gated.
 //
 // The gate set is REQ-430 (tool schemas), REQ-559 (model shape) and REQ-560
-// (ruleset-free replay). It is duplicated from the emitter kit's
-// `runPackageGates` because this module is TypeScript and the kit is `.mjs`;
-// keep the two lists in step.
+// (ruleset-free replay).
 export function runRebuildWithGates({
-  root, installDir, slug, emitter, args,
-}: { root: string; installDir: string; slug: string; emitter: string; args: string[] }): RebuildResult {
+  root, installDir, slug, emitter, args, metadata, metadataDir,
+}: {
+  root: string;
+  installDir: string;
+  slug: string;
+  emitter: string;
+  args: string[];
+  metadata?: Record<string, any>;
+  metadataDir?: string;
+}): RebuildResult {
   const target = join(installDir, slug);
   const staging = `${target}.staging-${process.pid}`;
   const outIdx = args.indexOf("--out");
   if (outIdx < 0 || outIdx === args.length - 1) {
-    return { ok: false, reason: "emitter cannot stage (no --out argument)" };
+    return { ok: false, reason: "emitter cannot stage (no --out argument)", gates: [] };
   }
   const staged = [...args];
   staged[outIdx + 1] = staging;
+  if (!staged.includes("--staged")) staged.push("--staged");
   rmSync(staging, { recursive: true, force: true });
   // Some emitters write straight into `--out` instead of creating it.
   mkdirSync(staging, { recursive: true });
@@ -189,23 +302,53 @@ export function runRebuildWithGates({
   const output = `${run.stdout ?? ""}${run.stderr ?? ""}`.trim();
   if (run.status !== 0) {
     rmSync(staging, { recursive: true, force: true });
-    return { ok: false, reason: `emitter exited ${run.status}: ${output.slice(-400)}` };
+    return { ok: false, reason: `emitter exited ${run.status}: ${output.slice(-400)}`, gates: [] };
   }
 
-  const gates: Array<[string, string[]]> = [
-    ["scripts/check-ruleset-package.ts", [staging]],
-    ["scripts/check-ruleset-model.ts", [staging]],
-    ["holonovel/scripts/test-ruleset-nonovel.ts", ["--package", staging]],
+  try {
+    applyStagingMetadata(staging, metadata, metadataDir);
+  } catch (e) {
+    rmSync(staging, { recursive: true, force: true });
+    return { ok: false, reason: `metadata application failed: ${(e as Error).message}`, gates: [] };
+  }
+
+  const gateDefs: Array<[string, string, string[]]> = [
+    ["check-ruleset-package", "scripts/check-ruleset-package.ts", [staging]],
+    ["check-ruleset-model", "scripts/check-ruleset-model.ts", [staging]],
+    ["test-ruleset-nonovel", "holonovel/scripts/test-ruleset-nonovel.ts", ["--package", staging]],
   ];
-  for (const [gate, gateArgs] of gates) {
+  const gates: RebuildGateResult[] = [];
+  for (const [name, gate, gateArgs] of gateDefs) {
     const r = spawnSync("npx", ["tsx", join(root, gate), ...gateArgs], {
       cwd: root, encoding: "utf-8",
     });
+    const detail = `${r.stdout ?? ""}${r.stderr ?? ""}`.trim();
     if (r.status !== 0) {
-      const detail = `${r.stdout ?? ""}${r.stderr ?? ""}`.trim().slice(-600);
-      rmSync(staging, { recursive: true, force: true });
-      return { ok: false, reason: `${gate} failed: ${detail}` };
+      gates.push({ name, status: "fail", defect: detail.slice(-600) });
+    } else {
+      gates.push({ name, status: "pass" });
     }
+  }
+  const failed = gates.find((g) => g.status === "fail");
+  if (failed) {
+    rmSync(staging, { recursive: true, force: true });
+    return { ok: false, reason: `${failed.name} failed: ${failed.defect ?? ""}`, gates };
+  }
+
+  let content_hash: string | undefined;
+  let counts: { index: number; tools: number; collections: number } | undefined;
+  try {
+    const manifest = JSON.parse(readFileSync(join(staging, "manifest.json"), "utf-8"));
+    if (typeof manifest.content_hash === "string") content_hash = manifest.content_hash;
+    if (manifest.counts && typeof manifest.counts === "object") {
+      counts = {
+        index: Number(manifest.counts.index ?? 0),
+        tools: Number(manifest.counts.tools ?? 0),
+        collections: Number(manifest.counts.collections ?? 0),
+      };
+    }
+  } catch {
+    // The gates above read manifest.json; an unreadable manifest cannot reach here.
   }
 
   if (existsSync(target)) {
@@ -214,13 +357,31 @@ export function runRebuildWithGates({
   }
   cpSync(staging, target, { recursive: true });
   rmSync(staging, { recursive: true, force: true });
-  return { ok: true };
+  return { ok: true, gates, content_hash, counts };
 }
 
-// REQ-563/REQ-564 — resolve the per-slug rebuild invocation. Order: recorded
-// emitter → committed repo emitter → an emitter discovered beside the recorded
-// source. Repo emitters take a baseline flag; discovered external emitters
-// default to writing the install dir via `--out` only (their own flags vary).
+const DURABLE_PART_FILES = ["index.json", "model.json", "tools.json", "resources.json", "prompts.json"];
+
+export function isDurablePartsDir(dir: string): boolean {
+  if (!dir) return false;
+  return DURABLE_PART_FILES.every((f) => existsSync(join(dir, f))) && existsSync(join(dir, "ruleset.json"));
+}
+
+function baseDurableSource(entry: RegistryEntry | undefined): string | null {
+  const candidates: string[] = [];
+  for (const src of entry?.sources ?? []) {
+    if (src.role === "new") candidates.push(src.path);
+  }
+  if (entry?.source) candidates.push(entry.source);
+  return candidates.find((p) => isDurablePartsDir(p)) ?? null;
+}
+
+// REQ-563/REQ-564/REQ-671 — resolve the per-slug rebuild invocation. Order:
+// recorded emitter → committed repo emitter → an emitter discovered beside the
+// recorded source → the built-in durable-parts emitter when a source path is a
+// durable parts directory containing ruleset.json. The built-in script is an
+// explicit trusted path; existing trusted-root rules and external emitters are
+// unchanged.
 export function resolveEmitter(
   root: string,
   installDir: string,
@@ -228,6 +389,8 @@ export function resolveEmitter(
   entry: RegistryEntry | undefined,
 ): ResolvedEmitter | null {
   const repoEmitter = join(root, "scripts", "ruleset-builds", slug, "build-package.mjs");
+  const builtInEmitter = join(root, "scripts", "emit-ruleset-package.mjs");
+  const durableSource = baseDurableSource(entry);
   const candidates: string[] = [];
   if (entry?.emitter) candidates.push(entry.emitter);
   if (existsSync(repoEmitter)) candidates.push(repoEmitter);
@@ -237,13 +400,22 @@ export function resolveEmitter(
     candidates.push(join(join(src, ".."), "build", "build-package.mjs"));
     candidates.push(join(src, "build-package.mjs"));
   }
+  if (durableSource) candidates.push(builtInEmitter);
   // Only execute an emitter that resolves under the repo's per-slug build
-  // directory (or an operator-configured trusted root). The registry lives in
-  // a writable data dir, so an unconstrained path is a code-execution vector
-  // (CR-16).
+  // directory (or an operator-configured trusted root), plus the explicit
+  // built-in emitter path. The registry lives in a writable data dir, so an
+  // unconstrained path is a code-execution vector (CR-16).
   const trustedRoots = [join(root, "scripts", "ruleset-builds", slug)];
   if (process.env.HOLONOVEL_TRUSTED_EMITTER_ROOT) trustedRoots.push(process.env.HOLONOVEL_TRUSTED_EMITTER_ROOT);
+  const isExplicitBuiltIn = (candidate: string): boolean => {
+    try {
+      return candidate === builtInEmitter || realpathSync(candidate) === realpathSync(builtInEmitter);
+    } catch {
+      return false;
+    }
+  };
   const isTrusted = (candidate: string): boolean => {
+    if (isExplicitBuiltIn(candidate)) return true;
     try {
       const real = realpathSync(candidate);
       return trustedRoots.some((rootDir) => {
@@ -257,9 +429,74 @@ export function resolveEmitter(
   };
   const emitter = candidates.find((c) => existsSync(c) && isTrusted(c));
   if (!emitter) return null;
+  const target = join(installDir, slug);
+  if (emitter === builtInEmitter) {
+    // REQ-671 — built-in args name the durable parts directory, slug, and out.
+    const args = entry?.emitter_args && entry.emitter_args.length > 0
+      ? entry.emitter_args
+      : ["--parts", durableSource ?? entry?.source ?? "", "--slug", slug, "--out", "{dir}"];
+    return { emitter, args: args.map((a) => a.replaceAll("{dir}", target)) };
+  }
   // REQ-563 — a repo emitter supplies its own committed baseline, so `--out`
   // is the only argument it needs; injecting `--baseline {dir}` would make a
   // fresh clone depend on an installed package.
   const args = entry?.emitter_args ?? ["--out", "{dir}"];
-  return { emitter, args: args.map((a) => a.replaceAll("{dir}", join(installDir, slug))) };
+  return { emitter, args: args.map((a) => a.replaceAll("{dir}", target)) };
+}
+
+// REQ-557/REQ-671 — supplement entries are the registry recipes carrying a
+// supplement role/source or a base content hash.
+export function isSupplementEntry(entry: RegistryEntry | undefined): boolean {
+  if (!entry) return false;
+  if (Array.isArray(entry.supplements) && entry.supplements.length > 0) return true;
+  if (Array.isArray(entry.sources) && entry.sources.some((s) => s.role === "supplement")) return true;
+  return entry.base_content_hash !== undefined;
+}
+
+// Shared supplement-drift classifier (REQ-557, REQ-671): used by both `update`
+// and `update-rulesets` so both name missing-base and every drift state.
+export function supplementDrifts(
+  root: string,
+  installDir: string,
+  registry: Record<string, RegistryEntry>,
+): SupplementDrift[] {
+  const out: SupplementDrift[] = [];
+  for (const [slug, entry] of Object.entries(registry)) {
+    if (!isSupplementEntry(entry)) continue;
+    if (!existsSync(join(installDir, slug, "manifest.json"))) {
+      out.push({ slug, state: "missing-base", reason: `supplement missing installed base — install ${slug} first` });
+      continue;
+    }
+    const base = baseEmissionState(root, installDir, slug, entry);
+    if (base.state === "changed") {
+      out.push({ slug, state: "changed", recorded: base.recorded, current: base.current });
+    } else if (base.state === "unavailable") {
+      out.push({ slug, state: "unavailable", reason: base.reason ?? "no recorded emitter or source" });
+    } else if (base.state === "no-hash") {
+      out.push({ slug, state: "no-hash", reason: base.reason ?? "emitter did not report a content hash" });
+    } else if (base.state === "none") {
+      out.push({ slug, state: "none", reason: base.reason ?? "no recorded base content hash" });
+    }
+  }
+  return out;
+}
+
+// REQ-671 — repair a missing or malformed registry entry shape for an
+// installed package without inventing a source path.
+export function repairRegistryEntry(
+  entry: RegistryEntry | undefined,
+  currentPackageFormat: string,
+  stamp: string,
+  installedPackageFormat?: string,
+): RegistryEntry {
+  const out: RegistryEntry = { ...(entry ?? {}) };
+  if (typeof out.source !== "string") out.source = "";
+  if (!Array.isArray(out.sources)) {
+    out.sources = out.source ? [{ path: out.source, role: "new" }] : [];
+  }
+  if (typeof out.package_format !== "string") {
+    out.package_format = installedPackageFormat ?? currentPackageFormat;
+  }
+  if (typeof out.built_at !== "string") out.built_at = stamp;
+  return out;
 }

@@ -18,8 +18,10 @@ import { join } from "node:path";
 import { readAndCompute } from "./lib/contract-fingerprint.js";
 import { loadRegistry, saveRegistry, resolveEmitter, runRebuildWithGates, type RegistryEntry } from "./lib/ruleset-registry.js";
 import {
-  mergeParts, readParts, readSupplementParts, writeParts, hashParts, hashSourceDir, snapshotBase,
+  readParts, readSupplementParts, hashParts, hashSourceDir, resolveRefreshedBase, writeOverlayParts,
 } from "./lib/ruleset-supplement.js";
+// @ts-ignore — plain ESM shared helpers (no TS declaration); same module the emitter uses
+import { readRulesetMetadata, normalizeTools } from "./lib/ruleset-package.mjs";
 import { APPENDIX_U_LICENSES } from "../holonovel/src/rulesets.js";
 import { locateStateDir } from "../holonovel/src/core/data-dir.js";
 
@@ -30,6 +32,7 @@ const dataDir = locateStateDir(join(root, "holonovel")).dir;
 const installDir = process.env.TTRPG_RULESET_DIRS ?? join(dataDir, "rulesets");
 const decisionsFile = join(dataDir, "build-intake.md");
 const provenanceFile = join(dataDir, "build-provenance.md");
+const builtInEmitter = join(root, "scripts", "emit-ruleset-package.mjs");
 
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,63}$/;
 
@@ -37,6 +40,12 @@ interface Intake {
   slug: string;
   path: string;
   role: "new" | "supplement";
+  partsDir?: boolean;
+  metadata?: Record<string, any> | null;
+}
+
+function repoEmitterFor(slug: string): string {
+  return join(root, "scripts", "ruleset-builds", slug, "build-package.mjs");
 }
 
 function printUsage(): void {
@@ -47,7 +56,8 @@ function printUsage(): void {
   console.log("  <slug>   A valid ruleset slug (§7.1a): lowercase-hyphenated, e.g. dnd5e");
   console.log("  <slug>+  A supplement target: overlay <path> onto the installed package (REQ-557)");
   console.log("  <path>   Absolute or relative path to a directory of Markdown sources, or a");
-  console.log("           durable package-parts directory (index/model/tools/resources/prompts)");
+  console.log("           durable package-parts directory (index/model/tools/resources/prompts");
+  console.log("           plus ruleset.json — metadata; --license overrides its source_license)");
   console.log("");
   console.log("  --license=<value>  Record the source's Appendix U license (REQ-432a).");
   console.log("");
@@ -108,8 +118,9 @@ if (intakes.length === 0) {
 // REQ-421 — a bare slug (no `=path`) defaults to the recorded source path.
 const registry = loadRegistry(dataDir);
 for (const intake of intakes) {
-  if (intake.path === "" && registry[intake.slug]?.source) {
-    intake.path = registry[intake.slug].source;
+  const recorded = registry[intake.slug]?.source;
+  if (intake.path === "" && recorded) {
+    intake.path = recorded;
     console.log(`build-ruleset: ${intake.slug} → recorded source ${intake.path}`);
   }
 }
@@ -122,10 +133,34 @@ for (const intake of intakes) {
   }
   // An intake may be a durable parts directory (emitted deterministically) or a
   // Markdown directory (recorded; the Build workflow extracts it first).
-  const partsDir = readSupplementParts(intake.path) !== null;
+  let partsDir = false;
+  try {
+    partsDir = readSupplementParts(intake.path) !== null;
+  } catch (e) {
+    failures.push(`${intake.slug}: ${(e as Error).message}`);
+    continue;
+  }
+  intake.partsDir = partsDir;
   if (!existsSync(intake.path) || (!partsDir && !hasMarkdown(intake.path))) {
     failures.push(`${intake.slug}: path '${intake.path}' is not a directory containing Markdown or the five package parts`);
     continue;
+  }
+  if (partsDir) {
+    try {
+      const metadata = readRulesetMetadata(intake.path);
+      if (!metadata) {
+        if (!existsSync(repoEmitterFor(intake.slug))) {
+          failures.push(`${intake.slug}: durable parts directory requires a valid ruleset.json`);
+          continue;
+        }
+      }
+      intake.metadata = metadata ?? null;
+    } catch (e) {
+      failures.push(`${intake.slug}: ${(e as Error).message}`);
+      continue;
+    }
+  } else {
+    intake.metadata = null;
   }
   if (intake.role === "supplement" && !existsSync(join(installDir, intake.slug, "manifest.json"))) {
     failures.push(`${intake.slug}+: no installed base package to overlay (install it first)`);
@@ -158,7 +193,11 @@ recordIntake(intakes);
   const next = loadRegistry(dataDir);
   for (const intake of intakes) {
     const prior = next[intake.slug];
-    const entry: RegistryEntry = { source: intake.path, package_format: packageFormat, built_at: stamp };
+    const entry: RegistryEntry = {
+      source: intake.path,
+      package_format: packageFormat,
+      built_at: intake.metadata?.built_at ?? stamp,
+    };
     // REQ-421 — the ordered build recipe. A supplement appends (or re-points)
     // a role-tagged source and keeps the recorded base source; a new package
     // resets the recipe to that one source.
@@ -175,17 +214,28 @@ recordIntake(intakes);
       entry.base_content_hash = prior.base_content_hash;
     }
     if (intake.role === "supplement" && prior?.supplements) entry.supplements = prior.supplements;
-    // REQ-432a — carry the declared license; a re-run without --license keeps
-    // the previously recorded value.
-    const license = sourceLicense ?? prior?.source_license;
+    if (intake.role === "supplement" && prior?.result_content_hash) entry.result_content_hash = prior.result_content_hash;
+    // REQ-432a/REQ-671 — the effective license is --license, then ruleset.json,
+    // then the previously recorded value.
+    const license = sourceLicense ?? intake.metadata?.source_license ?? prior?.source_license;
     if (license) entry.source_license = license;
-    // REQ-563/REQ-564 — record a committed emitter when the slug has one so
-    // `update` can rebuild without re-deriving the recipe. The repo emitter
-    // supplies its own baseline; `--out` is the only argument.
-    const repoEmitter = join(root, "scripts", "ruleset-builds", intake.slug, "build-package.mjs");
-    if (existsSync(repoEmitter)) {
+    const repoEmitter = repoEmitterFor(intake.slug);
+    if (intake.role === "supplement") {
+      // Supplement targets keep the base recipe and its emitter.
+      if (prior?.emitter) entry.emitter = prior.emitter;
+      if (prior?.emitter_args) entry.emitter_args = prior.emitter_args;
+      if (!entry.emitter && existsSync(repoEmitter)) {
+        entry.emitter = repoEmitter;
+        entry.emitter_args = ["--out", "{dir}"];
+      }
+    } else if (existsSync(repoEmitter)) {
+      // REQ-563/REQ-564 — committed emitters keep precedence for new packages.
       entry.emitter = repoEmitter;
       entry.emitter_args = ["--out", "{dir}"];
+    } else if (intake.partsDir && intake.metadata) {
+      // REQ-671 — durable parts emit through the built-in emitter.
+      entry.emitter = builtInEmitter;
+      entry.emitter_args = ["--parts", intake.path, "--slug", intake.slug, "--out", "{dir}"];
     }
     next[intake.slug] = entry;
   }
@@ -202,6 +252,11 @@ recordIntake(intakes);
 console.log("");
 let emitterFailures = 0;
 const pendingBuild: string[] = [];
+const effectiveMetadata = (intake: Intake): Record<string, any> | undefined => {
+  const out: Record<string, any> = intake.metadata ? { ...intake.metadata } : {};
+  if (sourceLicense !== undefined) out.source_license = sourceLicense;
+  return Object.keys(out).length > 0 ? out : undefined;
+};
 for (const intake of intakes) {
   const entry = loadRegistry(dataDir)[intake.slug];
   const resolved = resolveEmitter(root, installDir, intake.slug, entry);
@@ -218,14 +273,31 @@ for (const intake of intakes) {
       console.error(`  ${intake.slug}+: no emitter to overlay through`);
       continue;
     }
-    const baseDir = snapshotBase(dataDir, installDir, intake.slug);
-    const base = readParts(baseDir);
     const mergedDir = join(dataDir, "tmp", `merge-${intake.slug}-${process.pid}`);
+    rmSync(mergedDir, { recursive: true, force: true });
+    let resolvedBase: ReturnType<typeof resolveRefreshedBase> | null = null;
     try {
-      writeParts(mergedDir, mergeParts(base, [supplementParts]));
+      resolvedBase = resolveRefreshedBase(root, installDir, dataDir, intake.slug, entry);
+      const baseParts = readParts(resolvedBase.dir);
+      const mergedMetadata = writeOverlayParts({
+        mergedDir,
+        baseDir: resolvedBase.dir,
+        baseParts,
+        baseMetadata: resolvedBase.metadata,
+        baseMetadataDir: resolvedBase.metadataDir,
+        supplementDir: intake.path,
+        supplementParts,
+        supplementMetadata: intake.metadata ?? null,
+      });
+      const isBuiltIn = resolved.emitter === builtInEmitter;
+      const emitterArgs = isBuiltIn
+        ? ["--parts", mergedDir, "--slug", intake.slug, "--out", join(installDir, intake.slug)]
+        : ["--baseline", mergedDir, "--out", join(installDir, intake.slug)];
       const result = runRebuildWithGates({
         root, installDir, slug: intake.slug, emitter: resolved.emitter,
-        args: ["--baseline", mergedDir, "--out", join(installDir, intake.slug)],
+        args: emitterArgs,
+        metadata: mergedMetadata ?? undefined,
+        metadataDir: mergedDir,
       });
       if (!result.ok) {
         emitterFailures++;
@@ -233,13 +305,15 @@ for (const intake of intakes) {
         continue;
       }
       const installed = JSON.parse(readFileSync(join(installDir, intake.slug, "manifest.json"), "utf-8"));
-      const baseHash = hashParts(base);
+      const baseHash = hashParts({ ...baseParts, tools: normalizeTools(baseParts.tools) });
       const supplementHashes = hashSourceDir(intake.path);
+      const resultHash = result.content_hash ?? installed.content_hash ?? "unknown";
       const next = loadRegistry(dataDir);
       next[intake.slug] = {
         ...next[intake.slug],
         base_content_hash: baseHash,
         supplements: supplementHashes,
+        result_content_hash: resultHash,
         package_format: installed.package_format ?? next[intake.slug]?.package_format,
         built_at: new Date().toISOString(),
       };
@@ -248,12 +322,13 @@ for (const intake of intakes) {
         `\n## Supplement build — ${intake.slug} — ${new Date().toISOString()}`,
         `- base content hash: ${baseHash}`,
         ...supplementHashes.map((h) => `- supplement source: ${h}`),
-        `- result content hash: ${installed.content_hash ?? "unknown"}`,
+        `- result content hash: ${resultHash}`,
         "",
       ].join("\n"));
-      console.log(`  ${intake.slug}+: overlaid (result ${String(installed.content_hash ?? "").slice(0, 12)}…)`);
+      console.log(`  ${intake.slug}+: overlaid (result ${String(resultHash).slice(0, 12)}…)`);
     } finally {
       rmSync(mergedDir, { recursive: true, force: true });
+      if (resolvedBase?.origin === "emitter") rmSync(resolvedBase.dir, { recursive: true, force: true });
     }
     continue;
   }
@@ -265,6 +340,8 @@ for (const intake of intakes) {
   }
   const result = runRebuildWithGates({
     root, installDir, slug: intake.slug, emitter: resolved.emitter, args: resolved.args,
+    metadata: effectiveMetadata(intake),
+    metadataDir: intake.path,
   });
   if (result.ok) {
     console.log(`  ${intake.slug}: emitted`);

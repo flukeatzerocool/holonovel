@@ -13,7 +13,7 @@
 // against the same temp dir, since those REQs are builder/verifier-side.
 
 import { spawn, spawnSync, ChildProcess } from "node:child_process";
-import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, readdirSync } from "node:fs";
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
@@ -135,6 +135,37 @@ function seedPackage(dir: string, slug: string, packageFormat: string | undefine
   writeFileSync(join(dir, "resources.json"), JSON.stringify(resources, null, 2) + "\n");
   writeFileSync(join(dir, "prompts.json"), JSON.stringify(prompts, null, 2) + "\n");
   return hash;
+}
+
+function writeDurableParts(
+  dir: string,
+  opts: {
+    metadata?: Record<string, any> | null;
+    index?: any;
+    model?: any;
+    tools?: any;
+    resources?: any;
+    prompts?: any;
+    converted?: string;
+  } = {},
+): void {
+  mkdirSync(dir, { recursive: true });
+  const read = (f: string) => JSON.parse(readFileSync(join(FIXTURE_DIR, f), "utf-8"));
+  const parts: Record<string, any> = {
+    "index.json": opts.index ?? read("index.json"),
+    "model.json": opts.model ?? read("model.json"),
+    "tools.json": opts.tools ?? read("tools.json"),
+    "resources.json": opts.resources ?? read("resources.json"),
+    "prompts.json": opts.prompts ?? read("prompts.json"),
+  };
+  for (const [file, value] of Object.entries(parts)) {
+    writeFileSync(join(dir, file), JSON.stringify(value, null, 2) + "\n");
+  }
+  if (opts.converted !== undefined) writeFileSync(join(dir, "converted.md"), opts.converted);
+  const metadata = opts.metadata === undefined ? { name: "Durable Parts Fixture" } : opts.metadata;
+  if (metadata !== null) {
+    writeFileSync(join(dir, "ruleset.json"), JSON.stringify(metadata, null, 2) + "\n");
+  }
 }
 
 function seedInstallDir(installDir: string): void {
@@ -327,6 +358,73 @@ async function main() {
       const r2 = runRootScript("build-ruleset.ts", ["demo"]);
       assertContains(r2.stdout, `recorded source ${srcDir}`);
     });
+
+    await test("T499/REQ-421+REQ-671: durable parts recipe records built-in emitter, metadata, and license", async () => {
+      const dir = join(DATA_DIR, "durable-meta-src");
+      writeDurableParts(dir, {
+        metadata: {
+          name: "Recipe Meta Fixture",
+          source_license: "CC BY 4.0",
+          creator: "Recipe Creator",
+          built_at: "2026-04-04T00:00:00.000Z",
+        },
+      });
+      const r1 = runRootScript("build-ruleset.ts", [`durablemeta=${dir}`]);
+      if (r1.status !== 0) throw new Error(`durable build failed: ${r1.stdout} ${r1.stderr}`);
+      const registry = JSON.parse(readFileSync(join(DATA_DIR, "ruleset-registry.json"), "utf-8"));
+      const entry = registry.durablemeta;
+      if (!entry) throw new Error(`no durable recipe recorded: ${JSON.stringify(registry)}`);
+      if (entry.source !== dir) throw new Error(`source mismatch: ${entry.source}`);
+      if (JSON.stringify(entry.sources) !== JSON.stringify([{ path: dir, role: "new" }])) {
+        throw new Error(`recipe mismatch: ${JSON.stringify(entry.sources)}`);
+      }
+      const builtIn = join(ROOT, "scripts", "emit-ruleset-package.mjs");
+      if (entry.emitter !== builtIn) throw new Error(`built-in emitter not recorded: ${entry.emitter}`);
+      const args = entry.emitter_args ?? [];
+      for (const needle of ["--parts", dir, "--slug", "durablemeta", "--out"]) {
+        if (!args.includes(needle)) throw new Error(`emitter_args missing ${needle}: ${JSON.stringify(args)}`);
+      }
+      if (entry.package_format !== PACKAGE_FORMAT) throw new Error(`package_format mismatch: ${entry.package_format}`);
+      if (entry.built_at !== "2026-04-04T00:00:00.000Z") throw new Error(`built_at mismatch: ${entry.built_at}`);
+      if (entry.source_license !== "CC BY 4.0") throw new Error(`metadata license not recorded: ${entry.source_license}`);
+      const manifestPath = join(DATA_DIR, "rulesets", "durablemeta", "manifest.json");
+      if (!existsSync(manifestPath)) throw new Error("durable build wrote no manifest");
+      const manifest = JSON.parse(readFileSync(manifestPath, "utf-8"));
+      if (manifest.name !== "Recipe Meta Fixture") throw new Error(`name mismatch: ${manifest.name}`);
+      if (manifest.source_license !== "CC BY 4.0") throw new Error(`manifest license mismatch: ${manifest.source_license}`);
+      if (manifest.creator !== "Recipe Creator") throw new Error(`manifest creator missing: ${manifest.creator}`);
+      if (manifest.built_at !== "2026-04-04T00:00:00.000Z") throw new Error(`manifest built_at mismatch: ${manifest.built_at}`);
+
+      const r2 = runRootScript("build-ruleset.ts", [`durablemeta=${dir}`, "--license=MIT"]);
+      if (r2.status !== 0) throw new Error(`license override build failed: ${r2.stdout} ${r2.stderr}`);
+      const overridden = JSON.parse(readFileSync(manifestPath, "utf-8"));
+      if (overridden.source_license !== "MIT") throw new Error(`--license did not override ruleset.json: ${overridden.source_license}`);
+      const registry2 = JSON.parse(readFileSync(join(DATA_DIR, "ruleset-registry.json"), "utf-8"));
+      if (registry2.durablemeta?.source_license !== "MIT") {
+        throw new Error(`registry did not record --license override: ${registry2.durablemeta?.source_license}`);
+      }
+    });
+
+    await test("T499/REQ-421+REQ-671: legacy registry entries load unchanged and invalid fields are refused", async () => {
+      const registryPath = join(DATA_DIR, "ruleset-registry.json");
+      const before = readFileSync(registryPath, "utf-8");
+      try {
+        const registry = JSON.parse(before);
+        registry.legacyentry = { source: join(DATA_DIR, "src"), package_format: PACKAGE_FORMAT, built_at: "2026-08-30T00:00:00Z" };
+        writeFileSync(registryPath, JSON.stringify(registry, null, 2) + "\n");
+        const ok = runRootScript("update-rulesets.ts");
+        if (ok.status !== 0) throw new Error(`legacy registry entry failed to load: ${ok.stdout} ${ok.stderr}`);
+
+        registry.badentry = { emitter: 123 };
+        writeFileSync(registryPath, JSON.stringify(registry, null, 2) + "\n");
+        const bad = runRootScript("update-rulesets.ts");
+        if (bad.status === 0) throw new Error("invalid registry entry was accepted");
+        assertContains(`${bad.stdout}${bad.stderr}`, "badentry");
+        assertContains(`${bad.stdout}${bad.stderr}`, "emitter");
+      } finally {
+        writeFileSync(registryPath, before);
+      }
+    });
   }
 
   // ── T463 (REQ-395a) — build entry point contract ──────────────────
@@ -341,6 +439,68 @@ async function main() {
       const bad = runRootScript("build-ruleset.ts", [`baddemo=${empty}`]);
       if (bad.status === 0) throw new Error("expected a nonzero exit for a Markdown-less path");
       assertContains(bad.stderr, "not a directory containing");
+    });
+
+    await test("T463/REQ-395a+REQ-671: durable parts are accepted and built-in emitter emits metadata", async () => {
+      const dir = join(DATA_DIR, "durable-t463-src");
+      writeDurableParts(dir, {
+        metadata: {
+          name: "Durable T463 Fixture",
+          creator: "T463 Creator",
+          source_license: "CC BY 4.0",
+          built_at: "2026-05-05T00:00:00.000Z",
+        },
+      });
+      const r = runRootScript("build-ruleset.ts", [`durableok=${dir}`]);
+      if (r.status !== 0) throw new Error(`durable build failed: ${r.stdout} ${r.stderr}`);
+      assertContains(r.stdout, "durableok: emitted");
+      const manifestPath = join(DATA_DIR, "rulesets", "durableok", "manifest.json");
+      if (!existsSync(manifestPath)) throw new Error("built-in emitter wrote no package");
+      const manifest = JSON.parse(readFileSync(manifestPath, "utf-8"));
+      if (manifest.name !== "Durable T463 Fixture") throw new Error(`name mismatch: ${manifest.name}`);
+      if (manifest.creator !== "T463 Creator") throw new Error(`creator missing: ${manifest.creator}`);
+      if (manifest.source_license !== "CC BY 4.0") throw new Error(`license missing: ${manifest.source_license}`);
+      if (manifest.built_at !== "2026-05-05T00:00:00.000Z") throw new Error(`built_at mismatch: ${manifest.built_at}`);
+      if (manifest.package_format !== PACKAGE_FORMAT) throw new Error(`package_format mismatch: ${manifest.package_format}`);
+      if (typeof manifest.counts?.collections !== "number") throw new Error(`counts missing: ${JSON.stringify(manifest.counts)}`);
+
+      const badDir = join(DATA_DIR, "durable-t463-bad");
+      writeDurableParts(badDir, {
+        metadata: { name: "Bad Durable Fixture" },
+        tools: [{ name: "bad_tool", title: "Bad Tool", kind: "lookup", inputSchema: { type: "object", properties: {} } }],
+      });
+      const bad = runRootScript("build-ruleset.ts", [`durablefail=${badDir}`]);
+      if (bad.status === 0) throw new Error("defective durable parts must fail the emitter");
+      assertContains(`${bad.stdout}${bad.stderr}`, "bad_tool");
+      if (existsSync(join(DATA_DIR, "rulesets", "durablefail", "manifest.json"))) {
+        throw new Error("failed built-in emission wrote the install target");
+      }
+    });
+
+    await test("T463/REQ-395a+REQ-671: a committed emitter keeps precedence and receives durable metadata on staging", async () => {
+      const dir = join(DATA_DIR, "fixture-meta-src");
+      writeDurableParts(dir, {
+        metadata: {
+          name: "Fixture Meta Name",
+          creator: "Fixture Meta Creator",
+          attribution: "Fixture Meta Attribution",
+          source_license: "MIT",
+        },
+        index: [{ id: "durable-only", anchor: "Durable Only", source_file: "d.md", content: "durable", category: "concepts", confidence: "HIGH" }],
+      });
+      const r = runRootScript("build-ruleset.ts", [`fixture=${dir}`]);
+      if (r.status !== 0) throw new Error(`committed-emitter build failed: ${r.stdout} ${r.stderr}`);
+      const manifest = JSON.parse(readFileSync(join(DATA_DIR, "rulesets", "fixture", "manifest.json"), "utf-8"));
+      if (manifest.creator !== "Fixture Meta Creator") throw new Error(`metadata creator not applied: ${manifest.creator}`);
+      if (manifest.attribution !== "Fixture Meta Attribution") throw new Error(`metadata attribution not applied: ${manifest.attribution}`);
+      if (manifest.source_license !== "MIT") throw new Error(`metadata license not applied: ${manifest.source_license}`);
+      if (manifest.name !== "Fixture Meta Name") throw new Error(`metadata name not applied: ${manifest.name}`);
+      const baseline = JSON.parse(readFileSync(join(FIXTURE_DIR, "manifest.json"), "utf-8"));
+      if (manifest.content_hash !== baseline.content_hash) {
+        throw new Error(`committed emitter did not keep precedence: ${manifest.content_hash} vs ${baseline.content_hash}`);
+      }
+      const installedIndex = JSON.parse(readFileSync(join(DATA_DIR, "rulesets", "fixture", "index.json"), "utf-8"));
+      if (installedIndex.length !== 0) throw new Error("durable source content overrode the committed emitter");
     });
   }
 
@@ -377,6 +537,77 @@ async function main() {
       if (report.status !== 0) throw new Error(`update-rulesets failed: ${report.stdout} ${report.stderr}`);
       assertContains(report.stdout, "base content hash changed");
       assertContains(report.stdout, "fixture");
+    });
+
+    await test("T650/REQ-557+REQ-671: durable supplement overlays refreshed base, copies converted_source, and records hashes", async () => {
+      const baseDir = join(DATA_DIR, "durable-base-src");
+      writeDurableParts(baseDir, {
+        metadata: { name: "Durable Base", source_license: "CC BY 4.0", creator: "Base Creator" },
+      });
+      const base = runRootScript("build-ruleset.ts", [`durablebase=${baseDir}`]);
+      if (base.status !== 0) throw new Error(`durable base emission failed: ${base.stdout} ${base.stderr}`);
+
+      // Refresh the durable base source after install; the overlay must resolve
+      // the durable source rather than the frozen snapshot.
+      const modelPath = join(baseDir, "model.json");
+      const baseModel = JSON.parse(readFileSync(modelPath, "utf-8"));
+      baseModel.concepts = {
+        ...(baseModel.concepts ?? {}),
+        "base-refreshed": { name: "Base Refreshed", content: "refreshed base", source_file: "base.md" },
+      };
+      writeFileSync(modelPath, JSON.stringify(baseModel, null, 2) + "\n");
+
+      const suppDir = join(DATA_DIR, "durable-supp-src");
+      writeDurableParts(suppDir, {
+        metadata: {
+          name: "Durable Supplement",
+          creator: "Supplement Creator",
+          source_license: "MIT",
+          converted_source: "converted.md",
+        },
+        converted: "# Converted Supp\n",
+        model: { concepts: { "supp-rule": { name: "Supplement Rule", content: "A supplement rule.", source_file: "supp.md" } } },
+      });
+
+      const first = runRootScript("build-ruleset.ts", [`durablebase+=${suppDir}`]);
+      if (first.status !== 0) throw new Error(`durable supplement overlay failed: ${first.stdout} ${first.stderr}`);
+      const manifestPath = join(DATA_DIR, "rulesets", "durablebase", "manifest.json");
+      const manifest1 = JSON.parse(readFileSync(manifestPath, "utf-8"));
+      if (manifest1.creator !== "Supplement Creator") throw new Error(`supplement metadata did not win: ${manifest1.creator}`);
+      if (manifest1.source_license !== "MIT") throw new Error(`supplement license did not win: ${manifest1.source_license}`);
+      if (manifest1.converted_source !== "converted-source.md") throw new Error(`converted_source missing: ${manifest1.converted_source}`);
+      if (manifest1.source_workflow !== "convert") throw new Error(`workflow not convert: ${manifest1.source_workflow}`);
+      const copied = join(DATA_DIR, "rulesets", "durablebase", "converted-source.md");
+      if (!existsSync(copied) || readFileSync(copied, "utf-8") !== "# Converted Supp\n") {
+        throw new Error("converted source was not copied into the installed package");
+      }
+      const installedModel = JSON.parse(readFileSync(join(DATA_DIR, "rulesets", "durablebase", "model.json"), "utf-8"));
+      if (!installedModel.concepts?.["supp-rule"]) throw new Error("supplement content was not overlaid");
+      if (!installedModel.concepts?.["base-refreshed"]) throw new Error("refreshed base source parts were not overlaid");
+
+      const hash1 = manifest1.content_hash;
+      const second = runRootScript("build-ruleset.ts", [`durablebase+=${suppDir}`]);
+      if (second.status !== 0) throw new Error(`second durable overlay failed: ${second.stdout} ${second.stderr}`);
+      const manifest2 = JSON.parse(readFileSync(manifestPath, "utf-8"));
+      if (manifest2.content_hash !== hash1) throw new Error("durable supplement overlay was not idempotent");
+
+      const registry = JSON.parse(readFileSync(join(DATA_DIR, "ruleset-registry.json"), "utf-8"));
+      const entry = registry.durablebase;
+      if (!/^[0-9a-f]{64}$/.test(entry?.base_content_hash ?? "")) throw new Error(`base hash not recorded: ${entry?.base_content_hash}`);
+      if (!Array.isArray(entry.supplements) || entry.supplements.length === 0) throw new Error("supplement hashes not recorded");
+      if (!entry.supplements.some((h: string) => /^[0-9a-f]{64}\s\s/.test(h))) throw new Error("supplement hash format invalid");
+      if (entry.result_content_hash !== hash1) throw new Error(`result hash not recorded: ${entry.result_content_hash}`);
+      const provenance = readFileSync(join(DATA_DIR, "build-provenance.md"), "utf-8");
+      assertContains(provenance, entry.base_content_hash);
+      assertContains(provenance, hash1);
+
+      // Drift: changing the durable base source moves the base emission hash.
+      baseModel.concepts["base-v2"] = { name: "Base V2", content: "v2", source_file: "base.md" };
+      writeFileSync(modelPath, JSON.stringify(baseModel, null, 2) + "\n");
+      const report = runRootScript("update-rulesets.ts");
+      if (report.status !== 0) throw new Error(`update-rulesets failed: ${report.stdout} ${report.stderr}`);
+      assertContains(report.stdout, "durablebase");
+      assertContains(report.stdout, "base content hash changed");
     });
   }
 

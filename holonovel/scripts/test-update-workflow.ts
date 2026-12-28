@@ -25,6 +25,7 @@ import { installHarnessGuard, harnessComplete } from "./lib/harness-guard.js";
 import { renderFingerprintDelta, type FingerprintDelta } from "../../scripts/lib/spec-update.js";
 import { main as cliUpdateMain } from "../src/cli/update.js";
 import { computeContentHash } from "../src/rulesets.js";
+import { PACKAGE_FORMAT } from "../src/generated/contract-fingerprints.js";
 installHarnessGuard();
 
 const ROOT = join(import.meta.dirname!, "..", "..");
@@ -38,6 +39,8 @@ const RECONCILE_DIR = mkdtempSync(join(tmpdir(), "update-reconcile-data-"));
 // Temp data dir for the warn-only save predicate: an 85-room Torre campaign
 // from an older spec must be warned about and left byte-identical.
 const WARN_DIR = mkdtempSync(join(tmpdir(), "update-warn-data-"));
+// Temp data dir for the durable-parts update cases (T650/T826/REQ-671).
+const DURABLE_DIR = mkdtempSync(join(tmpdir(), "update-durable-data-"));
 
 function runScript(script: string, args: string[], env: Record<string, string> = {}): { stdout: string; stderr: string; status: number } {
   const r = spawnSync("npx", ["tsx", join(ROOT, "scripts", script), ...args], {
@@ -354,6 +357,151 @@ for (const [f, o] of Object.entries(files)) writeFileSync(join(out, f), JSON.str
       if (run.status !== 0) throw new Error(`update data tier failed: ${run.stdout} ${run.stderr}`);
       assertContains(run.stdout, "data    persisted artifacts: updated");
     });
+
+    // ── T650/T826 (REQ-557/REQ-671) — one-pass durable update ─────────
+    const builtInEmitter = join(ROOT, "scripts", "emit-ruleset-package.mjs");
+    const writeDurableForUpdate = (dataDir: string, name: string, metadata: Record<string, any>): string => {
+      const dir = join(dataDir, name);
+      mkdirSync(dir, { recursive: true });
+      for (const f of ["index.json", "model.json", "tools.json", "resources.json", "prompts.json"]) {
+        const value = JSON.parse(readFileSync(join(ROOT, "holonovel", "testdata", "rulesets", "fixture", f), "utf-8"));
+        writeFileSync(join(dir, f), JSON.stringify(value, null, 2) + "\n");
+      }
+      writeFileSync(join(dir, "ruleset.json"), JSON.stringify(metadata, null, 2) + "\n");
+      return dir;
+    };
+    const seedInstalledManifest = (installDir: string, slug: string, packageFormat: string): string => {
+      const dir = join(installDir, slug);
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(
+        join(dir, "manifest.json"),
+        JSON.stringify({ slug, name: slug, package_format: packageFormat, content_hash: "x", built_at: "2026-01-01T00:00:00.000Z" }, null, 2) + "\n",
+      );
+      return dir;
+    };
+
+    {
+      const driftDir = join(DURABLE_DIR, "drift");
+      const driftInstall = join(driftDir, "rulesets");
+      const baseParts = writeDurableForUpdate(driftDir, "base-parts", { name: "Base Parts" });
+      const suppPath = join(driftDir, "supp-src");
+      mkdirSync(suppPath, { recursive: true });
+      const registry: Record<string, any> = {};
+      const supplementEntry = (slug: string, extra: Record<string, any> = {}) => ({
+        source: baseParts,
+        sources: [
+          { path: baseParts, role: "new" },
+          { path: suppPath, role: "supplement" },
+        ],
+        package_format: PACKAGE_FORMAT,
+        built_at: "2026-01-01T00:00:00.000Z",
+        supplements: ["x"],
+        ...extra,
+      });
+      for (const slug of ["supp-changed", "supp-none", "supp-unavailable", "supp-nohash"]) {
+        seedInstalledManifest(driftInstall, slug, PACKAGE_FORMAT);
+      }
+      registry["supp-changed"] = supplementEntry("supp-changed", {
+        emitter: builtInEmitter,
+        emitter_args: ["--parts", baseParts, "--slug", "supp-changed", "--out", "{dir}"],
+        base_content_hash: "0".repeat(64),
+      });
+      registry["supp-none"] = supplementEntry("supp-none");
+      registry["supp-unavailable"] = supplementEntry("supp-unavailable", {
+        source: join(driftDir, "missing-src"),
+        base_content_hash: "a".repeat(64),
+      });
+      registry["supp-nohash"] = supplementEntry("supp-nohash", {
+        emitter: builtInEmitter,
+        emitter_args: ["--parts", join(driftDir, "missing-parts"), "--slug", "supp-nohash", "--out", "{dir}"],
+        base_content_hash: "b".repeat(64),
+      });
+      registry["supp-missing"] = supplementEntry("supp-missing", { base_content_hash: "c".repeat(64) });
+      writeFileSync(join(driftDir, "ruleset-registry.json"), JSON.stringify(registry, null, 2) + "\n");
+
+      test("T650/REQ-557+REQ-671: one-pass update defers missing installed base and drift states", () => {
+        const r = runScript("update.ts", ["--packages-only"], { TTRPG_DATA_DIR: driftDir });
+        if (r.status !== 0) throw new Error(`update dry run failed: ${r.stdout} ${r.stderr}`);
+        assertContains(r.stdout, "supp-missing: deferred");
+        assertContains(r.stdout, "missing installed base");
+        assertContains(r.stdout, "supp-changed: deferred");
+        assertContains(r.stdout, "supp-changed");
+        assertContains(r.stdout, "stale");
+        assertContains(r.stdout, "re-run build-ruleset supp-changed+=<path>");
+        assertContains(r.stdout, "supp-none: deferred");
+        assertContains(r.stdout, "no recorded base content hash");
+        assertContains(r.stdout, "supp-unavailable: deferred");
+        assertContains(r.stdout, "unavailable");
+        assertContains(r.stdout, "supp-nohash: deferred");
+        assertContains(r.stdout, "no-hash");
+      });
+    }
+
+    {
+      const repairDir = join(DURABLE_DIR, "repair");
+      const repairInstall = join(repairDir, "rulesets");
+      seedInstalledManifest(repairInstall, "orphancurrent", PACKAGE_FORMAT);
+      seedInstalledManifest(repairInstall, "malformedpkg", PACKAGE_FORMAT);
+      writeFileSync(
+        join(repairDir, "ruleset-registry.json"),
+        JSON.stringify({ malformedpkg: { package_format: PACKAGE_FORMAT } }, null, 2) + "\n",
+      );
+      test("T826/REQ-671: update --apply repairs missing-entry and malformed registry shapes", () => {
+        const r = runScript("update.ts", ["--packages-only", "--apply"], { TTRPG_DATA_DIR: repairDir });
+        if (r.status !== 0) throw new Error(`update apply failed: ${r.stdout} ${r.stderr}`);
+        const registry = JSON.parse(readFileSync(join(repairDir, "ruleset-registry.json"), "utf-8"));
+        for (const slug of ["orphancurrent", "malformedpkg"]) {
+          const entry = registry[slug];
+          if (!entry) throw new Error(`registry entry not repaired for ${slug}: ${JSON.stringify(registry)}`);
+          if (entry.source !== "") throw new Error(`${slug}: source path was invented: ${JSON.stringify(entry.source)}`);
+          if (!Array.isArray(entry.sources) || entry.sources.length !== 0) {
+            throw new Error(`${slug}: sources shape not repaired: ${JSON.stringify(entry.sources)}`);
+          }
+          if (entry.package_format !== PACKAGE_FORMAT) throw new Error(`${slug}: package_format not filled: ${entry.package_format}`);
+          if (typeof entry.built_at !== "string" || !entry.built_at) throw new Error(`${slug}: built_at not filled`);
+        }
+      });
+    }
+
+    {
+      const rebuildDir = join(DURABLE_DIR, "rebuild");
+      const rebuildInstall = join(rebuildDir, "rulesets");
+      const durableSource = writeDurableForUpdate(rebuildDir, "durable-src", {
+        name: "Durable Update Fixture",
+        creator: "Update Creator",
+        source_license: "CC BY 4.0",
+      });
+      const target = seedInstalledManifest(rebuildInstall, "durablepkg", "old-format");
+      writeFileSync(
+        join(rebuildDir, "ruleset-registry.json"),
+        JSON.stringify({
+          durablepkg: {
+            source: durableSource,
+            sources: [{ path: durableSource, role: "new" }],
+            package_format: "old-format",
+            built_at: "2026-01-01T00:00:00.000Z",
+          },
+        }, null, 2) + "\n",
+      );
+      test("T826/REQ-671: a durable-parts package rebuilds through the built-in emitter on update", () => {
+        const dry = runScript("update.ts", ["--packages-only"], { TTRPG_DATA_DIR: rebuildDir });
+        if (dry.status !== 0) throw new Error(`update dry run failed: ${dry.stdout} ${dry.stderr}`);
+        assertContains(dry.stdout, "durablepkg: planned");
+        const stillOld = JSON.parse(readFileSync(join(target, "manifest.json"), "utf-8"));
+        if (stillOld.package_format !== "old-format") throw new Error("dry run mutated the installed package");
+
+        const run = runScript("update.ts", ["--packages-only", "--apply"], { TTRPG_DATA_DIR: rebuildDir });
+        if (run.status !== 0) throw new Error(`update apply failed: ${run.stdout} ${run.stderr}`);
+        assertContains(run.stdout, "durablepkg: updated");
+        const manifest = JSON.parse(readFileSync(join(target, "manifest.json"), "utf-8"));
+        if (manifest.package_format !== PACKAGE_FORMAT) throw new Error(`package not rebuilt: ${manifest.package_format}`);
+        if (manifest.name !== "Durable Update Fixture") throw new Error(`durable name missing: ${manifest.name}`);
+        if (manifest.creator !== "Update Creator") throw new Error(`durable metadata missing: ${manifest.creator}`);
+        if (typeof manifest.counts?.collections !== "number") throw new Error(`counts missing: ${JSON.stringify(manifest.counts)}`);
+        const registry = JSON.parse(readFileSync(join(rebuildDir, "ruleset-registry.json"), "utf-8"));
+        if (registry.durablepkg.package_format !== PACKAGE_FORMAT) throw new Error("registry was not advanced");
+      });
+    }
 
     // ── REQ-394 / T462 — --allow-pending requires a recorded override ─────
     // Re-seed the baseline so the delta is pending regardless of earlier tests.
@@ -770,6 +918,7 @@ for (const [f, o] of Object.entries(files)) writeFileSync(join(out, f), JSON.str
     // Drop the isolated temp baselines; the live .holonovel-state was never touched.
     rmSync(WORK_STATE_DIR, { recursive: true, force: true });
     rmSync(RECONCILE_DIR, { recursive: true, force: true });
+    rmSync(DURABLE_DIR, { recursive: true, force: true });
   }
 
   harnessComplete();

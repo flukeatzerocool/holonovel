@@ -13,7 +13,20 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
-import { computeContentHash } from "./ruleset-package.mjs";
+import {
+  ALL_PHASES as PACKAGE_ALL_PHASES,
+  computeContentHash,
+  computeCounts,
+  sanitizeReadOnlyDescription as packageSanitizeReadOnlyDescription,
+  surfaceFor as packageSurfaceFor,
+} from "./ruleset-package.mjs";
+
+export {
+  normalizeTools,
+  sanitizeReadOnlyDescription,
+  surfaceFor,
+  ALL_PHASES,
+} from "./ruleset-package.mjs";
 
 export const PACKAGE_FILES = [
   "manifest.json",
@@ -134,32 +147,11 @@ export function readPackageFormat(repoRoot) {
   return m[1];
 }
 
-// REQ-552 — rephrase read-only tool descriptions so the TDQS mutation-verb scan
-// does not match under readOnlyHint (the "persists nothing" family).
-export function sanitizeReadOnlyDescription(d) {
-  return String(d)
-    .replace(/writes no state/gi, "no state change")
-    .replace(/emits no audit entry/gi, "no audit entry")
-    .replace(/changes no badge/gi, "no badge change")
-    .replace(/persists nothing/gi, "no persistence");
-}
-
-// REQ-578 / REQ-582 — a ruleset tool declares a host intent group and the
-// phases it serves. A recorded user goal wins; otherwise fall back to the
-// name/kind heuristic for legacy extracted tools. Shared so every emitter
-// declares surfaces by one rule.
-export const ALL_PHASES = ["none", "setup", "scene", "combat", "downtime", "closed"];
-export function surfaceFor(tool) {
-  // REQ-042g — a creation tool mutates the Novel and roster, so it is an
-  // authoring surface rather than a lookup; it opens in setup and closes with
-  // the Novel.
-  if (tool.kind === "create") return { group: "author", phases: ["none", "setup", "scene", "closed"] };
-  const group = tool.user_goal
-    ?? (tool.name === "core_mechanic" ? "table" : tool.kind === "roll" ? "resolve" : "lookup");
-  if (group === "table") return { group, phases: ["none", "setup", "scene", "closed"] };
-  if (group === "resolve") return { group, phases: ["scene", "combat", "downtime"] };
-  return { group, phases: ALL_PHASES };
-}
+// The shared sanitize/surface helpers live in ruleset-package.mjs and are
+// re-exported above so every emitter imports one definition.
+const ALL_PHASES = PACKAGE_ALL_PHASES;
+const sanitizeReadOnlyDescription = packageSanitizeReadOnlyDescription;
+const surfaceFor = packageSurfaceFor;
 
 // REQ-561 — a fixed build timestamp makes re-emission byte-deterministic. The
 // override is honored for the determinism gate; production emission defaults to
@@ -230,9 +222,10 @@ export function writePackageFiles(outDir, files) {
 export function emitFromBaseline({ slug, name, repoRoot, scriptDir, argv, defaultBaselineDir }) {
   const opts = parseBuildArgs(argv, {
     baseline: "baselineDir", out: "out", "dry-run": "dryRun", "no-backup": "noBackup", json: "json",
+    staged: "staged",
   });
   if (opts.help) {
-    console.log(`usage: node scripts/ruleset-builds/${slug}/build-package.mjs [--baseline <dir>] [--out <dir>] [--dry-run] [--no-backup] [--json]`);
+    console.log(`usage: node scripts/ruleset-builds/${slug}/build-package.mjs [--baseline <dir>] [--out <dir>] [--dry-run] [--staged] [--no-backup] [--json]`);
     return 0;
   }
   // REQ-397 — do not invent an in-tree state directory. Same precedence as the
@@ -266,6 +259,7 @@ export function emitFromBaseline({ slug, name, repoRoot, scriptDir, argv, defaul
   const packageFormat = readPackageFormat(repoRoot);
   const hostVersion = readHostVersion(repoRoot);
   const contentHash = computeContentHash(base.index, base.model, tools, base.resources, base.prompts);
+  const counts = computeCounts(base.index, tools, base.model);
   const manifest = {
     slug,
     name: base.name ?? name,
@@ -281,7 +275,7 @@ export function emitFromBaseline({ slug, name, repoRoot, scriptDir, argv, defaul
     console.log(JSON.stringify({
       slug, out: outDir, baseline: baselineLabel, host_version: hostVersion,
       package_format: packageFormat, content_hash: contentHash, built_at: manifest.built_at,
-      dry_run: Boolean(opts.dryRun),
+      counts, dry_run: Boolean(opts.dryRun), staged: Boolean(opts.staged),
     }));
   } else {
     console.log(`build-package — ${slug}`);
@@ -290,6 +284,9 @@ export function emitFromBaseline({ slug, name, repoRoot, scriptDir, argv, defaul
     console.log(`  host_version:   ${hostVersion}`);
     console.log(`  package_format: ${packageFormat}`);
     console.log(`  content_hash:   ${contentHash}`);
+    if (opts.staged) {
+      console.log(`  counts:         index=${counts.index} tools=${counts.tools} collections=${counts.collections}`);
+    }
   }
 
   if (opts.dryRun) {
@@ -297,18 +294,28 @@ export function emitFromBaseline({ slug, name, repoRoot, scriptDir, argv, defaul
     return 0;
   }
 
-  // Gate before install: emit into a staging directory, run the package gates,
-  // and only then back up and copy over the target. A gate refusal leaves the
-  // installed package untouched.
-  const staging = `${outDir}.staging-${process.pid}`;
-  writePackageFiles(staging, {
+  const files = {
     "manifest.json": manifest,
     "index.json": base.index,
     "model.json": base.model,
     "tools.json": tools,
     "resources.json": base.resources,
     "prompts.json": base.prompts,
-  });
+  };
+
+  // REQ-563/REQ-671 — --staged is pure: write straight into --out and leave
+  // the gate loop and backups to runRebuildWithGates.
+  if (opts.staged) {
+    writePackageFiles(outDir, files);
+    if (!opts.json) console.log(`\nStaged ${PACKAGE_FILES.length} files to ${outDir}`);
+    return 0;
+  }
+
+  // Gate before install: emit into a staging directory, run the package gates,
+  // and only then back up and copy over the target. A gate refusal leaves the
+  // installed package untouched.
+  const staging = `${outDir}.staging-${process.pid}`;
+  writePackageFiles(staging, files);
   const failures = runPackageGates(staging, repoRoot);
   if (failures) {
     fs.rmSync(staging, { recursive: true, force: true });

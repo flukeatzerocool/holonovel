@@ -7,14 +7,14 @@
     "ruleset_scope": "ruleset-free",
     "slug": null
   },
-  "reason": "spec hash refresh for REQ-670 source conversion tooling (increment A)",
+  "reason": "spec hash refresh for REQ-671 durable-parts package emission (increment B)",
   "ruleset_content_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "schema_version": 1,
   "scope": "reference-host",
-  "spec_hash": "d3a72beeb016e33935aa381f12af008808d54beea0608d09aa26f266240de14a",
+  "spec_hash": "265efc64f20264738ee1964994be6b4dc2b566e0d9b7e75e9b42cff2957edabf",
   "terms": {
     "catalog_tokens": 31857,
-    "cold_start_ms": 626,
+    "cold_start_ms": 927,
     "conversion_fidelity": {
       "waived": "build-stage term; the record scope is the reference host and the dnd2024 package source is authored Markdown"
     },

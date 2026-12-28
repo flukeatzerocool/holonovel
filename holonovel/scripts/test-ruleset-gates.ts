@@ -12,10 +12,11 @@
  * Exit codes: 0 = pass, 1 = one or more assertions failed.
  */
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, renameSync, rmSync, cpSync, existsSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, renameSync, rmSync, cpSync, existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { emitPackage } from "../../scripts/lib/ruleset-package.mjs";
+import { runRebuildWithGates } from "../../scripts/lib/ruleset-registry.js";
 import { validateToolSchema, CORE_TOOL_GROUPS, CORE_TOOL_PHASES, APPENDIX_U_LICENSES } from "../src/rulesets.js";
 import { PACKAGE_FORMAT } from "../src/generated/contract-fingerprints.js";
 import { isColophonHeading } from "../../scripts/lib/front-matter.js";
@@ -413,6 +414,271 @@ test("T689/REQ-563+REQ-578: emitter declares surfaces and is deterministic at a 
   for (const f of ["manifest.json", "index.json", "model.json", "tools.json", "resources.json", "prompts.json"]) {
     assert(readFileSync(join(outs[0], f), "utf-8") === readFileSync(join(outs[1], f), "utf-8"), `${f} differs between emissions`);
   }
+});
+
+// ── T826/REQ-671 — built-in durable-parts emitter ─────────────────────
+const EMITTER_PATH = join(REPO_ROOT, "scripts", "emit-ruleset-package.mjs");
+const COMMITTED_FIXTURE_DIR = join(REPO_ROOT, "holonovel", "testdata", "rulesets", "fixture");
+const COMMITTED_EMITTER = join(REPO_ROOT, "scripts", "ruleset-builds", "fixture", "build-package.mjs");
+
+function fixturePartFile(name: string): any {
+  return JSON.parse(readFileSync(join(COMMITTED_FIXTURE_DIR, name), "utf-8"));
+}
+
+function makeDurableParts(
+  name: string,
+  opts: { metadata?: Record<string, any> | null; converted?: string; tools?: any[] } = {},
+): string {
+  const dir = join(TMP, `durable-${name}`);
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  const parts: Record<string, any> = {
+    "index.json": fixturePartFile("index.json"),
+    "model.json": fixturePartFile("model.json"),
+    "tools.json": opts.tools ?? fixturePartFile("tools.json"),
+    "resources.json": fixturePartFile("resources.json"),
+    "prompts.json": fixturePartFile("prompts.json"),
+  };
+  for (const [file, value] of Object.entries(parts)) {
+    writeFileSync(join(dir, file), JSON.stringify(value, null, 2) + "\n");
+  }
+  if (opts.converted !== undefined) writeFileSync(join(dir, "converted.md"), opts.converted);
+  if (opts.metadata !== null) {
+    const metadata = opts.metadata ?? { name: "Durable Fixture" };
+    writeFileSync(join(dir, "ruleset.json"), JSON.stringify(metadata, null, 2) + "\n");
+  }
+  return dir;
+}
+
+function runBuiltInEmitter(args: string[], env: Record<string, string> = {}) {
+  const r = spawnSync("node", [EMITTER_PATH, ...args], {
+    cwd: REPO_ROOT,
+    encoding: "utf-8",
+    env: { ...process.env, HOLONOVEL_BUILD_TIMESTAMP: "2020-01-01T00:00:00.000Z", ...env },
+  });
+  return { status: r.status ?? -1, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
+}
+
+function expectedCollections(model: Record<string, any>): number {
+  return Object.entries(model)
+    .filter(([key, value]) => !["info", "creation", "parser_verbs", "prompt_inputs"].includes(key)
+      && value && typeof value === "object" && !Array.isArray(value))
+    .reduce((sum, [, value]) => sum + Object.keys(value as Record<string, any>).length, 0);
+}
+
+test("T826/REQ-671: built-in emitter prints usage and rejects unknown flags", () => {
+  const help = runBuiltInEmitter(["--help"]);
+  assert(help.status === 0, `--help exited ${help.status}: ${help.stderr}`);
+  for (const flag of ["--parts", "--out", "--staged"]) {
+    assert(help.stdout.includes(flag), `usage omits ${flag}: ${help.stdout}`);
+  }
+  const bad = runBuiltInEmitter(["--bogus"]);
+  assert(bad.status === 1, `unknown flag exited ${bad.status}, expected 1`);
+  assert(bad.stderr.includes("unknown flag"), `unknown flag not named: ${bad.stderr}`);
+});
+
+test("T826/REQ-671: built-in emitter emits metadata with deterministic content hash and counts", () => {
+  const parts = makeDurableParts("ok", {
+    metadata: {
+      name: "Durable OK Fixture",
+      creator: "Durable Creator",
+      attribution: "Durable Attribution",
+      source_license: "CC BY 4.0",
+      converter: "poppler",
+      source_workflow: "markdown",
+      built_at: "2026-01-01T00:00:00.000Z",
+    },
+  });
+  const out = join(TMP, "durable-ok-out");
+  const direct = runBuiltInEmitter(["--parts", parts, "--slug", "durableok", "--out", out, "--no-backup"]);
+  assert(direct.status === 0, `built-in emitter failed: ${direct.stdout} ${direct.stderr}`);
+  assert(direct.stdout.trim().startsWith("OK"), `success line must begin OK: ${direct.stdout}`);
+  const manifest = JSON.parse(readFileSync(join(out, "manifest.json"), "utf-8"));
+  assert(manifest.slug === "durableok", `slug mismatch: ${manifest.slug}`);
+  assert(manifest.name === "Durable OK Fixture", `name mismatch: ${manifest.name}`);
+  assert(manifest.creator === "Durable Creator", `creator missing: ${manifest.creator}`);
+  assert(manifest.attribution === "Durable Attribution", `attribution missing: ${manifest.attribution}`);
+  assert(manifest.source_license === "CC BY 4.0", `license missing: ${manifest.source_license}`);
+  assert(manifest.converter === "poppler", `converter missing: ${manifest.converter}`);
+  assert(manifest.source_workflow === "markdown", `workflow missing: ${manifest.source_workflow}`);
+  assert(manifest.built_at === "2026-01-01T00:00:00.000Z", `built_at not honored: ${manifest.built_at}`);
+  assert(manifest.package_format === PACKAGE_FORMAT, "package_format mismatch");
+  const model = JSON.parse(readFileSync(join(parts, "model.json"), "utf-8"));
+  const expectedCounts = { index: 0, tools: 0, collections: expectedCollections(model) };
+  assert(JSON.stringify(manifest.counts) === JSON.stringify(expectedCounts),
+    `counts mismatch: ${JSON.stringify(manifest.counts)} vs ${JSON.stringify(expectedCounts)}`);
+
+  const dry = runBuiltInEmitter(["--parts", parts, "--slug", "durableok", "--out", join(TMP, "durable-ok-dry"), "--dry-run", "--json"]);
+  assert(dry.status === 0, `dry run failed: ${dry.stdout} ${dry.stderr}`);
+  const dryReport = JSON.parse(dry.stdout.trim().split("\n").pop() ?? "{}");
+  assert(dryReport.content_hash === manifest.content_hash, "dry-run hash differs from emission");
+  assert(JSON.stringify(dryReport.counts) === JSON.stringify(expectedCounts), "dry-run counts differ");
+
+  const stagedOut = join(TMP, "durable-ok-staged");
+  const staged = runBuiltInEmitter(["--parts", parts, "--slug", "durableok", "--out", stagedOut, "--staged", "--json"]);
+  assert(staged.status === 0, `staged emission failed: ${staged.stdout} ${staged.stderr}`);
+  const report = JSON.parse(staged.stdout.trim().split("\n").pop() ?? "{}");
+  assert(report.content_hash === manifest.content_hash, "staged hash differs from direct emission");
+  for (const f of ["manifest.json", "index.json", "model.json", "tools.json", "resources.json", "prompts.json"]) {
+    assert(readFileSync(join(stagedOut, f), "utf-8") === readFileSync(join(out, f), "utf-8"), `${f} is not byte-identical`);
+  }
+});
+
+test("T826/REQ-671: ruleset.json schema rejects missing name, unknown keys, bad workflow, and bad converted_source", () => {
+  const cases: Array<[string, Record<string, any>, string[]]> = [
+    ["missing-name", {}, ["name"]],
+    ["unknown-key", { name: "X", bogus: 1 }, ["bogus"]],
+    ["bad-license", { name: "X", source_license: "Proprietary" }, ["Proprietary"]],
+    ["bad-workflow", { name: "X", source_workflow: "pdf" }, ["source_workflow"]],
+    ["absolute-source", { name: "X", converted_source: "/etc/hosts" }, ["converted_source"]],
+    ["missing-source", { name: "X", converted_source: "missing.md" }, ["missing.md"]],
+    ["escaping-source", { name: "X", converted_source: "../outside.md" }, ["converted_source"]],
+    ["conflicting-source", { name: "X", source_workflow: "markdown", converted_source: "converted.md" }, ["converted.md"]],
+  ];
+  for (const [name, metadata, needles] of cases) {
+    const parts = makeDurableParts(`schema-${name}`, {
+      metadata,
+      converted: name === "conflicting-source" ? "# Converted\n" : undefined,
+    });
+    const out = join(TMP, `durable-schema-${name}-out`);
+    const r = runBuiltInEmitter(["--parts", parts, "--out", out, "--dry-run", "--json"]);
+    assert(r.status === 1, `${name}: expected exit 1, got ${r.status}: ${r.stdout}${r.stderr}`);
+    const combined = `${r.stdout}${r.stderr}`;
+    for (const needle of needles) assert(combined.includes(needle), `${name}: diagnostic omits ${needle}: ${combined}`);
+    assert(!existsSync(out), `${name}: dry run wrote output`);
+  }
+});
+
+test("T826/REQ-671: converted_source is copied and sets convert workflow", () => {
+  const parts = makeDurableParts("converted", {
+    metadata: { name: "Converted Fixture", converted_source: "converted.md" },
+    converted: "# Converted source\n",
+  });
+  const out = join(TMP, "durable-converted-out");
+  const r = runBuiltInEmitter(["--parts", parts, "--out", out, "--staged", "--json"]);
+  assert(r.status === 0, `converted emission failed: ${r.stdout} ${r.stderr}`);
+  assert(readFileSync(join(out, "converted-source.md"), "utf-8") === "# Converted source\n", "converted source not copied");
+  const manifest = JSON.parse(readFileSync(join(out, "manifest.json"), "utf-8"));
+  assert(manifest.converted_source === "converted-source.md", `converted_source not recorded: ${manifest.converted_source}`);
+  assert(manifest.source_workflow === "convert", `workflow not set to convert: ${manifest.source_workflow}`);
+});
+
+test("T826/REQ-671: --staged is pure and skips gates and backups", () => {
+  const badTool = [{ name: "bad_tool", title: "Bad Tool", kind: "lookup", inputSchema: { type: "object", properties: {} } }];
+  const parts = makeDurableParts("staged-pure", { metadata: { name: "Staged Pure" }, tools: badTool });
+  const out = join(TMP, "durable-staged-pure-out");
+  const r = runBuiltInEmitter(["--parts", parts, "--slug", "datagedpure", "--out", out, "--staged"]);
+  assert(r.status === 0, `staged emission must skip gates: ${r.stdout} ${r.stderr}`);
+  assert(existsSync(join(out, "manifest.json")), "staged output missing manifest");
+  const siblings = readdirSync(TMP).filter((f) => f.includes(".staging-"));
+  assert(siblings.length === 0, `staging directories left behind: ${siblings.join(", ")}`);
+});
+
+test("T826/REQ-671: direct invocation gates and removes output naming the defect", () => {
+  const badTool = [{ name: "bad_tool", title: "Bad Tool", kind: "lookup", inputSchema: { type: "object", properties: {} } }];
+  const parts = makeDurableParts("gate-refusal", { metadata: { name: "Gate Refusal" }, tools: badTool });
+  const out = join(TMP, "durable-gate-refusal-out");
+  const r = runBuiltInEmitter(["--parts", parts, "--out", out, "--no-backup"]);
+  assert(r.status === 1, `expected gate refusal exit 1, got ${r.status}: ${r.stdout}${r.stderr}`);
+  const combined = `${r.stdout}${r.stderr}`;
+  assert(combined.includes("bad_tool"), `defect not named: ${combined}`);
+  assert(!existsSync(out), "failed direct invocation left output behind");
+});
+
+test("T826/REQ-671: runRebuildWithGates returns per-gate results, content hash, and counts", () => {
+  const installDir = join(TMP, "rbg-install");
+  mkdirSync(installDir, { recursive: true });
+  const parts = makeDurableParts("rbg-ok", { metadata: { name: "RBG Fixture" } });
+  const slug = "rbgfixture";
+  const target = join(installDir, slug);
+  const result = runRebuildWithGates({
+    root: REPO_ROOT, installDir, slug, emitter: EMITTER_PATH,
+    args: ["--parts", parts, "--slug", slug, "--out", target],
+  });
+  assert(result.ok === true, `rebuild failed: ${result.reason}`);
+  assert(Array.isArray(result.gates) && result.gates.length === 3, `expected three gate results: ${JSON.stringify(result.gates)}`);
+  assert(result.gates.every((g) => g.status === "pass"), `expected all gates pass: ${JSON.stringify(result.gates)}`);
+  const manifest = JSON.parse(readFileSync(join(target, "manifest.json"), "utf-8"));
+  assert(result.content_hash === manifest.content_hash, "result omitted the content hash");
+  assert(JSON.stringify(result.counts) === JSON.stringify(manifest.counts), "result omitted counts");
+  assert(typeof result.counts.collections === "number", "counts.collections missing");
+});
+
+test("T826/REQ-671: a failed staged rebuild leaves the installed target untouched", () => {
+  const installDir = join(TMP, "rbg-fail-install");
+  const slug = "rbgfail";
+  const target = join(installDir, slug);
+  mkdirSync(target, { recursive: true });
+  const prior = JSON.stringify({ slug, name: "Prior", package_format: "old", content_hash: "old" }, null, 2) + "\n";
+  writeFileSync(join(target, "manifest.json"), prior);
+  const badTool = [{ name: "bad_tool", title: "Bad Tool", kind: "lookup", inputSchema: { type: "object", properties: {} } }];
+  const parts = makeDurableParts("rbg-fail", { metadata: { name: "RBG Fail" }, tools: badTool });
+  const result = runRebuildWithGates({
+    root: REPO_ROOT, installDir, slug, emitter: EMITTER_PATH,
+    args: ["--parts", parts, "--slug", slug, "--out", target],
+  });
+  assert(result.ok === false, "defective rebuild must fail");
+  assert(String(result.reason).includes("bad_tool"), `reason does not name the defect: ${result.reason}`);
+  assert(Array.isArray(result.gates) && result.gates.some((g) => g.status === "fail"), "per-gate failure missing");
+  assert(readFileSync(join(target, "manifest.json"), "utf-8") === prior, "installed target was mutated on failure");
+  const staging = readdirSync(installDir).filter((f) => f.includes(".staging-"));
+  assert(staging.length === 0, `staging directory left behind: ${staging.join(", ")}`);
+});
+
+test("T826/REQ-671: metadata is applied to a committed-emitter staging before gates", () => {
+  const installDir = join(TMP, "committed-meta-install");
+  const slug = "fixture";
+  const target = join(installDir, slug);
+  const metaDir = join(TMP, "committed-meta-parts");
+  mkdirSync(metaDir, { recursive: true });
+  writeFileSync(join(metaDir, "converted.md"), "# Converted for staging\n");
+  const result = runRebuildWithGates({
+    root: REPO_ROOT, installDir, slug, emitter: COMMITTED_EMITTER,
+    args: ["--out", target],
+    metadata: {
+      name: "Metadata Override",
+      creator: "Meta Creator",
+      attribution: "Meta Attribution",
+      source_license: "CC BY 4.0",
+      converted_source: "converted.md",
+      source_workflow: "convert",
+      built_at: "2026-02-02T00:00:00.000Z",
+    },
+    metadataDir: metaDir,
+  });
+  assert(result.ok === true, `committed-emitter rebuild failed: ${result.reason}`);
+  const manifest = JSON.parse(readFileSync(join(target, "manifest.json"), "utf-8"));
+  assert(manifest.creator === "Meta Creator", `creator not applied: ${manifest.creator}`);
+  assert(manifest.attribution === "Meta Attribution", `attribution not applied: ${manifest.attribution}`);
+  assert(manifest.source_license === "CC BY 4.0", `license not applied: ${manifest.source_license}`);
+  assert(manifest.converted_source === "converted-source.md", `converted_source not applied: ${manifest.converted_source}`);
+  assert(manifest.source_workflow === "convert", `workflow not applied: ${manifest.source_workflow}`);
+  assert(manifest.name === "Metadata Override", `name not applied: ${manifest.name}`);
+  assert(readFileSync(join(target, "converted-source.md"), "utf-8") === "# Converted for staging\n", "converted source not copied to staging");
+  const fixtureManifest = fixturePartFile("manifest.json");
+  assert(manifest.content_hash === fixtureManifest.content_hash, "committed emitter did not keep precedence");
+});
+
+test("T826/REQ-671: committed fixture emitter --check and --staged purity", () => {
+  const check = spawnSync("node", [COMMITTED_EMITTER, "--check"], { cwd: REPO_ROOT, encoding: "utf-8" });
+  assert((check.status ?? -1) === 0, `fixture --check failed: ${(check.stdout ?? "")}${(check.stderr ?? "")}`);
+
+  const stagedOut = join(TMP, "fixture-staged");
+  const staged = spawnSync("node", [COMMITTED_EMITTER, "--out", stagedOut, "--staged"], { cwd: REPO_ROOT, encoding: "utf-8" });
+  assert((staged.status ?? -1) === 0, `fixture --staged failed: ${(staged.stdout ?? "")}${(staged.stderr ?? "")}`);
+  for (const f of ["manifest.json", "index.json", "model.json", "tools.json", "resources.json", "prompts.json"]) {
+    assert(readFileSync(join(stagedOut, f), "utf-8") === readFileSync(join(COMMITTED_FIXTURE_DIR, f), "utf-8"),
+      `staged fixture ${f} is not byte-identical`);
+  }
+
+  const badBase = join(TMP, "fixture-staged-defect");
+  cpSync(COMMITTED_FIXTURE_DIR, badBase, { recursive: true });
+  writeFileSync(join(badBase, "tools.json"), JSON.stringify([{
+    name: "bad_tool", title: "Bad Tool", kind: "lookup", inputSchema: { type: "object", properties: {} },
+  }], null, 2) + "\n");
+  const stagedBadOut = join(TMP, "fixture-staged-defect-out");
+  const stagedBad = spawnSync("node", [COMMITTED_EMITTER, "--baseline", badBase, "--out", stagedBadOut, "--staged"], { cwd: REPO_ROOT, encoding: "utf-8" });
+  assert((stagedBad.status ?? -1) === 0, `staged fixture must skip gates: ${(stagedBad.stdout ?? "")}${(stagedBad.stderr ?? "")}`);
 });
 
 test("T656/REQ-563: the committed fixture emitter reproduces all six files byte-identically", () => {
