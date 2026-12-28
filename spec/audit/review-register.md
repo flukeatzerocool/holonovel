@@ -26,6 +26,8 @@ Closed by `.holonovel-state/plans/2026-12-27-wiki-audit-remediation/plan.md` (in
 - **W9 — No practical preparation workflow. Resolved 2026-12-27.** Predicate: new `Preparing-a-Session.md` How-to with a fifteen-minute checklist and live-table note, linked from sidebar and Game Mastering.
 - **W10 — Maintainer pages mixed with Reference; task entry points unclear. Resolved 2026-12-27.** Predicate: Style Guide and Jobs moved to a Contributing sidebar group, both carry contributor/maintainer notes, and Building a Server links the four task pages.
 
+Implemented in C1 `ad2a29a8`, C2 `fd33f92e`, C3 `d86aaf3d`, C4 `ce63b6a8`; published wiki refresh `7256c61` in the wiki repository.
+
 ### 2026-12-22 novel play fidelity programme
 
 Closed by `docs/plans/2026-12-22-novel-play-fidelity-programme.md` (increments A–J).
