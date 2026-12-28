@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-28 — Ruleset reload action and live verification (Increment C)
+
+Adds `manage_ruleset (action: reload)` so a running server rescans the ruleset
+install directory and refreshes package content without restart, warning when a
+changed tool digest needs one.
+
+- Adds `RulesetManager.reload()` in `holonovel/src/rulesets.ts` with pre-scan snapshots, disjoint sorted `added`/`re_added`/`changed`/`unchanged`/`removed` sets, a separate `errors` list (rejected slugs removed from `installed`), five-part content-hash verification for added/re-added/changed packages, per-class hydration/parser-state clearing or retention, and exported `computeToolDigest` (SHA-256 over canonical `JSON.stringify(tools)`). Adds the in-memory hidden-until-restart marker and `reload_rulesets` to `StateManager.SECURITY_EVENT_TOOLS`.
+- Applies the reload classification in `holonovel/src/tools/ruleset-surface.ts`: added registers tools/resources, re-added with the registered digest restores visibility/resources, re-added with a changed digest stays hidden and refreshes resources, changed refreshes data/resources and keeps handlers/visibility while warning on a digest change, removed/errors deregister resources and hide tools, unchanged is a no-op. `packageToolVisible` and `gatedRulesetTool` honor the hidden-pending-restart marker.
+- Adds the `reload` action to `manage_ruleset` with GM gating, deterministic JSON output, prompt/tool/resource list-changed notifications, prompt refresh, and a `reload_rulesets` audit entry; updates the description (995 bytes, within the 1000-byte budget), `holonovel/tool-surface-registry.json`, claim classes, and the context-audit table/page.
+- Adds REQ-672 (`_Check:_ T827`) in §5.18 with §5 section-table, Appendix E, and Appendix F T827 rows; adds `holonovel/scripts/test-ruleset-reload.ts` with `T827/REQ-672:` cases covering live add, unchanged retention, changed hash/data refresh, changed-digest partition, corrupt/malformed rejection, remove/re-add same and changed digest, restart registration, and audit (red observed first: reload rejected as invalid option, 0 passed/9 failed; green: 9 passed/0 failed). Wires the `test:ruleset-reload` gate into `scripts/lib/gate-manifest.ts`, `package.json`, `holonovel/package.json`, and the `AGENTS.md` gate table.
+- Regenerated/updated surfaces: `holonovel.md`, `spec/build-phase-map.md`, `holonovel/src/generated/g7-attestation.ts`, `holonovel/DECISIONS.md` (decision note; 1361-row requirement index; recorded canonical actions 248 → 249 and surface budgets 31,892/26,740/1,180), `spec/audit/req-coverage.md`, `spec/audit/tool-surface-baseline.json`, `spec/audit/performance-record.json` (spec-hash refresh), `holonovel/tool-definitions.json`, `docs/authoring-surfaces/context-audit.md`, `holonovel/AGENTS.md`, `AGENTS.md`, and the ignored package spec copy `holonovel/holonovel.md`. No numeric default changed; §5.17's package-format fingerprint and persisted Novel format are untouched; contract fingerprints and `tool-surface-replay` showed no drift.
+
 ## 2026-12-28 — Built-in durable-parts package emitter and build entry points (Increment B)
 
 Adds one built-in emitter for durable parts directories so `build-ruleset` and `update` accept five parts plus `ruleset.json`, emit, gate, install, and record recipes without hand-edited registries or inbox copies.

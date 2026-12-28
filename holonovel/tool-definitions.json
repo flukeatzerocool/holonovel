@@ -1,19 +1,19 @@
 {
   "schema_version": 4,
   "tool_count": 37,
-  "tools_list_bytes": 127425,
+  "tools_list_bytes": 127566,
   "surface_footprint": {
     "estimator": "utf8-bytes-div-4-ceil",
     "profiles": {
       "full": {
         "tools": 37,
-        "bytes": 127425,
-        "tokens": 31857
+        "bytes": 127566,
+        "tokens": 31892
       },
       "standard": {
         "tools": 37,
-        "bytes": 106816,
-        "tokens": 26704
+        "bytes": 106957,
+        "tokens": 26740
       },
       "small": {
         "tools": 6,
@@ -42,8 +42,8 @@
           },
           "lookup": {
             "tools": 6,
-            "bytes": 4023,
-            "tokens": 1006
+            "bytes": 4001,
+            "tokens": 1001
           },
           "referee": {
             "tools": 6,
@@ -1660,14 +1660,15 @@
     {
       "name": "manage_ruleset",
       "title": "Ruleset Package Management",
-      "description": "Manage ruleset packages: search an installed ruleset's index, install or remove a package, list installed packages, bind a Novel to a ruleset, or import/remove supplementary Wisdom. search accepts an optional slug, works with no active Novel, and is read-only; install, remove, import_supplementary, and remove_supplementary mutate state, are audited, and are reversible via the paired action. install of an existing slug conflicts, and remove refuses while a Novel is bound to that slug. binding scopes only Novel-dependent features; import_supplementary uses inline wisdom when present and reads source only when absent. Table rolls are resolve_mechanic (action: roll). Use when: searching rules content, managing packages, binding a Novel, or adding/removing supplementary Wisdom. Do NOT use when: the ruleset name is unknown — use manage_context (action: discover).",
-      "description_bytes": 871,
+      "description": "Manage ruleset packages: search the index, install/remove/list packages, bind a Novel, reload from disk without restart, or import/remove supplementary Wisdom. search accepts an optional slug, works with no active Novel, and is read-only; reload classifies added, re_added, changed, unchanged, removed, and errors, refreshing resources and warning restart_required when tool schemas change; install, remove, reload, import_supplementary, and remove_supplementary mutate state, are audited, and are reversible. install of an existing slug conflicts, and remove refuses while a Novel is bound to that slug. binding scopes Novel-dependent features; import_supplementary prefers inline wisdom and reads source when absent. Table rolls are resolve_mechanic (action: roll). Use when: searching rules content, managing packages, binding a Novel, reloading changed packages, or adding/removing supplementary Wisdom. Do NOT use when: the ruleset name is unknown — use manage_context (action: discover).",
+      "description_bytes": 995,
       "action_enum": [
         "search",
         "install",
         "remove",
         "list",
         "bind",
+        "reload",
         "import_supplementary",
         "remove_supplementary"
       ],
@@ -1719,8 +1720,8 @@
         "hasOutputSchema": true,
         "hasAnnotations": true,
         "titleIsMeaningful": true,
-        "definitionBytes": 3360,
-        "descriptionBytes": 871
+        "definitionBytes": 3501,
+        "descriptionBytes": 995
       },
       "category": "",
       "gate": ""

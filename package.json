@@ -83,6 +83,7 @@
     "check-world-provider": "npx tsx holonovel/scripts/generate-world-provider.ts --check",
     "check-g7-attestation": "npx tsx holonovel/scripts/generate-g7-attestation.ts --check",
     "test:ruleset-gates": "npx tsx holonovel/scripts/test-ruleset-gates.ts",
+    "test:ruleset-reload": "npx tsx holonovel/scripts/test-ruleset-reload.ts",
     "test:convert-tooling": "npx tsx scripts/test-convert-tooling.ts",
     "test-convert-tooling": "npx tsx scripts/test-convert-tooling.ts",
     "convert-source": "npx tsx scripts/convert-source.ts",

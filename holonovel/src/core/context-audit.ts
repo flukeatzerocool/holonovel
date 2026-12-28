@@ -171,6 +171,7 @@ export const CONTEXT_AUDIT: AuditRow[] = [
   { tool: "manage_ruleset", action: "import_supplementary", class: "context-agnostic", scope: "lookup", novelCapable: true, wrapped: true, sites: 1, disposition: "keep" },
   { tool: "manage_ruleset", action: "install", class: "context-agnostic", scope: "lookup", novelCapable: false, wrapped: true, sites: 0, disposition: "keep" },
   { tool: "manage_ruleset", action: "list", class: "context-agnostic", scope: "lookup", novelCapable: false, wrapped: true, sites: 0, disposition: "keep" },
+  { tool: "manage_ruleset", action: "reload", class: "context-agnostic", scope: "lookup", novelCapable: false, wrapped: true, sites: 0, disposition: "keep" },
   { tool: "manage_ruleset", action: "remove", class: "context-agnostic", scope: "lookup", novelCapable: false, wrapped: true, sites: 0, disposition: "keep" },
   { tool: "manage_ruleset", action: "remove_supplementary", class: "context-agnostic", scope: "lookup", novelCapable: true, wrapped: true, sites: 1, disposition: "keep" },
   { tool: "manage_ruleset", action: "search", class: "context-agnostic", scope: "lookup", novelCapable: false, wrapped: true, sites: 0, disposition: "keep" },

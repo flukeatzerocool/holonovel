@@ -378,6 +378,7 @@ This runs (the table is generated from the gate manifest):
 | `test:workflows` | yes | yes | Self-tests for the CI workflow pin and job-hygiene detectors |
 | `test:commit-plan` | yes | yes | Self-tests for the session commit planner and subject hook |
 | `test:ruleset-gates` | yes | yes | Self-tests for the ruleset package gates |
+| `test:ruleset-reload` | yes | yes | Ruleset reload action classification and live verification (REQ-672) |
 | `test:convert-tooling` | yes | yes | Self-tests for generic Convert PDF tooling and conversion record validation (REQ-670) |
 | `test:world-provider` | yes | yes | Gate the world://kinds provider payload |
 | `test:data-dir` | yes | yes | Portable data directory and in-work-tree state warning (REQ-397/REQ-613) |

@@ -161,6 +161,21 @@ export interface RollResult {
   notation: string;
 }
 
+// REQ-672 — a reload's per-slug classification against the pre-scan snapshot.
+export interface RulesetReloadError {
+  slug: string;
+  reason: string;
+}
+
+export interface RulesetReloadClassification {
+  added: string[];
+  re_added: string[];
+  changed: string[];
+  unchanged: string[];
+  removed: string[];
+  errors: RulesetReloadError[];
+}
+
 // The content hash covers the canonical JSON of the five content files,
 // concatenated in this fixed order (REQ-389). "Canonical" is minified JSON
 // with the properties serialized exactly as they appear in the source object.
@@ -177,6 +192,14 @@ export function computeContentHash(
     h.update(canonical(obj));
   }
   return h.digest("hex");
+}
+
+// REQ-672 — the tool digest recorded when a package's handlers are registered.
+// Re-added and changed packages compare their declared tools against it: a
+// matching digest can reuse the handlers still in the transport, while a changed
+// digest needs a restart to register the fresh schemas.
+export function computeToolDigest(tools: unknown): string {
+  return crypto.createHash("sha256").update(JSON.stringify(tools)).digest("hex");
 }
 
 // ─── REQ-579a / REQ-650 — format-only package re-emit ───
@@ -441,6 +464,9 @@ export class RulesetManager {
   // REQ-390b — report-only index cache keyed by file mtime/size. Distinct from
   // hydration: this does not populate `hydrated` or change the hydrated count.
   private indexReportCache = new Map<string, { mtimeMs: number; size: number; entries: RulesetIndexEntry[] }>();
+  // REQ-672 — in-memory hidden-until-restart slugs for re-added packages whose
+  // tool digest changed. Empty on process start; a restart registers fresh tools.
+  private hiddenToolSlugs = new Set<string>();
 
   constructor(installDir: string) {
     this.installDir = installDir;
@@ -499,6 +525,156 @@ export class RulesetManager {
       }
     }
     return errors;
+  }
+
+  // REQ-672 — rescan the install directory without restart and classify every
+  // slug against the pre-scan snapshot. Unlike `scan()`, this preserves the
+  // records of unchanged/removed/changed packages; added, re-added, and changed
+  // packages are content-hash verified from their five parts. `errors` are
+  // rejected slugs removed from `installed` and excluded from the five sets.
+  reload(opts: { previouslyRegistered?: ReadonlySet<string> } = {}): RulesetReloadClassification {
+    const added: string[] = [];
+    const re_added: string[] = [];
+    const changed: string[] = [];
+    const unchanged: string[] = [];
+    const removed: string[] = [];
+    const errors: RulesetReloadError[] = [];
+
+    const beforeInstalled = new Map(this.installed);
+    const onDisk = new Set<string>();
+    if (fs.existsSync(this.installDir)) {
+      for (const entry of fs.readdirSync(this.installDir, { withFileTypes: true })) {
+        if (entry.isDirectory()) onDisk.add(entry.name);
+      }
+    }
+    const nextIncompatible = new Map<string, { slug: string; reason: string }>();
+
+    const clearData = (slug: string) => {
+      this.hydrated.delete(slug);
+      this.toolQuality.delete(slug);
+      this.loadFailures.delete(slug);
+      this.admittedVerbsBySlug.delete(slug);
+      this.verbRefusalsBySlug.delete(slug);
+      this.indexReportCache.delete(slug);
+    };
+    const reject = (slug: string, reason: string) => {
+      errors.push({ slug, reason });
+      this.installed.delete(slug);
+      this.hiddenToolSlugs.delete(slug);
+      clearData(slug);
+    };
+
+    // A pre-scan installed slug with no directory on disk was removed.
+    for (const slug of beforeInstalled.keys()) {
+      if (!onDisk.has(slug)) {
+        removed.push(slug);
+        this.installed.delete(slug);
+        this.hiddenToolSlugs.delete(slug);
+        clearData(slug);
+      }
+    }
+
+    for (const slug of onDisk) {
+      const dir = path.join(this.installDir, slug);
+      const manifestPath = path.join(dir, "manifest.json");
+      if (!fs.existsSync(manifestPath)) {
+        reject(slug, "missing manifest.json");
+        continue;
+      }
+      let manifest: RulesetManifest;
+      try {
+        manifest = JSON.parse(fs.readFileSync(manifestPath, "utf-8")) as RulesetManifest;
+      } catch (e: any) {
+        reject(slug, `unreadable manifest — ${e.message}`);
+        continue;
+      }
+      if (manifest.slug !== slug) {
+        reject(slug, `manifest slug mismatch ('${manifest.slug}')`);
+        continue;
+      }
+      if (!manifest.package_format || manifest.package_format !== PACKAGE_FORMAT) {
+        const reason = manifest.package_format
+          ? `package-format fingerprint mismatch ('${manifest.package_format}' != '${PACKAGE_FORMAT}')`
+          : "missing package-format fingerprint";
+        nextIncompatible.set(slug, { slug, reason: `[package-incompatible] ${reason}` });
+        reject(slug, `[package-incompatible] ${reason}`);
+        continue;
+      }
+      if (manifest.source_license !== undefined && !APPENDIX_U_LICENSES.has(manifest.source_license)) {
+        const reason = `[license-unattributed] license '${manifest.source_license}' is not recorded in Appendix U`;
+        nextIncompatible.set(slug, { slug, reason });
+        reject(slug, reason);
+        continue;
+      }
+
+      const previous = beforeInstalled.get(slug);
+      if (previous && previous.content_hash === manifest.content_hash) {
+        // Unchanged: retain manifests, hydration, tool quality, parser state,
+        // and the index-report cache exactly as they were.
+        unchanged.push(slug);
+        continue;
+      }
+
+      // Added, re-added, or changed packages verify all five parts against the
+      // manifest's content hash before they are accepted.
+      const verification = this.verifyPackageParts(dir, manifest);
+      if (!verification.ok) {
+        reject(slug, verification.reason);
+        continue;
+      }
+
+      if (previous) {
+        changed.push(slug);
+      } else if (opts.previouslyRegistered?.has(slug)) {
+        re_added.push(slug);
+      } else {
+        added.push(slug);
+      }
+      this.installed.set(slug, manifest);
+      clearData(slug);
+      this.hiddenToolSlugs.delete(slug);
+    }
+
+    this.incompatible.clear();
+    for (const [slug, entry] of nextIncompatible) this.incompatible.set(slug, entry);
+
+    const sorted = (values: string[]) => values.sort((a, b) => a.localeCompare(b));
+    sorted(added);
+    sorted(re_added);
+    sorted(changed);
+    sorted(unchanged);
+    sorted(removed);
+    errors.sort((a, b) => a.slug.localeCompare(b.slug));
+    return { added, re_added, changed, unchanged, removed, errors };
+  }
+
+  private verifyPackageParts(dir: string, manifest: RulesetManifest): { ok: true } | { ok: false; reason: string } {
+    try {
+      const read = (name: string): any => {
+        const file = path.join(dir, name);
+        if (!fs.existsSync(file)) throw new Error(`missing ${name}`);
+        return JSON.parse(fs.readFileSync(file, "utf-8"));
+      };
+      const index = read("index.json");
+      const model = read("model.json");
+      const tools = read("tools.json");
+      const resources = read("resources.json");
+      const prompts = read("prompts.json");
+      if (!Array.isArray(index) || !model || typeof model !== "object" || !Array.isArray(tools)
+        || !Array.isArray(resources) || !Array.isArray(prompts)) {
+        return { ok: false, reason: "malformed package part" };
+      }
+      const hash = computeContentHash(index, model, tools, resources, prompts);
+      if (hash !== manifest.content_hash) {
+        return {
+          ok: false,
+          reason: `content hash mismatch — expected ${manifest.content_hash}, received ${hash}`,
+        };
+      }
+      return { ok: true };
+    } catch (e: any) {
+      return { ok: false, reason: `unreadable package file — ${e?.message ?? e}` };
+    }
   }
 
   installedSlugs(): string[] {
@@ -573,6 +749,21 @@ export class RulesetManager {
 
   isInstalled(slug: string): boolean {
     return this.installed.has(slug);
+  }
+
+  // REQ-672 — a re-added package whose declared tool digest changed stays
+  // hidden until a server restart registers the fresh tools. The marker is
+  // in-memory only and empty on process start.
+  toolsHiddenPendingRestart(slug: string): boolean {
+    return this.hiddenToolSlugs.has(slug);
+  }
+
+  setToolsHiddenPendingRestart(slug: string): void {
+    this.hiddenToolSlugs.add(slug);
+  }
+
+  clearToolsHiddenPendingRestart(slug: string): void {
+    this.hiddenToolSlugs.delete(slug);
   }
 
   isHydrated(slug: string): boolean {
@@ -838,8 +1029,11 @@ export class RulesetManager {
     this.installed.delete(slug);
     this.hydrated.delete(slug);
     this.toolQuality.delete(slug);
+    this.loadFailures.delete(slug);
     this.admittedVerbsBySlug.delete(slug);
     this.verbRefusalsBySlug.delete(slug);
+    this.indexReportCache.delete(slug);
+    this.hiddenToolSlugs.delete(slug);
   }
 
   // REQ-222f — admitted declarations and refusals across hydrated packages.

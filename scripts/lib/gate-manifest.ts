@@ -159,6 +159,12 @@ const RAW_GATES: Gate[] = [
     full: npm("test:ruleset-gates"),
   },
   {
+    name: "test:ruleset-reload",
+    description: "Ruleset reload action classification and live verification (REQ-672)",
+    fast: npm("test:ruleset-reload"),
+    full: npm("test:ruleset-reload"),
+  },
+  {
     name: "test:convert-tooling",
     description: "Self-tests for generic Convert PDF tooling and conversion record validation (REQ-670)",
     fast: npm("test:convert-tooling"),

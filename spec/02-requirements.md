@@ -23,7 +23,7 @@ Sub-REQs (XXXa, XXXb) handle composable concerns. Enforced by `npm run check`._
 | 5.15   | Mechanical Coupling                                     | 377, 378 |
 | 5.16   | Multi-Ruleset Build                                     | 379–387 |
 | 5.17   | Ruleset Packages                                        | 389–394, 419, 430, 432 |
-| 5.18   | Workflow Entry Points                                   | 394a, 395–398, 418, 420–424, 428, 429, 556–561, 563, 564, 650–652, 671 |
+| 5.18   | Workflow Entry Points                                   | 394a, 395–398, 418, 420–424, 428, 429, 556–561, 563, 564, 650–652, 671, 672 |
 | 5.19   | State Persistence Guardrails                            | 400–407 |
 | 5.20   | Narrative Turn Conventions                              | 412, 412a, 611, 612 |
 | 5.21   | Fate Base Capabilities                                  | 434–437 |
@@ -4186,6 +4186,9 @@ When the Update workflow runs against a deployed instance, it SHALL remediate ev
 
 **REQ-671 — Durable-parts package emission.**
 The built-in emitter SHALL emit, gate, install, and record recipes from five parts plus `ruleset.json`, whose schema requires `name`, allows license/creator/attribution/workflow/converted-source/converter/built-at, and rejects unknown keys. Relative `converted_source` SHALL set convert, copy it, and fail if missing or conflicting. With `--staged` it SHALL be pure, leaving gates and hash/counts to `runRebuildWithGates`; direct invocation SHALL gate and remove failed output. Supplements SHALL overlay refreshed base, parts, then snapshot and record base/supplement/result hashes. `loadRegistry` SHALL validate while accepting legacy shapes; `update` SHALL reconcile packages and supplements once with drift deferral and missing-entry repair. *Acceptance criterion:* T826 passes. _Check:_ T826.
+
+**REQ-672 — Ruleset reload operation.**
+`manage_ruleset (action: reload)` SHALL rescan the install directory without restart, splitting slugs vs pre-scan snapshots into disjoint added, re_added, changed, unchanged, removed sets plus errors (removed from installed), verifying added/re-added/changed hashes. Added registers tools/resources; unchanged retains both and hydration; removed hides tools, deregisters resources. Re-added restores visibility and resources on a matching tool digest, else stays hidden with refreshed resources and restart_required; changed refreshes data/resources, keeps handlers, and needs restart only on digest change. Errors clear hydration, failures, parser state, resources, and tools with reason; reload is audited; §5.17's fingerprint is untouched. *Acceptance criterion:* T827 passes. _Check:_ T827.
 
 **REQ-428 — Registry-published distribution.**
 The distribution SHALL build a container image that runs the host server and SHALL maintain a registry manifest (`server.json`) whose version and package version match the host version as published to the package registry (REQ-107a). A publish to an external registry SHALL validate the manifest against its schema and SHALL fail closed when the manifest is missing or its version does not match. Publication SHALL be gated on the package-integrity check (REQ-614). *Acceptance criterion:* the container image builds and starts the host; the manifest versions equal the host version; the publish entry point rejects a missing or mismatched manifest. _Check:_ T510.

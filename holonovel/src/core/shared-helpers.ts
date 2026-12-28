@@ -72,7 +72,8 @@ export function packageSlugForTool(name: string): string | undefined {
 
 export function packageToolVisible(name: string): boolean {
   const slug = packageSlugForTool(name);
-  return slug === undefined || rulesets.isInstalled(slug);
+  return slug === undefined
+    || (rulesets.isInstalled(slug) && !rulesets.toolsHiddenPendingRestart(slug));
 }
 
 export function packagePromptList(): Array<{ name: string; title: string; description: string }> {

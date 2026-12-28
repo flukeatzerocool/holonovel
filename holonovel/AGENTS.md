@@ -166,7 +166,7 @@ src/core/server-helpers.ts
                         stay in index.ts.
 src/tools/ruleset-packages.ts
                         The `manage_ruleset` surface — search, install, remove, list, bind,
-                        roll, import_supplementary, and remove_supplementary — moved from
+                        roll, reload, import_supplementary, and remove_supplementary — moved from
                         index.ts (split stage 7) behind
                         registerRulesetPackageTool(server, ctx, ports). The shared `toolCtx`
                         supplies seven of its names; the 12-member `RulesetPackagePorts`
@@ -233,7 +233,7 @@ src/library.ts          Package library entry: core and world namespaces plus
 - **manage_artifact** (action: list/install/remove/verify) — host-level artifact registry and offline exchange admission for Novel packs, adventure modules, ruleset packages, and codex packs (REQ-620/REQ-621)
 - **manage_adventure** (action: generate/generate_encounter/load/list) — adventure scaffolds and encounters
 - **manage_synthesis** (action: run/revert/list/activate/deactivate/toggle/toggle_action/player_add/player_remove/player_list/verify/record_ruling/revert_ruling/ruling_list) — Ruleset Wisdom, local citation verification, and the GM-only ruling ledger
-- **manage_ruleset** (action: search/install/remove/list/bind/import_supplementary/remove_supplementary) — ruleset lookup and package management; the table roll moved to `resolve_mechanic (action: roll)`
+- **manage_ruleset** (action: search/install/remove/list/bind/reload/import_supplementary/remove_supplementary) — ruleset lookup and package management, including live reload from disk; the table roll moved to `resolve_mechanic (action: roll)`
 - **manage_scene** (action: set/directive/choices/oracle) — scene state and narrative framing
 - **manage_staging** (action: presence/autonomy/cast/next_speaker) — scene presence, autonomy, and social-cast staging; split from `manage_scene` (REQ-413/REQ-581)
 - **manage_context** (action: recap/verbosity/briefing_order/discover) — play-facing recap, verbosity, briefing order, and tool discovery

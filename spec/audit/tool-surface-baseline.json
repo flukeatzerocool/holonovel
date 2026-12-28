@@ -3,9 +3,9 @@
   "estimator": "utf8-bytes-div-4-ceil",
   "baseline": {
     "tools": 37,
-    "actions": 302,
+    "actions": 303,
     "canonical_tools": 37,
-    "canonical_actions": 248,
+    "canonical_actions": 249,
     "compatibility_tools": 4,
     "compatibility_actions": 54,
     "aliases": [
@@ -202,19 +202,19 @@
         "retired": true
       }
     ],
-    "full_tokens": 31857,
-    "tools_list_bytes": 127425
+    "full_tokens": 31892,
+    "tools_list_bytes": 127566
   },
   "measurements": {
     "full": {
       "tools": 37,
-      "bytes": 127425,
-      "tokens": 31857
+      "bytes": 127566,
+      "tokens": 31892
     },
     "standard": {
       "tools": 37,
-      "bytes": 106816,
-      "tokens": 26704
+      "bytes": 106957,
+      "tokens": 26740
     },
     "small": {
       "tools": 6,
@@ -243,8 +243,8 @@
         },
         "lookup": {
           "tools": 6,
-          "bytes": 4023,
-          "tokens": 1006
+          "bytes": 4001,
+          "tokens": 1001
         },
         "referee": {
           "tools": 6,
@@ -265,11 +265,11 @@
     }
   },
   "budgets": {
-    "standard": 28672,
-    "small": 3186
+    "standard": 28703,
+    "small": 3190
   },
   "worst_case": {
-    "standard_tokens": 26704,
+    "standard_tokens": 26740,
     "small_tokens": 1180
   },
   "groups": [
@@ -277,7 +277,7 @@
       "group": "table",
       "tools": 6,
       "standard_tools": 37,
-      "standard_tokens": 26704,
+      "standard_tokens": 26740,
       "small_tools": 6,
       "small_tokens": 1180
     },
@@ -285,7 +285,7 @@
       "group": "explore",
       "tools": 6,
       "standard_tools": 37,
-      "standard_tokens": 26704,
+      "standard_tokens": 26740,
       "small_tools": 6,
       "small_tokens": 909
     },
@@ -293,7 +293,7 @@
       "group": "resolve",
       "tools": 6,
       "standard_tools": 37,
-      "standard_tokens": 26704,
+      "standard_tokens": 26740,
       "small_tools": 6,
       "small_tokens": 1157
     },
@@ -301,7 +301,7 @@
       "group": "narrate",
       "tools": 6,
       "standard_tools": 37,
-      "standard_tokens": 26704,
+      "standard_tokens": 26740,
       "small_tools": 6,
       "small_tokens": 1054
     },
@@ -309,15 +309,15 @@
       "group": "lookup",
       "tools": 6,
       "standard_tools": 37,
-      "standard_tokens": 26704,
+      "standard_tokens": 26740,
       "small_tools": 6,
-      "small_tokens": 1006
+      "small_tokens": 1001
     },
     {
       "group": "referee",
       "tools": 6,
       "standard_tools": 37,
-      "standard_tokens": 26704,
+      "standard_tokens": 26740,
       "small_tools": 6,
       "small_tokens": 1033
     },
@@ -325,7 +325,7 @@
       "group": "author",
       "tools": 6,
       "standard_tools": 37,
-      "standard_tokens": 26704,
+      "standard_tokens": 26740,
       "small_tools": 6,
       "small_tokens": 995
     },
@@ -333,7 +333,7 @@
       "group": "maintain",
       "tools": 6,
       "standard_tools": 37,
-      "standard_tokens": 26704,
+      "standard_tokens": 26740,
       "small_tools": 6,
       "small_tokens": 1155
     }

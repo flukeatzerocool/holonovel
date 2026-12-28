@@ -279,6 +279,7 @@ const DECLARATION: Readonly<Record<string, ClaimClass>> = {
   "manage_ruleset.list": "none",
   "manage_ruleset.bind": "novel",
   "manage_ruleset.roll": "none",
+  "manage_ruleset.reload": "server",
   "manage_ruleset.import_supplementary": "server",
   "manage_ruleset.remove_supplementary": "server",
   "manage_artifact.list": "none",

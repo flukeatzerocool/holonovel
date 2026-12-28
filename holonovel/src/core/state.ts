@@ -2594,7 +2594,7 @@ export class StateManager {
   // REQ-448 — security-relevant events are tagged in the chained audit log.
   private static readonly SECURITY_EVENT_TOOLS = new Set([
     "set_badge", "import_novel", "export_novel", "import_codex", "import_lore",
-    "install_ruleset", "remove_ruleset", "install_artifact", "remove_artifact",
+    "install_ruleset", "remove_ruleset", "reload_rulesets", "install_artifact", "remove_artifact",
     "archive_novel", "unarchive_novel",
     "end_novel", "clone_novel", "checkpoint_set", "checkpoint_restore",
   ]);

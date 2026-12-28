@@ -2,11 +2,11 @@
 
 **Spec hash:** fa8f922fdf6aab87bb9a015b4bf88c511d0b8c0312677b7f2656b39816adb695
 
-**Recorded tool budget:** 37 listed (248 canonical actions; 4 retired hidden tools + 1 retired hidden action carrying 54 tombstone declarations) (REQ-429, REQ-581)
+**Recorded tool budget:** 37 listed (249 canonical actions; 4 retired hidden tools + 1 retired hidden action carrying 54 tombstone declarations) (REQ-429, REQ-581)
 
 **Recorded description budget:** 1000 bytes (REQ-024c)
 
-**Recorded surface budgets:** full 31,857 tokens; standard 26,704; small 1,180; estimator UTF-8 bytes / 4, rounded up (REQ-571, Appendix T.3)
+**Recorded surface budgets:** full 31,892 tokens; standard 26,740; small 1,180; estimator UTF-8 bytes / 4, rounded up (REQ-571, Appendix T.3)
 
 **Roadmap rule:** `ROADMAP.md` holds scheduled work only — one section per item, 1–3 bullets, and a `**Trigger:**` line. Standing facts live here; `npm run check-roadmap` enforces the split and resolves the `## Non-goals` pointer.
 
@@ -68,6 +68,32 @@ checkpoints load and re-encode on the next save; no sidecar files are created.
 - **Rule:** records before/after figures and the rejected alternative in this
   file and `CHANGELOG.md` even though no configuration default changed; the
   measured storage behavior is a measured-default-class change.
+
+### Ruleset reload operation — 2026-12-28
+
+`manage_ruleset (action: reload)` rescans the install directory without restart
+and applies a per-class surface update (REQ-672). Against pre-scan snapshots it
+classifies slugs into disjoint sorted `added`, `re_added`, `changed`,
+`unchanged`, and `removed` sets plus separate `errors` (rejected slugs removed
+from `installed`). Added, re-added, and changed packages verify their five parts
+against `manifest.content_hash` before acceptance. `added` registers tools and
+resources immediately; `re_added` with the registered tool digest restores
+visibility and resources, while a changed digest stays hidden and refreshes
+resources; `changed` refreshes data and resources, keeps handlers/visibility,
+and warns only on a tool-digest change; `removed` and `errors` hide tools and
+deregister resources; `unchanged` retains hydration, tools, and resources. The
+honest limit is the running-transport constraint: a changed tool digest cannot
+swap handlers in place, so it reports `restart_required` naming both digests and
+a restart registers the fresh schemas. The hidden-pending-restart marker is
+in-memory only and empty on start. §5.17's package-format fingerprint is
+untouched (a §5.18 requirement does not enter `PACKAGE_FORMAT`), and no numeric
+default changed: the description budget stays 1000B and the inherited surface
+budgets moved only by the added action (canonical 248 → 249; full 31,857 →
+31,892 tokens; standard 26,704 → 26,740; small 1,180 unchanged).
+`reload_rulesets` is a REQ-448 security event and is audited with the
+classification counts. Rejected alternative: claiming a changed tool
+description reloads live; a running server cannot safely swap tool behavior in
+place, so reload warns and a restart registers it.
 
 ### Performance record refresh and measured-default rule — 2026-12-21
 
@@ -4207,7 +4233,7 @@ specification cites nothing. This index reports the specification's citations, n
 record's evidence inventory. Checked by `npm run check-req-index` against T29's row and
 test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is H6's scope.
 
-1360 requirements; 751 name a test id, 4 name a non-test surface, 605 name nothing.
+1361 requirements; 752 name a test id, 4 name a non-test surface, 605 name nothing.
 
 | REQ | Title | Appendix E date | Evidence |
 | --- | --- | --- | --- |
@@ -5538,6 +5564,7 @@ test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is 
 | REQ-669 | Output language | 2026-12-22 | T819 |
 | REQ-670 | Source conversion tooling | 2026-12-28 | T825 |
 | REQ-671 | Durable-parts package emission | 2026-12-28 | T826 |
+| REQ-672 | Ruleset reload operation | 2026-12-28 | T827 |
 | REQ-083g | State-condition activation | 2026-11-30 | T813 |
 | REQ-083h | Constant lore entries | 2026-11-30 | T813 |
 | REQ-622 | Room hazard annotations | 2026-10-30 | T741 |

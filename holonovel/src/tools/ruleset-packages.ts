@@ -1,9 +1,9 @@
 // Ruleset package management — the consolidated `manage_ruleset` surface
-// (search, install, remove, list, bind, roll, import_supplementary,
+// (search, install, remove, list, bind, roll, reload, import_supplementary,
 // remove_supplementary) and the supplementary-Wisdom extractor it owns, moved
 // out of `index.ts` during stage 7 of its split (2026-11-28). REQ-057–REQ-059,
 // REQ-216, REQ-218, REQ-372, REQ-379, REQ-389, REQ-390, REQ-446/REQ-448,
-// REQ-558, REQ-588, REQ-618.
+// REQ-558, REQ-588, REQ-618, REQ-672.
 //
 // The handler bodies are unchanged. `index.ts` keeps the `rulesets` manager,
 // the response envelope, the audit writer, and the package prompt lifecycle;
@@ -100,9 +100,9 @@ function extractSupplementaryWisdom(raw: string): Array<{ module: string; key: s
 
 server.registerTool("manage_ruleset", {
   title: "Ruleset Package Management",
-  description: "Manage ruleset packages: search an installed ruleset's index, install or remove a package, list installed packages, bind a Novel to a ruleset, or import/remove supplementary Wisdom. search accepts an optional slug, works with no active Novel, and is read-only; install, remove, import_supplementary, and remove_supplementary mutate state, are audited, and are reversible via the paired action. install of an existing slug conflicts, and remove refuses while a Novel is bound to that slug. binding scopes only Novel-dependent features; import_supplementary uses inline wisdom when present and reads source only when absent. Table rolls are resolve_mechanic (action: roll). Use when: searching rules content, managing packages, binding a Novel, or adding/removing supplementary Wisdom. Do NOT use when: the ruleset name is unknown — use manage_context (action: discover).",
+  description: "Manage ruleset packages: search the index, install/remove/list packages, bind a Novel, reload from disk without restart, or import/remove supplementary Wisdom. search accepts an optional slug, works with no active Novel, and is read-only; reload classifies added, re_added, changed, unchanged, removed, and errors, refreshing resources and warning restart_required when tool schemas change; install, remove, reload, import_supplementary, and remove_supplementary mutate state, are audited, and are reversible. install of an existing slug conflicts, and remove refuses while a Novel is bound to that slug. binding scopes Novel-dependent features; import_supplementary prefers inline wisdom and reads source when absent. Table rolls are resolve_mechanic (action: roll). Use when: searching rules content, managing packages, binding a Novel, reloading changed packages, or adding/removing supplementary Wisdom. Do NOT use when: the ruleset name is unknown — use manage_context (action: discover).",
   inputSchema: {
-    action: z.enum(["search", "install", "remove", "list", "bind", "roll", "import_supplementary", "remove_supplementary"]).describe("search, install, remove, list, bind, import_supplementary, or remove_supplementary."),
+    action: z.enum(["search", "install", "remove", "list", "bind", "roll", "reload", "import_supplementary", "remove_supplementary"]).describe("search, install, remove, list, bind, reload, import_supplementary, or remove_supplementary."),
     context: z.enum(["novel", "codex", "roster", "reference"]).optional().describe("Which store to act on: a ruleset lookup resolves to reference; an explicit value wins over the active Novel."),
     query: z.string().optional().describe("Search query (search)."),
     max_results: z.number().optional().describe("Maximum results (search)."),
@@ -255,6 +255,30 @@ server.registerTool("manage_ruleset", {
         return err("STATE_CONFLICT", e.message);
       }
     }
+    case "reload": {
+      requireGM();
+      // REQ-672 — rescan the install directory and apply the classification to
+      // the live surface without restarting the process.
+      const result = rulesetSurface.reloadPackages();
+      reloadPackagePrompts();
+      (server as any).sendPromptListChanged?.();
+      (server as any).sendToolListChanged?.();
+      (server as any).sendResourceListChanged?.();
+      audit("reload_rulesets", {
+        added: result.added,
+        re_added: result.re_added,
+        changed: result.changed,
+        unchanged: result.unchanged,
+        removed: result.removed,
+        errors: result.errors.map((e) => e.slug),
+        restart_required: result.restart_required.map((r) => r.slug),
+      });
+      return withContext(
+        raw(JSON.stringify(result, null, 2)),
+        contextFor("manage_ruleset", "reload"),
+        { textBlock: false },
+      );
+    }
     case "roll": {
       const novel = state.activeNovel;
       // REQ-558 — an explicit slug makes table rolling Novel-independent.
@@ -334,7 +358,7 @@ server.registerTool("manage_ruleset", {
       return withContext(ok(`Removed supplementary ruleset '${args.slug}'. State derived from it (NPCs, lore) persists.`), contextFor("manage_ruleset", "remove_supplementary"));
     }
     default:
-      return err("INVALID_INPUT", `Unknown ruleset action '${args.action}'. Valid actions: search, install, remove, list, bind, roll, import_supplementary, remove_supplementary.`);
+      return err("INVALID_INPUT", `Unknown ruleset action '${args.action}'. Valid actions: search, install, remove, list, bind, roll, reload, import_supplementary, remove_supplementary.`);
   }
 });
 }

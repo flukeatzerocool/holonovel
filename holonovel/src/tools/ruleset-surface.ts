@@ -15,6 +15,7 @@ import { getBadge } from "../core/server.js";
 import { createRng, sessionRoll } from "../core/rng.js";
 import type { Badge } from "../core/state.js";
 import {
+  computeToolDigest,
   rollDice,
   rulesetAnnotations,
   type RulesetCreationDeclaration,
@@ -47,11 +48,29 @@ export interface RulesetSurfacePorts {
   declaredCreateWorkflow(slug: string, schema: RulesetToolSchema, pkg: any, args: any): any;
 }
 
+/** REQ-672 — deterministic reload response returned by `manage_ruleset (action: reload)`. */
+export interface RulesetReloadResponse {
+  added: string[];
+  re_added: string[];
+  changed: string[];
+  unchanged: string[];
+  removed: string[];
+  errors: Array<{ slug: string; reason: string }>;
+  restart_required: Array<{
+    slug: string;
+    reason: string;
+    previous_tool_digest: string;
+    current_tool_digest: string;
+  }>;
+}
+
 /** The ruleset-derived tool/resource surface, as `index.ts` uses it. */
 export interface RulesetSurface {
   registerPackageTools(slug: string): void;
   registerPackageResources(slug: string): void;
   deregisterPackageResources(slug: string): void;
+  /** REQ-672 — rescan the install directory and apply the reload classification. */
+  reloadPackages(): RulesetReloadResponse;
   registerInstalledPackages(): void;
   isPackageResourceUri(uri: string): boolean;
   packageResourceMime(uri: string): string | undefined;
@@ -207,6 +226,14 @@ function gatedRulesetTool(slug: string, schema: RulesetToolSchema, _toolName: st
   return async (args: any) => {
     if (!rulesets.isInstalled(slug)) {
       return err("STATE_CONFLICT", `Ruleset '${slug}' is not installed.`);
+    }
+    // REQ-672 — a re-added package whose tool digest changed keeps its old
+    // handlers hidden until a restart registers the fresh schemas.
+    if (rulesets.toolsHiddenPendingRestart(slug)) {
+      return err(
+        "STATE_CONFLICT",
+        `Ruleset '${slug}' tool schemas changed; a server restart is required before its tools can be called.`,
+      );
     }
     // REQ-558 — ruleset content is host-level: an installed package serves its
     // tools whether or not a Novel is bound. Hydrate lazily on first use; a
@@ -379,6 +406,9 @@ function gatedRulesetTool(slug: string, schema: RulesetToolSchema, _toolName: st
 // REQ-389b/REQ-393 — a package that fails loading (e.g. content-hash mismatch)
 // is recorded and skipped; the host boots and serves the other packages.
 const rulesetLoadErrors: { slug: string; reason: string }[] = [];
+// REQ-672 — the tool digest recorded at handler registration, compared on a
+// later reload to decide whether the existing handlers are still current.
+const registeredToolDigests = new Map<string, string>();
 // REQ-558 — register one installed package's derived tools. Extracted from the
 // startup loop so `manage_ruleset (action: install)` serves a package
 // immediately, without a restart.
@@ -392,6 +422,8 @@ function registerPackageTools(slug: string): void {
     return;
   }
   registeredPackageSlugs.add(slug);
+  registeredToolDigests.set(slug, computeToolDigest(schemas));
+  rulesets.clearToolsHiddenPendingRestart(slug);
   // REQ-430 — flag non-conformant declared tools at load (no index hydration).
   rulesets.validateDeclaredToolSchemas(slug, schemas);
   for (const schema of schemas) {
@@ -481,6 +513,64 @@ function deregisterPackageResources(slug: string): void {
     if (key.startsWith(`pkg:${slug}:`)) packageResourceKeys.delete(key);
   }
 }
+
+// REQ-672 — refresh a package's resources by deregistering its prior fixed
+// resources and re-registering the declarations currently on disk.
+function refreshPackageResources(slug: string): void {
+  deregisterPackageResources(slug);
+  registerPackageResources(slug);
+}
+
+// REQ-672 — apply the manager's reload classification to the live surface.
+// Handlers still in the transport stay registered; visibility and the
+// hidden-pending-restart marker decide which of them the surface serves.
+function reloadPackages(): RulesetReloadResponse {
+  const classification = rulesets.reload({ previouslyRegistered: registeredPackageSlugs });
+  const restart_required: RulesetReloadResponse["restart_required"] = [];
+  const digestFor = (slug: string): string => computeToolDigest(rulesets.toolSchemas(slug));
+  const restartEntry = (slug: string, previousDigest: string, currentDigest: string) => ({
+    slug,
+    reason: `Ruleset '${slug}' tool schemas changed (tool digest ${previousDigest} -> ${currentDigest}); restart the server to load the updated tools.`,
+    previous_tool_digest: previousDigest,
+    current_tool_digest: currentDigest,
+  });
+
+  for (const slug of classification.added) {
+    rulesets.clearToolsHiddenPendingRestart(slug);
+    registerPackageTools(slug);
+    registerPackageResources(slug);
+  }
+  for (const slug of classification.re_added) {
+    const previousDigest = registeredToolDigests.get(slug);
+    const currentDigest = digestFor(slug);
+    if (previousDigest !== undefined && previousDigest === currentDigest) {
+      rulesets.clearToolsHiddenPendingRestart(slug);
+      refreshPackageResources(slug);
+    } else {
+      rulesets.setToolsHiddenPendingRestart(slug);
+      refreshPackageResources(slug);
+      restart_required.push(restartEntry(slug, previousDigest ?? "", currentDigest));
+    }
+  }
+  for (const slug of classification.changed) {
+    refreshPackageResources(slug);
+    const previousDigest = registeredToolDigests.get(slug);
+    const currentDigest = digestFor(slug);
+    if (previousDigest !== currentDigest) {
+      restart_required.push(restartEntry(slug, previousDigest ?? "", currentDigest));
+    }
+  }
+  for (const slug of classification.removed) {
+    deregisterPackageResources(slug);
+    rulesets.clearToolsHiddenPendingRestart(slug);
+  }
+  for (const error of classification.errors) {
+    deregisterPackageResources(error.slug);
+    rulesets.clearToolsHiddenPendingRestart(error.slug);
+  }
+  restart_required.sort((a, b) => a.slug.localeCompare(b.slug));
+  return { ...classification, restart_required };
+}
   function registerInstalledPackages(): void {
     for (const slug of rulesets.installedSlugs()) {
       registerPackageTools(slug);
@@ -492,6 +582,7 @@ function deregisterPackageResources(slug: string): void {
     registerPackageTools,
     registerPackageResources,
     deregisterPackageResources,
+    reloadPackages,
     registerInstalledPackages,
     isPackageResourceUri,
     packageResourceMime,
