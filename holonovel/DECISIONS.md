@@ -95,6 +95,32 @@ classification counts. Rejected alternative: claiming a changed tool
 description reloads live; a running server cannot safely swap tool behavior in
 place, so reload warns and a restart registers it.
 
+### Gate truthfulness, roll-tool rule, and actionable diagnostics — 2026-12-28
+
+The deterministic TDQS mutation detector, the package gates, and the replay
+harness now report truthful results and name a remedy for every failure
+(REQ-553, REQ-559a). `applyHardGates` evaluates mutation claims per sentence
+and semicolon clause, strips negated verbs (`writes no`, `persists nothing`,
+`does not create`, `without updating`), removes the fixed descriptive compounds
+(`install location`, `write path`, `update history`, `delete marker`, and their
+listed variants), treats `makes`/`mutates` as change predicates, and scopes
+read-only claims to a sentence that asserts the tool or operation itself is
+read-only (so `list is read-only` and `Read-only actions ...` stay guards).
+Every hard-gate finding carries a `remedy` reported alongside tool, gate, and
+detail; every `check-ruleset-package` and `check-ruleset-model` violation and
+aggregate-budget failure carries a `— fix:` remedy; replay failures carry a
+next-step fix for the tool kind. `check-ruleset-model` enforces REQ-559a: a
+`roll` tool with an optional `dice` or `notation` input parameter must declare
+a valid `defaultDice`, while required-dice and no-dice roll tools may omit it.
+`scripts/check-ruleset.ts` (`npm run ruleset:check -- <package-dir>`) runs the
+three package checks, forwards failing output verbatim, and prints a PASS/FAIL
+summary. No numeric default changed: `defaultDice` was already a declared tool
+field and the host fallback stays `1d20`; description and package budgets are
+unchanged, and §5.17's package-format fingerprint and persisted Novel format
+are untouched. Rejected alternative: keeping raw defect strings without
+remedies and letting an optional-dice roll tool silently fall through to the
+`1d20` host default, which hides an unintended die from the package author.
+
 ### Performance record refresh and measured-default rule — 2026-12-21
 
 `spec/audit/performance-record.json` was refreshed by the new host benchmark so
@@ -4233,7 +4259,7 @@ specification cites nothing. This index reports the specification's citations, n
 record's evidence inventory. Checked by `npm run check-req-index` against T29's row and
 test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is H6's scope.
 
-1361 requirements; 752 name a test id, 4 name a non-test surface, 605 name nothing.
+1362 requirements; 753 name a test id, 4 name a non-test surface, 605 name nothing.
 
 | REQ | Title | Appendix E date | Evidence |
 | --- | --- | --- | --- |
@@ -5435,7 +5461,7 @@ test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is 
 | REQ-551 | Extraction structural verification | 2026-09-26 | T638 |
 | REQ-551a | Extractor divergence flags (Part a) | 2026-09-26 | T639 |
 | REQ-552 | TDQS conformance contract | 2026-10-02 | T644, T679, T680, T730 |
-| REQ-553 | Tool-definition hard gates | 2026-10-02 | T645 |
+| REQ-553 | Tool-definition hard gates | 2026-12-28 | T645 |
 | REQ-554 | Server tool-surface coherence | 2026-10-02 | T646 |
 | REQ-555 | Shadowing-risk report | 2026-10-02 | T647 |
 | REQ-412a | Play-loop orientation token (Part a) | 2026-09-26 | T640 |
@@ -5481,6 +5507,7 @@ test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is 
 | REQ-557 | Supplement-build provenance | 2026-10-03 | T650 |
 | REQ-558 | Host-level ruleset content access | 2026-10-05 | T651 |
 | REQ-559 | Package model contract | 2026-10-05 | T652 |
+| REQ-559a | Roll-tool default dice | 2026-12-28 | T652 |
 | REQ-560 | Build-time package replay | 2026-10-05 | T653 |
 | REQ-561 | Deterministic package emission | 2026-10-05 | T654 |
 | REQ-562 | Convert front-matter exclusion | 2026-10-05 | T655 |

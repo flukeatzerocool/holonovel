@@ -99,7 +99,7 @@ function installFixture(opts: { slug?: string; legacy?: boolean } = {}): string 
   const tools = [
     { name: "search_rules", title: "Search Rules", description: "Search the fixture. Use when: term unknown. Do NOT use when: type known — use lookup_thing.", kind: "search", inputSchema: { type: "object", properties: { query: { type: "string", description: "Term." } }, required: ["query"] } },
     { name: "lookup_thing", title: "Look Up Thing", description: "Look up a thing by name. Use when: resolving a thing. Do NOT use when: unknown — use search_rules.", kind: "lookup", collection: "things", inputSchema: { type: "object", properties: { key: { type: "string", description: "Thing name." } }, required: ["key"] } },
-    { name: "roll_check", title: "Roll Check", description: "Roll a fixture check. Use when: attempting a check. Do NOT use when: rolling damage — use roll_dice.", kind: "roll", defaultDice: "1d100", inputSchema: { type: "object", properties: { modifier: { type: "number", description: "Skill percentage." } }, required: ["modifier"] } },
+    { name: "roll_check", title: "Roll Check", description: "Roll a fixture check. Use when: attempting a check. Do NOT use when: rolling damage — use roll_dice.", kind: "roll", defaultDice: "1d100", inputSchema: { type: "object", properties: { modifier: { type: "number", description: "Skill percentage." }, dice: { type: "string", description: "Optional dice notation; defaults to 1d100." } }, required: ["modifier"] } },
     { name: "roll_on_table", title: "Roll on Table", description: "Roll on a fixture table. Use when: resolving a table. Do NOT use when: looking up a thing — use lookup_thing.", kind: "table", collection: "tables", inputSchema: { type: "object", properties: { table: { type: "string", description: "Table name." } }, required: ["table"] } },
     { name: "core_mechanic", title: "Core Mechanic", description: "Return the fixture core mechanic. Use when: asked how a check resolves. Do NOT use when: rolling — use roll_check.", kind: "info", inputSchema: { type: "object", properties: {} } },
     { name: "orphan_info", title: "Orphan Info", description: "An info tool with no backing model entry. Use when: testing. Do NOT use when: real use — use core_mechanic.", kind: "info", inputSchema: { type: "object", properties: {} } },
@@ -136,6 +136,39 @@ function installExternal(dir: string): { tools: any[]; index: any[]; model: any 
     index: JSON.parse(readFileSync(join(dir, "index.json"), "utf-8")),
     model: JSON.parse(readFileSync(join(dir, "model.json"), "utf-8")),
   };
+}
+
+// T653/REQ-559a — a roll tool exposing an optional dice/notation parameter must
+// declare defaultDice, so an omitted parameter still rolls the intended die.
+// Every replay failure names a next-step fix for the tool's kind.
+function optionalDiceDefect(tool: any): string | null {
+  if (tool?.kind !== "roll") return null;
+  const props = tool?.inputSchema?.properties ?? {};
+  const required: string[] = Array.isArray(tool?.inputSchema?.required) ? tool.inputSchema.required : [];
+  const optionalDice = ["dice", "notation"].some((key) => key in props && !required.includes(key));
+  if (optionalDice && (tool.defaultDice === undefined || tool.defaultDice === null || String(tool.defaultDice).trim() === "")) {
+    return `roll tool '${tool.name}' exposes an optional dice parameter but declares no defaultDice — fix: add a valid defaultDice (for example "1d20") to the tool declaration so omitted dice still rolls`;
+  }
+  return null;
+}
+
+function replayFix(tool: any): string {
+  switch (tool?.kind) {
+    case "lookup":
+      return `fix: add the key to model.${tool.collection ?? "concepts"} or an alias on the entry`;
+    case "table":
+      return "fix: add the table to model.tables or model.generation_tables with a human name";
+    case "search":
+      return "fix: add index entries so search resolves the query";
+    case "roll":
+      return "fix: declare defaultDice and a valid input schema for the roll tool";
+    case "info":
+      return "fix: add a backing model.info entry for the tool";
+    case "create":
+      return "fix: declare model.creation[tool] with a valid entity and step workflow";
+    default:
+      return "fix: check the tool's backing model entry and inputSchema";
+  }
 }
 
 // A canonical argument per tool kind, derived from the package's own parts.
@@ -219,8 +252,13 @@ function sleep(ms: number) { return new Promise((r) => setTimeout(r, ms)); }
 
 async function main() {
   if (EXTERNAL_DIR) {
-    console.log(`=== Ruleset replay for an emitted package (REQ-560) — ${SLUG} ===\n`);
+    console.log(`=== Ruleset replay for an emitted package (REQ-559a/REQ-560) — ${SLUG} ===\n`);
     const parts = installExternal(EXTERNAL_DIR);
+    await test(`T653/REQ-560+REQ-559a: roll tools with an optional dice parameter declare defaultDice (${SLUG})`, () => {
+      const defects = parts.tools.map(optionalDiceDefect).filter((d): d is string => d !== null);
+      if (defects.length > 0) throw new Error(defects.join("; "));
+      console.log(`  optional-dice check: ${parts.tools.filter((t: any) => t.kind === "roll").length} roll tool(s)`);
+    });
     await test(`T653/REQ-560: every declared tool replays without [NOT_FOUND] (${SLUG})`, async () => {
       const p = await boot();
       const listed = await send(p, { method: "tools/list", params: { _meta: { scope: "all" } } });
@@ -228,15 +266,15 @@ async function main() {
       let called = 0;
       for (const tool of parts.tools) {
         const name = `${SLUG}_${tool.name}`;
-        assertContains(names.join(","), name, `tool ${name} registered`);
+        assertContains(names.join(","), name, `tool ${name} not registered — fix: declare the tool in tools.json and re-emit the package`);
         const out = await call(p, name, replayArgs(tool, parts.index, parts.model));
         if (tool.kind === "create") {
           // REQ-042g — creation is Novel-dependent: with no active Novel it
           // refuses with [STATE_CONFLICT], not [NOT_FOUND] and not a silent pass.
-          assertContains(out, "[ERROR] [STATE_CONFLICT]", `replay ${name} refused without a Novel`);
+          assertContains(out, "[ERROR] [STATE_CONFLICT]", `replay ${name} refused without a Novel — ${replayFix(tool)}`);
         } else {
-          assertNotContains(out, "[ERROR] [NOT_FOUND]", `replay ${name} answered`);
-          assertNotContains(out, "[ERROR]", `replay ${name} did not error`);
+          assertNotContains(out, "[ERROR] [NOT_FOUND]", `replay ${name} answered — ${replayFix(tool)}`);
+          assertNotContains(out, "[ERROR]", `replay ${name} did not error — ${replayFix(tool)}`);
         }
         called++;
       }

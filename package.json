@@ -57,6 +57,7 @@
     "surface-replay": "npx tsx scripts/surface-replay.ts",
     "check-ruleset-package": "npx tsx scripts/check-ruleset-package.ts",
     "check-ruleset-model": "npx tsx scripts/check-ruleset-model.ts",
+    "ruleset:check": "npx tsx scripts/check-ruleset.ts",
     "check-reference-server-cleanliness": "npx tsx scripts/check-reference-server-cleanliness.ts",
     "check-starter-freshness": "npx tsx holonovel/scripts/check-starter-freshness.ts",
     "check-content-integrity": "npx tsx scripts/check-content-integrity.ts",

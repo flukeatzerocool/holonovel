@@ -59,15 +59,51 @@ export const DIMENSION_WEIGHTS: Record<Dimension, number> = {
 export const PASSING_TIER = "B";
 
 const DESCRIPTION_BUDGET_FALLBACK = 1000;
-const MUTATION_VERBS = /\b(creates?|updates?|removes?|deletes?|destroys?|installs?|applies?|persists?|writes?)\b/i;
-// REQ-553 — a negated mutation verb ("writes no state", "changes no badge",
-// "creates no files") is a read-only claim, not a mutation claim. Strip those
-// phrases before testing so an honest read-only description is not flagged.
-const NEGATED_MUTATION = /\b(?:creates?|updates?|removes?|deletes?|destroys?|installs?|applies?|persists?|writes?)\s+no\b/gi;
-function mentionsMutation(desc: string): boolean {
-  return MUTATION_VERBS.test(desc.replace(NEGATED_MUTATION, " "));
+const MUTATION_VERBS = /\b(creates?|updates?|removes?|deletes?|destroys?|installs?|applies?|persists?|writes?|makes?|mutates?)\b/i;
+// REQ-553 — a negated mutation verb ("writes no state", "persists nothing",
+// "does not create records", "without updating state") is a read-only claim,
+// not a mutation claim. Strip those phrases within each clause so an honest
+// read-only description is not flagged and negation cannot cross a semicolon.
+const NEGATED_MUTATION = /\b(?:(?:does\s+not|do\s+not)\s+(?:create|update|remove|delete|destroy|install|apply|persist|write|make|mutate)|(?:creates?|updates?|removes?|deletes?|destroys?|installs?|applies?|persists?|writes?|makes?|mutates?)\s+(?:no|nothing)|without\s+(?:creating|updating|removing|deleting|destroying|installing|applying|persisting|writing|making|mutating))\b/gi;
+// REQ-553 — fixed noun phrases that contain a mutation-verb stem but name a
+// location, mode, or history rather than an action.
+const DESCRIPTIVE_COMPOUNDS = /\b(?:install(?:ation)?\s+(?:location|path|directory)|write\s+(?:access|mode|path)|update\s+(?:history|log)|delete\s+(?:marker|queue))\b/gi;
+const READ_ONLY_TOOL_CLAIM = /^this\s+(?:tool|operation)\s+is\s+read[- ]only\b/i;
+const READ_ONLY_OPENER = /^does\s+not\s+(?:mutate|modify|persist)\b/i;
+
+function sentencesOf(desc: string): string[] {
+  return desc
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0);
 }
-const READ_ONLY_CLAIM = /^\s*(?:this tool is\s+)?read[- ]only\b|^\s*does not (?:mutate|modify|persist)/i;
+
+function clausesOf(desc: string): string[] {
+  return sentencesOf(desc)
+    .flatMap((sentence) => sentence.split(";"))
+    .map((clause) => clause.trim())
+    .filter((clause) => clause.length > 0);
+}
+
+function clauseMentionsMutation(clause: string): boolean {
+  const cleaned = clause.replace(DESCRIPTIVE_COMPOUNDS, " ").replace(NEGATED_MUTATION, " ");
+  return MUTATION_VERBS.test(cleaned);
+}
+
+function mentionsMutation(desc: string): boolean {
+  return clausesOf(desc).some(clauseMentionsMutation);
+}
+
+function sentenceClaimsReadOnly(sentence: string): boolean {
+  const bare = sentence.replace(/[.!?]+$/, "").trim();
+  if (/^read[- ]only$/i.test(bare)) return true;
+  if (READ_ONLY_TOOL_CLAIM.test(sentence)) return true;
+  return READ_ONLY_OPENER.test(sentence);
+}
+
+function claimsReadOnly(desc: string): boolean {
+  return sentencesOf(desc).some(sentenceClaimsReadOnly);
+}
 
 function resolveRef(node: any, root: any, seen: Set<string> = new Set()): any {
   if (!node || typeof node !== "object") return node;
@@ -216,30 +252,48 @@ function isEmptySchema(schema: any): boolean {
 export interface HardGateFinding {
   gate: "No Description" | "Tautological Description" | "Annotation Contradiction";
   detail: string;
+  remedy: string;
 }
+
+const REMEDY_NO_DESCRIPTION =
+  "add a description that states the tool's purpose, when to use it, and when not to";
+const REMEDY_TAUTOLOGICAL =
+  "replace the tautological description with a summary of the tool's purpose, usage, and effects";
+const REMEDY_CONTRADICTION =
+  "align the description's mutation claim with the read-only annotation, or change the annotation";
 
 export function applyHardGates(def: ToolDefinition, signals?: ContextSignals): HardGateFinding[] {
   const findings: HardGateFinding[] = [];
   const desc = typeof def.description === "string" ? def.description : "";
   if (desc.trim() === "") {
-    findings.push({ gate: "No Description", detail: "description is absent or whitespace-only" });
+    findings.push({
+      gate: "No Description",
+      detail: "description is absent or whitespace-only",
+      remedy: REMEDY_NO_DESCRIPTION,
+    });
     return findings;
   }
   const trimmed = desc.trim().replace(/\.$/, "");
   const title = typeof def.title === "string" ? def.title : "";
   if (trimmed === def.name || (title !== "" && trimmed === title)) {
-    findings.push({ gate: "Tautological Description", detail: "description restates the tool name or title" });
+    findings.push({
+      gate: "Tautological Description",
+      detail: "description restates the tool name or title",
+      remedy: REMEDY_TAUTOLOGICAL,
+    });
   }
   const annotations = def.annotations ?? {};
   if (annotations["readOnlyHint"] === true && mentionsMutation(desc)) {
     findings.push({
       gate: "Annotation Contradiction",
       detail: "readOnlyHint is true but the description names a mutating operation",
+      remedy: REMEDY_CONTRADICTION,
     });
-  } else if (annotations["readOnlyHint"] === false && READ_ONLY_CLAIM.test(desc)) {
+  } else if (annotations["readOnlyHint"] === false && claimsReadOnly(desc)) {
     findings.push({
       gate: "Annotation Contradiction",
       detail: "the annotation declares mutation but the description claims the tool is read-only",
+      remedy: REMEDY_CONTRADICTION,
     });
   }
   void signals;

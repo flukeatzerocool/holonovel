@@ -42,11 +42,14 @@ emits, gates, installs, and records its recipe (REQ-671).
    the source; reject source that is incomplete or unrecoverable.
 3. Construction (§6.4): write the ruleset profile, maps, and tables.
 4. Package step (§6.4.2): emit the declarative package (REQ-389) to the install
-   directory, then run the package gates on the emitted package before handoff:
-   `npm run check-ruleset-package` (REQ-430 tool schemas), `npm run check-ruleset-model`
-   (REQ-559 model shape), and the ruleset-free replay `npm run test:ruleset-nonovel`
-   (REQ-560). A schema or model defect blocks handoff; duplicate entry/table names
-   are advisory only.
+   directory, then run the combined package gate before handoff:
+   `npm run ruleset:check -- <package-dir>`. It runs the three checks —
+   `check-ruleset-package` (REQ-430 tool schemas and aggregate budget),
+   `check-ruleset-model` (REQ-559/REQ-559a model shape and optional-dice
+   default), and the ruleset-free replay `test-ruleset-nonovel --package`
+   (REQ-560/REQ-559a) — forwards each failing check's output, and names a
+   `fix:` remedy for every defect. A schema or model defect blocks handoff;
+   duplicate entry/table names are advisory only.
 5. Verify (§6.5): run the convergence loop until no blocking findings remain.
 6. Restart the host to load the package — the host scans the install directory at boot and
    does not hot-reload a changed package (REQ-420).

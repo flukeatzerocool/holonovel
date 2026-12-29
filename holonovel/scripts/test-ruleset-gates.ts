@@ -24,6 +24,8 @@ import { installHarnessGuard, harnessComplete } from "./lib/harness-guard.js";
 installHarnessGuard();
 
 const GATE = join(import.meta.dirname, "..", "..", "scripts", "check-ruleset-model.ts");
+const CHECK_RULESET = join(import.meta.dirname, "..", "..", "scripts", "check-ruleset.ts");
+const NONOVEL_HARNESS = join(import.meta.dirname, "test-ruleset-nonovel.ts");
 let passed = 0, failed = 0;
 function test(name: string, fn: () => void): void {
   try { fn(); passed++; console.log(`  PASS ${name}`); }
@@ -221,6 +223,117 @@ test("T652/REQ-559: malformed creation id_prefix fails", () => {
   const r = runGate(dir);
   assert(r.code === 1, `expected exit 1, got ${r.code}`);
   assert(r.out.includes("id_prefix 'Hero_1' is not kebab-cased"), `finding not reported: ${r.out}`);
+});
+
+// T652/REQ-559a — a roll tool whose dice/notation input is optional must declare
+// defaultDice; required-dice and no-dice roll tools may omit it.
+function optionalDiceParts(mode: "optional" | "required" | "none", prop: "dice" | "notation" = "dice") {
+  const p = goodParts();
+  p.packageFormat = PACKAGE_FORMAT;
+  const roll = (p.tools as any[])[1];
+  delete roll.defaultDice;
+  if (mode === "none") return p;
+  roll.inputSchema.properties[prop] = { type: "string", description: "Optional dice notation; defaults to 1d100." };
+  if (mode === "required") roll.inputSchema.required = ["modifier", prop];
+  return p;
+}
+
+// @branch REQ-559a dice
+test("T652/REQ-559a: optional-dice roll tool without defaultDice fails naming the remedy", () => {
+  const dir = join(TMP, "optional-dice-missing");
+  emitPackage(dir, optionalDiceParts("optional", "dice"));
+  const r = runGate(dir);
+  assert(r.code === 1, `expected exit 1, got ${r.code}: ${r.out}`);
+  assert(r.out.includes("roll_check"), `offending tool not named: ${r.out}`);
+  assert(r.out.includes("defaultDice"), `missing defaultDice not named: ${r.out}`);
+  assert(r.out.includes("fix:"), `remedy missing: ${r.out}`);
+});
+
+// @branch REQ-559a notation
+test("T652/REQ-559a: optional-notation roll tool without defaultDice fails naming the remedy", () => {
+  const dir = join(TMP, "optional-notation-missing");
+  emitPackage(dir, optionalDiceParts("optional", "notation"));
+  const r = runGate(dir);
+  assert(r.code === 1, `expected exit 1, got ${r.code}: ${r.out}`);
+  assert(r.out.includes("roll_check"), `offending tool not named: ${r.out}`);
+  assert(r.out.includes("defaultDice"), `missing defaultDice not named: ${r.out}`);
+  assert(r.out.includes("fix:"), `remedy missing: ${r.out}`);
+});
+
+test("T652/REQ-559a: required-dice and no-dice roll tools may omit defaultDice", () => {
+  for (const mode of ["required", "none"] as const) {
+    const dir = join(TMP, `optional-dice-${mode}`);
+    emitPackage(dir, optionalDiceParts(mode));
+    const r = runGate(dir);
+    assert(r.code === 0, `${mode}-dice roll tool should pass, got ${r.code}: ${r.out}`);
+  }
+});
+
+test("T652/REQ-559: every model-gate failure names its remedy", () => {
+  const cases: Array<[string, (p: any) => void]> = [
+    // (each case below must fail with a fix: remedy on every violation line)
+    ["info", (p) => (p.tools as any[]).push({ name: "orphan_info", title: "Orphan", description: "Orphan info. Use when: test. Do NOT use when: real — use core_mechanic.", kind: "info", group: "table", phases: ["scene"], inputSchema: { type: "object", properties: {} } })],
+    ["table", (p) => { (p.model.generation_tables as any)["file-md-headers-8"] = { headers: ["a", "b"], rows: [["1", "x"]] }; }],
+    ["dice", (p) => { (p.tools as any[])[1].defaultDice = "1d20"; }],
+    ["create", (p) => { delete (p.model.creation as any).create_hero; }],
+    ["goal", (p) => { (p.tools as any[])[2] = { ...(p.tools as any[])[2], user_goal: "resolve", group: "lookup" }; }],
+    ["optional-dice", (p) => { const roll = (p.tools as any[])[1]; delete roll.defaultDice; roll.inputSchema.properties.dice = { type: "string", description: "Optional dice." }; }],
+    ["converted", (p) => { p.sourceWorkflow = "convert"; }],
+  ];
+  for (const [label, mutate] of cases) {
+    const p: any = goodParts();
+    mutate(p);
+    const dir = join(TMP, `remedy-${label}`);
+    emitPackage(dir, p);
+    const r = runGate(dir);
+    assert(r.code === 1, `${label}: expected exit 1, got ${r.code}: ${r.out}`);
+    const lines = r.out.split("\n").filter((line) => /^(?:FAIL|REPORT): /.test(line));
+    assert(lines.length > 0, `${label}: no violation line: ${r.out}`);
+    assert(lines.every((line) => line.includes("fix:")), `${label}: violation lacks remedy: ${r.out}`);
+  }
+});
+
+test("T653/REQ-560+REQ-559a: ruleset:check runs the three package checks and passes captain-proton", () => {
+  const dir = join(REPO_ROOT, "holonovel", "testdata", "rulesets", "captain-proton");
+  const r = spawnSync("npx", ["tsx", CHECK_RULESET, dir], { cwd: REPO_ROOT, encoding: "utf-8" });
+  const out = `${r.stdout ?? ""}${r.stderr ?? ""}`;
+  assert(r.status === 0, `ruleset:check failed for captain-proton: ${out}`);
+  for (const name of ["check-ruleset-package", "check-ruleset-model", "test-ruleset-nonovel"]) {
+    assert(out.includes(name), `ruleset:check output omits ${name}: ${out}`);
+  }
+  assert(out.includes("replay:"), `ruleset:check did not run the replay: ${out}`);
+});
+
+test("T653/REQ-560+REQ-559a: ruleset:check forwards failing gate output and names remedies", () => {
+  const p: any = goodParts();
+  p.packageFormat = PACKAGE_FORMAT;
+  const roll = p.tools[1];
+  delete roll.defaultDice;
+  roll.inputSchema.properties.dice = { type: "string", description: "Optional dice notation." };
+  p.tools.push({
+    name: "orphan_info", title: "Orphan Info",
+    description: "An info tool with no backing model entry. Use when: testing. Do NOT use when: real — use core_mechanic.",
+    kind: "info", group: "table", phases: ["scene"],
+    inputSchema: { type: "object", properties: {} },
+  });
+  const dir = join(TMP, "ruleset-check-defective");
+  emitPackage(dir, p);
+  const r = spawnSync("npx", ["tsx", CHECK_RULESET, dir], { cwd: REPO_ROOT, encoding: "utf-8" });
+  const out = `${r.stdout ?? ""}${r.stderr ?? ""}`;
+  assert(r.status === 1, `defective package should fail ruleset:check, got ${r.status}: ${out}`);
+  assert(out.includes("roll_check") && out.includes("defaultDice"), `model failure not forwarded: ${out}`);
+  assert(out.includes("orphan_info"), `replay failure not forwarded: ${out}`);
+  assert(out.includes("fix:"), `failing output lacks remedies: ${out}`);
+});
+
+test("T653/REQ-559a+REQ-560: external replay rejects an optional-dice roll tool without defaultDice naming the fix", () => {
+  const dir = join(TMP, "replay-optional-dice");
+  emitPackage(dir, optionalDiceParts("optional"));
+  const r = spawnSync("npx", ["tsx", NONOVEL_HARNESS, "--package", dir], { cwd: REPO_ROOT, encoding: "utf-8" });
+  const out = `${r.stdout ?? ""}${r.stderr ?? ""}`;
+  assert(r.status === 1, `expected replay failure, got ${r.status}: ${out}`);
+  assert(out.includes("roll_check"), `replay failure omits the tool: ${out}`);
+  assert(out.includes("defaultDice") && out.includes("fix:"), `replay failure omits the fix: ${out}`);
 });
 
 test("T655/REQ-562: colophon headings are excluded, ruleset headings kept", () => {

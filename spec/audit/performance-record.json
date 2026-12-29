@@ -7,14 +7,14 @@
     "ruleset_scope": "ruleset-free",
     "slug": null
   },
-  "reason": "spec hash refresh for REQ-672 ruleset reload operation (increment C)",
+  "reason": "spec hash refresh for Increment D gate truthfulness, roll-tool rule, and actionable diagnostics",
   "ruleset_content_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "schema_version": 1,
   "scope": "reference-host",
-  "spec_hash": "37599b6fff4eea8785bd73ea3481b4e2e99403406108b991dc8fa6aef7c53d5a",
+  "spec_hash": "47d8608d0dc1a236cc39fb49683ed7fea0cdeb739a392cd4781edbd4fe9d1bb7",
   "terms": {
     "catalog_tokens": 31892,
-    "cold_start_ms": 836,
+    "cold_start_ms": 1088,
     "conversion_fidelity": {
       "waived": "build-stage term; the record scope is the reference host and the dnd2024 package source is authored Markdown"
     },

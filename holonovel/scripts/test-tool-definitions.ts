@@ -323,11 +323,56 @@ async function main() {
 
   // ── T645 (REQ-553): hard gates — missing, tautological, contradiction.
   await test("T645/REQ-553: missing, tautological, and annotation-contradicting definitions fail the hard gates", () => {
-    assert(applyHardGates({ name: "no_desc", description: "  " }).some((f) => f.gate === "No Description"), "missing description not flagged");
-    assert(applyHardGates({ name: "manage_note", description: "manage_note" }).some((f) => f.gate === "Tautological Description"), "tautology not flagged");
+    const missing = applyHardGates({ name: "no_desc", description: "  " });
+    assert(missing.some((f) => f.gate === "No Description"), "missing description not flagged");
+    assert(missing.every((f) => typeof f.remedy === "string" && f.remedy.length > 0), "missing description lacks a remedy");
+    const tautology = applyHardGates({ name: "manage_note", description: "manage_note" });
+    assert(tautology.some((f) => f.gate === "Tautological Description"), "tautology not flagged");
+    assert(tautology.every((f) => typeof f.remedy === "string" && f.remedy.length > 0), "tautology lacks a remedy");
     const contradiction = applyHardGates({ name: "lookup_spell", description: "Creates a new record.", annotations: { readOnlyHint: true } });
     assert(contradiction.some((f) => f.gate === "Annotation Contradiction"), "annotation contradiction not flagged");
+    assert(contradiction.every((f) => f.remedy.includes("align")), "contradiction lacks an alignment remedy");
+  });
+
+  // T645/REQ-553 — truthful mutation detection: negation, semicolon clauses,
+  // listed descriptive compounds, makes/mutates predicates, and sentence-scoped
+  // read-only claims.
+  await test("T645/REQ-553: negation, compounds, and sentence-scoped claims are evaluated truthfully", () => {
+    const readOnly = (description: string) =>
+      applyHardGates({ name: "lookup_thing", description, annotations: { readOnlyHint: true } });
+    const writing = (description: string) =>
+      applyHardGates({ name: "manage_note", description, annotations: { readOnlyHint: false } });
+    for (const description of [
+      "Reads the table and persists nothing.",
+      "Returns the install location of the package.",
+      "Does not create records.",
+      "Writes no state; reads the index.",
+      "Does not create records; reads the table.",
+      "Lists installed packages without updating state.",
+      "Mutates no Novel state.",
+    ]) {
+      assert(readOnly(description).length === 0, `read-only description flagged: ${description}: ${JSON.stringify(readOnly(description))}`);
+    }
+    for (const description of [
+      "Makes a new record.",
+      "Mutates the state.",
+      "Does not write; updates state.",
+      "Returns records and makes a new record.",
+    ]) {
+      assert(readOnly(description).some((f) => f.gate === "Annotation Contradiction"), `mutation not flagged: ${description}`);
+    }
+    for (const description of ["This tool is read-only.", "This operation is read-only.", "Does not mutate state."]) {
+      assert(writing(description).some((f) => f.gate === "Annotation Contradiction"), `read-only claim not flagged: ${description}`);
+    }
+    for (const description of ["Read-only actions (list) do not mutate state."]) {
+      assert(writing(description).length === 0, `guard description flagged: ${description}: ${JSON.stringify(writing(description))}`);
+    }
+  });
+
+  await test("T645/REQ-553: conformant and guard definitions stay green", () => {
     assert(applyHardGates({ name: "manage_note", description: "Set a note. Use when: recording. Do NOT use when: manage_lore.", annotations: { readOnlyHint: false } }).length === 0, "conformant definition flagged");
+    assert(applyHardGates({ name: "manage_note", description: "Returns the list; list is read-only.", annotations: { readOnlyHint: false } }).length === 0, "list read-only guard flagged");
+    assert(applyHardGates({ name: "lookup_thing", description: "This tool is read-only.", annotations: { readOnlyHint: true } }).length === 0, "truthful read-only claim flagged");
   });
 
   // ── T646 (REQ-554): server tool-surface coherence proxies.
@@ -484,6 +529,9 @@ async function main() {
     const bad = spawnSync("npx", ["tsx", gate, badDir], { cwd: ROOT, encoding: "utf-8" });
     assert(bad.status === 1, `non-conformant package should exit 1, got ${bad.status}: ${bad.stdout}${bad.stderr}`);
     assert(String(bad.stderr).includes("lookup_spell"), "gate did not name the offending tool");
+    const badFailLines = String(bad.stderr).split("\n").filter((line) => line.startsWith("FAIL: "));
+    assert(badFailLines.length > 0, `package gate printed no FAIL line: ${bad.stderr}`);
+    assert(badFailLines.every((line) => line.includes("fix:")), `package gate failure lacks a remedy: ${bad.stderr}`);
     const good = spawnSync("npx", ["tsx", gate, goodDir], { cwd: ROOT, encoding: "utf-8" });
     assert(good.status === 0, `conformant package should exit 0, got ${good.status}: ${good.stdout}${good.stderr}`);
     // REQ-430 — the aggregate package budget is a hard gate: a tiny configured
@@ -491,6 +539,7 @@ async function main() {
     const over = spawnSync("npx", ["tsx", gate, goodDir], { cwd: ROOT, encoding: "utf-8", env: { ...process.env, TTRPG_PACKAGE_TOOL_BUDGET: "5" } });
     assert(over.status === 1, `over-budget package should exit 1, got ${over.status}`);
     assert(String(over.stderr).includes("aggregate tool budget"), "gate did not name the aggregate budget defect");
+    assert(String(over.stderr).includes("fix:"), `aggregate budget failure lacks a remedy: ${over.stderr}`);
   });
 
   // ── T450 (REQ-388a–d) ───────────────────────────────────────────────

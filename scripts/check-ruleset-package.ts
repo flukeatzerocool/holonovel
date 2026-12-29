@@ -16,7 +16,12 @@
  */
 import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
-import { validateToolSchema, RULESET_PACKAGE_TOOL_BUDGET, type RulesetToolSchema } from "../holonovel/src/rulesets.js";
+import {
+  validateToolSchema,
+  RULESET_DESCRIPTION_BUDGET,
+  RULESET_PACKAGE_TOOL_BUDGET,
+  type RulesetToolSchema,
+} from "../holonovel/src/rulesets.js";
 
 const argv = process.argv.slice(2);
 if (argv.includes("--help") || argv.includes("-h")) {
@@ -49,10 +54,29 @@ try {
   process.exit(2);
 }
 
+// REQ-430/REQ-553 — every failure names its remedy so an operator can fix the
+// package without guessing which field or prose clause to change.
+function remedyForDefect(defect: string): string {
+  if (defect === "missing title") return "add a human-readable title at least as long as the tool name";
+  if (defect.includes("missing 'Use when'")) return "add a 'Use when:' clause naming when to call the tool";
+  if (defect.includes("missing 'Do NOT use'")) return "add a 'Do NOT use when:' clause naming a sibling tool to use instead";
+  if (defect.startsWith("parameter '")) return "add a non-empty description to the parameter schema";
+  if (defect.startsWith("No Description:")) return "add a description that states the tool's purpose, when to use it, and when not to";
+  if (defect.startsWith("Tautological Description:")) return "replace the tautological description with a summary of the tool's purpose, usage, and effects";
+  if (defect.startsWith("Annotation Contradiction:")) return "align the description's mutation claim with the tool kind's read-only annotation, or change the description";
+  if (defect.includes("description exceeds")) return `shorten the description to fit the ${RULESET_DESCRIPTION_BUDGET}B budget`;
+  if (defect.includes("defaultDice")) return "use valid NdM/NdF dice notation such as 1d20 for defaultDice";
+  if (defect.includes("missing surface group")) return "declare a group from the Appendix T.3 core groups";
+  if (defect.includes("unknown surface group")) return "use one of the core surface groups listed in Appendix T.3";
+  if (defect.includes("missing surface phases")) return "declare at least one phase from the core phase list";
+  if (defect.includes("unknown surface phase")) return "use only core phases from Appendix T.3";
+  return "fix the schema defect and re-emit the package";
+}
+
 const violations: string[] = [];
 for (const schema of tools) {
   for (const defect of validateToolSchema(schema)) {
-    violations.push(`${schema.name}: ${defect}`);
+    violations.push(`${schema.name}: ${defect} — fix: ${remedyForDefect(defect)}`);
   }
 }
 
@@ -60,7 +84,9 @@ for (const schema of tools) {
 // configured budget; the Build workflow refuses an over-budget package.
 const aggregateTokens = Math.ceil(Buffer.byteLength(JSON.stringify(tools), "utf-8") / 4);
 if (aggregateTokens > RULESET_PACKAGE_TOOL_BUDGET) {
-  violations.push(`(package): aggregate tool budget exceeded: ${aggregateTokens} tokens > ${RULESET_PACKAGE_TOOL_BUDGET}`);
+  violations.push(
+    `(package): aggregate tool budget exceeded: ${aggregateTokens} tokens > ${RULESET_PACKAGE_TOOL_BUDGET} — fix: reduce the package's tool text or split the ruleset into smaller packages`,
+  );
 }
 
 if (violations.length > 0) {

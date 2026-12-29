@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-28 — Gate truthfulness, roll-tool rule, and actionable diagnostics (Increment D)
+
+Fixes mutation-verb false positives at the TDQS detector, adds the optional-dice
+default rule, and makes every package-gate failure name a remedy so honest
+packages pass and operators do not have to guess.
+
+- Makes `holonovel/src/core/tdqs.ts` evaluate mutation claims per sentence and semicolon clause, strip negated verbs (`writes no`, `persists nothing`, `does not create records`, `without updating state`), remove the fixed descriptive compounds (`install location`, `install path`, `write access`, `update history`, `delete marker`, and the listed variants), treat `makes`/`mutates` as change predicates, and scope read-only contradiction claims to a sentence asserting the tool or operation is read-only (guarding `list is read-only` and `Read-only actions ...`). Every `HardGateFinding` now carries a `remedy`.
+- Adds ` — fix: <remedy>` to every `scripts/check-ruleset-package.ts` and `scripts/check-ruleset-model.ts` violation, including the aggregate-budget overrun, and makes `scripts/check-ruleset-model.ts` enforce REQ-559a (`defaultDice` required when a `roll` tool exposes an optional `dice` or `notation` parameter) while required-dice and no-dice roll tools may omit it. Updates `holonovel/scripts/test-ruleset-nonovel.ts` external replay to reject an optional-dice roll tool without `defaultDice` naming the tool and fix and to name a next-step fix for every replay failure.
+- Adds `scripts/check-ruleset.ts` (`[gate]`, `--help`, unknown-flag rejection, exit 0/1/2) and `npm run ruleset:check -- <package-dir>`: runs `check-ruleset-package`, `check-ruleset-model`, and `test-ruleset-nonovel --package`, forwards failing output verbatim, and prints a PASS/FAIL summary.
+- Amends REQ-553 (797 characters / 4 sentences) and adds REQ-559a (`_Check:_ T652`, 612 characters / 1 sentence) in §5.3; updates the §5.3 section-table row, Appendix E rows, Appendix F T645/T648/T652/T653 rows, and Appendix V.1 package step. Extends T645/T648/T652/T653 tests, including `@branch REQ-559a` dice and notation coverage and a T652/REQ-559a `ruleset:check` fixture (red observed first: T645 negation/compound/sentence and T648 remedy cases failed, T652 optional-dice and model-remedy cases failed, `ruleset:check` missing; green: `test:tool-definitions` 24/24, `test:ruleset-gates` 51/51, `test:ruleset-nonovel` 11/11). Report-only dry runs over the four fixture packages (`check-ruleset-model --report-only`) and 51 committed/fixture definitions (`applyHardGates`) produced 0 findings.
+- Regenerated/updated surfaces: `holonovel.md`, `spec/build-phase-map.md`, `holonovel/src/generated/g7-attestation.ts`, `holonovel/DECISIONS.md` (decision note; 1362-row requirement index), `spec/audit/req-coverage.md`, `spec/audit/performance-record.json` (spec-hash refresh), and the ignored package spec copy `holonovel/holonovel.md`. No numeric default changed; §5.17's package-format fingerprint and persisted Novel format are untouched; tool definitions, tool-surface registry/baseline, contract fingerprints, and replay showed no drift.
+
 ## 2026-12-28 — Ruleset reload action and live verification (Increment C)
 
 Adds `manage_ruleset (action: reload)` so a running server rescans the ruleset
