@@ -152,6 +152,7 @@ holonovel-only harnesses run as `npm --prefix holonovel run <script>`.
 | `npm run update-rulesets` | Print the per-package compatibility report | Source repository root (root script) |
 | `npm run update -- --packages-only` | Reconcile stale packages and user data | Source repository root (root script) |
 | `npm run test:convert-tooling` | Self-tests for the `convert-source` tooling | Source repository root (root script) |
+| `npm run test:convert-build-pipeline` | End-to-end durable-parts emit, gate, install, reload, and build-record harness | Source repository root (root script) |
 | `npm run test:spec-tooling` | Self-tests for the spec and operator tooling | Source repository root (root script) |
 | `npm --prefix holonovel run test:all` | Run the server harness suite | Source repository root (workspace script) |
 
@@ -409,6 +410,7 @@ This runs (the table is generated from the gate manifest):
 | `test:ruleset-gates` | yes | yes | Self-tests for the ruleset package gates |
 | `test:ruleset-reload` | yes | yes | Ruleset reload action classification and live verification (REQ-672) |
 | `test:convert-tooling` | yes | yes | Self-tests for generic Convert PDF tooling and conversion record validation (REQ-670) |
+| `test:convert-build-pipeline` | yes | yes | End-to-end durable-parts emit, gate, install, reload, and build-record harness (REQ-671) |
 | `test:world-provider` | yes | yes | Gate the world://kinds provider payload |
 | `test:data-dir` | yes | yes | Portable data directory and in-work-tree state warning (REQ-397/REQ-613) |
 | `check-server-manifest` | yes | yes | Registry manifest schema validation (REQ-428) |
@@ -464,6 +466,7 @@ This runs (the table is generated from the gate manifest):
 | `check-anchors` | yes | yes | Evidence anchors resolve by identity; fix-anchors repaths a move declared by --offset |
 | `test:anchor-tooling` | yes | yes | Self-tests for the anchor resolver and refresh-predicates |
 | `typecheck` | yes | yes | TypeScript type checking |
+
 <!-- gate-manifest:end -->
 
 `test:all` is full-only: it runs the 60-command server harness suite (about three

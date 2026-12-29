@@ -1,5 +1,32 @@
 # Changelog
 
+## 2026-12-28 — Pipeline regression harness and build-attempt record (Increment I)
+
+`build-ruleset` and `update` append one structured build-attempt line per emit
+attempt to `<dataDir>/build-jobs.jsonl`, and a new end-to-end harness exercises
+durable-parts emit, gates, install, registry, reload, and record behavior.
+
+- `scripts/lib/ruleset-registry.ts` adds `buildJobsFile`,
+  `sourceHashForRecipe`, and `appendBuildJob`, and extends
+  `runRebuildWithGates` with an optional `record` context that emits one
+  schema-1 line per attempt (success, gate-failure, and emitter-failure
+  variants); recording is observational and never changes the emit outcome.
+- `scripts/build-ruleset.ts` (new and supplement paths) and `scripts/update.ts`
+  (`--apply` rebuild path) pass the record context; dry runs and pending
+  Markdown intakes record nothing.
+- Adds `scripts/test-convert-build-pipeline.ts` (`T826/REQ-671:` cases) and
+  the root `test:convert-build-pipeline` gate (fast and full): starts an empty
+  server, emits/installs through `build-ruleset`, reloads and asserts the
+  package becomes callable, and covers success, gate-failure, emitter-failure,
+  `parser_verbs` counts, update rebuild records, and a defective emit leaving
+  the prior package unchanged.
+- Amends REQ-671 to `Durable-parts package emission and build record` (768
+  characters including `_Check:_ T826`), updates its Appendix E and Appendix F
+  `T826` rows, and documents the build-record schema in Appendix V.1; `AGENTS.md`
+  gate table and command map updated.
+- No numeric default, package-format fingerprint, or persisted Novel format
+  changed.
+
 ## 2026-12-28 — Package surface declarations and group balance (Increment H)
 
 Package tools declare `group`, `phases`, and `mutation_class`; the host derives

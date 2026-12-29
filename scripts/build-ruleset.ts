@@ -187,8 +187,8 @@ recordIntake(intakes);
 
 // REQ-421 — record the slug→source registry entry with the current
 // package-format fingerprint at intake.
+const packageFormat = readAndCompute().packageFormat;
 {
-  const packageFormat = readAndCompute().packageFormat;
   const stamp = new Date().toISOString();
   const next = loadRegistry(dataDir);
   for (const intake of intakes) {
@@ -298,6 +298,11 @@ for (const intake of intakes) {
         args: emitterArgs,
         metadata: mergedMetadata ?? undefined,
         metadataDir: mergedDir,
+        record: {
+          dataDir,
+          recipe: entry?.sources ?? [{ path: intake.path, role: intake.role }],
+          packageFormat,
+        },
       });
       if (!result.ok) {
         emitterFailures++;
@@ -342,6 +347,11 @@ for (const intake of intakes) {
     root, installDir, slug: intake.slug, emitter: resolved.emitter, args: resolved.args,
     metadata: effectiveMetadata(intake),
     metadataDir: intake.path,
+    record: {
+      dataDir,
+      recipe: entry?.sources ?? [{ path: intake.path, role: intake.role }],
+      packageFormat,
+    },
   });
   if (result.ok) {
     console.log(`  ${intake.slug}: emitted`);

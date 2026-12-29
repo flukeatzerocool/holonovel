@@ -48,6 +48,23 @@ between them.
 package content and adds or hides slugs live, and warns `restart_required`
 only when a tool schema digest changed; restart the host only then (REQ-672).
 
+**Build record.** Every emit attempt from `build-ruleset` and `update` appends one
+schema-1 JSON line to `<dataDir>/build-jobs.jsonl` (REQ-671). The fields are
+`schema_version: 1`, `outcome` (`ok` or `failed`), `slug`, `recipe` (ordered
+`{path, role}` entries), `source_hash` (durable-parts hash, source-directory
+hash, or literal `missing`), `content_hash` (string or `null`), `package_format`,
+`counts` (`{index, tools, collections}` where `collections` sums object-valued
+model keys excluding `info`, `creation`, `parser_verbs`, and `prompt_inputs`),
+`gates` (`{name, status, defect?}` entries), `converter` (`{name}` or `null`),
+`reason` (string or `null`), and `recorded_at` (ISO timestamp). The success
+variant (`outcome: "ok"`) carries the staged manifest hash and counts and three
+passing gates. The gate-failure variant records all three gate results with the
+failing gate's `defect` and the staged hash/counts when a manifest exists, else
+`null` and zero counts. The emitter-failure variant records `gates: []`,
+`content_hash: null`, zero counts, and a `reason` naming the emitter exit or
+metadata error. Recording is observational: a write error is reported on stderr
+and never changes the emit outcome.
+
 **Happy path.**
 
 1. Run `build-ruleset example=/abs/path/to/books` to confirm intake and record the

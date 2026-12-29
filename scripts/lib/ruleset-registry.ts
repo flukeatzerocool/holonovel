@@ -10,10 +10,12 @@
 // `emitter`/`emitter_args` (the rebuild invocation), `base_content_hash` and
 // `supplements` (REQ-557). No filesystem side effects beyond the exported calls.
 
-import { readdirSync, existsSync, readFileSync, writeFileSync, mkdirSync, renameSync, realpathSync, unlinkSync, cpSync, rmSync } from "node:fs";
+import { readdirSync, existsSync, readFileSync, writeFileSync, appendFileSync, mkdirSync, renameSync, realpathSync, unlinkSync, cpSync, rmSync } from "node:fs";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { isAbsolute, join, resolve, sep } from "node:path";
 import { CORE_TOOL_GROUPS } from "../../holonovel/src/rulesets.js";
+import { hashParts, hashSourceDir, readParts } from "./ruleset-supplement.js";
 
 export interface RecipeSource {
   path: string;
@@ -204,6 +206,68 @@ export interface SupplementDrift {
   reason?: string;
 }
 
+// REQ-671 — build-attempt record schema (version 1), one JSON line per emit
+// attempt in `<dataDir>/build-jobs.jsonl` (Appendix V.1).
+export interface BuildJobRecord {
+  schema_version: 1;
+  outcome: "ok" | "failed";
+  slug: string;
+  recipe: RecipeSource[];
+  source_hash: string;
+  content_hash: string | null;
+  package_format: string;
+  counts: { index: number; tools: number; collections: number };
+  gates: RebuildGateResult[];
+  converter: { name: string } | null;
+  reason: string | null;
+  recorded_at: string;
+}
+
+export interface BuildJobContext {
+  dataDir: string;
+  recipe: RecipeSource[];
+  packageFormat?: string;
+}
+
+export function buildJobsFile(dataDir: string): string {
+  return join(dataDir, "build-jobs.jsonl");
+}
+
+// One hash per source in recipe order: a durable parts directory hashes its
+// five parts (raw, as `hashParts` computes); another directory hashes its
+// sorted file lines; an empty or missing path is the literal `missing`; a
+// multi-source recipe hashes the canonical JSON of its ordered per-source
+// hashes.
+export function sourceHashForRecipe(recipe: RecipeSource[]): string {
+  if (!Array.isArray(recipe) || recipe.length === 0) return "missing";
+  const perSource = recipe.map((src) => {
+    const path = src?.path ?? "";
+    if (!path || !existsSync(path)) return "missing";
+    try {
+      if (isDurablePartsDir(path)) return hashParts(readParts(path));
+      const lines = hashSourceDir(path);
+      if (lines.length === 0) return "missing";
+      return createHash("sha256").update(lines.join("\n")).digest("hex");
+    } catch {
+      // An unreadable source has no usable hash; record it as missing.
+      return "missing";
+    }
+  });
+  if (perSource.length === 1) return perSource[0];
+  return createHash("sha256").update(JSON.stringify(perSource)).digest("hex");
+}
+
+// Append one build record. Recording is observational: a write error is
+// reported on stderr and never changes the emit outcome.
+export function appendBuildJob(dataDir: string, record: BuildJobRecord): void {
+  try {
+    mkdirSync(dataDir, { recursive: true });
+    appendFileSync(buildJobsFile(dataDir), JSON.stringify(record) + "\n");
+  } catch (e) {
+    console.error(`build-record: cannot append ${buildJobsFile(dataDir)}: ${(e as Error).message}`);
+  }
+}
+
 // REQ-557 — base drift is measured against the base's *current emission* (the
 // emitter's committed baseline, dry-run), never the frozen overlay snapshot and
 // never the overlaid package manifest. Four distinct states keep a caller from
@@ -276,7 +340,7 @@ function applyStagingMetadata(
 // The gate set is REQ-430 (tool schemas), REQ-559 (model shape) and REQ-560
 // (ruleset-free replay).
 export function runRebuildWithGates({
-  root, installDir, slug, emitter, args, metadata, metadataDir,
+  root, installDir, slug, emitter, args, metadata, metadataDir, record,
 }: {
   root: string;
   installDir: string;
@@ -285,12 +349,43 @@ export function runRebuildWithGates({
   args: string[];
   metadata?: Record<string, any>;
   metadataDir?: string;
+  record?: BuildJobContext;
 }): RebuildResult {
   const target = join(installDir, slug);
   const staging = `${target}.staging-${process.pid}`;
+  const metadataConverter = typeof metadata?.converter === "string" && metadata.converter.trim() !== ""
+    ? { name: metadata.converter }
+    : null;
+  const emitRecord = (fields: {
+    outcome: "ok" | "failed";
+    gates: RebuildGateResult[];
+    content_hash?: string | null;
+    counts?: { index: number; tools: number; collections: number };
+    converter?: { name: string } | null;
+    package_format?: string;
+    reason?: string | null;
+  }): void => {
+    if (!record) return;
+    appendBuildJob(record.dataDir, {
+      schema_version: 1,
+      outcome: fields.outcome,
+      slug,
+      recipe: (record.recipe ?? []).map((r) => ({ path: r.path, role: r.role })),
+      source_hash: sourceHashForRecipe(record.recipe ?? []),
+      content_hash: fields.content_hash ?? null,
+      package_format: record.packageFormat ?? fields.package_format ?? "",
+      counts: fields.counts ?? { index: 0, tools: 0, collections: 0 },
+      gates: fields.gates,
+      converter: fields.converter ?? null,
+      reason: fields.reason ?? null,
+      recorded_at: new Date().toISOString(),
+    });
+  };
   const outIdx = args.indexOf("--out");
   if (outIdx < 0 || outIdx === args.length - 1) {
-    return { ok: false, reason: "emitter cannot stage (no --out argument)", gates: [] };
+    const reason = "emitter cannot stage (no --out argument)";
+    emitRecord({ outcome: "failed", gates: [], reason, converter: metadataConverter });
+    return { ok: false, reason, gates: [] };
   }
   const staged = [...args];
   staged[outIdx + 1] = staging;
@@ -303,14 +398,18 @@ export function runRebuildWithGates({
   const output = `${run.stdout ?? ""}${run.stderr ?? ""}`.trim();
   if (run.status !== 0) {
     rmSync(staging, { recursive: true, force: true });
-    return { ok: false, reason: `emitter exited ${run.status}: ${output.slice(-400)}`, gates: [] };
+    const reason = `emitter exited ${run.status}: ${output.slice(-400)}`;
+    emitRecord({ outcome: "failed", gates: [], reason, converter: metadataConverter });
+    return { ok: false, reason, gates: [] };
   }
 
   try {
     applyStagingMetadata(staging, metadata, metadataDir);
   } catch (e) {
     rmSync(staging, { recursive: true, force: true });
-    return { ok: false, reason: `metadata application failed: ${(e as Error).message}`, gates: [] };
+    const reason = `metadata application failed: ${(e as Error).message}`;
+    emitRecord({ outcome: "failed", gates: [], reason, converter: metadataConverter });
+    return { ok: false, reason, gates: [] };
   }
 
   const modelGateArgs = [staging];
@@ -342,27 +441,62 @@ export function runRebuildWithGates({
       gates.push({ name, status: "pass" });
     }
   }
+
+  // Read the staged manifest summary before staging removal so a gate failure
+  // can still record the staged hash and counts (REQ-671).
+  const readSummary = (): {
+    content_hash?: string;
+    counts?: { index: number; tools: number; collections: number };
+    converter?: { name: string };
+    package_format?: string;
+  } => {
+    try {
+      const manifest = JSON.parse(readFileSync(join(staging, "manifest.json"), "utf-8"));
+      const summary: {
+        content_hash?: string;
+        counts?: { index: number; tools: number; collections: number };
+        converter?: { name: string };
+        package_format?: string;
+      } = {};
+      if (typeof manifest?.content_hash === "string") summary.content_hash = manifest.content_hash;
+      if (manifest?.counts && typeof manifest.counts === "object") {
+        summary.counts = {
+          index: Number(manifest.counts.index ?? 0),
+          tools: Number(manifest.counts.tools ?? 0),
+          collections: Number(manifest.counts.collections ?? 0),
+        };
+      }
+      if (typeof manifest?.converter === "string" && manifest.converter.trim() !== "") {
+        summary.converter = { name: manifest.converter };
+      }
+      if (typeof manifest?.package_format === "string") summary.package_format = manifest.package_format;
+      return summary;
+    } catch {
+      // No readable staged manifest: fall back to null hash and zero counts.
+      return {};
+    }
+  };
+
   const failed = gates.find((g) => g.status === "fail");
   if (failed) {
+    const summary = readSummary();
     rmSync(staging, { recursive: true, force: true });
-    return { ok: false, reason: `${failed.name} failed: ${failed.defect ?? ""}`, gates };
+    const reason = `${failed.name} failed: ${failed.defect ?? ""}`;
+    emitRecord({
+      outcome: "failed",
+      gates,
+      content_hash: summary.content_hash ?? null,
+      counts: summary.counts,
+      converter: summary.converter ?? metadataConverter,
+      package_format: summary.package_format,
+      reason,
+    });
+    return { ok: false, reason, gates };
   }
 
-  let content_hash: string | undefined;
-  let counts: { index: number; tools: number; collections: number } | undefined;
-  try {
-    const manifest = JSON.parse(readFileSync(join(staging, "manifest.json"), "utf-8"));
-    if (typeof manifest.content_hash === "string") content_hash = manifest.content_hash;
-    if (manifest.counts && typeof manifest.counts === "object") {
-      counts = {
-        index: Number(manifest.counts.index ?? 0),
-        tools: Number(manifest.counts.tools ?? 0),
-        collections: Number(manifest.counts.collections ?? 0),
-      };
-    }
-  } catch {
-    // The gates above read manifest.json; an unreadable manifest cannot reach here.
-  }
+  const summary = readSummary();
+  const content_hash = summary.content_hash;
+  const counts = summary.counts;
 
   if (existsSync(target)) {
     const backup = join(installDir, "..", `rulesets-backup-${slug}-${Date.now()}`);
@@ -370,6 +504,15 @@ export function runRebuildWithGates({
   }
   cpSync(staging, target, { recursive: true });
   rmSync(staging, { recursive: true, force: true });
+  emitRecord({
+    outcome: "ok",
+    gates,
+    content_hash: content_hash ?? null,
+    counts,
+    converter: summary.converter ?? metadataConverter,
+    package_format: summary.package_format,
+    reason: null,
+  });
   return { ok: true, gates, content_hash, counts };
 }
 

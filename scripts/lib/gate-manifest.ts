@@ -171,6 +171,12 @@ const RAW_GATES: Gate[] = [
     full: npm("test:convert-tooling"),
   },
   {
+    name: "test:convert-build-pipeline",
+    description: "End-to-end durable-parts emit, gate, install, reload, and build-record harness (REQ-671)",
+    fast: npm("test:convert-build-pipeline"),
+    full: npm("test:convert-build-pipeline"),
+  },
+  {
     name: "test:world-provider",
     description: "Gate the world://kinds provider payload",
     fast: npm("test:world-provider"),

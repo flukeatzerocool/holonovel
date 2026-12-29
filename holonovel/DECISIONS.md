@@ -5626,7 +5626,7 @@ test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is 
 | REQ-668 | Empty-result reason | 2026-12-21 | T818 |
 | REQ-669 | Output language | 2026-12-22 | T819 |
 | REQ-670 | Source conversion tooling | 2026-12-28 | T825 |
-| REQ-671 | Durable-parts package emission | 2026-12-28 | T826 |
+| REQ-671 | Durable-parts package emission and build record | 2026-12-28 | T826 |
 | REQ-672 | Ruleset reload operation | 2026-12-28 | T827 |
 | REQ-083g | State-condition activation | 2026-11-30 | T813 |
 | REQ-083h | Constant lore entries | 2026-11-30 | T813 |

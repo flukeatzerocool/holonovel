@@ -126,6 +126,11 @@ function main(): number {
         } else {
           const result = runRebuildWithGates({
             root, installDir, slug, emitter: resolved.emitter, args: resolved.args,
+            record: {
+              dataDir,
+              recipe: entry?.sources ?? (entry?.source ? [{ path: entry.source, role: "new" }] : []),
+              packageFormat: current,
+            },
           });
           if (result.ok) {
             registry[slug] = {
