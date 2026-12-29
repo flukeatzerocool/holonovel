@@ -7,14 +7,14 @@
     "ruleset_scope": "ruleset-free",
     "slug": null
   },
-  "reason": "Increment A spec update: REQ-562 and REQ-670 amended for column-aware annotation, heading hierarchy, and bounded front-matter exclusion",
+  "reason": "Increment B spec update: REQ-452 and REQ-670 amended for table parity and sampled fidelity diagnostics",
   "ruleset_content_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "schema_version": 1,
   "scope": "reference-host",
-  "spec_hash": "57fd2230b79ba86397e7c8f8a30b460ea01d96a0eda384b2b6be2109ad9e2136",
+  "spec_hash": "28cae83966b6af402dcdba6bcc975bb3877f04be0ad981d704c5d3a20d2b7e3f",
   "terms": {
     "catalog_tokens": 31890,
-    "cold_start_ms": 696,
+    "cold_start_ms": 689,
     "conversion_fidelity": {
       "waived": "build-stage term; the record scope is the reference host and the dnd2024 package source is authored Markdown"
     },

@@ -152,6 +152,7 @@ export interface PdfXmlLine {
   size: number;
   text: string;
   bold?: boolean;
+  right?: number;
 }
 
 export interface PdfXmlPage {
@@ -185,8 +186,12 @@ function groupXmlItems(items: XmlTextItem[]): PdfXmlLine[] {
   for (const item of sorted) {
     const last = lines[lines.length - 1];
     if (last && Math.abs(last.top - item.top) <= 2.5) {
-      last.text = `${last.text} ${item.text}`.trim();
+      const lastRight = last.right ?? last.left;
+      const gap = item.left - lastRight;
+      const separator = gap > Math.max(6, Math.max(last.size, item.size) * 0.7) ? "  " : " ";
+      last.text = `${last.text}${separator}${item.text}`.trim();
       if (item.left < last.left) last.left = item.left;
+      last.right = Math.max(lastRight, item.left + estimateItemWidth(item));
       last.bold = Boolean(last.bold || item.bold);
     } else {
       lines.push({
@@ -196,6 +201,7 @@ function groupXmlItems(items: XmlTextItem[]): PdfXmlLine[] {
         size: item.size,
         text: item.text,
         bold: item.bold,
+        right: item.left + estimateItemWidth(item),
       });
     }
   }
@@ -222,6 +228,13 @@ function detectColumnBoundary(items: XmlTextItem[]): number | null {
 }
 
 function xmlItemsToLines(items: XmlTextItem[]): PdfXmlLine[] {
+  const rowClusters: XmlTextItem[][] = [];
+  for (const item of [...items].sort((a, b) => a.top - b.top || a.left - b.left)) {
+    const row = rowClusters.find((candidate) => Math.abs(candidate[0]!.top - item.top) <= 2.5);
+    if (row) row.push(item);
+    else rowClusters.push([item]);
+  }
+  if (rowClusters.some((row) => row.length >= 3)) return groupXmlItems(items);
   const boundary = detectColumnBoundary(items);
   if (boundary === null) return groupXmlItems(items);
   const left: XmlTextItem[] = [];
@@ -280,8 +293,11 @@ export function parseXmlStructure(xml: string): PdfXmlDocument {
       if (!text) continue;
       const font = Number.parseInt(textAttrs.font ?? "-1", 10);
       items.push({
-        top: Number.parseFloat(textAttrs.top ?? "0") || 0,
-        left: Number.parseFloat(textAttrs.left ?? "0") || 0,
+        top:
+          textAttrs.top !== undefined
+            ? Number.parseFloat(textAttrs.top) || 0
+            : items.length * 10,
+        left: textAttrs.left !== undefined ? Number.parseFloat(textAttrs.left) || 0 : 0,
         width: Number.parseFloat(textAttrs.width ?? "0") || 0,
         font,
         size: fontSizes.get(font) ?? 0,
@@ -411,14 +427,125 @@ export interface TableCandidate {
   columns: number;
 }
 
-export function detectTables(layoutPages: string[]): TableCandidate[] {
-  const tables: TableCandidate[] = [];
-  layoutPages.forEach((page, pageIndex) => {
-    for (const run of detectTableRunsInLines(page.split("\n"))) {
-      tables.push({ page: pageIndex + 1, rows: run.rows, columns: run.columns });
+export interface TablePlacement extends TableRun {
+  page: number;
+  endPage: number;
+}
+
+interface TableDetection {
+  placements: TablePlacement[];
+  absorbed: Map<string, number>;
+}
+
+function normalizeTableRow(row: string[]): string {
+  return row
+    .map((cell) => cell.replace(/\s+/g, " ").trim().toLowerCase())
+    .join("|");
+}
+
+function recomputeTableShape(placement: TablePlacement): void {
+  const dataRows = placement.cells.filter((row) => !isSeparatorCells(row));
+  placement.rows = dataRows.length;
+  placement.columns = dataRows.reduce((max, row) => Math.max(max, row.length), 0);
+}
+
+function collectTableDetection(pagesLines: string[][]): TableDetection {
+  const placements: TablePlacement[] = [];
+  const absorbed = new Map<string, number>();
+  pagesLines.forEach((pageLines, pageIndex) => {
+    const pageNumber = pageIndex + 1;
+    const runs = detectTableRunsInLines(pageLines);
+    for (const run of runs) {
+      const previous = placements[placements.length - 1];
+      const previousEndPage = previous?.endPage;
+      const repeatedHeader =
+        previous !== undefined &&
+        previous.cells[0] !== undefined &&
+        run.cells[0] !== undefined &&
+        normalizeTableRow(previous.cells[0]) === normalizeTableRow(run.cells[0]);
+      const captionContinued = pageLines
+        .slice(Math.max(0, run.startLine - 2), run.startLine)
+        .some((line) => /\b(?:continued|cont\.)\b/i.test(line));
+      if (previous !== undefined && previousEndPage === pageNumber - 1 && (repeatedHeader || captionContinued)) {
+        const appendRows = repeatedHeader ? run.cells.slice(1) : run.cells;
+        previous.cells.push(...appendRows);
+        previous.endPage = pageNumber;
+        recomputeTableShape(previous);
+        absorbed.set(`${pageNumber}:${run.startLine}`, run.endLine);
+        continue;
+      }
+      placements.push({ ...run, page: pageNumber, endPage: pageNumber });
     }
   });
-  return tables;
+  return { placements, absorbed };
+}
+
+export function detectTablesFromPages(pagesLines: string[][]): TableCandidate[] {
+  return collectTableDetection(pagesLines).placements.map((placement) => ({
+    page: placement.page,
+    rows: placement.rows,
+    columns: placement.columns,
+  }));
+}
+
+export function detectTables(layoutPages: string[]): TableCandidate[] {
+  return detectTablesFromPages(layoutPages.map((page) => page.split("\n")));
+}
+
+export function readPyMuPdfTables(pdfPath: string): TableCandidate[] {
+  if (!findUtility("python3")) return [];
+  const probe = runTool("python3", ["-c", "import fitz"]);
+  if (probe.status !== 0) return [];
+  const script =
+    "import json, sys\n" +
+    "import fitz\n" +
+    "doc = fitz.open(sys.argv[1])\n" +
+    "out = []\n" +
+    "for i, page in enumerate(doc):\n" +
+    "    for table in page.find_tables():\n" +
+    "        data = table.extract()\n" +
+    "        out.append({'page': i + 1, 'rows': len(data), 'columns': max([len(r) for r in data] or [0])})\n" +
+    "print(json.dumps(out))";
+  const result = runTool("python3", ["-c", script, pdfPath]);
+  if (result.status !== 0) return [];
+  try {
+    const parsed: unknown = JSON.parse(result.stdout.trim() || "[]");
+    if (!Array.isArray(parsed)) return [];
+    const tables: TableCandidate[] = [];
+    for (const entry of parsed) {
+      if (!isRecord(entry)) continue;
+      const page = Number(entry.page);
+      const rows = Number(entry.rows);
+      const columns = Number(entry.columns);
+      if (isPositiveInt(page) && isPositiveInt(rows) && isPositiveInt(columns)) {
+        tables.push({ page, rows, columns });
+      }
+    }
+    return tables;
+  } catch {
+    // Unreadable PyMuPDF table output falls back to poppler/XML detection.
+    return [];
+  }
+}
+
+function mergeTableSignals(xmlTables: TableCandidate[], pyTables: TableCandidate[]): TableCandidate[] {
+  const merged = [...xmlTables];
+  for (const table of pyTables) {
+    const duplicate = merged.some(
+      (candidate) =>
+        candidate.page === table.page && candidate.rows === table.rows && candidate.columns === table.columns,
+    );
+    if (!duplicate) merged.push(table);
+  }
+  return merged.sort((a, b) => a.page - b.page || a.rows - b.rows || a.columns - b.columns);
+}
+
+function pagesLinesFromDoc(doc: PdfXmlDocument, pageCount: number): string[][] {
+  const byNumber = new Map(doc.pages.map((page) => [page.number, page]));
+  return Array.from({ length: pageCount }, (_, index) => {
+    const page = byNumber.get(index + 1) ?? doc.pages[index];
+    return (page?.lines ?? []).map((line) => line.text);
+  });
 }
 
 export interface TocBookmark {
@@ -501,6 +628,9 @@ export function probePdf(pdfPath: string): ProbeResult {
   const meanChars = meanCharsPerPage(plainText, pageCount);
   const scanNeeded = meanChars < SCAN_CHAR_FLOOR;
   if (scanNeeded) requireUtilities(OCR_PDF_UTILITIES);
+  const xmlDoc = parseXmlStructure(xmlPlain);
+  const xmlTables = detectTablesFromPages(pagesLinesFromDoc(xmlDoc, pageCount));
+  const tables = mergeTableSignals(xmlTables, readPyMuPdfTables(pdfPath));
   return {
     page_count: pageCount,
     encrypted: info.encrypted,
@@ -510,7 +640,7 @@ export function probePdf(pdfPath: string): ProbeResult {
       hidden_chars: hiddenChars,
     },
     columns: detectColumns(layoutPages),
-    tables: detectTables(layoutPages),
+    tables,
     scan_ocr_needed: scanNeeded,
     mean_chars_per_page: meanChars,
     toc_bookmarks: readBookmarks(pdfPath),
@@ -613,16 +743,22 @@ function formatPageRanges(pages: number[]): string {
 
 export interface RenderAnnotateOptions {
   toc?: TocBookmarks;
+  pyTables?: TableCandidate[];
 }
 
-export function renderAnnotatedMarkdown(
+interface AnnotatedPageModel {
+  pageNumber: number;
+  lines: PdfXmlLine[];
+  levels: number[];
+}
+
+function buildAnnotatedPageModel(
   doc: PdfXmlDocument,
   pageCount: number,
   bodySize: number,
   sizes: number[],
   options: RenderAnnotateOptions = {},
-): string {
-  const existing = new Set<string>();
+): { pageData: AnnotatedPageModel[]; zone: ReturnType<typeof classifyFrontMatterZone> } {
   const pagesByNumber = new Map(doc.pages.map((page) => [page.number, page]));
   const tocItems = options.toc?.available ? options.toc.items : [];
   const tocLevels = new Map<string, number>();
@@ -643,6 +779,54 @@ export function renderAnnotatedMarkdown(
     })),
     tocItems,
   );
+  return { pageData, zone };
+}
+
+export function annotatedSourcePages(
+  doc: PdfXmlDocument,
+  pageCount: number,
+  bodySize: number,
+  sizes: number[],
+  options: RenderAnnotateOptions = {},
+): { pages: string[]; excludedPages: number[] } {
+  const { pageData, zone } = buildAnnotatedPageModel(doc, pageCount, bodySize, sizes, options);
+  const excludedPages: number[] = [];
+  const pages = pageData.map((page) => {
+    const exclusion = zone.exclusions.get(page.pageNumber);
+    if (exclusion?.wholePage) {
+      excludedPages.push(page.pageNumber);
+      return "";
+    }
+    const start = exclusion ? exclusion.prefixEnd : 0;
+    return page.lines
+      .slice(start)
+      .map((line) => line.text)
+      .join("\n");
+  });
+  return { pages, excludedPages };
+}
+
+export function renderAnnotatedMarkdown(
+  doc: PdfXmlDocument,
+  pageCount: number,
+  bodySize: number,
+  sizes: number[],
+  options: RenderAnnotateOptions = {},
+): string {
+  const existing = new Set<string>();
+  const { pageData, zone } = buildAnnotatedPageModel(doc, pageCount, bodySize, sizes, options);
+  const pageLines = pageData.map((page) => page.lines.map((line) => line.text));
+  const detection = collectTableDetection(pageLines);
+  const placementByStart = new Map<string, TablePlacement>();
+  for (const placement of detection.placements) {
+    placementByStart.set(`${placement.page}:${placement.startLine}`, placement);
+  }
+  const xmlCandidates = detection.placements.map((placement) => ({
+    page: placement.page,
+    rows: placement.rows,
+    columns: placement.columns,
+  }));
+  const pyTables = options.pyTables ?? [];
   const parts: string[] = [];
   const excludedFullPages: number[] = [];
   for (const page of pageData) {
@@ -660,10 +844,13 @@ export function renderAnnotatedMarkdown(
     }
     const lines = page.lines;
     const levels = page.levels;
-    const runs = detectTableRunsInLines(lines.map((line) => line.text));
-    const runByStart = new Map(runs.map((run) => [run.startLine, run]));
     let index = exclusion ? exclusion.prefixEnd : 0;
     while (index < lines.length) {
+      const absorbedEnd = detection.absorbed.get(`${pageNumber}:${index}`);
+      if (absorbedEnd !== undefined) {
+        index = absorbedEnd + 1;
+        continue;
+      }
       const line = lines[index]!;
       const level = levels[index]!;
       if (level > 0) {
@@ -673,17 +860,33 @@ export function renderAnnotatedMarkdown(
         index++;
         continue;
       }
-      const run = runByStart.get(index);
-      if (run) {
-        const rendered = renderMarkdownTable(run);
-        parts.push(`<!-- table-candidate page=${pageNumber} rows=${run.rows} columns=${run.columns} -->`);
+      const placement = placementByStart.get(`${pageNumber}:${index}`);
+      if (placement) {
+        const rendered = renderMarkdownTable(placement);
+        const pageSuffix =
+          placement.endPage > placement.page ? ` pages=${placement.page}-${placement.endPage}` : "";
+        parts.push(
+          `<!-- table-candidate page=${placement.page}${pageSuffix} rows=${placement.rows} columns=${placement.columns} -->`,
+        );
         if (rendered) parts.push(rendered);
-        index = run.endLine + 1;
+        index = placement.endLine + 1;
         continue;
       }
-      const text = line.text.trim();
+      const text = line.text.replace(/\s+/g, " ").trim();
       if (text) parts.push(text);
       index++;
+    }
+    for (const table of pyTables) {
+      if (table.page !== pageNumber) continue;
+      const duplicate = xmlCandidates.some(
+        (candidate) =>
+          candidate.page === table.page && candidate.rows === table.rows && candidate.columns === table.columns,
+      );
+      if (!duplicate) {
+        parts.push(
+          `<!-- table-candidate page=${table.page} rows=${table.rows} columns=${table.columns} source=pymupdf -->`,
+        );
+      }
     }
     parts.push("");
   }
@@ -703,14 +906,21 @@ export function annotatePdf(pdfPath: string): AnnotateResult {
   const bodySize = bodyFontSize(doc);
   const sizes = headingSizesOf(doc, bodySize);
   const toc = readBookmarks(pdfPath);
+  const pyTables = readPyMuPdfTables(pdfPath);
   return {
-    markdown: renderAnnotatedMarkdown(doc, pageCount, bodySize, sizes, { toc }),
+    markdown: renderAnnotatedMarkdown(doc, pageCount, bodySize, sizes, { toc, pyTables }),
     page_count: pageCount,
   };
 }
 
 function normalizeForFidelity(text: string): string {
-  return text.replace(/[`*]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+  const unified = text.normalize("NFKC");
+  const stripped = unified
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/[`*]/g, "")
+    .replace(/\u00ad/g, "");
+  const dehyphenated = stripped.replace(/(\p{L})-\s*\n\s*(\p{L})/gu, "$1$2");
+  return dehyphenated.replace(/\s+/g, " ").trim().toLowerCase();
 }
 
 function tokenizeText(text: string): string[] {
@@ -767,6 +977,41 @@ export function contentFidelity(sourceText: string, convertedText: string): numb
   return tokenF1(tokenizeText(source), tokenizeText(converted));
 }
 
+export interface TableFidelityResult {
+  fidelity: number;
+  source_tables: number;
+  converted_tables: number;
+}
+
+export function tableStructureFidelity(sourceText: string, convertedText: string): TableFidelityResult {
+  const sourceRuns = detectTableRunsInLines(sourceText.split("\n"));
+  const convertedRuns = detectTableRunsInLines(convertedText.split("\n"));
+  if (sourceRuns.length === 0) {
+    return { fidelity: 100, source_tables: 0, converted_tables: convertedRuns.length };
+  }
+  let total = 0;
+  for (let index = 0; index < sourceRuns.length; index++) {
+    const sourceRun = sourceRuns[index]!;
+    const convertedRun = convertedRuns[index];
+    if (!convertedRun) continue;
+    const rowRatio = Math.min(sourceRun.rows, convertedRun.rows) / Math.max(sourceRun.rows, convertedRun.rows);
+    const columnRatio =
+      Math.min(sourceRun.columns, convertedRun.columns) / Math.max(sourceRun.columns, convertedRun.columns);
+    const dimensionScore = sourceRun.rows === convertedRun.rows && sourceRun.columns === convertedRun.columns
+      ? 100
+      : 100 * Math.min(rowRatio, columnRatio);
+    const sourceCells = tokenizeText(sourceRun.cells.flat().join(" "));
+    const convertedCells = tokenizeText(convertedRun.cells.flat().join(" "));
+    const cellScore = tokenF1(sourceCells, convertedCells);
+    total += 0.5 * dimensionScore + 0.5 * cellScore;
+  }
+  return {
+    fidelity: round2(total / sourceRuns.length),
+    source_tables: sourceRuns.length,
+    converted_tables: convertedRuns.length,
+  };
+}
+
 function normalizeBlocks(text: string): string[] {
   return text
     .split(/\n+/)
@@ -813,6 +1058,16 @@ export interface ConversionPageRow {
   disposition: string;
 }
 
+export interface ConversionDiagnosticRow extends ConversionPageRow {
+  prose_fidelity: number;
+  table_fidelity: number | null;
+}
+
+export interface ConversionDiagnostics {
+  pages: ConversionDiagnosticRow[];
+  excluded_pages: number[];
+}
+
 export interface ConversionRecord {
   schema_version: 1;
   source_workflow: "convert" | "markdown";
@@ -824,6 +1079,7 @@ export interface ConversionRecord {
   reading_order: { score: number; metric: string };
   ocr: { used: boolean; confidence: number | null; mean_chars_per_page: number };
   pages: ConversionPageRow[];
+  diagnostics?: ConversionDiagnostics;
   artifacts: ConversionArtifactRow[];
   cross_converter: { comparisons: ConversionComparison[]; single_converter_justification: string };
 }
@@ -904,10 +1160,15 @@ export interface ConversionRecordInput {
 export function buildConversionRecord(input: ConversionRecordInput): ConversionRecord {
   requireUtilities(REQUIRED_PDF_UTILITIES);
   const info = readPdfInfo(input.pdfPath);
-  const layoutText = extractPdfText(input.pdfPath, "layout");
+  const xml = extractPdfXml(input.pdfPath, false);
+  const doc = parseXmlStructure(xml);
   const plainText = extractPdfText(input.pdfPath, "plain");
-  const pageCount = info.pageCount || splitPdfPages(layoutText, 1).length || 1;
-  const sourcePages = splitPdfPages(layoutText, pageCount);
+  const pageCount = info.pageCount || doc.pages.length || splitPdfPages(plainText, 1).length || 1;
+  const bodySize = bodyFontSize(doc);
+  const sizes = headingSizesOf(doc, bodySize);
+  const toc = readBookmarks(input.pdfPath);
+  const sourceModel = annotatedSourcePages(doc, pageCount, bodySize, sizes, { toc });
+  const sourcePages = sourceModel.pages;
   const convertedText = readFileSync(input.convertedPath, "utf-8");
   const convertedPages = splitConvertedPages(convertedText);
   const meanChars = meanCharsPerPage(plainText, pageCount);
@@ -915,19 +1176,49 @@ export function buildConversionRecord(input: ConversionRecordInput): ConversionR
   const ocr: OcrResult = scanNeeded
     ? ocrFirstPage(input.pdfPath, input.workDir, meanChars)
     : { used: false, confidence: null, mean_chars_per_page: meanChars };
-  const overallFidelity = contentFidelity(sourcePages.join("\n"), convertedText);
-  const pages: ConversionPageRow[] = sourcePages.map((pageText, index) => {
+  const diagnosticPages: ConversionDiagnosticRow[] = sourcePages.map((pageText, index) => {
     const pageNumber = index + 1;
     const convertedSegment = convertedPages ? (convertedPages.get(pageNumber) ?? "") : convertedText;
     const pageArtifacts = input.artifacts.filter((artifact) => artifact.page === pageNumber);
+    const contentType = classifyContentType(pageText);
+    const proseFidelity = contentFidelity(pageText, convertedSegment);
+    const tableResult = tableStructureFidelity(pageText, convertedSegment);
+    const tableFidelity = tableResult.source_tables > 0 ? tableResult.fidelity : null;
+    const fidelity = contentType === "table" && tableFidelity !== null ? tableFidelity : proseFidelity;
     return {
       page: pageNumber,
-      content_type: classifyContentType(pageText),
-      fidelity: contentFidelity(pageText, convertedSegment),
+      content_type: contentType,
+      fidelity,
+      prose_fidelity: proseFidelity,
+      table_fidelity: tableFidelity,
       artifacts: pageArtifacts.map((artifact) => artifact.description),
       disposition: aggregateDisposition(pageArtifacts),
     };
   });
+  const samplePages: ConversionPageRow[] = [];
+  const trial = diagnosticPages[0];
+  if (trial) {
+    samplePages.push({
+      page: 1,
+      content_type: "phase-1 trial",
+      fidelity: trial.fidelity,
+      artifacts: trial.artifacts,
+      disposition: trial.disposition,
+    });
+  }
+  const seenContentTypes = new Set<string>();
+  for (const row of diagnosticPages) {
+    if (seenContentTypes.has(row.content_type)) continue;
+    seenContentTypes.add(row.content_type);
+    samplePages.push({
+      page: row.page,
+      content_type: row.content_type,
+      fidelity: row.fidelity,
+      artifacts: row.artifacts,
+      disposition: row.disposition,
+    });
+  }
+  const sourceJoined = sourcePages.join("\n");
   return {
     schema_version: 1,
     source_workflow: input.sourceWorkflow,
@@ -935,10 +1226,11 @@ export function buildConversionRecord(input: ConversionRecordInput): ConversionR
     justification: input.justification,
     converter: input.converter,
     source: { path: input.pdfPath, sha256: hashFile(input.pdfPath) },
-    phase1: { page: 1, fidelity: overallFidelity },
-    reading_order: { score: readingOrderScore(sourcePages.join("\n"), convertedText), metric: "lcs-block-sequence" },
+    phase1: { page: 1, fidelity: trial?.fidelity ?? 0 },
+    reading_order: { score: readingOrderScore(sourceJoined, convertedText), metric: "lcs-block-sequence" },
     ocr,
-    pages,
+    pages: samplePages,
+    diagnostics: { pages: diagnosticPages, excluded_pages: sourceModel.excludedPages },
     artifacts: input.artifacts,
     cross_converter: {
       comparisons: input.comparisons,
@@ -1060,6 +1352,9 @@ export function validateConversionRecord(value: unknown): string[] {
     }
   }
 
+  let sampleHasTrial = false;
+  let sampleHasContentType = false;
+  const sampledContentTypes = new Set<string>();
   if (!Array.isArray(value.pages)) {
     errors.push("pages: must be a non-empty array");
   } else if (value.pages.length === 0) {
@@ -1072,12 +1367,18 @@ export function validateConversionRecord(value: unknown): string[] {
         return;
       }
       if (!isPositiveInt(row.page)) errors.push(`${label}.page: must be a positive integer`);
+      const contentType = typeof row.content_type === "string" ? row.content_type.trim().toLowerCase() : "";
       if (!isNonEmptyString(row.content_type)) errors.push(`${label}.content_type: must be a non-empty string`);
+      else if (contentType === "phase-1 trial") sampleHasTrial = true;
+      else {
+        sampleHasContentType = true;
+        sampledContentTypes.add(contentType);
+      }
       const fidelity = row.fidelity;
       if (!isNumberInRange(fidelity, 0, 100)) {
         errors.push(`${label}.fidelity: must be a number from 0 to 100`);
       } else {
-        const isTrial = typeof row.content_type === "string" && row.content_type.trim().toLowerCase() === "phase-1 trial";
+        const isTrial = contentType === "phase-1 trial";
         const floor = isTrial ? PHASE1_FIDELITY_FLOOR : CONTENT_FIDELITY_FLOOR;
         if (fidelity < floor) {
           errors.push(`${label}.fidelity: content-fidelity rate requires at least ${floor}% (got ${fidelity})`);
@@ -1088,6 +1389,53 @@ export function validateConversionRecord(value: unknown): string[] {
       }
       checkDisposition(row.disposition, `${label}.disposition`, PAGE_DISPOSITIONS, errors);
     });
+    if (!sampleHasTrial) errors.push("pages: must include a phase-1 trial row");
+    if (!sampleHasContentType) errors.push("pages: must include at least one representative content-type sample row");
+  }
+
+  if (value.diagnostics !== undefined) {
+    const diagnostics = value.diagnostics;
+    if (!isRecord(diagnostics)) {
+      errors.push("diagnostics: must be an object when present");
+    } else {
+      if (
+        !Array.isArray(diagnostics.excluded_pages) ||
+        diagnostics.excluded_pages.some((page) => !isPositiveInt(page))
+      ) {
+        errors.push("diagnostics.excluded_pages: must be an array of positive integers");
+      }
+      if (!Array.isArray(diagnostics.pages)) {
+        errors.push("diagnostics.pages: must be an array");
+      } else {
+        diagnostics.pages.forEach((row, index) => {
+          const label = `diagnostics.pages[${index}]`;
+          if (!isRecord(row)) {
+            errors.push(`${label}: must be an object`);
+            return;
+          }
+          if (!isPositiveInt(row.page)) errors.push(`${label}.page: must be a positive integer`);
+          if (!isNonEmptyString(row.content_type)) errors.push(`${label}.content_type: must be a non-empty string`);
+          if (!isNumberInRange(row.fidelity, 0, 100)) {
+            errors.push(`${label}.fidelity: must be a number from 0 to 100`);
+          }
+          if (!isNumberInRange(row.prose_fidelity, 0, 100)) {
+            errors.push(`${label}.prose_fidelity: must be a number from 0 to 100`);
+          }
+          if (row.table_fidelity !== null && !isNumberInRange(row.table_fidelity, 0, 100)) {
+            errors.push(`${label}.table_fidelity: must be null or a number from 0 to 100`);
+          }
+          if (!Array.isArray(row.artifacts) || row.artifacts.some((item) => typeof item !== "string")) {
+            errors.push(`${label}.artifacts: must be an array of strings`);
+          }
+          checkDisposition(row.disposition, `${label}.disposition`, PAGE_DISPOSITIONS, errors);
+          if (typeof row.content_type === "string" && !sampledContentTypes.has(row.content_type.trim().toLowerCase())) {
+            errors.push(
+              `pages: missing representative sample row for content type '${row.content_type}'`,
+            );
+          }
+        });
+      }
+    }
   }
 
   if (!Array.isArray(value.artifacts)) {

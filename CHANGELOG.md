@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-29 — Convert table parity and sampled fidelity diagnostics (Increment B)
+
+Probe and annotate now agree on table candidates and merge continued tables, while fidelity emits sampled G.2 rows plus a full diagnostics sidecar even when a record is refused.
+
+- `scripts/lib/convert-pdf.ts` preserves XML cell separations, shares table placement detection/reassembly across probe and annotate, renders pipe tables through the existing renderer, and adds an optional PyMuPDF table signal with poppler fallback.
+- Fidelity extracts source pages through the annotate XML pipeline with bounded front-matter exclusion, ligature/hyphen normalization, separate prose token F1 and table structure fidelity, and sampled Phase-1 plus content-type rows.
+- `buildConversionRecord` emits full per-page diagnostics never compared to thresholds; `scripts/convert-source.ts` writes `.diagnostics.json` before validation so refusal keeps diagnostics; the validator requires sampled rows and dispositions.
+- Adds CBR2-R3/R4 fixtures to `scripts/test-convert-tooling.ts`; amends REQ-452 and REQ-670, Appendix G.2/G.3/G.5, and the T542/T825 rows.
+- No numeric default, package-format fingerprint, or persisted Novel format changed.
+
 ## 2026-12-29 — Convert layout, headings, and bounded front-matter exclusion (Increment A)
 
 Convert annotation now preserves two-column reading order, confirms headings from font hierarchy or TOC bookmarks, and bounds front-matter exclusion to the leading zone with explicit page comments.

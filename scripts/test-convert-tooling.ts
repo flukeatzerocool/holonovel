@@ -12,7 +12,7 @@
  * Exit codes: 0 = every case passed, 1 = a case failed.
  */
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { hashFile, sha256 } from "./lib/hash.js";
 import { withTempRoot } from "./lib/temp.js";
@@ -686,6 +686,160 @@ await withTempRoot("convert-tooling-", async (TMP) => {
     assert(markdown.includes("CONDITIONS {#conditions"), `CONDITIONS heading dropped:\n${markdown}`);
     assert(markdown.includes("Apply these conditions after the roll."), `CONDITIONS body dropped:\n${markdown}`);
     assert(!markdown.includes("ISBN"), `front-matter page not excluded:\n${markdown}`);
+  });
+
+  test("T825/REQ-670: CBR2-R3 probe and annotate report the same XML-layout table candidates", () => {
+    const filler = longText();
+    const layout = `Name       Might       Edge\nAlice      4           2\nBob        3           1\n${filler}`;
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<pdf2xml>
+<fontspec id="0" size="10" family="Times" color="#000000"/>
+<page number="1">
+<text top="10" left="10" width="80" height="12" font="0">Name</text>
+<text top="10" left="150" width="80" height="12" font="0">Might</text>
+<text top="10" left="300" width="80" height="12" font="0">Edge</text>
+<text top="25" left="10" width="80" height="12" font="0">Alice</text>
+<text top="25" left="150" width="80" height="12" font="0">4</text>
+<text top="25" left="300" width="80" height="12" font="0">2</text>
+<text top="40" left="10" width="80" height="12" font="0">Bob</text>
+<text top="40" left="150" width="80" height="12" font="0">3</text>
+<text top="40" left="300" width="80" height="12" font="0">1</text>
+<text top="55" left="10" width="400" height="12" font="0">${filler}</text>
+</page>
+</pdf2xml>`;
+    const config = { info: "Pages: 1\nEncrypted: no\n", layout, plain: layout, xml };
+    const probeRun = runConvert(["probe", pdf], {
+      root: TMP,
+      stubs: ["pdftotext", "pdftohtml", "pdfinfo"],
+      config,
+    });
+    assert(probeRun.code === 0, `probe failed: ${probeRun.out}`);
+    const probe = JSON.parse(probeRun.stdout);
+    assert(
+      probe.tables.length === 1 && probe.tables[0].rows === 3 && probe.tables[0].columns === 3,
+      `probe table candidates wrong: ${JSON.stringify(probe.tables)}`,
+    );
+    const outPath = join(TMP, "table-parity.md");
+    const annotateRun = runConvert(["annotate", pdf, "--out", outPath], {
+      root: TMP,
+      stubs: ["pdftotext", "pdftohtml", "pdfinfo"],
+      config,
+    });
+    assert(annotateRun.code === 0, `annotate failed: ${annotateRun.out}`);
+    const markdown = readFileSync(outPath, "utf-8");
+    assert(
+      markdown.includes("<!-- table-candidate page=1 rows=3 columns=3 -->"),
+      `annotate table candidate mismatch:\n${markdown}`,
+    );
+    assert(markdown.includes("| Name | Might | Edge |"), `pipe table header missing:\n${markdown}`);
+    assert(markdown.includes("| Alice | 4 | 2 |") && markdown.includes("| Bob | 3 | 1 |"), `pipe table rows missing:\n${markdown}`);
+  });
+
+  test("T825/REQ-670: CBR2-R3 multi-page continuation table reassembles once through the pipe renderer", () => {
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<pdf2xml>
+<fontspec id="0" size="10" family="Times" color="#000000"/>
+<page number="1">
+<text top="10" left="10" width="200" height="12" font="0">| Name | Value |</text>
+<text top="25" left="10" width="200" height="12" font="0">| Alice | 4 |</text>
+</page>
+<page number="2">
+<text top="10" left="10" width="200" height="12" font="0">| Name | Value |</text>
+<text top="25" left="10" width="200" height="12" font="0">| Bob | 3 |</text>
+</page>
+</pdf2xml>`;
+    const outPath = join(TMP, "multipage-table.md");
+    const r = runConvert(["annotate", pdf, "--out", outPath], {
+      root: TMP,
+      stubs: ["pdftotext", "pdftohtml", "pdfinfo"],
+      config: { info: "Pages: 2\nEncrypted: no\n", layout: "", plain: "", xml },
+    });
+    assert(r.code === 0, `annotate failed: ${r.out}`);
+    const markdown = readFileSync(outPath, "utf-8");
+    const candidates = markdown.match(/<!-- table-candidate/g) ?? [];
+    assert(candidates.length === 1, `multi-page table should render once:\n${markdown}`);
+    assert(
+      markdown.includes("<!-- table-candidate page=1 pages=1-2 rows=3 columns=2 -->"),
+      `merged table comment wrong:\n${markdown}`,
+    );
+    assert(markdown.includes("| Alice | 4 |") && markdown.includes("| Bob | 3 |"), `merged rows missing:\n${markdown}`);
+    assert((markdown.match(/\| Name \| Value \|/g) ?? []).length === 1, `continuation header duplicated:\n${markdown}`);
+  });
+
+  test("T825/REQ-670: CBR2-R4 sampled fidelity passes when a non-sampled page is low and writes diagnostics", () => {
+    const pageText =
+      "alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen " +
+      longText();
+    const xml = `<pdf2xml><page number="1"><text top="10" left="10" width="200">${pageText}</text></page><page number="2"><text top="10" left="10" width="200">${pageText}</text></page><page number="3"><text top="10" left="10" width="200">${pageText}</text></page></pdf2xml>`;
+    const layout = `${pageText}\f${pageText}\f${pageText}`;
+    const converted = join(TMP, "sampled.md");
+    const low = pageText.split(" ").slice(0, 5).join(" ");
+    writeFileSync(converted, `<!-- page 1 -->\n${pageText}\n<!-- page 2 -->\n${pageText}\n<!-- page 3 -->\n${low}\n`);
+    const out = join(TMP, "sampled.json");
+    const r = runConvert(
+      ["fidelity", pdf, "--converted", converted, "--out", out, "--single-converter-justification", "poppler only"],
+      {
+        root: TMP,
+        stubs: ["pdftotext", "pdftohtml", "pdfinfo"],
+        config: { version: "26.08.0", info: "Pages: 3\nEncrypted: no\n", layout, plain: layout, xml },
+      },
+    );
+    assert(r.code === 0, `sampled fidelity refused: ${r.out}`);
+    const record = JSON.parse(readFileSync(out, "utf-8"));
+    assert(record.pages.some((row: any) => row.content_type === "phase-1 trial"), "phase-1 trial sample row missing");
+    assert(!record.pages.some((row: any) => row.page === 3), `non-sampled page should not gate: ${JSON.stringify(record.pages)}`);
+    assert(record.diagnostics?.pages?.length === 3, `diagnostics pages wrong: ${JSON.stringify(record.diagnostics)}`);
+    assert(record.diagnostics.pages[2].fidelity < 90, `diagnostics should keep the low page metric: ${JSON.stringify(record.diagnostics.pages[2])}`);
+    const diagPath = out.replace(/\.json$/, ".diagnostics.json");
+    assert(existsSync(diagPath), "diagnostics sidecar was not written");
+    const sidecar = JSON.parse(readFileSync(diagPath, "utf-8"));
+    assert(sidecar.pages.length === 3 && sidecar.pages[2].fidelity < 90, "diagnostics sidecar content wrong");
+    assert(validateConversionRecord(record).length === 0, `sample record invalid: ${validateConversionRecord(record).join("; ")}`);
+  });
+
+  test("T825/REQ-670: CBR2-R4 fidelity writes diagnostics even when the sample fails validation", () => {
+    const pageText =
+      "alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen " +
+      longText();
+    const xml = `<pdf2xml><page number="1"><text top="10" left="10" width="200">${pageText}</text></page></pdf2xml>`;
+    const converted = join(TMP, "low-sample.md");
+    writeFileSync(converted, "alpha beta gamma delta epsilon\n");
+    const out = join(TMP, "low-sample.json");
+    const r = runConvert(
+      ["fidelity", pdf, "--converted", converted, "--out", out, "--single-converter-justification", "poppler only"],
+      {
+        root: TMP,
+        stubs: ["pdftotext", "pdftohtml", "pdfinfo"],
+        config: { version: "26.08.0", info: "Pages: 1\nEncrypted: no\n", layout: pageText, plain: pageText, xml },
+      },
+    );
+    assert(r.code === 1, `low sample should refuse: ${r.out}`);
+    assert(r.out.includes("record validation") || r.out.includes("refusing"), `refusal not named: ${r.out}`);
+    const diagPath = out.replace(/\.json$/, ".diagnostics.json");
+    assert(existsSync(diagPath), "diagnostics sidecar missing on refusal");
+    const sidecar = JSON.parse(readFileSync(diagPath, "utf-8"));
+    assert(sidecar.pages.length === 1 && sidecar.pages[0].fidelity < 90, `refusal diagnostics wrong: ${JSON.stringify(sidecar)}`);
+  });
+
+  test("T825/REQ-670: CBR2-R4 validator requires sampled rows and rejects missing dispositions", () => {
+    const missingTrial = validRecord();
+    missingTrial.pages = missingTrial.pages.filter((row: any) => row.content_type !== "phase-1 trial");
+    assert(
+      validateConversionRecord(missingTrial).some((error: string) => error.includes("phase-1 trial")),
+      "missing phase-1 trial row not reported",
+    );
+    const missingContent = validRecord();
+    missingContent.pages = [missingContent.pages[0]];
+    assert(
+      validateConversionRecord(missingContent).some((error: string) => error.includes("content-type") || error.includes("representative")),
+      "missing representative content-type sample not reported",
+    );
+    const missingDisposition = validRecord();
+    delete missingDisposition.pages[1].disposition;
+    assert(
+      validateConversionRecord(missingDisposition).some((error: string) => error.includes("disposition")),
+      "missing page disposition not reported",
+    );
   });
 });
 

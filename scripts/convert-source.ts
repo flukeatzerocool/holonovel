@@ -234,6 +234,13 @@ function runFidelity(args: string[]): number {
       converter: { name: converterName, version: converterVersion },
       workDir,
     });
+    const diagnosticsPath = out.endsWith(".json")
+      ? out.replace(/\.json$/, ".diagnostics.json")
+      : `${out}.diagnostics.json`;
+    writeFileSync(
+      diagnosticsPath,
+      `${JSON.stringify(record.diagnostics ?? { pages: [], excluded_pages: [] }, null, 2)}\n`,
+    );
     const errors = validateConversionRecord(record);
     if (errors.length > 0) {
       for (const error of errors) console.error(`record validation: ${error}`);

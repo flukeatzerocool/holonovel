@@ -1209,7 +1209,7 @@ date-stamps matching CHANGELOG entries.
 | REQ-450 | TDQS-conformant tool definitions | 2026-09-06 |
 | REQ-451 | Vendor manifest verification | 2026-09-06 |
 | REQ-451a | Vendor manifest provenance | 2026-11-15 |
-| REQ-452 | Conversion evidence verification | 2026-09-06 |
+| REQ-452 | Conversion evidence verification | 2026-12-29 |
 | REQ-453 | Extraction evidence-map parity | 2026-09-06 |
 | REQ-454 | Intended-gap whitelist discipline | 2026-09-08 |
 | REQ-455 | Event log append | 2026-09-24 |
@@ -2007,7 +2007,7 @@ diet.
 | T539 | Automated | Pattern Buffer partial-run disposition: a Pattern Buffer execution recording fewer verdicts than the scoped set without a fingerprint-rule reason or an operator-acceptance entry naming each skipped sub-workflow fails handoff verification; with such an entry, the run passes. | REQ-141l |
 | T540 | Automated | Blocking classification single source: assert every sub-workflow marked blocking in its prose pass criterion appears in the §6.6 exit-criteria blocking list, and vice versa; a conflict is a process-compliance finding. | REQ-142c |
 | T541 | Automated | Vendor manifest verification: run `holonovel/scripts/check-vendor-manifest.ts` against `narrative_world_model/MANIFEST.md` — assert every hash-bearing row matches its source file's recomputed SHA-256, that every row carries an absolute `https://source_url`, and that a modified vendor source file or a row with its URL deleted fails the strict check until the manifest entry is re-audited or the URL restored. | REQ-451, REQ-451a |
-| T542 | Automated | Conversion evidence verification: run `holonovel/scripts/check-conversion-evidence.ts` against DECISIONS.md or a structured `--record <json>` — assert a ruleset-free or Markdown-only build reports "conversion not selected — waived" and exits zero; assert unknown flags exit 1; assert `--strict` alone turns findings into exit 1 (report-only exits 0); assert a structured G.5 record or DECISIONS G.5 table fallback is validated for required fields, types, non-empty arrays, thresholds (90% content, 70% Phase-1 trial row), dispositions with no `pending`, provenance justification for hand-authored records, reading-order separation, and cross-converter or `[single-converter]` recording; assert OCR confidence and mean characters per page couple to the 200-character scan floor (below the floor requires `ocr.used: true` with a 0-100 confidence, `ocr.used: false` requires null confidence); assert cross-converter disagreements require a `fixed`/`waived`/`resolved` disposition in the structured record and the DECISIONS fallback; assert `--record` takes precedence over DECISIONS when both are supplied, and blank hand-authored justification fails; assert prose percentages and reading-order lines are ignored. | REQ-452 |
+| T542 | Automated | Conversion evidence verification: run `holonovel/scripts/check-conversion-evidence.ts` against DECISIONS.md or a structured `--record <json>` — assert a ruleset-free or Markdown-only build reports "conversion not selected — waived" and exits zero; assert unknown flags exit 1; assert `--strict` alone turns findings into exit 1 (report-only exits 0); assert a structured G.5 record or DECISIONS G.5 table fallback is validated for required fields, types, non-empty arrays, thresholds (90% content, 70% Phase-1 trial row), dispositions with no `pending`, provenance justification for hand-authored records, reading-order separation, and cross-converter or `[single-converter]` recording; assert OCR confidence and mean characters per page couple to the 200-character scan floor (below the floor requires `ocr.used: true` with a 0-100 confidence, `ocr.used: false` requires null confidence); assert cross-converter disagreements require a `fixed`/`waived`/`resolved` disposition in the structured record and the DECISIONS fallback; assert `--record` takes precedence over DECISIONS when both are supplied, and blank hand-authored justification fails; assert prose percentages and reading-order lines are ignored; assert structured records require a Phase-1 trial row and a representative content-type sample row, reject missing dispositions, accept a low non-sampled diagnostics page without thresholding it, and `fidelity` writes the `.diagnostics.json` sidecar even when validation refuses. | REQ-452 |
 | T543 | Automated | Extraction evidence-map parity: assert every REQ in §5.2 has a coverage-map row or an explicit non-harness disposition; assert a §5.2 REQ lacking both fails validation. | REQ-453 |
 | T544 | Automated | Intended-gap whitelist discipline: assert `npm run validate` exits non-zero when a whitelisted REQ is cited in server source without a disposition; assert a builder-side whitelisted REQ passes; assert REQ-067 is absent from the intended-gap whitelist and buckets to C when source-cited and exercised. | REQ-454 |
 | T545 | Automated | Event log append: append two observations and assert deterministic ordinals 1 then 2 in append order, reproduced on replay with the same inputs; after a restart the retained ordinals survive and the next append continues at the next ordinal. | REQ-455 |
@@ -2289,7 +2289,7 @@ diet.
 | T822 | Automated | Vow milestone description consistency: `manage_vow (action: set)` create and update refuse a description with an explicit `Milestones:` list whose count differs from `rank_track`, naming the vow and counts; matching lists and prose without the marker pass; import refuses mismatches in every mode and reports them in dry-run; persisted Novels load unchanged and warn through `manage_diagnostics (action: verify)`. | REQ-289f |
 | T823 | Automated | Derived context consistency: a persisted Novel whose `gm_context.countdown_positions` or `faction_clocks` disagree with canonical countdown or faction state recomputes both from canonical state on load, resume, and before serialization; `save_context` captures the same values; entries added or removed canonically appear or drop from the summary; a Novel without saved context keeps `gm_context` empty. | REQ-232e |
 | T824 | Automated | Checkpoint encoding and scaling: a saved Novel stamps `novel_format_version: 4`; checkpoints store `state_encoding: "gzip-base64"` with an encoded string `state`; v3 raw checkpoints load, restore/list/remove, and re-encode on the next save; export with `include_checkpoints` round-trips through import and clone preserves checkpoints; corrupt or unsupported `state_encoding` fails loudly naming `checkpoints[<i>].state` and the save path; `isFutureFormatVersion(4, 3)` and `(5, 4)` hold; the synthetic 10-checkpoint large-history benchmark reduces checkpoint bytes by at least 70% versus the recorded baseline with save writes per operation not increased; median write latency is advisory telemetry. | REQ-241d |
-| T825 | Automated | Source conversion tooling: `convert-source probe` detects hidden text layers, columns, tables, encryption, scan/OCR need, and TOC bookmarks (with PyMuPDF fallback recording bookmarks unavailable); mandatory utilities are checked in fixed order and a missing utility exits 1 naming it (including `pdftoppm` then `tesseract` on the OCR path); `annotate` writes ATX Markdown with page comments, derived unique anchors, column-ordered two-column lines, font-size/weight/TOC-confirmed headings, all-caps table labels not promoted, bounded per-page front-matter exclusion comments (leading zone from TOC/first body heading, sheet CREDITS field and rules page headed CREDITS/CONDITIONS kept), and table candidates without changing the source; `fidelity` computes order-insensitive content fidelity, separate reading order, and OCR confidence, records supplied comparisons/artifacts or a single-converter justification, emits the Appendix G.5 record with provenance and `source_workflow`, and refuses invalid or unjustified records. | REQ-670 |
+| T825 | Automated | Source conversion tooling: `convert-source probe` detects hidden text layers, columns, tables, encryption, scan/OCR need, and TOC bookmarks (with PyMuPDF fallback recording bookmarks unavailable); mandatory utilities are checked in fixed order and a missing utility exits 1 naming it (including `pdftoppm` then `tesseract` on the OCR path); `annotate` writes ATX Markdown with page comments, derived unique anchors, column-ordered two-column lines, font-size/weight/TOC-confirmed headings, all-caps table labels not promoted, bounded per-page front-matter exclusion comments (leading zone from TOC/first body heading, sheet CREDITS field and rules page headed CREDITS/CONDITIONS kept), and table candidates without changing the source; `fidelity` computes order-insensitive content fidelity, separate reading order, and OCR confidence via the annotate XML pipeline with front-matter exclusion, ligature/hyphen normalization, and separate table structure fidelity, records supplied comparisons/artifacts or a single-converter justification, emits sampled Appendix G.2 `pages` rows plus a full diagnostics section/sidecar even on refusal, and refuses invalid or unjustified records. Probe and annotate table candidates match on XML-layout fixtures, pipe tables render through the existing renderer, and multi-page continuation tables merge once. | REQ-670 |
 | T826 | Automated | Durable-parts package emission: a durable parts directory (five parts + `ruleset.json`) emits through the built-in emitter with metadata, deterministic content hash, and counts, and is recorded as a registry recipe; schema failures (missing `name`, unknown key, invalid license or workflow, absolute/missing/escaping/conflicting `converted_source`) exit 1 naming the key or path; `converted_source` copies to `converted-source.md` and sets convert; `--staged` is pure (skips gates/backups); direct invocation gates and removes failed output naming the defect; `runRebuildWithGates` returns per-gate results, content hash, and counts and leaves the installed target untouched on failure; committed emitters keep precedence and receive metadata on staging before gates; `loadRegistry` validates entries while accepting legacy shapes; `update` reconciles installed packages and registry supplements in one pass, defers missing installed base plus changed/stale, unavailable, no-hash, and none drift, and repairs missing-entry registry shapes on `--apply`; `build-ruleset` and `update` append one schema-1 line per emit attempt to `<dataDir>/build-jobs.jsonl` (success, gate-failure, and emitter-failure variants; counts exclude `info`/`creation`/`parser_verbs`/`prompt_inputs`), and `scripts/test-convert-build-pipeline.ts` starts an empty server, emits/installs through `build-ruleset`, reloads and asserts the package is callable, asserts success/gate-failure/emitter-failure/`parser_verbs` and update rebuild records, and confirms a defective emit leaves the prior package unchanged. | REQ-671 |
 | T827 | Automated | Ruleset reload operation: `manage_ruleset (action: reload)` classifies slugs against pre-scan snapshots into sorted disjoint added/re-added/changed/unchanged/removed sets plus errors; added registers tools and resources, unchanged retains hydration/tools/resources, changed same-digest refreshes data and resources without restart, changed changed-digest keeps handlers and warns restart_required, re-added same-digest restores visibility and resources, re-added changed-digest stays hidden with refreshed resources and restart_required, removed hides tools and deregisters resources, and errors clears state and reports the reason; a fresh process registers the new tool; reload_rulesets is audited with security_event. | REQ-672 |
 
@@ -2401,19 +2401,30 @@ disposition: `fixed` (manually repaired before G0a), `waived` (accepted with
 justification and no mechanical impact on the model), or `pending` (blocks G0a
 until resolved).
 
+**Sampled record and diagnostics.** The structured G.5 `pages` array SHALL carry the
+Phase-1 trial row plus one representative row per content type present in the source.
+Full per-page prose and table metrics SHALL live in the optional `diagnostics` section
+and a sibling `<out>.diagnostics.json` sidecar, are never compared to the 90%/70%
+thresholds, and SHALL still be written when record validation refuses.
+
 ### G.3 PDF-Specific Protocol
 
 **Tooling contract.** The Convert entry point SHALL use `convert-source` (REQ-670).
 Mandatory PDF utilities are checked in fixed order: `pdftotext`, `pdftohtml`, `pdfinfo`,
 then `pdftoppm` and `tesseract` on the OCR path; a missing utility exits 1 naming it.
 Optional PyMuPDF supplies TOC bookmarks; when absent the tooling falls back to poppler and
-records bookmarks unavailable. `probe` reports hidden text layers, columns, tables,
-encryption, scan/OCR need, and TOC bookmarks; `annotate` writes ATX Markdown with page
-comments, unique anchors derived by the server's anchor algorithm, column-ordered lines
-(full-width elements kept separate), font-size/weight/TOC-confirmed headings, bounded
-per-page front-matter exclusion comments (leading zone before the first chapter boundary,
-never sticky across pages), and table candidates without altering the source; `fidelity`
-emits the G.5 record.
+records bookmarks unavailable. Optional PyMuPDF also supplies a table signal with the
+poppler/XML detector as the deterministic fallback. `probe` reports hidden text layers,
+columns, tables, encryption, scan/OCR need, and TOC bookmarks; `annotate` writes ATX
+Markdown with page comments, unique anchors derived by the server's anchor algorithm,
+column-ordered lines (full-width elements kept separate), font-size/weight/TOC-confirmed
+headings, bounded per-page front-matter exclusion comments (leading zone before the first
+chapter boundary, never sticky across pages), and table candidates from the same detector
+as `probe` (repeated-header or `continued` multi-page tables reassembled and rendered once
+as Markdown pipe tables) without altering the source; `fidelity` extracts source pages
+through the annotate XML pipeline, excludes front-matter ranges, normalizes ligatures and
+line-break hyphenation, measures prose token F1 and table structure fidelity separately,
+and emits the sampled G.5 record plus its diagnostics sidecar.
 
 When C1 is PDF, the conversion SHALL additionally:
 
@@ -2531,13 +2542,17 @@ narrative:
 (`schema_version: 1`) from `convert-source fidelity` carrying `source_workflow`,
 `provenance` (`tool` or `hand-authored`), `justification`, `converter {name, version}`,
 `source {path, sha256}`, `phase1 {page, fidelity}`, `reading_order {score, metric}`,
-`ocr {used, confidence, mean_chars_per_page}`, non-empty `pages` rows
-`{page, content_type, fidelity, artifacts, disposition}`, `artifacts` rows
+`ocr {used, confidence, mean_chars_per_page}`, non-empty sampled `pages` rows
+`{page, content_type, fidelity, artifacts, disposition}` (a Phase-1 trial row plus a
+representative row per content type), optional `diagnostics {pages, excluded_pages}` with
+full per-page `prose_fidelity`/`table_fidelity` metrics (never thresholded and written as
+the sibling `<out>.diagnostics.json` sidecar even on refusal), `artifacts` rows
 `{page, kind, description, disposition}`, and
 `cross_converter {comparisons, single_converter_justification}`. A hand-authored record
-requires a non-empty `justification`. Content fidelity is checked at 90% per content-type
-row and the Phase-1 trial at 70%; `reading_order.score` is recorded separately and never
-compared to those thresholds; no `pending` disposition is emitted. Verification reads the
+requires a non-empty `justification`. Content fidelity is checked at 90% per sampled
+content-type row and the Phase-1 trial at 70%; `reading_order.score` is recorded
+separately and never compared to those thresholds; no `pending` disposition is emitted.
+Verification reads the
 record with `check-conversion-evidence --record <json>`, which takes precedence over the
 DECISIONS.md fallback when both are supplied. A record whose `ocr.mean_chars_per_page` is
 below the 200-character scan floor requires `ocr.used: true` and a 0-100 `ocr.confidence`;

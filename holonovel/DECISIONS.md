@@ -5407,7 +5407,7 @@ test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is 
 | REQ-450 | TDQS-conformant tool definitions | 2026-09-06 | T536 |
 | REQ-451 | Vendor manifest verification | 2026-09-06 | T541 |
 | REQ-451a | Vendor manifest provenance | 2026-11-15 | T541 |
-| REQ-452 | Conversion evidence verification | 2026-09-06 | T542 |
+| REQ-452 | Conversion evidence verification | 2026-12-29 | T542 |
 | REQ-453 | Extraction evidence-map parity | 2026-09-06 | T543 |
 | REQ-454 | Intended-gap whitelist discipline | 2026-09-08 | T544 |
 | REQ-455 | Event log append | 2026-09-24 | T545 |
