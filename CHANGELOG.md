@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-28 — Final verification and closeout (Increment J)
+
+Closes the Convert/Build remediation programme by recording terminal dispositions for R1, R1b, and R2–R10 and closing residuals R11–R13, after verifying the whole programme tree.
+
+- `spec/audit/review-register.md` gains the `2026-12-28 convert/build remediation programme` Resolved entry mapping R1, R1b, and R2–R10 to increments A–I (`a05d58dd`–`5dd7052e`) with file:line predicates and tests, plus `Closed-P3` rows for R11 (deployed package data rebuild, operator follow-up), R12 (advisory naming/coherence polish), and R13 (retained wording/sanitizer cleanup).
+- Removes the two superseded local draft increment directories under `.holonovel-state/plans/` (no `aar.md`, replaced by the `-v2` records for increments C and D) so `check-loop-artifacts` passes.
+- Verification: `npm run status`, `npm run check`, `npm run check:fast`, `npm --prefix holonovel run test:all`, `check-gate-table`, `check-registers`, `check-loop-artifacts`, `check-fixture-emitter`, `check-tool-definitions-sync`, and `check-goal-evidence` exit 0; no REQ, numeric default, package-format fingerprint, or persisted Novel format changed; `ROADMAP.md` left unchanged per prior programme closes.
+
 ## 2026-12-28 — Pipeline regression harness and build-attempt record (Increment I)
 
 `build-ruleset` and `update` append one structured build-attempt line per emit
