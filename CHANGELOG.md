@@ -1,5 +1,30 @@
 # Changelog
 
+## 2026-12-28 — Per-tool TDQS proxies for ruleset tools (Increment G)
+
+Extends `spec_health.ruleset_tool_quality` to report per-tool deterministic TDQS
+proxies for installed ruleset tools from declared `tools.json` without
+hydrating, while keeping existing `conformant`/`non_conformant` semantics and
+host-scoped `spec_health.tdqs` separate.
+
+- `holonovel/src/core/tdqs.ts` extracts `summarizeScores` from
+  `conformanceReport`; host `spec_health.tdqs` values are unchanged.
+- `holonovel/src/rulesets.ts` adds `toolQualityReport()` with per-tool proxies,
+  scores, tier, smells, hard-gate defects, aggregate mean/min/description quality
+  and tier, `below_passing`, `hard_gate_defects`, per-package breakdown, and
+  `load_errors`; a malformed or non-array `tools.json` records one load error per
+  slug while `toolSchemas()` stays non-throwing.
+- `holonovel/src/tools/diagnostics.ts` wires `ruleset_tool_quality` to the report
+  (GM-only) and adds one `[load-rejected]` alert per malformed `tools.json`,
+  distinct from existing `[tool-quality]` alerts.
+- Extends T644/T646 in `holonovel/scripts/test-tool-definitions.ts` (conformant
+  fixture, weak test-only fixture, malformed package, host `tdqs` separation) and
+  T651 in `holonovel/scripts/test-ruleset-nonovel.ts` (no-hydration conformant
+  report, weak-plus-malformed fixtures); red observed first, green after.
+- No REQ body, numeric default, package-format fingerprint, or persisted Novel
+  format changed (622 REQs, 1362 index rows; REQ-552/REQ-554/REQ-430 block
+  lengths unchanged). Regenerated surfaces: none (gates report no drift).
+
 ## 2026-12-28 — Anchor, table, OCR, and cross-reference integrity (Increment F)
 
 Enforces REQ-551 structurally in `check-ruleset-model` and tightens

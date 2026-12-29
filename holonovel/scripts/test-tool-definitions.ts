@@ -50,7 +50,7 @@ import { tmpdir } from "node:os";
 import { PACKAGE_FORMAT } from "../src/generated/contract-fingerprints.js";
 import { sha256Canonical } from "../../scripts/lib/hash.js";
 import { validateManifest, unsupportedKeywords } from "../../scripts/lib/server-manifest.js";
-import { applyHardGates, shadowCandidates, computeContextSignals, scoreTool } from "../src/core/tdqs.js";
+import { applyHardGates, shadowCandidates, computeContextSignals, scoreTool, computeTier } from "../src/core/tdqs.js";
 import { installHarnessGuard, harnessComplete } from "./lib/harness-guard.js";
 import { recordedDescriptionBudget } from "./lib/tool-budget.js";
 installHarnessGuard();
@@ -133,8 +133,8 @@ function packageContentHash(index: any[], model: any, tools: any[], resources: a
   return sha256Canonical(index, model, tools, resources, prompts);
 }
 
-function seedTQPackage(tools: any[]): void {
-  const dir = join(DATA_DIR, "rulesets", "tqtest");
+function seedTQPackage(tools: any[], slug = "tqtest", malformedToolsBody?: string): void {
+  const dir = join(DATA_DIR, "rulesets", slug);
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
   const index: any[] = [];
@@ -142,24 +142,20 @@ function seedTQPackage(tools: any[]): void {
   const resources: any[] = [];
   const prompts: any[] = [];
   const manifest = {
-    slug: "tqtest",
-    name: "Tool Quality Test",
+    slug,
+    name: slug === "tqtest" ? "Tool Quality Test" : `Tool Quality Test (${slug})`,
     host_version: "0.0.0",
     package_format: PACKAGE_FORMAT,
     content_hash: packageContentHash(index, model, tools, resources, prompts),
     built_at: new Date().toISOString(),
     counts: {},
   };
-  for (const [name, obj] of Object.entries({
-    "manifest.json": manifest,
-    "index.json": index,
-    "model.json": model,
-    "tools.json": tools,
-    "resources.json": resources,
-    "prompts.json": prompts,
-  })) {
-    writeFileSync(join(dir, name), JSON.stringify(obj, null, 2) + "\n");
-  }
+  writeFileSync(join(dir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
+  writeFileSync(join(dir, "index.json"), JSON.stringify(index, null, 2) + "\n");
+  writeFileSync(join(dir, "model.json"), JSON.stringify(model, null, 2) + "\n");
+  writeFileSync(join(dir, "tools.json"), malformedToolsBody ?? JSON.stringify(tools, null, 2) + "\n");
+  writeFileSync(join(dir, "resources.json"), JSON.stringify(resources, null, 2) + "\n");
+  writeFileSync(join(dir, "prompts.json"), JSON.stringify(prompts, null, 2) + "\n");
 }
 
 function npmCanonical(v: string): string {
@@ -513,7 +509,112 @@ async function main() {
     const tq = (health3.ruleset_package_alerts ?? []).filter((a: any) => String(a.reason ?? "").startsWith("[tool-quality]"));
     if (tq.length !== 0) throw new Error(`residual tool-quality alerts: ${JSON.stringify(tq)}`);
   });
+  await test("T644/REQ-552: ruleset_tool_quality reports per-tool TDQS proxies and aggregates without hydration", () => {
+    const rq = health3.ruleset_tool_quality;
+    assert(rq && typeof rq === "object", "spec_health.ruleset_tool_quality missing");
+    assert(rq.conformant === 2 && rq.non_conformant === 0, `unexpected conformant counts: ${JSON.stringify(rq)}`);
+    assert(rq.tool_count === 2, `ruleset_tool_quality.tool_count ${rq.tool_count} != 2`);
+    assert(typeof rq.mean_tdqs === "number" && typeof rq.min_tdqs === "number", "ruleset_tool_quality mean/min missing");
+    assert(typeof rq.description_quality === "number", "ruleset_tool_quality.description_quality missing");
+    assert(["A", "B", "C", "D", "F"].includes(rq.description_quality_tier), `bad description tier '${rq.description_quality_tier}'`);
+    assert(rq.description_quality_tier === computeTier(rq.description_quality), "description tier disagrees with description quality");
+    assert(Array.isArray(rq.below_passing) && rq.below_passing.length === 0, `ruleset tools below passing: ${JSON.stringify(rq.below_passing)}`);
+    assert(rq.hard_gate_defects && Object.keys(rq.hard_gate_defects).length === 0, `ruleset hard-gate defects: ${JSON.stringify(rq.hard_gate_defects)}`);
+    assert(Array.isArray(rq.tools) && rq.tools.length === 2, "ruleset_tool_quality.tools missing");
+    const dimensionKeys = ["purpose_clarity", "usage_guidelines", "behavioral_transparency", "parameter_semantics", "conciseness_structure", "contextual_completeness"];
+    const names = rq.tools.map((e: any) => e.name);
+    assert(JSON.stringify(names) === JSON.stringify([...names].sort()), "ruleset_tool_quality.tools is not sorted by registered name");
+    for (const entry of rq.tools) {
+      assert(entry.slug === "tqtest", `unexpected entry slug '${entry.slug}'`);
+      assert(entry.name === `tqtest_${entry.tool}`, `registered name mismatch '${entry.name}' for '${entry.tool}'`);
+      assert(typeof entry.title === "string" && entry.title.length > 0, `entry title missing for ${entry.name}`);
+      assert(entry.conformant === true && Array.isArray(entry.defects) && entry.defects.length === 0, `entry not conformant: ${JSON.stringify(entry)}`);
+      assert(entry.scores && typeof entry.scores === "object", `entry scores missing for ${entry.name}`);
+      for (const k of dimensionKeys) assert(typeof entry.scores[k] === "number", `entry ${entry.name} missing proxy ${k}`);
+      assert(typeof entry.tdqs === "number" && typeof entry.tier === "string", `entry score/tier missing for ${entry.name}`);
+      assert(entry.tier <= "B", `entry ${entry.name} tier ${entry.tier} below passing`);
+      assert(Array.isArray(entry.smells) && Array.isArray(entry.hard_gates), `entry smells/hard_gates missing for ${entry.name}`);
+    }
+    const mean = Math.round((rq.tools.reduce((s: number, e: any) => s + e.tdqs, 0) / rq.tools.length) * 10) / 10;
+    const min = Math.min(...rq.tools.map((e: any) => e.tdqs));
+    assert(rq.mean_tdqs === mean, `mean_tdqs ${rq.mean_tdqs} != ${mean}`);
+    assert(rq.min_tdqs === min, `min_tdqs ${rq.min_tdqs} != ${min}`);
+    const pkg = rq.packages?.tqtest;
+    assert(pkg && pkg.slug === "tqtest", "ruleset_tool_quality.packages.tqtest missing");
+    assert(pkg.tool_count === 2 && pkg.conformant === 2 && pkg.non_conformant === 0, `unexpected tqtest package breakdown: ${JSON.stringify(pkg)}`);
+    assert(pkg.mean_tdqs === rq.mean_tdqs && pkg.min_tdqs === rq.min_tdqs, "tqtest package aggregates disagree with top level");
+    assert(pkg.description_quality === rq.description_quality && pkg.description_quality_tier === rq.description_quality_tier, "tqtest package description quality disagrees with top level");
+    assert(Array.isArray(pkg.below_passing) && pkg.below_passing.length === 0, `tqtest package below passing: ${JSON.stringify(pkg.below_passing)}`);
+    assert(pkg.hard_gate_defects && Object.keys(pkg.hard_gate_defects).length === 0, `tqtest package hard-gate defects: ${JSON.stringify(pkg.hard_gate_defects)}`);
+    assert(Array.isArray(pkg.tools) && pkg.tools.length === 2, "tqtest package tools missing");
+    assert(Array.isArray(rq.load_errors) && rq.load_errors.length === 0, `unexpected load errors: ${JSON.stringify(rq.load_errors)}`);
+  });
   proc3.kill("SIGKILL");
+
+  // T644/T646 — test-only weak fixture and malformed package.
+  const weakTool = {
+    name: "weak_one", title: "Weak Tool", description: "weak_one", kind: "lookup",
+    group: "lookup", phases: ["none", "setup", "scene", "combat", "downtime", "closed"],
+    inputSchema: { type: "object", properties: { key: { type: "string" } } },
+  };
+  seedTQPackage([weakTool], "tqweak");
+  seedTQPackage([], "tqbroken", "{ not valid json");
+  const proc4 = await boot();
+  const health4 = JSON.parse(await call(proc4, "manage_diagnostics", { action: "health" }));
+
+  await test("T644/REQ-552: weak ruleset fixture falls below passing with a distinct tool-quality alert", () => {
+    const rq = health4.ruleset_tool_quality;
+    const weakName = "tqweak_weak_one";
+    assert(rq && typeof rq === "object", "spec_health.ruleset_tool_quality missing");
+    assert(Array.isArray(rq.tools) && rq.tools.length === 3, `expected 3 ruleset tools, got ${JSON.stringify(rq.tools?.length)}`);
+    assert(Array.isArray(rq.below_passing) && rq.below_passing.includes(weakName), `weak tool not in below_passing: ${JSON.stringify(rq.below_passing)}`);
+    assert(Array.isArray(rq.hard_gate_defects?.[weakName]) && rq.hard_gate_defects[weakName].length > 0, "weak tool hard-gate defects missing");
+    const entry = rq.tools.find((e: any) => e.name === weakName);
+    assert(entry, "weak tool entry missing");
+    assert(entry.tier > "B", `weak tool tier ${entry.tier} is passing`);
+    assert(entry.conformant === false && Array.isArray(entry.defects) && entry.defects.length > 0, "weak tool not flagged non-conformant");
+    assert(Array.isArray(entry.smells) && entry.smells.length > 0, "weak tool smells missing");
+    assert(Array.isArray(entry.hard_gates) && entry.hard_gates.some((g: any) => g.gate === "Tautological Description"), "weak tool tautology hard gate missing");
+    assert(typeof entry.tdqs === "number" && typeof entry.tier === "string", "weak tool score/tier missing");
+    assert(rq.conformant === 2 && rq.non_conformant === 1, `unexpected aggregate conformant counts: ${JSON.stringify({ conformant: rq.conformant, non_conformant: rq.non_conformant })}`);
+    const pkg = rq.packages?.tqweak;
+    assert(pkg && pkg.slug === "tqweak", "tqweak package breakdown missing");
+    assert(pkg.tool_count === 1 && pkg.conformant === 0 && pkg.non_conformant === 1, `unexpected tqweak breakdown: ${JSON.stringify(pkg)}`);
+    assert(Array.isArray(pkg.below_passing) && pkg.below_passing.includes(weakName), "weak tool missing from package below_passing");
+    assert(Array.isArray(pkg.hard_gate_defects?.[weakName]) && pkg.hard_gate_defects[weakName].length > 0, "weak tool missing from package hard_gate_defects");
+    const alerts = (health4.ruleset_package_alerts ?? []).filter((a: any) => a.slug === "tqweak" && String(a.reason ?? "").startsWith("[tool-quality]"));
+    assert(alerts.length === 1 && String(alerts[0].reason).includes("weak_one"), `weak tool-quality alert missing: ${JSON.stringify(alerts)}`);
+  });
+
+  await test("T644/REQ-552: malformed ruleset tools.json yields one load-error alert and load_errors entry", () => {
+    const alerts = health4.ruleset_package_alerts ?? [];
+    const brokenLoad = alerts.filter((a: any) => a.slug === "tqbroken" && String(a.reason ?? "").startsWith("[load-rejected]"));
+    assert(brokenLoad.length === 1, `expected one load-rejected alert for tqbroken, got ${JSON.stringify(brokenLoad)}`);
+    assert(String(brokenLoad[0].reason).includes("tqbroken") && String(brokenLoad[0].reason).includes("tools.json"), `load-error alert does not name slug and tools.json: ${JSON.stringify(brokenLoad[0])}`);
+    const brokenQuality = alerts.filter((a: any) => a.slug === "tqbroken" && String(a.reason ?? "").startsWith("[tool-quality]"));
+    assert(brokenQuality.length === 0, `malformed package emitted a tool-quality alert: ${JSON.stringify(brokenQuality)}`);
+    const rq = health4.ruleset_tool_quality;
+    assert(Array.isArray(rq?.load_errors), "ruleset_tool_quality.load_errors missing");
+    const errors = rq.load_errors.filter((e: any) => e.slug === "tqbroken");
+    assert(errors.length === 1 && String(errors[0].reason).includes("tools.json"), `tqbroken load_errors entry missing: ${JSON.stringify(rq.load_errors)}`);
+    assert(rq.load_errors.every((e: any, i: number, arr: any[]) => i === 0 || String(arr[i - 1].slug) <= String(e.slug)), "load_errors is not sorted by slug");
+  });
+
+  await test("T646/REQ-554: ruleset tools stay out of host-scoped spec_health.tdqs", () => {
+    const t = health4.tdqs;
+    assert(t && t.scope === "host", `spec_health.tdqs.scope '${t?.scope}' is not host`);
+    assert(t.tool_count === tools.length, `host tdqs.tool_count ${t.tool_count} != host tools ${tools.length}`);
+    const rulesetNames = (health4.ruleset_tool_quality?.tools ?? []).map((e: any) => e.name) as string[];
+    assert(rulesetNames.length === 3, `expected 3 ruleset tools in report, got ${rulesetNames.length}`);
+    for (const slug of ["tqtest", "tqweak", "tqbroken"]) {
+      const prefix = `${slug}_`;
+      assert(!t.below_passing.some((n: string) => n.startsWith(prefix)), `ruleset tool leaked into host below_passing: ${JSON.stringify(t.below_passing)}`);
+      assert(!Object.keys(t.hard_gate_defects ?? {}).some((n) => n.startsWith(prefix)), `ruleset tool leaked into host hard_gate_defects: ${JSON.stringify(Object.keys(t.hard_gate_defects ?? {}))}`);
+    }
+    assert(!rulesetNames.some((n) => t.below_passing.includes(n)), "ruleset tool leaked into host below_passing");
+    assert(!rulesetNames.some((n) => n in (t.hard_gate_defects ?? {})), "ruleset tool leaked into host hard_gate_defects");
+  });
+  proc4.kill("SIGKILL");
 
   // ── T648 (REQ-430): build-time ruleset package conformance gate.
   await test("T648/REQ-430: the package gate refuses a non-conformant tools.json and passes a conformant one", () => {

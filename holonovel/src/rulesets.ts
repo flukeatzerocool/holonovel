@@ -13,7 +13,14 @@ import { createRng, sessionRoll } from "./core/rng.js";
 import { configNumber } from "./core/config.js";
 import { preflightFreeSpace, type FreeSpaceBytesFn } from "./core/state.js";
 import { isSafeSlug, resolveWithin } from "./core/data-dir.js";
-import { applyHardGates } from "./core/tdqs.js";
+import {
+  applyHardGates,
+  scoreTool,
+  summarizeScores,
+  type Dimension,
+  type HardGateFinding,
+  type ToolDefinition,
+} from "./core/tdqs.js";
 import { PACKAGE_FORMAT } from "./generated/contract-fingerprints.js";
 import {
   validatePackageParserVerbs,
@@ -390,6 +397,120 @@ export function rulesetAnnotations(kind: RulesetToolSchema["kind"]): RulesetTool
   return { readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: false };
 }
 
+export interface RulesetToolQualityEntry {
+  slug: string;
+  tool: string;
+  name: string;
+  title: string;
+  kind: RulesetToolSchema["kind"];
+  conformant: boolean;
+  defects: string[];
+  scores: Record<Dimension, number>;
+  tdqs: number;
+  tier: string;
+  smells: Dimension[];
+  hard_gates: HardGateFinding[];
+}
+
+export interface RulesetPackageToolQuality {
+  slug: string;
+  tool_count: number;
+  mean_tdqs: number;
+  min_tdqs: number;
+  description_quality: number;
+  description_quality_tier: string;
+  below_passing: string[];
+  hard_gate_defects: Record<string, HardGateFinding[]>;
+  conformant: number;
+  non_conformant: number;
+  tools: RulesetToolQualityEntry[];
+}
+
+export interface RulesetToolQualityReport {
+  conformant: number;
+  non_conformant: number;
+  tool_count: number;
+  mean_tdqs: number;
+  min_tdqs: number;
+  description_quality: number;
+  description_quality_tier: string;
+  below_passing: string[];
+  hard_gate_defects: Record<string, HardGateFinding[]>;
+  tools: RulesetToolQualityEntry[];
+  packages: Record<string, RulesetPackageToolQuality>;
+  load_errors: { slug: string; reason: string }[];
+}
+
+interface PackageToolQualityState {
+  conformant: number;
+  alerts: { tool: string; defects: string[] }[];
+  quality: RulesetPackageToolQuality;
+}
+
+function scoreRulesetTool(slug: string, schema: RulesetToolSchema, siblings: string[]): RulesetToolQualityEntry {
+  const defects = validateToolSchema(schema);
+  const def: ToolDefinition = {
+    name: schema.name,
+    title: schema.title,
+    description: schema.description,
+    inputSchema: schema.inputSchema,
+    annotations: rulesetAnnotations(schema.kind),
+  };
+  const scored = scoreTool(def, siblings, RULESET_DESCRIPTION_BUDGET);
+  return {
+    slug,
+    tool: schema.name,
+    name: `${slug}_${schema.name}`,
+    title: schema.title,
+    kind: schema.kind,
+    conformant: defects.length === 0,
+    defects,
+    scores: scored.scores,
+    tdqs: scored.tdqs,
+    tier: scored.tier,
+    smells: scored.smells,
+    hard_gates: scored.hardGates,
+  };
+}
+
+function scoreRulesetTools(slug: string, tools: RulesetToolSchema[]): RulesetToolQualityEntry[] {
+  const siblings = tools.map((t) => t.name);
+  return tools.map((schema) => scoreRulesetTool(slug, schema, siblings));
+}
+
+function buildPackageToolQuality(
+  slug: string,
+  entries: RulesetToolQualityEntry[],
+  conformant: number,
+  nonConformant: number,
+): RulesetPackageToolQuality {
+  const summary = summarizeScores(
+    entries.map((e) => ({ name: e.name, tdqs: e.tdqs, tier: e.tier, hardGates: e.hard_gates })),
+  );
+  return {
+    slug,
+    tool_count: summary.toolCount,
+    mean_tdqs: summary.meanTdqs,
+    min_tdqs: summary.minTdqs,
+    description_quality: summary.descriptionQuality,
+    description_quality_tier: summary.descriptionQualityTier,
+    below_passing: summary.belowPassing,
+    hard_gate_defects: summary.hardGateDefects,
+    conformant,
+    non_conformant: nonConformant,
+    tools: entries,
+  };
+}
+
+function packageBudgetAlert(tools: RulesetToolSchema[]): { tool: string; defects: string[] } | null {
+  const aggregateTokens = Math.ceil(Buffer.byteLength(JSON.stringify(tools), "utf-8") / 4);
+  if (aggregateTokens <= RULESET_PACKAGE_TOOL_BUDGET) return null;
+  return {
+    tool: "(package)",
+    defects: [`aggregate tool budget exceeded: ${aggregateTokens} tokens > ${RULESET_PACKAGE_TOOL_BUDGET}`],
+  };
+}
+
 export function validateToolSchema(schema: RulesetToolSchema): string[] {
   const defects: string[] = [];
   if (!schema.title || String(schema.title).trim() === "") defects.push("missing title");
@@ -451,7 +572,10 @@ export class RulesetManager {
   private hydrated = new Map<string, RulesetPackage>();
   // REQ-430 — per-package tool-quality results computed at hydration: the count
   // of conformant tool schemas and the list of non-conformant ones with defects.
-  private toolQuality = new Map<string, { conformant: number; alerts: { tool: string; defects: string[] }[] }>();
+  private toolQuality = new Map<string, PackageToolQualityState>();
+  // REQ-430/REQ-552 — malformed tools.json per slug, cleared on a readable
+  // array or missing file; surfaced as one load-error alert and load_errors.
+  private toolSchemaErrors = new Map<string, string>();
   // REQ-389b/REQ-390a — packages whose load failed (content hash, unreadable
   // file) are recorded here so spec_health can surface the rejection without a
   // second hydration attempt.
@@ -481,6 +605,7 @@ export class RulesetManager {
     this.installed.clear();
     this.incompatible.clear();
     this.toolQuality.clear();
+    this.toolSchemaErrors.clear();
     this.loadFailures.clear();
     this.admittedVerbsBySlug.clear();
     this.verbRefusalsBySlug.clear();
@@ -552,6 +677,7 @@ export class RulesetManager {
     const clearData = (slug: string) => {
       this.hydrated.delete(slug);
       this.toolQuality.delete(slug);
+      this.toolSchemaErrors.delete(slug);
       this.loadFailures.delete(slug);
       this.admittedVerbsBySlug.delete(slug);
       this.verbRefusalsBySlug.delete(slug);
@@ -726,6 +852,12 @@ export class RulesetManager {
     return [...this.loadFailures.entries()].map(([slug, reason]) => ({ slug, reason: `[load-rejected] ${reason}` }));
   }
 
+  toolSchemaErrorsFor(): { slug: string; reason: string }[] {
+    return [...this.toolSchemaErrors.entries()]
+      .map(([slug, reason]) => ({ slug, reason }))
+      .sort((a, b) => a.slug.localeCompare(b.slug));
+  }
+
   // REQ-430 — non-conformant ruleset-derived tools, surfaced in spec_health
   // naming slug, tool, and defects. Only hydrated packages are validated
   // (validation happens at load, i.e. at hydration).
@@ -745,6 +877,56 @@ export class RulesetManager {
       nonConformant += q.alerts.length;
     }
     return { conformant, non_conformant: nonConformant };
+  }
+
+  // REQ-552/REQ-554 — per-tool deterministic TDQS proxies for installed
+  // ruleset tools, computed from declared tools.json without hydration.
+  toolQualityReport(): RulesetToolQualityReport {
+    const packages: Record<string, RulesetPackageToolQuality> = {};
+    const allEntries: RulesetToolQualityEntry[] = [];
+    let conformantTotal = 0;
+    let nonConformantTotal = 0;
+    const slugs = this.installedSlugs().slice().sort((a, b) => a.localeCompare(b));
+    for (const slug of slugs) {
+      const tools = this.toolSchemas(slug);
+      const entries = scoreRulesetTools(slug, tools);
+      const alerts: { tool: string; defects: string[] }[] = [];
+      for (const entry of entries) {
+        if (!entry.conformant) alerts.push({ tool: entry.tool, defects: entry.defects });
+      }
+      const budget = packageBudgetAlert(tools);
+      if (budget) alerts.push(budget);
+      const conformant = entries.filter((e) => e.conformant).length;
+      const nonConformant = alerts.length;
+      packages[slug] = buildPackageToolQuality(slug, entries, conformant, nonConformant);
+      allEntries.push(...entries);
+      conformantTotal += conformant;
+      nonConformantTotal += nonConformant;
+    }
+    allEntries.sort((a, b) => a.name.localeCompare(b.name));
+    const summary = summarizeScores(
+      allEntries.map((e) => ({ name: e.name, tdqs: e.tdqs, tier: e.tier, hardGates: e.hard_gates })),
+    );
+    const loadErrorMap = new Map<string, string>();
+    for (const [slug, reason] of this.loadFailures) loadErrorMap.set(slug, reason);
+    for (const [slug, reason] of this.toolSchemaErrors) if (!loadErrorMap.has(slug)) loadErrorMap.set(slug, reason);
+    const load_errors = [...loadErrorMap.entries()]
+      .map(([slug, reason]) => ({ slug, reason }))
+      .sort((a, b) => a.slug.localeCompare(b.slug));
+    return {
+      conformant: conformantTotal,
+      non_conformant: nonConformantTotal,
+      tool_count: summary.toolCount,
+      mean_tdqs: summary.meanTdqs,
+      min_tdqs: summary.minTdqs,
+      description_quality: summary.descriptionQuality,
+      description_quality_tier: summary.descriptionQualityTier,
+      below_passing: summary.belowPassing,
+      hard_gate_defects: summary.hardGateDefects,
+      tools: allEntries,
+      packages,
+      load_errors,
+    };
   }
 
   isInstalled(slug: string): boolean {
@@ -811,14 +993,14 @@ export class RulesetManager {
     this.hydrated.set(slug, pkg);
     // REQ-430 — validate tool schemas at load; non-conformant tools stay
     // registered but are flagged in spec_health (never block package loading).
-    const alerts: { tool: string; defects: string[] }[] = [];
-    let conformant = 0;
-    for (const schema of pkg.tools) {
-      const defects = validateToolSchema(schema);
-      if (defects.length === 0) conformant++;
-      else alerts.push({ tool: schema.name, defects });
-    }
-    this.toolQuality.set(slug, { conformant, alerts });
+    const entries = scoreRulesetTools(slug, pkg.tools);
+    const alerts = entries.filter((e) => !e.conformant).map((e) => ({ tool: e.tool, defects: e.defects }));
+    const conformant = entries.filter((e) => e.conformant).length;
+    this.toolQuality.set(slug, {
+      conformant,
+      alerts,
+      quality: buildPackageToolQuality(slug, entries, conformant, alerts.length),
+    });
     return pkg;
   }
 
@@ -829,12 +1011,19 @@ export class RulesetManager {
   // contributes no tools; other packages are unaffected.
   toolSchemas(slug: string): RulesetToolSchema[] {
     const p = path.join(this.installDir, slug, "tools.json");
-    if (!fs.existsSync(p)) return [];
+    if (!fs.existsSync(p)) {
+      this.toolSchemaErrors.delete(slug);
+      return [];
+    }
     try {
-      return JSON.parse(fs.readFileSync(p, "utf-8")) as RulesetToolSchema[];
-    } catch {
-      // Malformed tools.json — treat as no tools; hydration will surface the
-      // defect (hash/parse) when the package is actually used.
+      const parsed = JSON.parse(fs.readFileSync(p, "utf-8"));
+      if (!Array.isArray(parsed)) throw new Error("tools.json must contain an array");
+      this.toolSchemaErrors.delete(slug);
+      return parsed as RulesetToolSchema[];
+    } catch (e: any) {
+      // Malformed tools.json — treat as no tools and record one load error;
+      // existing callers (digest, action catalog) stay non-throwing.
+      this.toolSchemaErrors.set(slug, `Ruleset '${slug}' has an unreadable tools.json: ${e?.message ?? e}`);
       return [];
     }
   }
@@ -873,19 +1062,17 @@ export class RulesetManager {
   // tools.json) without hydrating its index/model, so non-conformant tools are
   // flagged in spec_health while REQ-390 lazy hydration is preserved.
   validateDeclaredToolSchemas(slug: string, tools: RulesetToolSchema[]): void {
-    const alerts: { tool: string; defects: string[] }[] = [];
-    let conformant = 0;
-    for (const schema of tools) {
-      const defects = validateToolSchema(schema);
-      if (defects.length === 0) conformant++;
-      else alerts.push({ tool: schema.name, defects });
-    }
+    const entries = scoreRulesetTools(slug, tools);
+    const alerts = entries.filter((e) => !e.conformant).map((e) => ({ tool: e.tool, defects: e.defects }));
+    const conformant = entries.filter((e) => e.conformant).length;
     // REQ-430 — the package's aggregate tools/list contribution.
-    const aggregateTokens = Math.ceil(Buffer.byteLength(JSON.stringify(tools), "utf-8") / 4);
-    if (aggregateTokens > RULESET_PACKAGE_TOOL_BUDGET) {
-      alerts.push({ tool: "(package)", defects: [`aggregate tool budget exceeded: ${aggregateTokens} tokens > ${RULESET_PACKAGE_TOOL_BUDGET}`] });
-    }
-    this.toolQuality.set(slug, { conformant, alerts });
+    const budget = packageBudgetAlert(tools);
+    if (budget) alerts.push(budget);
+    this.toolQuality.set(slug, {
+      conformant,
+      alerts,
+      quality: buildPackageToolQuality(slug, entries, conformant, alerts.length),
+    });
   }
 
   // REQ-390b/REQ-558d — read a package's index for an informational report
@@ -1029,6 +1216,7 @@ export class RulesetManager {
     this.installed.delete(slug);
     this.hydrated.delete(slug);
     this.toolQuality.delete(slug);
+    this.toolSchemaErrors.delete(slug);
     this.loadFailures.delete(slug);
     this.admittedVerbsBySlug.delete(slug);
     this.verbRefusalsBySlug.delete(slug);

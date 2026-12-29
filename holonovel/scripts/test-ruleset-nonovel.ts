@@ -97,12 +97,12 @@ function installFixture(opts: { slug?: string; legacy?: boolean } = {}): string 
     },
   };
   const tools = [
-    { name: "search_rules", title: "Search Rules", description: "Search the fixture. Use when: term unknown. Do NOT use when: type known — use lookup_thing.", kind: "search", inputSchema: { type: "object", properties: { query: { type: "string", description: "Term." } }, required: ["query"] } },
-    { name: "lookup_thing", title: "Look Up Thing", description: "Look up a thing by name. Use when: resolving a thing. Do NOT use when: unknown — use search_rules.", kind: "lookup", collection: "things", inputSchema: { type: "object", properties: { key: { type: "string", description: "Thing name." } }, required: ["key"] } },
-    { name: "roll_check", title: "Roll Check", description: "Roll a fixture check. Use when: attempting a check. Do NOT use when: rolling damage — use roll_dice.", kind: "roll", defaultDice: "1d100", inputSchema: { type: "object", properties: { modifier: { type: "number", description: "Skill percentage." }, dice: { type: "string", description: "Optional dice notation; defaults to 1d100." } }, required: ["modifier"] } },
-    { name: "roll_on_table", title: "Roll on Table", description: "Roll on a fixture table. Use when: resolving a table. Do NOT use when: looking up a thing — use lookup_thing.", kind: "table", collection: "tables", inputSchema: { type: "object", properties: { table: { type: "string", description: "Table name." } }, required: ["table"] } },
-    { name: "core_mechanic", title: "Core Mechanic", description: "Return the fixture core mechanic. Use when: asked how a check resolves. Do NOT use when: rolling — use roll_check.", kind: "info", inputSchema: { type: "object", properties: {} } },
-    { name: "orphan_info", title: "Orphan Info", description: "An info tool with no backing model entry. Use when: testing. Do NOT use when: real use — use core_mechanic.", kind: "info", inputSchema: { type: "object", properties: {} } },
+    { name: "search_rules", title: "Search Rules", description: "Search the fixture. Use when: term unknown. Do NOT use when: type known — use lookup_thing.", kind: "search", group: "lookup", phases: ["none", "setup", "scene", "combat", "downtime", "closed"], inputSchema: { type: "object", properties: { query: { type: "string", description: "Term." } }, required: ["query"] } },
+    { name: "lookup_thing", title: "Look Up Thing", description: "Look up a thing by name. Use when: resolving a thing. Do NOT use when: unknown — use search_rules.", kind: "lookup", collection: "things", group: "lookup", phases: ["none", "setup", "scene", "combat", "downtime", "closed"], inputSchema: { type: "object", properties: { key: { type: "string", description: "Thing name." } }, required: ["key"] } },
+    { name: "roll_check", title: "Roll Check", description: "Roll a fixture check. Use when: attempting a check. Do NOT use when: rolling damage — use roll_dice.", kind: "roll", defaultDice: "1d100", group: "resolve", phases: ["none", "setup", "scene", "combat", "downtime", "closed"], inputSchema: { type: "object", properties: { modifier: { type: "number", description: "Skill percentage." }, dice: { type: "string", description: "Optional dice notation; defaults to 1d100." } }, required: ["modifier"] } },
+    { name: "roll_on_table", title: "Roll on Table", description: "Roll on a fixture table. Use when: resolving a table. Do NOT use when: looking up a thing — use lookup_thing.", kind: "table", collection: "tables", group: "lookup", phases: ["none", "setup", "scene", "combat", "downtime", "closed"], inputSchema: { type: "object", properties: { table: { type: "string", description: "Table name." } }, required: ["table"] } },
+    { name: "core_mechanic", title: "Core Mechanic", description: "Return the fixture core mechanic. Use when: asked how a check resolves. Do NOT use when: rolling — use roll_check.", kind: "info", group: "lookup", phases: ["none", "setup", "scene", "combat", "downtime", "closed"], inputSchema: { type: "object", properties: {} } },
+    { name: "orphan_info", title: "Orphan Info", description: "An info tool with no backing model entry. Use when: testing. Do NOT use when: real use — use core_mechanic.", kind: "info", group: "lookup", phases: ["none", "setup", "scene", "combat", "downtime", "closed"], inputSchema: { type: "object", properties: {} } },
     { name: "create_hero", title: "Create Hero", description: "Create a Hero through a declared workflow. Use when: starting a hero. Do NOT use when: looking a thing up — use lookup_thing.", kind: "create", group: "author", phases: ["none", "setup", "scene", "closed"], inputSchema: { type: "object", properties: { name: { type: "string", description: "Hero name." } }, required: ["name"] } },
   ];
   const resources: any[] = [];
@@ -122,6 +122,54 @@ function installFixture(opts: { slug?: string; legacy?: boolean } = {}): string 
     writeFileSync(join(dir, name), JSON.stringify(obj, null, 2) + "\n");
   }
   return slug;
+}
+
+function installWeakFixture(slug: string): void {
+  const index: any[] = [];
+  const model: Record<string, any> = {};
+  const tools = [
+    { name: "weak_tool", title: "Weak Tool", description: "weak_tool", kind: "lookup", group: "lookup", phases: ["none", "setup", "scene", "combat", "downtime", "closed"], inputSchema: { type: "object", properties: { key: { type: "string" } } } },
+  ];
+  const resources: any[] = [];
+  const prompts: any[] = [];
+  const manifest = {
+    slug,
+    name: "Weak Ruleset Fixture (REQ-552)",
+    host_version: "0.0.0",
+    package_format: PACKAGE_FORMAT,
+    content_hash: computeContentHash(index, model, tools, resources, prompts),
+    built_at: new Date().toISOString(),
+    counts: {},
+  };
+  const dir = join(DATA_DIR, "rulesets", slug);
+  mkdirSync(dir, { recursive: true });
+  for (const [name, obj] of Object.entries({ "manifest.json": manifest, "index.json": index, "model.json": model, "tools.json": tools, "resources.json": resources, "prompts.json": prompts })) {
+    writeFileSync(join(dir, name), JSON.stringify(obj, null, 2) + "\n");
+  }
+}
+
+function installMalformedFixture(slug: string): void {
+  const index: any[] = [];
+  const model: Record<string, any> = {};
+  const resources: any[] = [];
+  const prompts: any[] = [];
+  const manifest = {
+    slug,
+    name: "Malformed Ruleset Fixture (REQ-552)",
+    host_version: "0.0.0",
+    package_format: PACKAGE_FORMAT,
+    content_hash: computeContentHash(index, model, [], resources, prompts),
+    built_at: new Date().toISOString(),
+    counts: {},
+  };
+  const dir = join(DATA_DIR, "rulesets", slug);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
+  writeFileSync(join(dir, "index.json"), JSON.stringify(index, null, 2) + "\n");
+  writeFileSync(join(dir, "model.json"), JSON.stringify(model, null, 2) + "\n");
+  writeFileSync(join(dir, "tools.json"), "{ not valid json");
+  writeFileSync(join(dir, "resources.json"), JSON.stringify(resources, null, 2) + "\n");
+  writeFileSync(join(dir, "prompts.json"), JSON.stringify(prompts, null, 2) + "\n");
 }
 
 // REQ-560 — replay an emitted package supplied with `--package`.
@@ -447,6 +495,82 @@ async function main() {
     assertContains(out, SLUG, "installed package reported");
     assertNotContains(out, "N/A — ruleset-free", "confidence reflects installed packages");
     await kill(p);
+  });
+
+  await test("T651/REQ-552: spec_health reports per-tool ruleset TDQS proxies without hydrating", async () => {
+    const p = await boot();
+    const health = JSON.parse(await call(p, "manage_diagnostics", { action: "health" }));
+    try {
+      if (health.rulesets_hydrated !== 0) throw new Error(`health call hydrated packages: ${health.rulesets_hydrated}`);
+      const rq = health.ruleset_tool_quality;
+      if (!rq || typeof rq !== "object") throw new Error("spec_health.ruleset_tool_quality missing");
+      const pkg = rq.packages?.[SLUG];
+      if (!pkg || pkg.slug !== SLUG) throw new Error(`ruleset_tool_quality.packages.${SLUG} missing`);
+      const dimensionKeys = ["purpose_clarity", "usage_guidelines", "behavioral_transparency", "parameter_semantics", "conciseness_structure", "contextual_completeness"];
+      const declared = ["search_rules", "lookup_thing", "roll_check", "roll_on_table", "core_mechanic", "orphan_info", "create_hero"];
+      if (pkg.tool_count !== declared.length) throw new Error(`package tool_count ${pkg.tool_count} != ${declared.length}`);
+      if (pkg.conformant !== declared.length || pkg.non_conformant !== 0) throw new Error(`unexpected package counts: ${JSON.stringify({ conformant: pkg.conformant, non_conformant: pkg.non_conformant })}`);
+      for (const tool of declared) {
+        const name = `${SLUG}_${tool}`;
+        const entry = (pkg.tools ?? []).find((e: any) => e.name === name);
+        if (!entry) throw new Error(`missing tool entry ${name}`);
+        if (entry.slug !== SLUG || entry.tool !== tool) throw new Error(`tool entry identity mismatch for ${name}`);
+        if (entry.conformant !== true || !Array.isArray(entry.defects) || entry.defects.length !== 0) throw new Error(`tool ${name} not conformant: ${JSON.stringify(entry.defects)}`);
+        if (!entry.scores || typeof entry.scores !== "object") throw new Error(`tool ${name} missing scores`);
+        for (const k of dimensionKeys) if (typeof entry.scores[k] !== "number") throw new Error(`tool ${name} missing proxy ${k}`);
+        if (typeof entry.tdqs !== "number" || typeof entry.tier !== "string") throw new Error(`tool ${name} missing tdqs/tier`);
+        if (entry.tier > "B") throw new Error(`tool ${name} tier ${entry.tier} below passing`);
+        if (!Array.isArray(entry.smells) || !Array.isArray(entry.hard_gates)) throw new Error(`tool ${name} missing smells/hard_gates`);
+      }
+      for (const key of ["mean_tdqs", "min_tdqs", "description_quality"]) {
+        if (typeof pkg[key] !== "number" || typeof rq[key] !== "number") throw new Error(`missing aggregate ${key}`);
+      }
+      if (!["A", "B", "C", "D", "F"].includes(pkg.description_quality_tier) || !["A", "B", "C", "D", "F"].includes(rq.description_quality_tier)) throw new Error("bad description_quality_tier");
+      if (!Array.isArray(pkg.below_passing) || pkg.below_passing.length !== 0) throw new Error(`package below_passing not empty: ${JSON.stringify(pkg.below_passing)}`);
+      if (!pkg.hard_gate_defects || Object.keys(pkg.hard_gate_defects).length !== 0) throw new Error(`package hard_gate_defects not empty: ${JSON.stringify(pkg.hard_gate_defects)}`);
+      const tdqs = health.tdqs;
+      if (!tdqs || tdqs.scope !== "host") throw new Error(`spec_health.tdqs.scope '${tdqs?.scope}' is not host`);
+      const rulesetNames = (rq.tools ?? []).map((e: any) => e.name) as string[];
+      for (const name of rulesetNames) {
+        if (tdqs.below_passing?.includes(name)) throw new Error(`ruleset tool ${name} leaked into health.tdqs.below_passing`);
+        if (name in (tdqs.hard_gate_defects ?? {})) throw new Error(`ruleset tool ${name} leaked into health.tdqs.hard_gate_defects`);
+      }
+    } finally {
+      await kill(p);
+    }
+  });
+
+  // T651 — test-only weak and malformed packages in the same data root.
+  const WEAK_SLUG = "weak651";
+  const BROKEN_SLUG = "broken651";
+  installWeakFixture(WEAK_SLUG);
+  installMalformedFixture(BROKEN_SLUG);
+
+  await test("T651/REQ-552: weak and malformed ruleset packages surface as below passing, distinct alerts, and load_errors", async () => {
+    const p = await boot();
+    const health = JSON.parse(await call(p, "manage_diagnostics", { action: "health" }));
+    try {
+      const rq = health.ruleset_tool_quality;
+      if (!rq || typeof rq !== "object") throw new Error("spec_health.ruleset_tool_quality missing");
+      const weakName = `${WEAK_SLUG}_weak_tool`;
+      if (!Array.isArray(rq.below_passing) || !rq.below_passing.includes(weakName)) throw new Error(`weak tool missing from below_passing: ${JSON.stringify(rq.below_passing)}`);
+      if (!Array.isArray(rq.hard_gate_defects?.[weakName]) || rq.hard_gate_defects[weakName].length === 0) throw new Error("weak tool hard_gate_defects missing");
+      const weakPkg = rq.packages?.[WEAK_SLUG];
+      if (!weakPkg || !Array.isArray(weakPkg.below_passing) || !weakPkg.below_passing.includes(weakName)) throw new Error("weak tool missing from package below_passing");
+      if (!Array.isArray(weakPkg.hard_gate_defects?.[weakName]) || weakPkg.hard_gate_defects[weakName].length === 0) throw new Error("weak tool missing from package hard_gate_defects");
+      const alerts = health.ruleset_package_alerts ?? [];
+      const weakQuality = alerts.filter((a: any) => a.slug === WEAK_SLUG && String(a.reason ?? "").startsWith("[tool-quality]"));
+      if (weakQuality.length !== 1 || !String(weakQuality[0].reason).includes("weak_tool")) throw new Error(`weak tool-quality alert missing: ${JSON.stringify(weakQuality)}`);
+      const brokenLoad = alerts.filter((a: any) => a.slug === BROKEN_SLUG && String(a.reason ?? "").startsWith("[load-rejected]"));
+      if (brokenLoad.length !== 1 || !String(brokenLoad[0].reason).includes("tools.json") || !String(brokenLoad[0].reason).includes(BROKEN_SLUG)) throw new Error(`malformed load-rejected alert missing: ${JSON.stringify(brokenLoad)}`);
+      const brokenQuality = alerts.filter((a: any) => a.slug === BROKEN_SLUG && String(a.reason ?? "").startsWith("[tool-quality]"));
+      if (brokenQuality.length !== 0) throw new Error(`malformed package emitted a tool-quality alert: ${JSON.stringify(brokenQuality)}`);
+      if (!Array.isArray(rq.load_errors)) throw new Error("ruleset_tool_quality.load_errors missing");
+      const loadErrors = rq.load_errors.filter((e: any) => e.slug === BROKEN_SLUG);
+      if (loadErrors.length !== 1 || !String(loadErrors[0].reason).includes("tools.json")) throw new Error(`malformed package load_errors entry missing: ${JSON.stringify(rq.load_errors)}`);
+    } finally {
+      await kill(p);
+    }
   });
 
   await test("T653/REQ-560: every declared tool replays without [NOT_FOUND]", async () => {

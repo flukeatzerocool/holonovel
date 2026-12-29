@@ -2577,10 +2577,11 @@ export function buildSpecHealth(): Record<string, unknown> {
           ...rulesets.incompatibleSlugs(),
           ...(rulesetSurface as any).loadErrors.map((e: any) => ({ slug: e.slug, reason: `[load-rejected] ${e.reason}` })),
           ...rulesets.loadFailuresFor(),
+          ...rulesets.toolSchemaErrorsFor().map((e) => ({ slug: e.slug, reason: `[load-rejected] ${e.reason}` })),
           ...rulesets.toolQualityAlerts().map((a) => ({ slug: a.slug, reason: `[tool-quality] ${a.tool}: ${a.defects.join("; ")}` })),
         ]
       : undefined,
-    ruleset_tool_quality: isGM ? rulesets.toolQualityCounts() : undefined,
+    ruleset_tool_quality: isGM ? rulesets.toolQualityReport() : undefined,
     legacy_package_rebuilds: isGM
       ? rulesets.toolQualityAlerts()
           .filter((a) => a.defects.some((d) => d.includes("surface group") || d.includes("surface phases")))

@@ -541,6 +541,40 @@ export function shadowCandidatesWithCosts(items: { name: string; description: st
   return out;
 }
 
+export interface ScoreSummaryEntry {
+  name: string;
+  tdqs: number;
+  tier: string;
+  hardGates: HardGateFinding[];
+}
+
+export interface ScoreSummary {
+  toolCount: number;
+  minTdqs: number;
+  meanTdqs: number;
+  descriptionQuality: number;
+  descriptionQualityTier: string;
+  belowPassing: string[];
+  hardGateDefects: Record<string, HardGateFinding[]>;
+}
+
+export function summarizeScores(entries: ScoreSummaryEntry[]): ScoreSummary {
+  const mean = entries.length === 0 ? 0 : entries.reduce((s, t) => s + t.tdqs, 0) / entries.length;
+  const min = entries.length === 0 ? 0 : Math.min(...entries.map((t) => t.tdqs));
+  const descriptionQuality = round1(Math.round((0.6 * mean + 0.4 * min) * 100), 100);
+  const hardGateDefects: Record<string, HardGateFinding[]> = {};
+  for (const t of entries) if (t.hardGates.length > 0) hardGateDefects[t.name] = t.hardGates;
+  return {
+    toolCount: entries.length,
+    minTdqs: Math.round(min * 10) / 10,
+    meanTdqs: Math.round(mean * 10) / 10,
+    descriptionQuality,
+    descriptionQualityTier: computeTier(descriptionQuality),
+    belowPassing: entries.filter((t) => t.tier > PASSING_TIER).map((t) => t.name),
+    hardGateDefects,
+  };
+}
+
 export interface ConformanceReport {
   toolCount: number;
   minTdqs: number;
@@ -555,20 +589,15 @@ export interface ConformanceReport {
 
 export function conformanceReport(defs: ToolDefinition[], budget = DESCRIPTION_BUDGET_FALLBACK, disambiguation?: Record<string, string[]>): ConformanceReport {
   const siblings = defs.map((d) => d.name);
-  const scored = defs.map((d) => scoreTool(d, siblings, budget));
-  const mean = scored.length === 0 ? 0 : scored.reduce((s, t) => s + t.tdqs, 0) / scored.length;
-  const min = scored.length === 0 ? 0 : Math.min(...scored.map((t) => t.tdqs));
-  const descriptionQuality = round1(Math.round((0.6 * mean + 0.4 * min) * 100), 100);
-  const hardGateDefects: Record<string, HardGateFinding[]> = {};
-  for (const t of scored) if (t.hardGates.length > 0) hardGateDefects[t.name] = t.hardGates;
+  const summary = summarizeScores(defs.map((d) => scoreTool(d, siblings, budget)));
   return {
-    toolCount: defs.length,
-    minTdqs: Math.round(min * 10) / 10,
-    meanTdqs: Math.round(mean * 10) / 10,
-    descriptionQuality,
-    descriptionQualityTier: computeTier(descriptionQuality),
-    belowPassing: scored.filter((t) => t.tier > PASSING_TIER).map((t) => t.name),
-    hardGateDefects,
+    toolCount: summary.toolCount,
+    minTdqs: summary.minTdqs,
+    meanTdqs: summary.meanTdqs,
+    descriptionQuality: summary.descriptionQuality,
+    descriptionQualityTier: summary.descriptionQualityTier,
+    belowPassing: summary.belowPassing,
+    hardGateDefects: summary.hardGateDefects,
     coherence: coherenceProxies(defs, disambiguation),
     shadowingRisks: shadowCandidates(defs),
   };
