@@ -630,4 +630,5 @@ Bucket legend: A = certain gap (no source citation) · B = needs review (cited, 
 | REQ-673 | Package surface declarations | 5.3 Tools, Resources, and Lookups | C | T828 | — |
 | REQ-674 | Ruleset index search ranking | 5.3 Tools, Resources, and Lookups | C | T829 | — |
 | REQ-675 | Extraction coverage accounting | 5.2 Extraction and Confidence | E | T830 | — |
+| REQ-676 | Web source conversion and Build intake | 5.2 Extraction and Confidence | E | T831 | — |
 

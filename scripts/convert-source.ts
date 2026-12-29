@@ -14,7 +14,7 @@
  * pdfinfo (the OCR path also checks pdftoppm and tesseract). A missing utility
  * exits 1 naming it. Optional PyMuPDF falls back to poppler.
  *
- * Usage: npx tsx scripts/convert-source.ts <probe|annotate|fidelity> ...
+ * Usage: npx tsx scripts/convert-source.ts <probe|annotate|fetch|web-fidelity|fidelity> ...
  * Exit codes: 0 = success, 1 = usage/validation/missing-utility failure,
  * 2 = fatal unreadable input or unexpected error.
  */
@@ -33,6 +33,13 @@ import {
   type ConversionComparison,
 } from "./lib/convert-pdf.js";
 import { sha256 } from "./lib/hash.js";
+import {
+  annotateWebSnapshot,
+  computeWebFidelity,
+  defaultWebSlug,
+  fetchWebSource,
+  writeWebSnapshot,
+} from "./lib/convert-web.js";
 import { mkTempRoot } from "./lib/temp.js";
 
 const USAGE = `Usage: npx tsx scripts/convert-source.ts <command> [options]
@@ -41,7 +48,18 @@ Commands:
   probe <pdf>                                  Print PDF capability probe JSON.
   annotate <pdf> --out <md>                    Write annotated ATX Markdown.
   combine --out <combined.md> <label=md>...    Combine annotated Markdown with prefixed anchors.
+  fetch <url> --out <dir>                      Download an HTML source snapshot and annotated Markdown.
+  web-fidelity <snapshot> --converted <md> --out <json>  Emit report-only HTML fidelity.
   fidelity <pdf> --converted <md> --out <json> Emit the Appendix G.5 record.
+
+Fetch options (Appendix G.4 defaults):
+  --slug <slug>        Output file name under source/ (default derived from URL).
+  --max-pages <n>      Page budget (default 200).
+  --max-depth <n>      Crawl depth (default 3).
+  --delay-ms <n>       Minimum delay between requests (default 1000).
+  --timeout-ms <n>     Per-page timeout (default 30000).
+  --retries <n>        Retries per failed page (default 3).
+  --max-bytes <n>      Per-page byte cap (default 5000000).
 
 Fidelity options:
   --comparison <page>:<converter>:<disagreements>:<disposition>  (repeatable)
@@ -67,6 +85,13 @@ const VALUE_FLAGS = new Set([
   "--source-workflow",
   "--converter",
   "--converter-version",
+  "--slug",
+  "--max-pages",
+  "--max-depth",
+  "--delay-ms",
+  "--timeout-ms",
+  "--retries",
+  "--max-bytes",
 ]);
 
 class CliError extends Error {
@@ -145,6 +170,75 @@ function parseArtifact(raw: string): ConversionArtifactRow {
     fail(`invalid --artifact '${raw}' (expected <page>:<kind>:<disposition>:<description>)`);
   }
   return { page, kind, disposition, description };
+}
+
+function parseIntegerFlag(args: string[], flag: string, fallback: number): number {
+  const raw = flagValue(args, flag);
+  if (raw === null) return fallback;
+  const value = Number.parseInt(raw, 10);
+  if (!Number.isFinite(value) || value < 0) fail(`${flag} must be a non-negative integer`);
+  return value;
+}
+
+function runWebFidelity(args: string[]): number {
+  rejectUnknown(args, new Set(["--converted", "--out", "--help", "-h"]), USAGE, new Set(["--converted", "--out"]));
+  const snapshot = firstPositional(args);
+  if (!snapshot) fail("web-fidelity: missing <snapshot>");
+  if (!existsSync(snapshot)) fail(`cannot read snapshot directory ${snapshot}`, 2);
+  const converted = flagValue(args, "--converted");
+  if (!converted) fail("web-fidelity: --converted is required");
+  const out = flagValue(args, "--out");
+  if (!out) fail("web-fidelity: --out is required");
+  if (!existsSync(converted)) fail(`cannot read converted Markdown ${converted}`, 2);
+  const report = computeWebFidelity(snapshot, converted);
+  writeFileSync(out, JSON.stringify(report, null, 2) + "\n");
+  console.log(`wrote report-only HTML fidelity → ${out}`);
+  return 0;
+}
+
+async function runFetch(args: string[]): Promise<number> {
+  rejectUnknown(
+    args,
+    new Set([
+      "--out", "--slug", "--max-pages", "--max-depth", "--delay-ms",
+      "--timeout-ms", "--retries", "--max-bytes", "--help", "-h",
+    ]),
+    USAGE,
+    new Set([
+      "--out", "--slug", "--max-pages", "--max-depth", "--delay-ms",
+      "--timeout-ms", "--retries", "--max-bytes",
+    ]),
+  );
+  const url = firstPositional(args);
+  if (!url) fail("fetch: missing <url>");
+  if (!/^https?:\/\//i.test(url)) fail(`fetch: invalid URL '${url}' (expected http(s)://)`);
+  const out = flagValue(args, "--out");
+  if (!out) fail("fetch: --out is required");
+  const slug = flagValue(args, "--slug") ?? undefined;
+  if (slug !== undefined && !/^[a-z0-9-]+$/.test(slug)) {
+    fail(`fetch: invalid --slug '${slug}' (expected [a-z0-9-]+)`);
+  }
+  const result = await fetchWebSource(url, {
+    slug: slug ?? defaultWebSlug(url),
+    maxPages: parseIntegerFlag(args, "--max-pages", 200),
+    maxDepth: parseIntegerFlag(args, "--max-depth", 3),
+    delayMs: parseIntegerFlag(args, "--delay-ms", 1000),
+    timeoutMs: parseIntegerFlag(args, "--timeout-ms", 30000),
+    retries: parseIntegerFlag(args, "--retries", 3),
+    maxBytes: parseIntegerFlag(args, "--max-bytes", 5_000_000),
+  });
+  writeWebSnapshot(out, result);
+  const mechanical = result.snapshot.pages.filter((page) => page.classification === "mechanical");
+  if (mechanical.length === 0) {
+    const reasons = result.snapshot.skipped.map((skip) => `${skip.url}: ${skip.reason}`).join("; ");
+    fail(`fetch: no mechanical pages fetched for ${url}${reasons ? ` (${reasons})` : ""}`);
+  }
+  const annotated = annotateWebSnapshot(out, { slug: result.snapshot.slug });
+  console.log(
+    `fetched ${mechanical.length} page(s), skipped ${annotated.skipped_count} → ${out} ` +
+      `(snapshot ${result.snapshot.snapshot_sha256.slice(0, 12)}…, markdown ${annotated.page_count} page(s))`,
+  );
+  return 0;
 }
 
 function runProbe(args: string[]): number {
@@ -354,7 +448,7 @@ function runFidelity(args: string[]): number {
   }
 }
 
-function main(): number {
+async function main(): Promise<number> {
   const argv = process.argv.slice(2);
   if (handleHelp(argv, USAGE)) return 0;
   const command = argv[0];
@@ -365,6 +459,8 @@ function main(): number {
   const args = argv.slice(1);
   if (command === "probe") return runProbe(args);
   if (command === "annotate") return runAnnotate(args);
+  if (command === "fetch") return runFetch(args);
+  if (command === "web-fidelity") return runWebFidelity(args);
   if (command === "combine") return runCombine(args);
   if (command === "fidelity") return runFidelity(args);
   console.error(`unknown command: ${command}`);
@@ -373,7 +469,7 @@ function main(): number {
 }
 
 try {
-  process.exit(main());
+  process.exit(await main());
 } catch (error) {
   if (error instanceof CliError) {
     console.error(error.message);

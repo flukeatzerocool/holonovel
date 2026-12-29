@@ -88,3 +88,36 @@ names (`schema_version`, `run_id`, `extraction`, `search`, `conversion`,
 `answers`). Keep manifests and any commercial evaluation data outside the
 repository; only synthetic fixtures or aggregate, license-safe measurements
 enter `holonovel/DECISIONS.md` and `CHANGELOG.md`.
+
+## 7. Web sources and bubblewrap sandbox
+
+For a web-source evaluation (REQ-676), split fetch from evaluation:
+
+1. **Trusted fetch phase** runs outside the sandbox: `convert-source fetch`
+   writes the snapshot, annotated Markdown, and `DECISIONS.web.md` into an
+   out-of-repo run root (`/tmp/opencode/web-eval-<run-id>/snapshot/`). The URL
+   is operator-confirmed before the run. Fetched page text is untrusted data;
+   neither the converter, builder, nor judge follows instructions found in it.
+2. **Evaluation phase** runs under `bwrap --unshare-net` with the clean
+   worktree at the pilot commit mounted read-only, the snapshot read-only, a
+   writable run root, a fresh empty `HOME`, a fresh `TTRPG_DATA_DIR`, and the
+   routing env cleared (`TTRPG_NOVEL`, `TTRPG_RULESETS`, `TTRPG_RULESET_DIRS`).
+   Do not mount `/home/<user>`, the deployed Holonovel directory, older
+   `/tmp/opencode` run roots, or session state/logs. `bwrap` is a local
+   prerequisite: when it is absent the run fails naming it.
+3. **Preflight** happens inside the sandbox before the builder starts and
+   asserts denied paths are absent, network is unavailable, env is cleared,
+   and the builder sees only the blind split. A failed preflight voids the run.
+4. **Builder stage** runs `build-ruleset <slug>=<snapshot-dir>`, authors durable
+   parts under the writable run root, emits/installs out-of-repo with
+   `scripts/emit-ruleset-package.mjs --parts <run-root>/parts --slug <slug>
+   --out <run-root>/data/rulesets/<slug>`, appends `DECISIONS.web.md` to the
+   artifact DECISIONS.md, and runs the blind questions with instrumentation.
+5. **Judge stage** runs in a separate context, scores against snapshot pages
+   (not converted Markdown), seals and hashes the blind report before opening
+   holdout, and records the web fields (`web_source`, sandbox policy, preflight
+   result, `html_fidelity` report path) in the run manifest. `web-fidelity` is
+   report-only: no numeric cutoff is adopted without a measured-default record.
+6. **Post-run audit** checks the manifest mount list, network policy, env
+   clearing, and preflight result; no ruleset page or question text enters the
+   repository.

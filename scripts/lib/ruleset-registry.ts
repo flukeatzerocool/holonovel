@@ -37,6 +37,13 @@ export interface RegistryEntry {
   // REQ-432a — the Appendix U license recorded at intake, so a package built
   // from a registered source can name it.
   source_license?: string;
+  // REQ-676 — web-source provenance recorded at intake; declared license and
+  // attribution are omitted when the snapshot has no declared value.
+  source_url?: string;
+  web_snapshot?: string;
+  snapshot_sha256?: string;
+  declared_license?: string;
+  attribution?: string;
   // REQ-671 — result content hash recorded after a supplement overlay.
   result_content_hash?: string;
 }
@@ -54,6 +61,7 @@ function validateRegistryEntry(slug: string, value: unknown): RegistryEntry {
   for (const field of [
     "source", "emitter", "package_format", "built_at",
     "base_content_hash", "source_license", "result_content_hash",
+    "source_url", "web_snapshot", "snapshot_sha256", "declared_license", "attribution",
   ]) {
     requireString(field, entry[field]);
   }

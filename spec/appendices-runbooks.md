@@ -143,9 +143,12 @@ builder asks only Convert's questions and validates structure (Appendix G, H).
 | `npm run convert-source probe -- <source.pdf>` | Probe text layers, columns, tables, encryption, scan/OCR need, and TOC bookmarks |
 | `npm run convert-source annotate -- <source.pdf> --out <converted.md>` | Write annotated Markdown with page comments, anchors, and table candidates |
 | `npm run convert-source combine -- --out <combined.md> <label>=<md>...` | Combine annotated Markdown with label-prefixed anchors and links plus provenance |
+| `npm run convert-source fetch -- <url> --out <dir>` | Download a web source snapshot, annotated Markdown, and `DECISIONS.web.md` (REQ-676) |
+| `npm run convert-source web-fidelity -- <snapshot> --converted <md> --out <json>` | Emit report-only HTML fidelity metrics (REQ-676) |
 | `npm run convert-source fidelity -- ... --out <record.json>` | Emit the Appendix G.5 structured conversion record |
 | `npx tsx holonovel/scripts/check-conversion-evidence.ts --strict --record <record.json>` | Verify the structured conversion evidence |
 | `npm run build-ruleset <slug>=<dir>` | Emit a durable-parts directory into an installed package |
+| `npm run build-ruleset <slug>=<url>` | Fetch a web source (or use a snapshot directory) and record it for the Build workflow (REQ-676) |
 | `npm run ruleset:check -- <package-dir> [--source <source.md>] [--record <record.json>]` | Combined package gate before handoff, with source-anchor and conversion-evidence checks |
 | `npm run test:convert-tooling` | Self-tests for the `convert-source` tooling |
 
@@ -188,6 +191,10 @@ excluded table.
    For a multi-book source, combine the annotated Markdown with unique labels
    (`[a-z0-9-]+`) and label-prefixed anchors/links:
    `npm run convert-source combine -- --out <combined.md> psg=<psg.md> wom=<wom.md>`.
+   For a web source, fetch the snapshot, annotated Markdown, and handoff records
+   with `npm run convert-source fetch -- <url> --out <dir>` (or pass the saved
+   snapshot directory to `build-ruleset <slug>=<dir>`); append
+   `DECISIONS.web.md` to the artifact DECISIONS.md.
 4. Pass 2 — validate structure against Appendix G (source conversion) and
    Appendix H (preparation checklist). `check-ruleset-model` prints the
    report-only coverage line and fails duplicate anchor IDs across indexed

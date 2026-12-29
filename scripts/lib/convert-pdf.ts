@@ -858,7 +858,7 @@ function headingLevelFor(
   return 0;
 }
 
-function renderMarkdownTable(run: TableRun): string {
+export function renderMarkdownTable(run: TableRun): string {
   const data = run.cells.filter((row) => !isSeparatorCells(row));
   if (data.length === 0) return "";
   const width = Math.max(run.columns, ...data.map((row) => row.length));

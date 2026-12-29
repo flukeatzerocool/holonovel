@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-29 — Web-source Build download, HTML conversion, and fidelity tooling
+
+Add the Appendix G.4 web-source path to Convert and Build: fetch a same-origin site into a verifiable snapshot, convert HTML to annotated Markdown with handoff records, accept URLs or snapshot directories in `build-ruleset` with recorded provenance, and emit report-only HTML fidelity metrics plus the sandboxed evaluation protocol.
+
+- Add `scripts/lib/convert-web.ts` and `convert-source fetch` / `web-fidelity` per REQ-676.
+- Accept web URLs and snapshot directories in `build-ruleset` with registry provenance and failure isolation.
+- Add REQ-676 / T831, command-map entries, and the bubblewrap evaluation protocol/template fields.
+- Add hermetic HTTP-fixture tests for crawl limits, snapshots, HTML conversion, intake, and fidelity.
+- Schedule the D&D 5e blind pilot as increment D on ROADMAP.
+
 ## 2026-12-29 — Evaluation protocol, fixture baseline, and programme closeout (Increment F)
 
 Adds the synthetic blind/holdout evaluation template and protocol document, records the report-only fixture-pack coverage baseline, and closes the remediation II programme with all CBR2-R1–R14 disposed.

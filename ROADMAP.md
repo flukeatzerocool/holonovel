@@ -54,6 +54,13 @@
 
 **Trigger:** the programme plan is approved; starts with the next fresh session and closes when all six increments land or the programme stops at a recorded stop point.
 
+## Web-source blind pilot D (P1)
+
+- Run the D&D 5e blind/holdout pilot from the pinned snapshot in the bubblewrap sandbox per the approved web-source plan increment D (out-of-repo run root, sealed blind report, aggregate summary only).
+- Keep all ruleset pages, question text, and question banks out of git and add no numeric cutoff without a measured-default record.
+
+**Trigger:** the web-source implementation commit lands; closes when the pilot's manifest and sealed reports exist out-of-repo with the aggregate summary recorded.
+
 ## Torre Nosferatu follow-ups (P1)
 
 - Run the observed human sessions in `holonovel/scripts/playtest/observed.md` (five players, two sittings) and fold the failed-probe log into the authoring brief.

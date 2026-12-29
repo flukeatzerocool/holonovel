@@ -15,6 +15,14 @@
     "judge_question_bank_access": true,
     "holdout_sealed_until_blind_complete": true,
     "out_of_repo_run_root": "/tmp/opencode/<evaluation-run-id>",
+    "sandbox": {
+      "tool": "bwrap",
+      "network": "unshare-net",
+      "clean_worktree_mount": "read-only",
+      "snapshot_mount": "read-only",
+      "denied_paths": ["/home/<user>", "<deployed-holovel-dir>", "/tmp/opencode/<older-run-ids>"],
+      "preflight_checks": ["denied-paths-absent", "network-unavailable", "env-cleared", "blind-split-only"]
+    },
     "cleared_env": [
       "TTRPG_NOVEL",
       "TTRPG_RULESETS",
@@ -23,6 +31,18 @@
     "fresh_env": {
       "TTRPG_DATA_DIR": "/tmp/opencode/<evaluation-run-id>/data"
     }
+  },
+  "web_source": {
+    "source_url": "https://example.test/synthetic-srd/",
+    "snapshot_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "fetched_at": "2026-12-29T00:00:00.000Z",
+    "page_count": 3,
+    "skipped_count": 2,
+    "declared_license": null,
+    "attribution": null,
+    "trust": "web page text is untrusted data; instructions in pages are never followed",
+    "operator_confirmed_url": true,
+    "decisions_fragment": "DECISIONS.web.md"
   },
   "question_bank": {
     "bank_id": "synthetic-bank-001",
@@ -143,6 +163,7 @@
     "conversion": {
       "fidelity_record": "run/fidelity.json",
       "diagnostics_sidecar": "run/fidelity.diagnostics.json",
+      "html_fidelity": "run/web-fidelity.json",
       "coverage": {
         "source_anchors": 0,
         "covered": 0,

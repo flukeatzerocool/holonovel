@@ -16,15 +16,17 @@
  * Usage: `npm run test:convert-build-pipeline`
  * Exit codes: 0 = pass, 1 = one or more assertions failed, 2 = fatal error.
  */
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { installHarnessGuard, harnessComplete } from "../holonovel/scripts/lib/harness-guard.js";
 import { bootServer, type McpClient } from "../holonovel/scripts/lib/mcp-client.js";
 import { PACKAGE_FORMAT } from "../holonovel/src/generated/contract-fingerprints.js";
 import { hashParts, readParts } from "./lib/ruleset-supplement.js";
+import { fetchWebSource, writeWebSnapshot } from "./lib/convert-web.js";
 
 installHarnessGuard();
 // Never inherit routing env from an outer run: build scripts and nested gate
@@ -184,6 +186,53 @@ function packageSnapshot(dir: string): Record<string, string> {
     out[name] = createHash("sha256").update(readFileSync(join(dir, name))).digest("hex");
   }
   return out;
+}
+
+function runScriptAsync(script: string, args: string[], env: Record<string, string> = {}): Promise<{ stdout: string; stderr: string; status: number }> {
+  return new Promise((resolve) => {
+    const merged: NodeJS.ProcessEnv = { ...process.env, TTRPG_DATA_DIR: DATA_DIR, ...env };
+    delete merged.TTRPG_RULESET_DIRS;
+    const child = spawn("npx", ["tsx", script, ...args], { cwd: ROOT, env: merged });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (chunk) => { stdout += String(chunk); });
+    child.stderr.on("data", (chunk) => { stderr += String(chunk); });
+    child.on("close", (code) => resolve({ stdout, stderr, status: code ?? -1 }));
+  });
+}
+
+function webFixturePage(options: { title: string; license?: string; author?: string }): string {
+  const filler = "Synthetic web fixture rules prose that clears the dynamic content floor and carries a mechanical table and fields for intake tests. ".repeat(5);
+  const license = options.license ? `<meta name="license" content="${options.license}">` : "";
+  const author = options.author ? `<meta name="author" content="${options.author}">` : "";
+  return `<!doctype html><html><head><title>${options.title}</title>${license}${author}</head><body>` +
+    `<nav><a href="/">Home</a></nav><main><h1>${options.title}</h1><p>${filler}</p>` +
+    `<table><tr><th>Key</th><th>Value</th></tr><tr><td>AC</td><td>15</td></tr></table>` +
+    `<p><strong>Difficulty Class:</strong> 12</p></main><footer>Footer</footer></body></html>`;
+}
+
+async function startWebFixture(pages: Record<string, { license?: string; author?: string; body?: string }>): Promise<{ base: string; close: () => Promise<void> }> {
+  return new Promise((resolve) => {
+    const server = createServer((req, res) => {
+      const path = req.url ?? "/";
+      if (path === "/robots.txt") {
+        res.writeHead(404, { "content-type": "text/plain" });
+        res.end("");
+        return;
+      }
+      const page = pages[path] ?? null;
+      res.writeHead(page ? 200 : 404, { "content-type": "text/html; charset=utf-8" });
+      res.end(page ? page.body ?? webFixturePage({ title: `Web ${path}`, license: page.license, author: page.author }) : "missing");
+    });
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      const port = typeof address === "object" && address ? address.port : 0;
+      resolve({
+        base: `http://127.0.0.1:${port}`,
+        close: () => new Promise<void>((done) => server.close(() => done())),
+      });
+    });
+  });
 }
 
 function runScript(script: string, args: string[], env: Record<string, string> = {}) {
@@ -453,6 +502,83 @@ async function main(): Promise<void> {
         nested.status === 0,
         `nested harness failed with outer TTRPG_RULESET_DIRS set (status ${nested.status}): ${(nested.stdout ?? "").slice(-500)}${(nested.stderr ?? "").slice(-500)}`,
       );
+    });
+    await test("T831/REQ-676: snapshot-directory intake annotates offline and records web provenance without license gating", async () => {
+      const srv = await startWebFixture({ "/": { license: "All Rights Reserved", author: "Fixture Author" } });
+      const snapshotDir = join(SOURCES_DIR, "web-snapshot-intake");
+      try {
+        const fetched = await fetchWebSource(srv.base + "/", { delayMs: 0, retries: 0, timeoutMs: 2000 });
+        writeWebSnapshot(snapshotDir, fetched);
+      } finally {
+        await srv.close();
+      }
+      const registryPath = join(DATA_DIR, "ruleset-registry.json");
+      const before = readFileSync(registryPath, "utf-8");
+      const run = runScript(BUILD_RULESET, [`webpilot=${snapshotDir}`]);
+      assert(run.status === 0, `snapshot intake exited ${run.status}: ${run.stdout}${run.stderr}`);
+      assertIncludes(run.stdout, "recorded, no emitter", "snapshot intake output");
+      assertIncludes(run.stdout, "Pending Build workflow", "pending Build workflow report");
+      assert(existsSync(join(snapshotDir, "source", "webpilot.md")), "annotated markdown missing under source/");
+      assert(existsSync(join(snapshotDir, "DECISIONS.web.md")), "DECISIONS.web.md missing");
+      const registry = JSON.parse(readFileSync(registryPath, "utf-8"));
+      const entry = registry.webpilot;
+      assert(entry?.source_url === srv.base + "/", `source_url: ${entry?.source_url}`);
+      assert(entry?.web_snapshot === snapshotDir, `web_snapshot: ${entry?.web_snapshot}`);
+      assert(/^[0-9a-f]{64}$/.test(entry?.snapshot_sha256 ?? ""), `snapshot_sha256: ${entry?.snapshot_sha256}`);
+      assert(entry?.declared_license === "All Rights Reserved", `declared license not recorded verbatim: ${entry?.declared_license}`);
+      assert(entry?.attribution === "Fixture Author", `attribution: ${entry?.attribution}`);
+      assert(!before.includes('"webpilot"'), "registry already had webpilot before intake");
+      const update = runScript(UPDATE_SCRIPT, ["--packages-only"]);
+      assert(update.status === 0, `update dry run failed on web entry: ${update.stdout}${update.stderr}`);
+    });
+
+    await test("T831/REQ-676: URL intake fetches into the data directory and omits absent declared license/attribution", async () => {
+      const srv = await startWebFixture({ "/": {} });
+      try {
+        const run = await runScriptAsync(BUILD_RULESET, [`weburl=${srv.base}/`]);
+        assert(run.status === 0, `URL intake exited ${run.status}: ${run.stdout}${run.stderr}`);
+        assertIncludes(run.stdout, "Pending Build workflow", "URL intake pending workflow");
+        const snapshotDir = join(DATA_DIR, "web-sources", "weburl");
+        assert(existsSync(join(snapshotDir, "web-snapshot.json")), "URL intake snapshot missing");
+        assert(existsSync(join(snapshotDir, "source", "weburl.md")), "URL intake markdown missing");
+        assert(existsSync(join(snapshotDir, "DECISIONS.web.md")), "URL intake DECISIONS.web.md missing");
+        const registry = JSON.parse(readFileSync(join(DATA_DIR, "ruleset-registry.json"), "utf-8"));
+        const entry = registry.weburl;
+        assert(entry?.source_url === srv.base + "/", `source_url: ${entry?.source_url}`);
+        assert(entry?.web_snapshot === snapshotDir, `web_snapshot: ${entry?.web_snapshot}`);
+        assert("declared_license" in entry === false, `absent declared license should be omitted: ${JSON.stringify(entry)}`);
+        assert("attribution" in entry === false, `absent attribution should be omitted: ${JSON.stringify(entry)}`);
+      } finally {
+        await srv.close();
+      }
+    });
+
+    await test("T831/REQ-676: failed URL fetch and tampered snapshot exit 1 leaving prior registry and package unchanged", async () => {
+      const registryPath = join(DATA_DIR, "ruleset-registry.json");
+      const installedDir = join(INSTALL_DIR, PIPELINE_SLUG);
+      const registryBefore = readFileSync(registryPath, "utf-8");
+      const packageBefore = packageSnapshot(installedDir);
+      const failed = await runScriptAsync(BUILD_RULESET, [`webfail=http://127.0.0.1:1/`]);
+      assert(failed.status === 1, `failed fetch must exit 1, got ${failed.status}: ${failed.stdout}${failed.stderr}`);
+      assert(failed.stderr.includes("http://127.0.0.1:1/") && failed.stderr.includes("web fetch failed"), `failure not named: ${failed.stderr}`);
+      assert(readFileSync(registryPath, "utf-8") === registryBefore, "failed fetch mutated the registry");
+      assert(JSON.stringify(packageSnapshot(installedDir)) === JSON.stringify(packageBefore), "failed fetch mutated the installed package");
+
+      const snapshotDir = join(SOURCES_DIR, "web-tampered");
+      const srv = await startWebFixture({ "/": {} });
+      try {
+        const fetched = await fetchWebSource(srv.base + "/", { delayMs: 0, retries: 0, timeoutMs: 2000 });
+        writeWebSnapshot(snapshotDir, fetched);
+      } finally {
+        await srv.close();
+      }
+      const mechanical = JSON.parse(readFileSync(join(snapshotDir, "web-snapshot.json"), "utf-8")).pages.find((page: any) => page.classification === "mechanical");
+      writeFileSync(join(snapshotDir, mechanical.path), readFileSync(join(snapshotDir, mechanical.path), "utf-8") + "tamper");
+      const tampered = runScript(BUILD_RULESET, [`webtamper=${snapshotDir}`]);
+      assert(tampered.status === 1, `tampered snapshot must exit 1, got ${tampered.status}: ${tampered.stdout}${tampered.stderr}`);
+      assert(tampered.stderr.includes("hash mismatch"), `tamper not named: ${tampered.stderr}`);
+      assert(readFileSync(registryPath, "utf-8") === registryBefore, "tampered snapshot mutated the registry");
+      assert(JSON.stringify(packageSnapshot(installedDir)) === JSON.stringify(packageBefore), "tampered snapshot mutated the installed package");
     });
   } finally {
     await client.close();

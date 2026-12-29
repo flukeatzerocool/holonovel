@@ -2020,6 +2020,9 @@ const INTENDED_GAP_REQS = new Set([
   // REQ-067 (help tool) was removed from this list 2026-09-08 — it is
   // server-runtime and cited in holonovel/src (see REQ-454).
   "REQ-161", "REQ-162", "REQ-163", "REQ-164", "REQ-187", "REQ-278",
+  // REQ-676 web source conversion and Build intake is builder-side tooling
+  // (scripts/convert-source.ts, scripts/build-ruleset.ts), not server runtime.
+  "REQ-676",
   // REQ-107 version coordination is a build-time DECISIONS.md record.
   // REQ-388 holodeck_config was implemented 2026-09-25 — removed from this list.
   "REQ-107",

@@ -7,7 +7,7 @@ Sub-REQs (XXXa, XXXb) handle composable concerns. Enforced by `npm run check`._
 | §       | Title                               | REQs                                                |
 |---------|-------------------------------------|-----------------------------------------------------|
 | 5.1    | Output and Error Contracts                              | 001–004, 060–062, 064, 070, 071, 101, 113, 118, 179, 184, 194, 277, 280, 425, 548, 659, 668 |
-| 5.2    | Extraction and Confidence                               | 010–018, 099, 102, 111, 146, 147, 153, 154, 207, 209, 210, 212, 214, 215, 225, 270–272, 315, 324, 354, 452–454, 551, 559, 562, 582, 585, 670, 675 |
+| 5.2    | Extraction and Confidence                               | 010–018, 099, 102, 111, 146, 147, 153, 154, 207, 209, 210, 212, 214, 215, 225, 270–272, 315, 324, 354, 452–454, 551, 559, 562, 582, 585, 670, 675, 676 |
 | 5.3    | Tools, Resources, and Lookups                           | 020–025, 057–059, 063, 067, 078, 105–107, 110, 112, 138, 139, 160–164, 169, 182, 183, 187, 269, 278, 296, 323, 388, 408, 411, 413–415, 426, 427, 450, 552–555, 559a, 567–581, 583–584, 587–588, 606–610, 669, 673, 674 |
 | 5.4    | Decision Workflows                                      | 042, 056, 104, 140, 151, 152, 181, 190–193, 224, 235, 399, 548 |
 | 5.5    | Badges and Access                                       | 030–032, 066, 109, 133–137, 148–150, 159, 180, 211, 216, 220, 223, 275, 276, 281, 286, 304–306, 598–600 |
@@ -631,6 +631,7 @@ mechanically verified by `scripts/validate.ts`. When a spec revision adds a new
 | REQ-585 | T685 |
 | REQ-670 | T825 (scripts/test-convert-tooling.ts) |
 | REQ-675 | T830 (scripts/check-ruleset-model.ts, test-ruleset-gates, test-convert-build-pipeline) |
+| REQ-676 | T831 (scripts/test-convert-tooling.ts, test-convert-build-pipeline) |
 
 **REQ-670 — Source conversion tooling.**
 `convert-source` SHALL provide `probe`, `annotate`, `combine`, `fidelity` per Appendix G. PDF utilities SHALL be checked in order, missing ones exit 1 named; PyMuPDF optional with poppler fallback. `probe`/`annotate` SHALL share table detection, XML column ordering, and bounded front-matter exclusion. `combine --out <combined.md> <label=md>...` SHALL reject bad/duplicate labels and prefix explicit anchors and links per label. `fidelity` SHALL emit sampled G.5 rows and diagnostics with linear-space block-hash order, normalization, table scores, and `--auto-compare`; extraction SHALL cache by source hash, tool version, mode in TMPDIR. Verification SHALL reject unknown flags and validate records under `--strict`. *Acceptance criterion:* T825 covers commands and validation. _Check:_ T825.
@@ -644,6 +645,9 @@ WHEN independent verification (REQ-275, REQ-276) re-extracts ruleset content, pe
 
 **REQ-675 — Extraction coverage accounting.**
 `check-ruleset-model` SHALL fail duplicate anchor IDs across indexed source files (naming anchor and both files) and print coverage of source/covered anchors, uncovered sample, and table candidates versus represented/excluded tables, with `--json`. `build-ruleset` and `update` SHALL write optional `coverage` (`source_anchors`, `covered`, `percent`, `uncovered_sample`, table counts) on schema-1 `build-jobs.jsonl` lines; `ruleset:check` SHALL print the report. Coverage SHALL be report-only (no failure on zero/low coverage before a measured cutoff) and name counts and sample: `coverage: X of Y source anchors indexed; N uncovered (sample: ...)`. *Acceptance criterion:* T830 passes duplicate failure, coverage report/JSON, build-record coverage, and report-only low coverage. _Check:_ T830.
+
+**REQ-676 — Web source conversion and Build intake.**
+`convert-source fetch <url> --out <dir>` SHALL crawl same-origin links within Appendix G.4 limits, skipping `robots.txt`-disallowed or off-origin-redirected URLs, and write a snapshot plus `DECISIONS.web.md` recording G.4 per-page, skip, classification, chrome, license, and attribution data. Fetch/annotate SHALL write ATX Markdown with unique anchors and page comments, recording declared license and attribution without validation or refusal. `web-fidelity` SHALL emit report-only HTML fidelity. `build-ruleset` SHALL accept a URL or snapshot directory, record web provenance in the registry, leave prior state unchanged on failure, and continue the Build workflow. *Acceptance criterion:* T831 covers commands, snapshot, records, intake, failure isolation, and fidelity. _Check:_ T831.
 
 ### 5.3 Tools, Resources, and Lookups
 

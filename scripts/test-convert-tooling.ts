@@ -11,12 +11,20 @@
  *
  * Exit codes: 0 = every case passed, 1 = a case failed.
  */
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createServer, type Server } from "node:http";
 import { dirname, join } from "node:path";
 import { hashFile, sha256 } from "./lib/hash.js";
 import { withTempRoot } from "./lib/temp.js";
 import { readingOrderScore, validateConversionRecord } from "./lib/convert-pdf.js";
+import {
+  annotateWebSnapshot,
+  fetchWebSource,
+  htmlToMarkdown,
+  readWebSnapshot,
+  writeWebSnapshot,
+} from "./lib/convert-web.js";
 
 const ROOT = join(import.meta.dirname, "..");
 const TSX_CLI = join(ROOT, "node_modules", "tsx", "dist", "cli.mjs");
@@ -37,6 +45,84 @@ function test(name: string, fn: () => void): void {
     console.error(`  FAIL ${name}: ${(error as Error).message}`);
   }
 }
+
+async function testAsync(name: string, fn: () => Promise<void>): Promise<void> {
+  try {
+    await fn();
+    passed++;
+    console.log(`  PASS ${name}`);
+  } catch (error) {
+    failed++;
+    console.error(`  FAIL ${name}: ${(error as Error).message}`);
+  }
+}
+
+function startFixtureServer(handler: (url: string, reqCount: number) => { status?: number; headers?: Record<string, string>; body?: string; location?: string }): Promise<{ server: Server; base: string; counts: Map<string, number>; close: () => Promise<void> }> {
+  return new Promise((resolve) => {
+    const counts = new Map<string, number>();
+    const server = createServer((req, res) => {
+      const url = req.url ?? "/";
+      const count = (counts.get(url) ?? 0) + 1;
+      counts.set(url, count);
+      const reply = handler(url, count);
+      const headers: Record<string, string> = { "content-type": "text/html; charset=utf-8", ...(reply.headers ?? {}) };
+      if (reply.location) headers.location = reply.location;
+      res.writeHead(reply.status ?? 200, headers);
+      res.end(reply.body ?? "");
+    });
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      const port = typeof address === "object" && address ? address.port : 0;
+      resolve({
+        server,
+        base: `http://127.0.0.1:${port}`,
+        counts,
+        close: () => new Promise<void>((done) => server.close(() => done())),
+      });
+    });
+  });
+}
+
+const FILLER = "This synthetic rule page carries enough mechanical prose to clear the dynamic content floor with room to spare and keeps the fixture deterministic. ".repeat(4);
+const BOILERPLATE = "Boilerplate footer text repeated everywhere across the synthetic pages.";
+function fixturePage(title: string, body: string, options: { license?: string; author?: string; chrome?: boolean } = {}): string {
+  const license = options.license ? `<link rel="license" href="${options.license}">` : "";
+  const author = options.author ? `<meta name="author" content="${options.author}">` : "";
+  return `<!doctype html><html><head><title>${title}</title>${license}${author}</head><body>` +
+    (options.chrome === false ? "" : `<nav><a href="/">Home</a><a href="/login">Login</a></nav><header>Site header</header>`) +
+    `<main>${body}</main>` +
+    (options.chrome === false ? "" : `<footer>Site footer</footer>`) +
+    `</body></html>`;
+}
+const FIXTURE_PAGES: Record<string, { status?: number; headers?: Record<string, string>; body?: string; location?: string }> = {
+  "/robots.txt": { headers: { "content-type": "text/plain" }, body: "User-agent: *\nDisallow: /private\n" },
+  "/": {
+    body: fixturePage("Synthetic SRD", `<h1>Combat</h1><p>${FILLER}</p><p>${BOILERPLATE}</p>` +
+      `<table><tr><th>Roll</th><th>Result</th></tr><tr><td>1</td><td>Miss</td></tr><tr><td>20</td><td>Critical &amp; hit</td></tr></table>` +
+      `<p><strong>Difficulty Class:</strong> 15</p><ol><li>Attack</li><li>Damage</li></ol>` +
+      `<p>See <a href="/combat">combat rules</a>, <a href="/spells">spells</a>, <a href="/js">script page</a>, ` +
+      `<a href="/indexonly">index page</a>, <a href="/private/secret">private</a>, <a href="/login">login</a>, ` +
+      `<a href="/file.pdf">pdf</a>, <a href="/redir">redirect</a>, <a href="https://other.example/x">external</a>.</p>`,
+      { license: "CC BY 4.0 test declaration", author: "Synthetic Author" }),
+  },
+  "/combat": {
+    body: fixturePage("Combat Rules", `<h1>Combat</h1><h2>Attack Roll</h2><p>${FILLER}</p><p>${BOILERPLATE}</p>` +
+      `<table><tr><th>d20</th><th>Outcome</th></tr><tr><td>1</td><td>Miss</td></tr></table>` +
+      `<p>Roll <code>1d20</code> and add <em>modifiers</em>. See <a href="/spells">spells</a>.</p>` +
+      `<pre>roll = d20 + mod</pre><blockquote><p>Keep it fair.</p></blockquote>`),
+  },
+  "/spells": {
+    body: fixturePage("Spell List", `<h1>Spells</h1><h2>Attack Roll</h2><p>${FILLER}</p><p>${BOILERPLATE}</p>` +
+      `<table><tr><th>Spell</th><th>Level</th></tr><tr><td>Light</td><td>0</td></tr></table>`),
+  },
+  "/js": { body: "<!doctype html><html><body><div id=\"app\"></div><script>document.write('rules')</script></body></html>" },
+  "/indexonly": { body: fixturePage("Index", `<h1>Index</h1><p>${FILLER}</p><p>${BOILERPLATE}</p><p>Links only, no mechanics.</p>`) },
+  "/private/secret": { body: fixturePage("Secret", `<h1>Secret</h1><p>${FILLER}</p><p><strong>DC:</strong> 10</p>`) },
+  "/login": { body: fixturePage("Login", `<h1>Login</h1><p>${FILLER}</p>`) },
+  "/file.pdf": { headers: { "content-type": "application/pdf" }, body: "%PDF-1.4" },
+  "/redir": { status: 302, location: "/combat" },
+  "/missing": { status: 404, body: "not found" },
+};
 
 function assert(cond: boolean, message: string): void {
   if (!cond) throw new Error(message);
@@ -1044,6 +1130,235 @@ await withTempRoot("convert-tooling-", async (TMP) => {
       config: {},
     });
     assert(badLabel.code === 1 && badLabel.out.includes("label"), `invalid label not refused: ${badLabel.out}`);
+  });
+
+  // ── REQ-676 / T831 — web source fetch, snapshot, and HTML conversion ────
+  await testAsync("T831/REQ-676: fetch crawls same-origin mechanics, applies G.4 skips, and records provenance", async () => {
+    const srv = await startFixtureServer((url) => FIXTURE_PAGES[url] ?? { status: 404, body: "missing" });
+    try {
+      const result = await fetchWebSource(srv.base + "/", { delayMs: 0, retries: 1, timeoutMs: 2000 });
+      const mechanical = result.snapshot.pages.filter((page) => page.classification === "mechanical").map((page) => new URL(page.url).pathname);
+      assert(mechanical.includes("/") && mechanical.includes("/combat") && mechanical.includes("/spells"), `mechanical pages wrong: ${mechanical.join(",")}`);
+      assert(!mechanical.includes("/js") && !mechanical.includes("/private/secret") && !mechanical.includes("/login") && !mechanical.includes("/file.pdf"), `skipped URL converted: ${mechanical.join(",")}`);
+      const reasons = new Set(result.snapshot.skipped.map((skip) => `${new URL(skip.url).pathname}:${skip.reason.split(":")[0]}`));
+      assert(reasons.has("/js:js-dependent"), `js-dependent not recorded: ${[...reasons].join(",")}`);
+      assert(reasons.has("/indexonly:non-mechanical"), `non-mechanical not recorded: ${[...reasons].join(",")}`);
+      assert(reasons.has("/private/secret:robots-disallowed"), `robots skip not recorded: ${[...reasons].join(",")}`);
+      assert(result.snapshot.declared_license === "CC BY 4.0 test declaration", `declared license not recorded: ${result.snapshot.declared_license}`);
+      assert(result.snapshot.attribution === "Synthetic Author", `attribution not recorded: ${result.snapshot.attribution}`);
+      assert(result.snapshot.pages.some((page) => page.url.endsWith("/combat") && page.sha256.length === 64), "per-page hash missing");
+      assert(result.snapshot.snapshot_sha256.length === 64, "snapshot hash missing");
+    } finally {
+      await srv.close();
+    }
+  });
+
+  await testAsync("T831/REQ-676: fetch enforces rate delay, retries with backoff, timeout, and page budget", async () => {
+    const flaky = await startFixtureServer((url, count) => {
+      if (url === "/robots.txt") return { status: 404 };
+      if (url === "/") {
+        return { body: fixturePage("Flaky", `<h1>Flaky</h1><p>${FILLER}</p><p><a href="/flaky">next</a></p><p><strong>DC:</strong> 10</p>`) };
+      }
+      if (url === "/flaky") {
+        if (count === 1) return { status: 503, body: "retry" };
+        return { body: fixturePage("Flaky Page", `<h1>Flaky Page</h1><p>${FILLER}</p><table><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></table>`) };
+      }
+      return { status: 404, body: "missing" };
+    });
+    try {
+      const sleeps: number[] = [];
+      const result = await fetchWebSource(flaky.base + "/", {
+        delayMs: 50,
+        retries: 2,
+        timeoutMs: 2000,
+        sleep: async (ms: number) => { sleeps.push(ms); },
+      });
+      const flakyPage = result.snapshot.pages.find((page) => page.url.endsWith("/flaky"));
+      assert(flakyPage?.classification === "mechanical", `retry did not recover page: ${JSON.stringify(flakyPage)}`);
+      assert(sleeps.some((ms) => ms === 50), `rate delay not applied: ${sleeps.join(",")}`);
+      assert(sleeps.some((ms) => ms === 2000), `backoff not applied: ${sleeps.join(",")}`);
+      const budget = await fetchWebSource(flaky.base + "/", { delayMs: 0, retries: 0, maxPages: 1, timeoutMs: 2000 });
+      assert(budget.snapshot.page_budget_exhausted && budget.snapshot.skipped.some((skip) => skip.reason === "page-budget-exhausted"), "page budget exhaustion not recorded");
+    } finally {
+      await flaky.close();
+    }
+    const failing = await startFixtureServer((url) => {
+      if (url === "/robots.txt") return { status: 404 };
+      return { status: 500, body: "err" };
+    });
+    try {
+      const result = await fetchWebSource(failing.base + "/", { delayMs: 0, retries: 0, timeoutMs: 1000 });
+      const errors = result.snapshot.pages.filter((page) => page.classification === "error");
+      assert(errors.length >= 1 && errors.every((page) => page.skipped_reason?.startsWith("http-") || page.skipped_reason?.startsWith("fetch-failed")), "page failures not recorded");
+    } finally {
+      await failing.close();
+    }
+  });
+
+  await testAsync("T831/REQ-676: snapshot round-trips, refuses tamper, and annotates offline", async () => {
+    const srv = await startFixtureServer((url) => FIXTURE_PAGES[url] ?? { status: 404, body: "missing" });
+    const dir = join(TMP, "web-snapshot");
+    try {
+      const result = await fetchWebSource(srv.base + "/", { delayMs: 0, retries: 0 });
+      writeWebSnapshot(dir, result);
+    } finally {
+      await srv.close();
+    }
+    const reread = readWebSnapshot(dir);
+    assert(reread.snapshot.snapshot_sha256 === sha256(JSON.stringify(reread.snapshot.pages.map((page) => ({ url: page.url, sha256: page.sha256 })))), "snapshot hash not reproducible");
+    const annotated = annotateWebSnapshot(dir);
+    const markdown = readFileSync(annotated.output_path, "utf-8");
+    assert(annotated.page_count === 3, `expected 3 mechanical pages, got ${annotated.page_count}`);
+    assert(markdown.includes("<!-- source: ") && /sha256:[0-9a-f]{64}/.test(markdown), "page provenance comments missing");
+    assert(markdown.includes("| Roll | Result |") && markdown.includes("| 20 | Critical & hit |"), `table not converted:\n${markdown}`);
+    assert(markdown.includes("**Difficulty Class:** 15"), "strong inline text missing");
+    assert(markdown.includes("`1d20`") && markdown.includes("*modifiers*"), "inline code/emphasis missing");
+    assert(markdown.includes("```\nroll = d20 + mod\n```"), "pre fence missing");
+    assert(markdown.includes("> Keep it fair."), "blockquote missing");
+    assert(markdown.includes("1. Attack") && markdown.includes("2. Damage"), `ordered list missing:\n${markdown}`);
+    assert(markdown.includes("#### Combat {#combat}" ) || markdown.includes("# Combat {#combat}"), "heading anchor missing");
+    assert(markdown.includes("{#attack-roll}") && markdown.includes("{#attack-roll-1}"), `duplicate heading anchors not made unique:\n${markdown}`);
+    assert(!markdown.includes("Site header") && !markdown.includes("Site footer") && !markdown.includes(BOILERPLATE), `chrome or boilerplate leaked:\n${markdown}`);
+    assert(annotated.chrome_stripped_elements.nav >= 1 && annotated.chrome_stripped_elements.footer >= 1, `stripped elements not counted: ${JSON.stringify(annotated.chrome_stripped_elements)}`);
+    assert(annotated.boilerplate_line_count >= 1, "boilerplate line count missing");
+    const decisions = readFileSync(annotated.decisions_path, "utf-8");
+    assert(decisions.includes("Stripped chrome element types") && decisions.includes("nav") && decisions.includes("footer"), "DECISIONS (2) stripped types missing");
+    assert(decisions.includes("[js-dependent]") && decisions.includes("/js"), "DECISIONS (6) js-dependent missing");
+    assert(decisions.includes("[page-budget-exhausted]"), "DECISIONS (6) budget marker missing");
+    assert(decisions.includes("Per-page scrape log") && decisions.includes("| URL | Status | Bytes | Content-Type | Classification |"), "DECISIONS (6) scrape log missing");
+    assert(decisions.includes("Skipped pages") && decisions.includes("/indexonly") && decisions.includes("/private/secret"), "DECISIONS (6) skipped log missing");
+    const body = readFileSync(join(dir, reread.snapshot.pages.find((page) => page.classification === "mechanical")!.path), "utf-8");
+    writeFileSync(join(dir, reread.snapshot.pages.find((page) => page.classification === "mechanical")!.path), body + "tamper");
+    let tamperMessage = "";
+    try {
+      readWebSnapshot(dir);
+    } catch (error) {
+      tamperMessage = (error as Error).message;
+    }
+    assert(tamperMessage.includes("hash mismatch"), `tampered body not refused: ${tamperMessage}`);
+  });
+
+  await testAsync("T831/REQ-676: twenty-line chrome fingerprints deduplicate and absent license stays null", async () => {
+    const shared = Array.from({ length: 20 }, (_, i) => `<p>Shared header line ${i + 1} of the synthetic fixture.</p>`).join("");
+    const page = (name: string, table: string) =>
+      `<!doctype html><html><head><title>${name}</title></head><body><main>${shared}` +
+      `<h1>${name}</h1><p>${table}</p>` +
+      `<table><tr><th>Key</th><th>Value</th></tr><tr><td>${name}</td><td>Unique</td></tr></table>` +
+      `</main></body></html>`;
+    const srv = await startFixtureServer((url) => {
+      if (url === "/robots.txt") return { status: 404 };
+      if (url === "/") return { body: page("First", `<a href="/second">second</a> ${FILLER}`) };
+      if (url === "/second") return { body: page("Second", "second page") };
+      return { status: 404, body: "missing" };
+    });
+    const dir = join(TMP, "web-dedupe");
+    try {
+      const result = await fetchWebSource(srv.base + "/", { delayMs: 0, retries: 0 });
+      assert(result.snapshot.declared_license === null && result.snapshot.attribution === null, "absent license/attribution must be null");
+      writeWebSnapshot(dir, result);
+    } finally {
+      await srv.close();
+    }
+    const annotated = annotateWebSnapshot(dir);
+    assert(annotated.chrome_dedup_line_count >= 20, `expected 20-line fingerprint dedup, got ${annotated.chrome_dedup_line_count}`);
+    const markdown = readFileSync(annotated.output_path, "utf-8");
+    const occurrences = markdown.split("Shared header line 1 of the synthetic fixture.").length - 1;
+    assert(occurrences === 1, `deduplicated header block should appear once, got ${occurrences}`);
+  });
+
+  await testAsync("T831/REQ-676: htmlToMarkdown resolves links and entities and derives anchors", async () => {
+    const anchors = new Set<string>();
+    const md = htmlToMarkdown(
+      `<h1>Conditions &amp; Effects</h1><p>Use <a href="/combat">the rules</a> &lt;now&gt;.</p><ul><li>One</li><li>Two</li></ul>`,
+      "https://example.test/spells",
+      anchors,
+    );
+    assert(md.includes("# Conditions & Effects {#conditions-effects}"), `entity/heading conversion wrong:\n${md}`);
+    assert(md.includes("[the rules](https://example.test/combat)"), `link not resolved:\n${md}`);
+    assert(md.includes("- One") && md.includes("- Two"), `unordered list wrong:\n${md}`);
+  });
+
+  test("T831/REQ-676: convert-source fetch validates flags and missing URL without network", () => {
+    const unknown = runConvert(["fetch", "https://example.test/", "--out", join(TMP, "x"), "--bogus"], { root: TMP, stubs: [], config: {} });
+    assert(unknown.code === 1 && unknown.out.includes("--bogus") && unknown.out.includes("unknown"), `unknown flag not refused: ${unknown.out}`);
+    const missing = runConvert(["fetch", "--out", join(TMP, "x")], { root: TMP, stubs: [], config: {} });
+    assert(missing.code === 1 && missing.out.includes("<url>"), `missing URL not named: ${missing.out}`);
+    const badUrl = runConvert(["fetch", "ftp://example.test/", "--out", join(TMP, "x")], { root: TMP, stubs: [], config: {} });
+    assert(badUrl.code === 1 && badUrl.out.includes("http(s)"), `non-http URL not refused: ${badUrl.out}`);
+    const noOut = runConvert(["fetch", "https://example.test/"], { root: TMP, stubs: [], config: {} });
+    assert(noOut.code === 1 && noOut.out.includes("--out"), `missing --out not named: ${noOut.out}`);
+  });
+
+  await testAsync("T831/REQ-676: convert-source fetch CLI writes snapshot, markdown, and DECISIONS.web.md", async () => {
+    const srv = await startFixtureServer((url) => FIXTURE_PAGES[url] ?? { status: 404, body: "missing" });
+    const outDir = join(TMP, "web-cli");
+    try {
+      const r = await new Promise<{ code: number; out: string }>((resolve) => {
+        const child = spawn(process.execPath, [TSX_CLI, CONVERT_SOURCE, "fetch", srv.base + "/", "--out", outDir, "--slug", "synthetic-srd", "--delay-ms", "0", "--retries", "0", "--timeout-ms", "2000"], {
+          env: { ...process.env, TMPDIR: join(TMP, "cli-tmp") },
+        });
+        let out = "";
+        child.stdout.on("data", (chunk) => { out += String(chunk); });
+        child.stderr.on("data", (chunk) => { out += String(chunk); });
+        child.on("close", (code) => resolve({ code: code ?? -1, out }));
+      });
+      assert(r.code === 0, `fetch CLI failed: ${r.out}`);
+      assert(r.out.includes("fetched 3 page(s)"), `summary missing: ${r.out}`);
+      assert(existsSync(join(outDir, "web-snapshot.json")), "snapshot missing");
+      assert(existsSync(join(outDir, "source", "synthetic-srd.md")), "annotated markdown missing");
+      assert(existsSync(join(outDir, "DECISIONS.web.md")), "DECISIONS.web.md missing");
+      const markdown = readFileSync(join(outDir, "source", "synthetic-srd.md"), "utf-8");
+      assert(markdown.includes("# Combat {#combat}"), `markdown heading missing:\n${markdown}`);
+    } finally {
+      await srv.close();
+    }
+  });
+
+  test("T831/REQ-676: convert-source fetch CLI failure names the URL and writes no snapshot", () => {
+    const outDir = join(TMP, "web-cli-fail");
+    const r = runConvert(["fetch", "http://127.0.0.1:1/", "--out", outDir, "--delay-ms", "0", "--retries", "0", "--timeout-ms", "500"], {
+      root: TMP,
+      stubs: [],
+      config: {},
+    });
+    assert(r.code === 1, `unreachable URL must exit 1: ${r.code} ${r.out}`);
+    assert(r.out.includes("http://127.0.0.1:1/") && r.out.includes("no mechanical pages"), `failure not named: ${r.out}`);
+    assert(!existsSync(join(outDir, "source")), "failed fetch wrote markdown output");
+  });
+  await testAsync("T831/REQ-676: web-fidelity emits report-only metrics and refuses missing/tampered inputs", async () => {
+    const srv = await startFixtureServer((url) => FIXTURE_PAGES[url] ?? { status: 404, body: "missing" });
+    const dir = join(TMP, "web-fidelity-snapshot");
+    try {
+      const fetched = await fetchWebSource(srv.base + "/", { delayMs: 0, retries: 0 });
+      writeWebSnapshot(dir, fetched);
+    } finally {
+      await srv.close();
+    }
+    const annotated = annotateWebSnapshot(dir);
+    const out = join(TMP, "web-fidelity.json");
+    const missing = runConvert(["web-fidelity", dir, "--converted", join(TMP, "nope.md"), "--out", out], { root: TMP, stubs: [], config: {} });
+    assert(missing.code === 2 && missing.out.includes("cannot read converted Markdown"), `missing converted not named: ${missing.code} ${missing.out}`);
+    const unknown = runConvert(["web-fidelity", dir, "--converted", annotated.output_path, "--out", out, "--bogus"], { root: TMP, stubs: [], config: {} });
+    assert(unknown.code === 1 && unknown.out.includes("--bogus"), `unknown flag not refused: ${unknown.out}`);
+    const ok = runConvert(["web-fidelity", dir, "--converted", annotated.output_path, "--out", out], { root: TMP, stubs: [], config: {} });
+    assert(ok.code === 0, `web-fidelity failed: ${ok.out}`);
+    const report = JSON.parse(readFileSync(out, "utf-8"));
+    assert(report.schema_version === 1 && report.report_only === true, `report header wrong: ${JSON.stringify(report)}`);
+    assert(report.source_url.startsWith("http://127.0.0.1:"), `source_url: ${report.source_url}`);
+    assert(report.snapshot_sha256.length === 64, "snapshot hash missing");
+    assert(typeof report.content_fidelity === "number" && typeof report.table_structure_fidelity === "object" && typeof report.table_structure_fidelity.fidelity === "number", `fidelity metrics missing: ${JSON.stringify(report)}`);
+    assert(report.page_count === 3 && report.skipped_count >= 3, `counts wrong: ${JSON.stringify(report)}`);
+    assert(report.source_headings >= 4 && report.converted_headings >= 4, `heading counts wrong: ${JSON.stringify(report)}`);
+    assert(report.unresolved_internal_links === 0, `unresolved links: ${report.unresolved_internal_links}`);
+    assert(Array.isArray(report.js_dependent_pages) && report.js_dependent_pages.some((url: string) => url.endsWith("/js")), "js-dependent list missing");
+    assert(report.declared_license === "CC BY 4.0 test declaration", `declared license missing: ${report.declared_license}`);
+    assert(!("pass" in report) && !("verdict" in report) && !("threshold" in report), "report must be report-only");
+    const snapshotPath = join(dir, "web-snapshot.json");
+    const snapshot = JSON.parse(readFileSync(snapshotPath, "utf-8"));
+    const bodyFile = join(dir, snapshot.pages.find((page: any) => page.classification === "mechanical").path);
+    writeFileSync(bodyFile, readFileSync(bodyFile, "utf-8") + "tamper");
+    const tampered = runConvert(["web-fidelity", dir, "--converted", annotated.output_path, "--out", join(TMP, "tampered.json")], { root: TMP, stubs: [], config: {} });
+    assert(tampered.code === 2 && tampered.out.includes("hash mismatch"), `tampered snapshot not refused: ${tampered.code} ${tampered.out}`);
   });
 });
 

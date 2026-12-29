@@ -20,6 +20,7 @@ import { loadRegistry, saveRegistry, resolveEmitter, runRebuildWithGates, type R
 import {
   readParts, readSupplementParts, hashParts, hashSourceDir, resolveRefreshedBase, writeOverlayParts,
 } from "./lib/ruleset-supplement.js";
+import { annotateWebSnapshot, fetchWebSource, readWebSnapshot, writeWebSnapshot, type WebSnapshot } from "./lib/convert-web.js";
 // @ts-ignore — plain ESM shared helpers (no TS declaration); same module the emitter uses
 import { readRulesetMetadata, normalizeTools } from "./lib/ruleset-package.mjs";
 import { APPENDIX_U_LICENSES } from "../holonovel/src/rulesets.js";
@@ -42,6 +43,7 @@ interface Intake {
   role: "new" | "supplement";
   partsDir?: boolean;
   metadata?: Record<string, any> | null;
+  web?: WebSnapshot | null;
 }
 
 function repoEmitterFor(slug: string): string {
@@ -57,7 +59,8 @@ function printUsage(): void {
   console.log("  <slug>+  A supplement target: overlay <path> onto the installed package (REQ-557)");
   console.log("  <path>   Absolute or relative path to a directory of Markdown sources, or a");
   console.log("           durable package-parts directory (index/model/tools/resources/prompts");
-  console.log("           plus ruleset.json — metadata; --license overrides its source_license)");
+  console.log("           plus ruleset.json — metadata; --license overrides its source_license),");
+  console.log("           or an http(s):// URL or saved web snapshot directory (REQ-676).");
   console.log("");
   console.log("  --license=<value>  Record the source's Appendix U license (REQ-432a).");
   console.log("");
@@ -125,23 +128,72 @@ for (const intake of intakes) {
   }
 }
 
+// REQ-676 — a live URL is fetched into the data directory; a saved snapshot
+// directory is verified and annotated offline. Both failures are recorded as
+// intake failures before any registry write.
 const failures: string[] = [];
 for (const intake of intakes) {
+  if (intake.path === "") continue;
+  if (/^https?:\/\//i.test(intake.path)) {
+    if (!SLUG_RE.test(intake.slug)) continue;
+    const target = join(dataDir, "web-sources", intake.slug);
+    const staging = `${target}.staging-${process.pid}`;
+    try {
+      rmSync(staging, { recursive: true, force: true });
+      const fetched = await fetchWebSource(intake.path, { slug: intake.slug });
+      const mechanical = fetched.snapshot.pages.filter((page) => page.classification === "mechanical");
+      if (mechanical.length === 0) {
+        const reasons = fetched.snapshot.skipped.map((skip) => `${skip.url}: ${skip.reason}`).join("; ");
+        throw new Error(`no mechanical pages fetched for ${intake.path}${reasons ? ` (${reasons})` : ""}`);
+      }
+      writeWebSnapshot(staging, fetched);
+      annotateWebSnapshot(staging, { slug: intake.slug });
+      rmSync(target, { recursive: true, force: true });
+      mkdirSync(join(dataDir, "web-sources"), { recursive: true });
+      // Atomic directory swap: stage beside the target, then rename.
+      const { renameSync } = await import("node:fs");
+      renameSync(staging, target);
+      intake.path = target;
+      intake.web = readWebSnapshot(target).snapshot;
+    } catch (error) {
+      rmSync(staging, { recursive: true, force: true });
+      failures.push(`${intake.slug}: web fetch failed for ${intake.path}: ${(error as Error).message}`);
+      continue;
+    }
+  }
+  if (existsSync(join(intake.path, "web-snapshot.json"))) {
+    try {
+      const snapshot = readWebSnapshot(intake.path).snapshot;
+      annotateWebSnapshot(intake.path, { slug: intake.slug });
+      intake.web = snapshot;
+      intake.path = intake.path;
+    } catch (error) {
+      failures.push(`${intake.slug}: invalid web snapshot '${intake.path}': ${(error as Error).message}`);
+    }
+  }
+}
+
+for (const intake of intakes) {
+  if (failures.some((failure) => failure.startsWith(`${intake.slug}:`))) continue;
   if (!SLUG_RE.test(intake.slug)) {
     failures.push(`${intake.slug}: invalid slug (§7.1a: lowercase-hyphenated)`);
     continue;
   }
-  // An intake may be a durable parts directory (emitted deterministically) or a
-  // Markdown directory (recorded; the Build workflow extracts it first).
+  // An intake may be a durable parts directory (emitted deterministically), a
+  // Markdown directory (recorded; the Build workflow extracts it first), or a
+  // web snapshot directory whose annotated Markdown lives under source/.
+  const isWebSnapshot = intake.web !== undefined && intake.web !== null;
   let partsDir = false;
-  try {
-    partsDir = readSupplementParts(intake.path) !== null;
-  } catch (e) {
-    failures.push(`${intake.slug}: ${(e as Error).message}`);
-    continue;
+  if (!isWebSnapshot) {
+    try {
+      partsDir = readSupplementParts(intake.path) !== null;
+    } catch (e) {
+      failures.push(`${intake.slug}: ${(e as Error).message}`);
+      continue;
+    }
   }
   intake.partsDir = partsDir;
-  if (!existsSync(intake.path) || (!partsDir && !hasMarkdown(intake.path))) {
+  if (!existsSync(intake.path) || (!isWebSnapshot && !partsDir && !hasMarkdown(intake.path))) {
     failures.push(`${intake.slug}: path '${intake.path}' is not a directory containing Markdown or the five package parts`);
     continue;
   }
@@ -219,6 +271,13 @@ const packageFormat = readAndCompute().packageFormat;
     // then the previously recorded value.
     const license = sourceLicense ?? intake.metadata?.source_license ?? prior?.source_license;
     if (license) entry.source_license = license;
+    if (intake.web) {
+      entry.source_url = intake.web.source_url;
+      entry.web_snapshot = intake.path;
+      entry.snapshot_sha256 = intake.web.snapshot_sha256;
+      if (intake.web.declared_license !== null) entry.declared_license = intake.web.declared_license;
+      if (intake.web.attribution !== null) entry.attribution = intake.web.attribution;
+    }
     const repoEmitter = repoEmitterFor(intake.slug);
     if (intake.role === "supplement") {
       // Supplement targets keep the base recipe and its emitter.

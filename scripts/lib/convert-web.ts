@@ -1,0 +1,929 @@
+// convert-web.ts — Appendix G.4 HTML/web-scrape source conversion (REQ-676). [build tool]
+//
+// Fetches a same-origin site within the Appendix G.4 protocol defaults, writes
+// a verifiable snapshot with per-page provenance, and converts the snapshot to
+// annotated Markdown plus the DECISIONS.web.md handoff fragment. Replay from a
+// snapshot performs no network. Declared license/attribution are recorded
+// verbatim (or null) and never validated or refused.
+
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { deriveAnchor } from "../../holonovel/src/core/anchors.js";
+import { contentFidelity, renderMarkdownTable, tableStructureFidelity, type TableFidelityResult } from "./convert-pdf.js";
+import { sha256 } from "./hash.js";
+
+export const WEB_DELAY_MS = 1000;
+export const WEB_MAX_RETRIES = 3;
+export const WEB_BACKOFF_MS = [2000, 4000, 8000] as const;
+export const WEB_TIMEOUT_MS = 30000;
+export const WEB_MAX_DEPTH = 3;
+export const WEB_MAX_PAGES = 200;
+export const WEB_MAX_BYTES = 5_000_000;
+export const WEB_DYNAMIC_TEXT_FLOOR = 500;
+export const WEB_CONSECUTIVE_FAILURE_LIMIT = 3;
+export const WEB_CHROME_FINGERPRINT_LINES = 20;
+export const WEB_CRAWLER_VERSION = "holonovel-convert-web/1";
+
+export interface WebFetchOptions {
+  slug?: string;
+  maxPages?: number;
+  maxDepth?: number;
+  delayMs?: number;
+  timeoutMs?: number;
+  retries?: number;
+  maxBytes?: number;
+  sleep?: (ms: number) => Promise<void>;
+  fetchImpl?: typeof fetch;
+}
+
+export interface WebPageRecord {
+  url: string;
+  path: string;
+  status: number;
+  bytes: number;
+  content_type: string;
+  classification: "mechanical" | "non-mechanical" | "js-dependent" | "error" | "skipped";
+  mechanical_indicators: number;
+  sha256: string;
+  js_dependent: boolean;
+  skipped_reason: string | null;
+  title: string | null;
+  readonly?: boolean;
+}
+
+export interface WebSkipRecord {
+  url: string;
+  reason: string;
+  bytes: number;
+}
+
+export interface WebSnapshot {
+  schema_version: 1;
+  source_url: string;
+  slug: string;
+  fetched_at: string;
+  crawler: string;
+  protocol: {
+    delay_ms: number;
+    max_retries: number;
+    backoff_ms: number[];
+    timeout_ms: number;
+    max_depth: number;
+    max_pages: number;
+    max_bytes: number;
+    dynamic_text_floor: number;
+    consecutive_failure_limit: number;
+    chrome_fingerprint_lines: number;
+  };
+  pages: WebPageRecord[];
+  skipped: WebSkipRecord[];
+  declared_license: string | null;
+  attribution: string | null;
+  chrome_stripped_elements: Record<string, number>;
+  chrome_dedup_line_count: number;
+  boilerplate_line_count: number;
+  page_budget_exhausted: boolean;
+  total_pages_available: number;
+  snapshot_sha256: string;
+}
+
+export interface FetchResult {
+  snapshot: WebSnapshot;
+  bodies: Map<string, string>;
+}
+
+export function computeSnapshotHash(pages: Array<{ url: string; sha256: string }>): string {
+  return sha256(JSON.stringify(pages.map((page) => ({ url: page.url, sha256: page.sha256 }))));
+}
+
+export function defaultWebSlug(url: string): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw new Error(`invalid URL '${url}'`);
+  }
+  const raw = `${parsed.hostname}${parsed.pathname}`.toLowerCase();
+  const slug = raw.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48);
+  return slug || "web-source";
+}
+
+function normalizeUrl(raw: string, base?: string): string | null {
+  try {
+    const url = base ? new URL(raw, base) : new URL(raw);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+    url.hash = "";
+    return url.toString();
+  } catch {
+    // Malformed links are skipped; a malformed start URL is rejected up front.
+    return null;
+  }
+}
+
+function nonContentUrl(url: string): boolean {
+  const path = new URL(url).pathname.toLowerCase();
+  return /(^|\/)(login|signin|sign-in|search|print)(\/|$)|\.pdf$/.test(path);
+}
+
+function safePagePath(index: number, url: string): string {
+  const parsed = new URL(url);
+  const base = `${parsed.pathname || "/"}${parsed.search}`
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60) || "index";
+  return `pages/${String(index).padStart(4, "0")}-${base}.html`;
+}
+
+function decodeEntities(text: string): string {
+  return text
+    .replace(/&#x([0-9a-f]+);/gi, (_m, hex: string) => String.fromCodePoint(Number.parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_m, dec: string) => String.fromCodePoint(Number.parseInt(dec, 10)))
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&mdash;/gi, "—")
+    .replace(/&ndash;/gi, "–")
+    .replace(/&amp;/gi, "&");
+}
+
+function stripChromeTags(html: string, counts: Record<string, number>): string {
+  let out = html;
+  for (const tag of ["nav", "header", "footer", "aside", "script", "style"]) {
+    const pattern = new RegExp(`<${tag}\\b[^>]*>[\\s\\S]*?<\\/${tag}\\s*>`, "gi");
+    const matches = out.match(pattern);
+    if (matches) {
+      counts[tag] = (counts[tag] ?? 0) + matches.length;
+      out = out.replace(pattern, () => (tag === "script" || tag === "style" ? "" : " "));
+    }
+  }
+  return out;
+}
+
+export function visibleText(html: string): string {
+  return decodeEntities(
+    html
+      .replace(/<!--[\s\S]*?-->/g, " ")
+      .replace(/<[^>]+>/g, " "),
+  )
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function extractTitle(html: string): string | null {
+  const match = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  const title = match ? decodeEntities(match[1]!.replace(/<[^>]+>/g, "")).trim() : "";
+  return title || null;
+}
+
+function extractDeclaredLicense(html: string): string | null {
+  const link = html.match(/<link[^>]+rel=["']license["'][^>]*>/i)?.[0]
+    ?? html.match(/<a[^>]+rel=["']license["'][^>]*>([\s\S]*?)<\/a>/i)?.[0] ?? "";
+  if (link) {
+    const text = visibleText(link);
+    if (text) return text;
+    const href = link.match(/href=["']([^"']+)["']/i)?.[1];
+    if (href) return href;
+  }
+  const meta = html.match(/<meta[^>]+name=["']license["'][^>]+content=["']([^"']+)["']/i)?.[1]
+    ?? html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+name=["']license["']/i)?.[1];
+  return meta ? decodeEntities(meta).trim() || null : null;
+}
+
+function extractAttribution(html: string): string | null {
+  const meta = html.match(/<meta[^>]+name=["']author["'][^>]+content=["']([^"']+)["']/i)?.[1]
+    ?? html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+name=["']author["']/i)?.[1];
+  if (meta) return decodeEntities(meta).trim() || null;
+  const text = visibleText(html);
+  const labelled = text.match(/\bAttribution:\s*([^.]+?)(?:\s{2,}|$)/i)?.[1];
+  return labelled ? labelled.trim() || null : null;
+}
+
+function mechanicalIndicators(html: string): number {
+  const tables = (html.match(/<table\b/gi) ?? []).length;
+  const strongs = (html.match(/<(?:strong|b)\b/gi) ?? []).length;
+  const ordered = (html.match(/<ol\b/gi) ?? []).length;
+  const text = visibleText(html);
+  const statBlocks = (text.match(/\b(?:Armor Class|Hit Points|Challenge|Difficulty Class)\b/gi) ?? []).length;
+  return tables * 2 + strongs + ordered * 2 + statBlocks;
+}
+
+function extractLinks(html: string, pageUrl: string): string[] {
+  const links: string[] = [];
+  for (const match of html.matchAll(/<a\b[^>]*href=["']([^"']+)["']/gi)) {
+    const raw = decodeEntities(match[1]!);
+    if (/^(?:mailto:|javascript:|tel:|data:)/i.test(raw)) continue;
+    const normalized = normalizeUrl(raw, pageUrl);
+    if (normalized) links.push(normalized);
+  }
+  return links;
+}
+
+function parseRobots(text: string): string[] {
+  const disallow: string[] = [];
+  let applies = false;
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.replace(/#.*$/, "").trim();
+    if (!line) continue;
+    const [keyRaw, ...rest] = line.split(":");
+    const key = keyRaw!.trim().toLowerCase();
+    const value = rest.join(":").trim();
+    if (key === "user-agent") applies = value === "*" || /holonovel/i.test(value);
+    else if (key === "disallow" && applies && value) disallow.push(value);
+  }
+  return disallow;
+}
+
+function robotsAllows(disallow: string[], url: string): boolean {
+  const path = new URL(url).pathname;
+  return !disallow.some((rule) => path.startsWith(rule));
+}
+
+function looksJsDependent(html: string): boolean {
+  return visibleText(html).length < WEB_DYNAMIC_TEXT_FLOOR;
+}
+
+export async function fetchWebSource(startUrl: string, options: WebFetchOptions = {}): Promise<FetchResult> {
+  const start = normalizeUrl(startUrl);
+  if (!start) throw new Error(`invalid URL '${startUrl}' (expected http(s)://)`);
+  const origin = new URL(start).origin;
+  const maxPages = options.maxPages ?? WEB_MAX_PAGES;
+  const maxDepth = options.maxDepth ?? WEB_MAX_DEPTH;
+  const delayMs = options.delayMs ?? WEB_DELAY_MS;
+  const timeoutMs = options.timeoutMs ?? WEB_TIMEOUT_MS;
+  const retries = options.retries ?? WEB_MAX_RETRIES;
+  const maxBytes = options.maxBytes ?? WEB_MAX_BYTES;
+  const sleep = options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  const fetchImpl = options.fetchImpl ?? fetch;
+
+  const request = async (url: string): Promise<{ status: number; headers: Headers; body: string; bytes: number }> => {
+    let lastError: unknown = null;
+    for (let attempt = 0; attempt <= retries; attempt++) {
+      if (attempt > 0) {
+        const backoff = WEB_BACKOFF_MS[Math.min(attempt - 1, WEB_BACKOFF_MS.length - 1)]!;
+        await sleep(backoff);
+      }
+      try {
+        const response = await fetchImpl(url, {
+          redirect: "manual",
+          signal: AbortSignal.timeout(timeoutMs),
+          headers: { "user-agent": `${WEB_CRAWLER_VERSION} (+ruleset-build)` },
+        });
+        if (response.status >= 300 && response.status < 400) {
+          const location = response.headers.get("location");
+          return { status: response.status, headers: response.headers, body: location ?? "", bytes: 0 };
+        }
+        if (response.status === 429 || response.status >= 500) {
+          lastError = new Error(`HTTP ${response.status}`);
+          continue;
+        }
+        const text = await response.text();
+        return { status: response.status, headers: response.headers, body: text, bytes: Buffer.byteLength(text) };
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    throw lastError instanceof Error ? lastError : new Error(`fetch failed for ${url}`);
+  };
+
+  let disallow: string[] = [];
+  try {
+    const robots = await request(`${origin}/robots.txt`);
+    if (robots.status === 200) disallow = parseRobots(robots.body);
+  } catch {
+    // A missing or unreachable robots.txt leaves the crawl rules empty; page
+    // failures are recorded per page below.
+  }
+
+  const bodies = new Map<string, string>();
+  const pages: WebPageRecord[] = [];
+  const skipped: WebSkipRecord[] = [];
+  const seen = new Set<string>();
+  const queue: Array<{ url: string; depth: number }> = [{ url: start, depth: 0 }];
+  let consecutiveFailures = 0;
+  let pageBudgetExhausted = false;
+  let firstRequest = true;
+  let declaredLicense: string | null = null;
+  let attribution: string | null = null;
+
+  while (queue.length > 0) {
+    const next = queue.shift()!;
+    if (seen.has(next.url)) continue;
+    if (next.depth > maxDepth) {
+      skipped.push({ url: next.url, reason: "max-depth", bytes: 0 });
+      continue;
+    }
+    if (pages.filter((page) => page.status === 200 && !page.skipped_reason).length >= maxPages) {
+      pageBudgetExhausted = true;
+      break;
+    }
+    if (nonContentUrl(next.url)) {
+      skipped.push({ url: next.url, reason: "non-content-url", bytes: 0 });
+      continue;
+    }
+    if (!robotsAllows(disallow, next.url)) {
+      skipped.push({ url: next.url, reason: "robots-disallowed", bytes: 0 });
+      continue;
+    }
+    seen.add(next.url);
+    if (!firstRequest && delayMs > 0) await sleep(delayMs);
+    firstRequest = false;
+
+    let response: Awaited<ReturnType<typeof request>>;
+    try {
+      response = await request(next.url);
+    } catch (error) {
+      consecutiveFailures++;
+      pages.push({
+        url: next.url, path: "", status: 0, bytes: 0, content_type: "", classification: "error",
+        mechanical_indicators: 0, sha256: "", js_dependent: false,
+        skipped_reason: `fetch-failed: ${(error as Error).message}`, title: null,
+      });
+      skipped.push({ url: next.url, reason: "fetch-failed", bytes: 0 });
+      if (consecutiveFailures >= WEB_CONSECUTIVE_FAILURE_LIMIT) break;
+      continue;
+    }
+
+    if (response.status >= 300 && response.status < 400) {
+      const location = response.body;
+      const target = location ? normalizeUrl(location, next.url) : null;
+      if (target && new URL(target).origin === origin && !nonContentUrl(target)) {
+        skipped.push({ url: next.url, reason: `redirect:${response.status}`, bytes: 0 });
+        if (!seen.has(target)) queue.push({ url: target, depth: next.depth });
+      } else {
+        skipped.push({ url: next.url, reason: "redirect-off-origin", bytes: 0 });
+      }
+      pages.push({
+        url: next.url, path: "", status: response.status, bytes: 0, content_type: "",
+        classification: "skipped", mechanical_indicators: 0, sha256: "", js_dependent: false,
+        skipped_reason: "redirect", title: null,
+      });
+      continue;
+    }
+
+    const contentType = response.headers.get("content-type") ?? "";
+    if (response.status !== 200) {
+      consecutiveFailures++;
+      skipped.push({ url: next.url, reason: `http-${response.status}`, bytes: response.bytes });
+      pages.push({
+        url: next.url, path: "", status: response.status, bytes: response.bytes, content_type: contentType,
+        classification: "error", mechanical_indicators: 0, sha256: sha256(response.body), js_dependent: false,
+        skipped_reason: `http-${response.status}`, title: null,
+      });
+      if (consecutiveFailures >= WEB_CONSECUTIVE_FAILURE_LIMIT) break;
+      continue;
+    }
+    consecutiveFailures = 0;
+    if (contentType && !/text\/html|application\/xhtml\+xml/i.test(contentType)) {
+      skipped.push({ url: next.url, reason: "non-html", bytes: response.bytes });
+      pages.push({
+        url: next.url, path: "", status: response.status, bytes: response.bytes, content_type: contentType,
+        classification: "skipped", mechanical_indicators: 0, sha256: sha256(response.body), js_dependent: false,
+        skipped_reason: "non-html", title: null,
+      });
+      continue;
+    }
+    if (response.bytes > maxBytes) {
+      skipped.push({ url: next.url, reason: "max-bytes", bytes: response.bytes });
+      pages.push({
+        url: next.url, path: "", status: response.status, bytes: response.bytes, content_type: contentType,
+        classification: "skipped", mechanical_indicators: 0, sha256: sha256(response.body), js_dependent: false,
+        skipped_reason: "max-bytes", title: null,
+      });
+      continue;
+    }
+
+    const html = response.body;
+    const title = extractTitle(html);
+    const strippedForText = stripChromeTags(html, {});
+    if (looksJsDependent(strippedForText)) {
+      skipped.push({ url: next.url, reason: "js-dependent", bytes: response.bytes });
+      pages.push({
+        url: next.url, path: "", status: response.status, bytes: response.bytes,
+        content_type: contentType || "text/html", classification: "js-dependent", mechanical_indicators: 0,
+        sha256: sha256(html), js_dependent: true, skipped_reason: "js-dependent", title,
+      });
+      continue;
+    }
+    const indicators = mechanicalIndicators(strippedForText);
+    if (indicators === 0) {
+      skipped.push({ url: next.url, reason: "non-mechanical", bytes: response.bytes });
+      pages.push({
+        url: next.url, path: "", status: response.status, bytes: response.bytes,
+        content_type: contentType || "text/html", classification: "non-mechanical", mechanical_indicators: 0,
+        sha256: sha256(html), js_dependent: false, skipped_reason: "non-mechanical", title,
+      });
+      continue;
+    }
+
+    const pagePath = safePagePath(pages.length, next.url);
+    const pageHash = sha256(html);
+    pages.push({
+      url: next.url, path: pagePath, status: response.status, bytes: response.bytes,
+      content_type: contentType || "text/html", classification: "mechanical",
+      mechanical_indicators: indicators, sha256: pageHash, js_dependent: false, skipped_reason: null, title,
+    });
+    bodies.set(pagePath, html);
+    declaredLicense ??= extractDeclaredLicense(html);
+    attribution ??= extractAttribution(html);
+
+    for (const link of extractLinks(html, next.url)) {
+      if (new URL(link).origin !== origin) continue;
+      if (seen.has(link) || nonContentUrl(link)) continue;
+      queue.push({ url: link, depth: next.depth + 1 });
+    }
+  }
+
+  if (pageBudgetExhausted) {
+    skipped.push({ url: queue[0]?.url ?? start, reason: "page-budget-exhausted", bytes: 0 });
+  }
+
+  const snapshot: WebSnapshot = {
+    schema_version: 1,
+    source_url: start,
+    slug: options.slug ?? defaultWebSlug(start),
+    fetched_at: new Date().toISOString(),
+    crawler: WEB_CRAWLER_VERSION,
+    protocol: {
+      delay_ms: delayMs,
+      max_retries: retries,
+      backoff_ms: [...WEB_BACKOFF_MS],
+      timeout_ms: timeoutMs,
+      max_depth: maxDepth,
+      max_pages: maxPages,
+      max_bytes: maxBytes,
+      dynamic_text_floor: WEB_DYNAMIC_TEXT_FLOOR,
+      consecutive_failure_limit: WEB_CONSECUTIVE_FAILURE_LIMIT,
+      chrome_fingerprint_lines: WEB_CHROME_FINGERPRINT_LINES,
+    },
+    pages,
+    skipped,
+    declared_license: declaredLicense,
+    attribution,
+    chrome_stripped_elements: {},
+    chrome_dedup_line_count: 0,
+    boilerplate_line_count: 0,
+    page_budget_exhausted: pageBudgetExhausted,
+    total_pages_available: pages.filter((page) => page.classification === "mechanical").length,
+    snapshot_sha256: computeSnapshotHash(pages),
+  };
+  return { snapshot, bodies };
+}
+
+export function writeWebSnapshot(outDir: string, result: FetchResult): void {
+  const { snapshot, bodies } = result;
+  mkdirSync(join(outDir, "pages"), { recursive: true });
+  for (const page of snapshot.pages) {
+    if (!page.path) continue;
+    const body = bodies.get(page.path);
+    if (body === undefined) throw new Error(`web snapshot missing body for ${page.url}`);
+    writeFileSync(join(outDir, page.path), body);
+  }
+  writeFileSync(join(outDir, "web-snapshot.json"), JSON.stringify(snapshot, null, 2) + "\n");
+}
+
+export function readWebSnapshot(dir: string): FetchResult {
+  const snapshotPath = join(dir, "web-snapshot.json");
+  if (!existsSync(snapshotPath)) throw new Error(`web snapshot not found: ${snapshotPath}`);
+  let parsed: WebSnapshot;
+  try {
+    parsed = JSON.parse(readFileSync(snapshotPath, "utf-8")) as WebSnapshot;
+  } catch (error) {
+    throw new Error(`web snapshot invalid JSON at ${snapshotPath}: ${(error as Error).message}`);
+  }
+  if (parsed.schema_version !== 1 || !Array.isArray(parsed.pages)) {
+    throw new Error(`web snapshot unsupported schema at ${snapshotPath}`);
+  }
+  const bodies = new Map<string, string>();
+  for (const page of parsed.pages) {
+    if (!page.path) continue;
+    const bodyPath = join(dir, page.path);
+    if (!existsSync(bodyPath)) throw new Error(`web snapshot missing page body: ${page.path}`);
+    const body = readFileSync(bodyPath, "utf-8");
+    if (sha256(body) !== page.sha256) {
+      throw new Error(`web snapshot hash mismatch for ${page.url} (${page.path})`);
+    }
+    bodies.set(page.path, body);
+  }
+  const computed = computeSnapshotHash(parsed.pages);
+  if (computed !== parsed.snapshot_sha256) {
+    throw new Error(`web snapshot hash mismatch: expected ${parsed.snapshot_sha256}, got ${computed}`);
+  }
+  return { snapshot: parsed, bodies };
+}
+
+interface InlineState {
+  text: string;
+  link: string | null;
+}
+
+function renderTable(html: string): string {
+  const rows: string[][] = [];
+  for (const rowMatch of html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)) {
+    const cells: string[] = [];
+    for (const cellMatch of rowMatch[1]!.matchAll(/<(?:th|td)\b[^>]*>([\s\S]*?)<\/(?:th|td)>/gi)) {
+      const text = visibleText(cellMatch[1]!).replace(/\|/g, "\\|");
+      cells.push(text);
+    }
+    if (cells.length > 0) rows.push(cells);
+  }
+  if (rows.length === 0) return "";
+  return renderMarkdownTable({
+    startLine: 0,
+    endLine: 0,
+    rows: rows.length,
+    columns: Math.max(...rows.map((row) => row.length)),
+    cells: rows,
+  });
+}
+
+export interface PageConversion {
+  url: string;
+  title: string | null;
+  markdown: string;
+  anchors: Set<string>;
+}
+
+export function htmlToMarkdown(html: string, pageUrl: string, anchors: Set<string>): string {
+  // Tables are extracted first and replaced by placeholder paragraphs so their
+  // cells are not re-parsed as block structure.
+  const tables: string[] = [];
+  let working = html
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/<!doctype[^>]*>/gi, "")
+    .replace(/<head\b[^>]*>[\s\S]*?<\/head>/gi, " ")
+    .replace(/<table\b[^>]*>[\s\S]*?<\/table>/gi, (match) => {
+    const rendered = renderTable(match);
+    const index = tables.push(rendered) - 1;
+    return `<p>@@TABLE_${index}@@</p>`;
+  });
+  working = stripChromeTags(working, {});
+
+  const blocks: string[] = [];
+  let inline: InlineState = { text: "", link: null };
+  let headingLevel = 0;
+  let pendingBullet: string | null = null;
+  const listStack: Array<{ tag: "ul" | "ol"; index: number }> = [];
+  let quoteDepth = 0;
+  let preDepth = 0;
+  let preText = "";
+
+  const flush = (): void => {
+    const text = inline.text.replace(/\s+/g, " ").trim();
+    inline = { text: "", link: null };
+    if (!text) return;
+    if (headingLevel > 0) {
+      const anchor = deriveAnchor(text, undefined, anchors);
+      const prefix = "#".repeat(Math.min(6, headingLevel));
+      blocks.push(`${prefix} ${text} {#${anchor}}`);
+      headingLevel = 0;
+    } else if (pendingBullet !== null) {
+      blocks.push(`${"  ".repeat(Math.max(0, quoteDepth))}${pendingBullet} ${text}`);
+      pendingBullet = null;
+    } else if (quoteDepth > 0) {
+      blocks.push(`${"> ".repeat(quoteDepth)}${text}`);
+    } else {
+      blocks.push(text);
+    }
+  };
+
+  const tokenPattern = /<(\/?)([a-zA-Z0-9]+)([^>]*)>|([^<]+)/g;
+  for (const match of working.matchAll(tokenPattern)) {
+    const closing = match[1] === "/";
+    const tag = (match[2] ?? "").toLowerCase();
+    const attrs = match[3] ?? "";
+    const text = match[4];
+    if (text !== undefined) {
+      if (preDepth > 0) preText += decodeEntities(text);
+      else inline.text += decodeEntities(text);
+      continue;
+    }
+    if (tag === "br") {
+      if (preDepth > 0) preText += "\n";
+      else inline.text += "\n";
+      continue;
+    }
+    if (tag === "hr") {
+      flush();
+      blocks.push("---");
+      continue;
+    }
+    if (tag === "pre") {
+      if (!closing) {
+        flush();
+        preDepth++;
+        preText = "";
+      } else if (preDepth > 0) {
+        preDepth--;
+        blocks.push("```\n" + preText.replace(/\n+$/, "") + "\n```");
+        preText = "";
+      }
+      continue;
+    }
+    if (preDepth > 0) continue;
+    if (/^h[1-6]$/.test(tag)) {
+      if (!closing) {
+        flush();
+        headingLevel = Number(tag[1]);
+      } else flush();
+      continue;
+    }
+    if (tag === "p" || tag === "div" || tag === "section" || tag === "article" || tag === "main" || tag === "body") {
+      if (closing || tag === "p") flush();
+      else flush();
+      continue;
+    }
+    if (tag === "ul" || tag === "ol") {
+      flush();
+      if (closing) listStack.pop();
+      else listStack.push({ tag, index: 0 });
+      continue;
+    }
+    if (tag === "li") {
+      if (!closing) {
+        flush();
+        const list = listStack[listStack.length - 1];
+        if (list?.tag === "ol") {
+          list.index++;
+          pendingBullet = `${list.index}.`;
+        } else pendingBullet = "-";
+      } else flush();
+      continue;
+    }
+    if (tag === "blockquote") {
+      flush();
+      quoteDepth = closing ? Math.max(0, quoteDepth - 1) : quoteDepth + 1;
+      continue;
+    }
+    if (tag === "strong" || tag === "b") {
+      inline.text += "**";
+      continue;
+    }
+    if (tag === "em" || tag === "i") {
+      inline.text += "*";
+      continue;
+    }
+    if (tag === "code") {
+      inline.text += "`";
+      continue;
+    }
+    if (tag === "a") {
+      if (!closing) {
+        const href = attrs.match(/href=["']([^"']+)["']/i)?.[1];
+        inline.link = href ? decodeEntities(href) : null;
+        if (inline.link) inline.text += "[";
+      } else {
+        if (inline.link) {
+          const resolved = normalizeUrl(inline.link, pageUrl);
+          inline.text += `](${resolved ?? inline.link})`;
+        }
+        inline.link = null;
+      }
+      continue;
+    }
+    // Unknown inline tags are ignored; their text content is preserved.
+  }
+  flush();
+
+  const rendered = blocks
+    .map((block) => {
+      const tableMatch = block.match(/^@@TABLE_(\d+)@@$/);
+      if (tableMatch) return tables[Number(tableMatch[1])] ?? "";
+      return block;
+    })
+    .filter((block) => block.trim().length > 0);
+  let markdown = "";
+  for (const block of rendered) {
+    const listItem = /^\s*(?:[-*]|\d+\.)\s/.test(block);
+    if (markdown === "") markdown = block;
+    else if (listItem && /(?:^|\n)\s*(?:[-*]|\d+\.)\s[^\n]*$/.test(markdown)) markdown += `\n${block}`;
+    else markdown += `\n\n${block}`;
+  }
+  return markdown;
+}
+
+export interface AnnotateWebResult {
+  markdown: string;
+  output_path: string;
+  decisions_path: string;
+  page_count: number;
+  skipped_count: number;
+  chrome_stripped_elements: Record<string, number>;
+  boilerplate_line_count: number;
+  chrome_dedup_line_count: number;
+}
+
+export function annotateWebSnapshot(dir: string, options: { slug?: string } = {}): AnnotateWebResult {
+  const { snapshot, bodies } = readWebSnapshot(dir);
+  const slug = options.slug ?? snapshot.slug ?? defaultWebSlug(snapshot.source_url);
+  const anchors = new Set<string>();
+  const strippedCounts: Record<string, number> = {};
+  const pageMarkdowns: Array<{ url: string; title: string | null; sha256: string; lines: string[] }> = [];
+
+  for (const page of snapshot.pages) {
+    if (page.classification !== "mechanical" || !page.path) continue;
+    const body = bodies.get(page.path);
+    if (body === undefined) continue;
+    const stripped = stripChromeTags(body, strippedCounts);
+    const markdown = htmlToMarkdown(stripped, page.url, anchors);
+    pageMarkdowns.push({
+      url: page.url,
+      title: page.title,
+      sha256: page.sha256,
+      lines: markdown.split("\n"),
+    });
+  }
+
+  // Cross-page boilerplate: an identical non-empty line present on three or
+  // more converted pages is site chrome, not rules text.
+  const linePageCounts = new Map<string, number>();
+  for (const page of pageMarkdowns) {
+    for (const line of new Set(page.lines.map((entry) => entry.trim()).filter((entry) => entry.length > 3))) {
+      linePageCounts.set(line, (linePageCounts.get(line) ?? 0) + 1);
+    }
+  }
+  const boilerplate = new Set(
+    [...linePageCounts.entries()].filter(([, count]) => count >= 3).map(([line]) => line),
+  );
+  let boilerplateLineCount = 0;
+  for (const page of pageMarkdowns) {
+    page.lines = page.lines.filter((line) => {
+      if (boilerplate.has(line.trim())) {
+        boilerplateLineCount++;
+        return false;
+      }
+      return true;
+    });
+  }
+
+  // Header/footer fingerprints: drop the first and last 20 non-empty lines of
+  // a page when an identical block already appeared on an earlier page.
+  const seenFingerprints = new Set<string>();
+  let dedupLineCount = 0;
+  for (const page of pageMarkdowns) {
+    const first = page.lines.slice(0, WEB_CHROME_FINGERPRINT_LINES);
+    const last = page.lines.slice(Math.max(0, page.lines.length - WEB_CHROME_FINGERPRINT_LINES));
+    const firstHash = sha256(first.join("\n"));
+    const lastHash = sha256(last.join("\n"));
+    if (first.length > 0 && seenFingerprints.has(firstHash)) {
+      page.lines = page.lines.slice(first.length);
+      dedupLineCount += first.length;
+    }
+    if (last.length > 0 && seenFingerprints.has(lastHash) && page.lines.length >= last.length) {
+      page.lines = page.lines.slice(0, page.lines.length - last.length);
+      dedupLineCount += last.length;
+    }
+    if (first.length > 0) seenFingerprints.add(firstHash);
+    if (last.length > 0) seenFingerprints.add(lastHash);
+  }
+
+  const parts: string[] = [];
+  for (const page of pageMarkdowns) {
+    const body = page.lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+    parts.push(`<!-- source: ${page.url} sha256:${page.sha256} -->`);
+    parts.push(body);
+  }
+  const markdown = parts.join("\n\n") + "\n";
+
+  const updated: WebSnapshot = {
+    ...snapshot,
+    slug,
+    chrome_stripped_elements: strippedCounts,
+    chrome_dedup_line_count: dedupLineCount,
+    boilerplate_line_count: boilerplateLineCount,
+  };
+  writeFileSync(join(dir, "web-snapshot.json"), JSON.stringify(updated, null, 2) + "\n");
+  mkdirSync(join(dir, "source"), { recursive: true });
+  const outputPath = join(dir, "source", `${slug}.md`);
+  writeFileSync(outputPath, markdown);
+  const decisionsPath = join(dir, "DECISIONS.web.md");
+  writeFileSync(decisionsPath, renderWebDecisions(updated));
+
+  return {
+    markdown,
+    output_path: outputPath,
+    decisions_path: decisionsPath,
+    page_count: pageMarkdowns.length,
+    skipped_count: updated.skipped.length,
+    chrome_stripped_elements: strippedCounts,
+    boilerplate_line_count: boilerplateLineCount,
+    chrome_dedup_line_count: dedupLineCount,
+  };
+}
+
+export interface WebFidelityReport {
+  schema_version: 1;
+  report_only: true;
+  source_url: string;
+  snapshot_sha256: string;
+  page_count: number;
+  skipped_count: number;
+  js_dependent_pages: string[];
+  skipped_pages: Array<{ url: string; reason: string }>;
+  content_fidelity: number;
+  table_structure_fidelity: TableFidelityResult;
+  source_headings: number;
+  converted_headings: number;
+  internal_links: number;
+  unresolved_internal_links: number;
+  chrome_stripped_elements: Record<string, number>;
+  chrome_dedup_line_count: number;
+  boilerplate_line_count: number;
+  page_budget_exhausted: boolean;
+  declared_license: string | null;
+  attribution: string | null;
+}
+
+export function computeWebFidelity(snapshotDir: string, convertedMarkdownPath: string): WebFidelityReport {
+  if (!existsSync(convertedMarkdownPath)) {
+    throw new Error(`converted Markdown not found: ${convertedMarkdownPath}`);
+  }
+  const { snapshot, bodies } = readWebSnapshot(snapshotDir);
+  const converted = readFileSync(convertedMarkdownPath, "utf-8");
+  const sourceText = snapshot.pages
+    .filter((page) => page.classification === "mechanical" && page.path)
+    .map((page) => visibleText(stripChromeTags(bodies.get(page.path) ?? "", {})))
+    .join("\n");
+  const anchors = new Set<string>();
+  for (const match of converted.matchAll(/\{#[^}\s]+\}/g)) anchors.add(match[0].slice(2, -1));
+  const internalLinks = [...converted.matchAll(/\]\(#([^)\s]+)\)/g)].map((match) => match[1]!);
+  const unresolved = internalLinks.filter((target) => !anchors.has(target));
+  return {
+    schema_version: 1,
+    report_only: true,
+    source_url: snapshot.source_url,
+    snapshot_sha256: snapshot.snapshot_sha256,
+    page_count: snapshot.pages.filter((page) => page.classification === "mechanical").length,
+    skipped_count: snapshot.skipped.length,
+    js_dependent_pages: snapshot.pages.filter((page) => page.js_dependent).map((page) => page.url),
+    skipped_pages: snapshot.skipped.map((skip) => ({ url: skip.url, reason: skip.reason })),
+    content_fidelity: contentFidelity(sourceText, converted),
+    table_structure_fidelity: tableStructureFidelity(sourceText, converted),
+    source_headings: snapshot.pages
+      .filter((page) => page.classification === "mechanical" && page.path)
+      .reduce((total, page) => total + (bodies.get(page.path)?.match(/<h[1-6]\b/gi)?.length ?? 0), 0),
+    converted_headings: (converted.match(/^#{1,6}\s/gm) ?? []).length,
+    internal_links: internalLinks.length,
+    unresolved_internal_links: unresolved.length,
+    chrome_stripped_elements: snapshot.chrome_stripped_elements,
+    chrome_dedup_line_count: snapshot.chrome_dedup_line_count,
+    boilerplate_line_count: snapshot.boilerplate_line_count,
+    page_budget_exhausted: snapshot.page_budget_exhausted,
+    declared_license: snapshot.declared_license,
+    attribution: snapshot.attribution,
+  };
+}
+
+export function renderWebDecisions(snapshot: WebSnapshot): string {
+  const lines: string[] = ["# DECISIONS.web.md — Appendix G.4 conversion records", ""];
+  lines.push("## Section 2 — Conversion decisions", "");
+  lines.push(`- Source URL: ${snapshot.source_url}`);
+  lines.push(`- Snapshot SHA-256: ${snapshot.snapshot_sha256}`);
+  lines.push(
+    `- Stripped chrome element types: ${
+      Object.keys(snapshot.chrome_stripped_elements).length > 0
+        ? Object.entries(snapshot.chrome_stripped_elements).map(([tag, count]) => `${tag} (${count})`).join(", ")
+        : "none"
+    }`,
+  );
+  lines.push(
+    `- Declared license: ${snapshot.declared_license ?? "none declared"}`,
+  );
+  lines.push(`- Attribution: ${snapshot.attribution ?? "none declared"}`);
+  lines.push("");
+  lines.push("## Section 6 — Conversion log", "");
+  const jsPages = snapshot.pages.filter((page) => page.js_dependent);
+  lines.push(
+    `- [js-dependent] pages: ${
+      jsPages.length > 0 ? jsPages.map((page) => page.url).join(", ") : "none"
+    }`,
+  );
+  lines.push(`- Chrome dedup lines: ${snapshot.chrome_dedup_line_count}`);
+  lines.push(`- Cross-page boilerplate lines: ${snapshot.boilerplate_line_count}`);
+  lines.push(
+    `- [page-budget-exhausted]: ${
+      snapshot.page_budget_exhausted
+        ? `yes (budget ${snapshot.protocol.max_pages}; available ${snapshot.total_pages_available})`
+        : "no"
+    }`,
+  );
+  lines.push("");
+  lines.push("### Skipped pages", "");
+  if (snapshot.skipped.length === 0) lines.push("- none");
+  for (const skip of snapshot.skipped) {
+    lines.push(`- ${skip.url} — ${skip.reason} — ${skip.bytes} bytes`);
+  }
+  lines.push("");
+  lines.push("### Per-page scrape log", "");
+  lines.push("| URL | Status | Bytes | Content-Type | Classification |");
+  lines.push("| --- | --- | --- | --- | --- |");
+  for (const page of snapshot.pages) {
+    lines.push(
+      `| ${page.url} | ${page.status} | ${page.bytes} | ${page.content_type || "unknown"} | ${page.classification} |`,
+    );
+  }
+  lines.push("");
+  return lines.join("\n");
+}

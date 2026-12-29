@@ -7,14 +7,14 @@
     "ruleset_scope": "ruleset-free",
     "slug": null
   },
-  "reason": "Increment F spec update: Appendix V.2 evaluation protocol reference",
+  "reason": "REQ-676 web source conversion added to spec",
   "ruleset_content_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "schema_version": 1,
   "scope": "reference-host",
-  "spec_hash": "ef6bb50d39d5e369a5401eb44ddb782bba3dd1718c9631c812c77a4720be601a",
+  "spec_hash": "dfc85227637ff02924cf5e70357709f41a46f9a505f686c0fb8aa252f5d3caf1",
   "terms": {
     "catalog_tokens": 31890,
-    "cold_start_ms": 673,
+    "cold_start_ms": 701,
     "conversion_fidelity": {
       "waived": "build-stage term; the record scope is the reference host and the dnd2024 package source is authored Markdown"
     },
