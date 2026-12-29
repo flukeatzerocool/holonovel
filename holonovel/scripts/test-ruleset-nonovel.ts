@@ -321,6 +321,7 @@ function bootEnv(): NodeJS.ProcessEnv {
   // REQ-558 — no Novel, no eager-hydration env: tools must serve on demand.
   delete env.TTRPG_NOVEL;
   delete env.TTRPG_RULESETS;
+  delete env.TTRPG_RULESET_DIRS;
   return env;
 }
 async function boot(): Promise<ChildProcess> {

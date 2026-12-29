@@ -145,6 +145,7 @@ holonovel-only harnesses run as `npm --prefix holonovel run <script>`.
 | Command | Purpose | Where it runs |
 |---|---|---|
 | `npm run convert-source probe` / `annotate` / `fidelity` | Probe a PDF, write annotated Markdown, and emit the Appendix G.5 conversion record | Source repository root (root script) |
+| `npm run convert-source combine -- --out <combined.md> <label>=<md>...` | Combine annotated books with label-prefixed anchors and links | Source repository root (root script) |
 | `npx tsx holonovel/scripts/check-conversion-evidence.ts --strict --record <record.json>` | Verify the structured conversion evidence | Source repository root |
 | `npm run build-ruleset <slug>=<path>` | Intake a source or durable-parts directory, emit, gate, install, and record the recipe | Source repository root (root script) |
 | `node scripts/emit-ruleset-package.mjs --parts <dir> --slug <slug> --out <dir>` | Invoke the built-in durable-parts emitter directly | Source repository root |

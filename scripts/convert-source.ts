@@ -19,6 +19,7 @@
  * 2 = fatal unreadable input or unexpected error.
  */
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { basename } from "node:path";
 import { handleHelp, parseValueFlag, rejectUnknown } from "./lib/args.js";
 import {
   MissingUtilityError,
@@ -31,6 +32,7 @@ import {
   type ConversionArtifactRow,
   type ConversionComparison,
 } from "./lib/convert-pdf.js";
+import { sha256 } from "./lib/hash.js";
 import { mkTempRoot } from "./lib/temp.js";
 
 const USAGE = `Usage: npx tsx scripts/convert-source.ts <command> [options]
@@ -38,6 +40,7 @@ const USAGE = `Usage: npx tsx scripts/convert-source.ts <command> [options]
 Commands:
   probe <pdf>                                  Print PDF capability probe JSON.
   annotate <pdf> --out <md>                    Write annotated ATX Markdown.
+  combine --out <combined.md> <label=md>...    Combine annotated Markdown with prefixed anchors.
   fidelity <pdf> --converted <md> --out <json> Emit the Appendix G.5 record.
 
 Fidelity options:
@@ -172,6 +175,81 @@ function runAnnotate(args: string[]): number {
   return 0;
 }
 
+function rewriteCombinedLine(line: string, label: string): string {
+  return line
+    .split(/(`[^`]*`)/g)
+    .map((segment) => {
+      if (segment.length >= 2 && segment.startsWith("`") && segment.endsWith("`")) return segment;
+      return segment
+        .replace(/\{#([^}\s]+)\}/g, (_match, id: string) => `{#${label}-${id}}`)
+        .replace(/\]\(#([^)\s]+)([^)]*)\)/g, (_match, id: string, rest: string) => `](#${label}-${id}${rest})`)
+        .replace(/^(\s*\[[^\]]+\]:\s*)#(\S+)(.*)$/, (_match, prefix: string, id: string, rest: string) => `${prefix}#${label}-${id}${rest}`);
+    })
+    .join("");
+}
+
+function rewriteCombinedMarkdown(markdown: string, label: string): string {
+  let inFence = false;
+  return markdown
+    .split("\n")
+    .map((line) => {
+      if (/^\s*(?:```|~~~)/.test(line)) {
+        inFence = !inFence;
+        return line;
+      }
+      if (inFence) return line;
+      return rewriteCombinedLine(line, label);
+    })
+    .join("\n");
+}
+
+function runCombine(args: string[]): number {
+  rejectUnknown(args, new Set(["--out", "--help", "-h"]), USAGE, new Set(["--out"]));
+  const out = flagValue(args, "--out");
+  if (!out) fail("combine: --out is required");
+  const specs: string[] = [];
+  for (let index = 0; index < args.length; index++) {
+    const arg = args[index]!;
+    if (arg === "--out") {
+      index++;
+      continue;
+    }
+    if (arg.startsWith("-")) continue;
+    specs.push(arg);
+  }
+  if (specs.length === 0) fail("combine: provide at least one <label>=<md> input");
+  const seen = new Set<string>();
+  const inputs: Array<{ label: string; path: string; content: string }> = [];
+  for (const spec of specs) {
+    const equals = spec.indexOf("=");
+    if (equals <= 0 || equals === spec.length - 1) {
+      fail(`combine: invalid input '${spec}' (expected <label>=<md>)`);
+    }
+    const label = spec.slice(0, equals);
+    const inputPath = spec.slice(equals + 1);
+    if (!/^[a-z0-9-]+$/.test(label)) {
+      fail(`combine: invalid label '${label}' (expected [a-z0-9-]+)`);
+    }
+    if (seen.has(label)) fail(`combine: duplicate label '${label}'`);
+    seen.add(label);
+    requireInput(inputPath, `Markdown input for '${label}'`);
+    inputs.push({ label, path: inputPath, content: readFileSync(inputPath, "utf-8") });
+  }
+  const parts: string[] = [`<!-- combined sources: ${inputs.map((input) => input.label).join(", ")} -->`];
+  for (const input of inputs) {
+    const rewritten = rewriteCombinedMarkdown(input.content, input.label).replace(/\n+$/, "");
+    parts.push(
+      `<!-- source begin label=${input.label} path=${basename(input.path)} sha256=${sha256(input.content)} -->`,
+    );
+    parts.push(rewritten);
+    parts.push(`<!-- source end label=${input.label} -->`);
+  }
+  parts.push("");
+  writeFileSync(out, parts.join("\n"));
+  console.log(`combined ${inputs.length} source(s) → ${out}`);
+  return 0;
+}
+
 function runFidelity(args: string[]): number {
   rejectUnknown(
     args,
@@ -287,6 +365,7 @@ function main(): number {
   const args = argv.slice(1);
   if (command === "probe") return runProbe(args);
   if (command === "annotate") return runAnnotate(args);
+  if (command === "combine") return runCombine(args);
   if (command === "fidelity") return runFidelity(args);
   console.error(`unknown command: ${command}`);
   console.error(USAGE);

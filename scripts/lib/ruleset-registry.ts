@@ -16,6 +16,7 @@ import { createHash } from "node:crypto";
 import { isAbsolute, join, resolve, sep } from "node:path";
 import { CORE_TOOL_GROUPS } from "../../holonovel/src/rulesets.js";
 import { hashParts, hashSourceDir, readParts } from "./ruleset-supplement.js";
+import { calculateRulesetCoverage, type RulesetCoverage } from "./ruleset-coverage.js";
 
 export interface RecipeSource {
   path: string;
@@ -219,6 +220,7 @@ export interface BuildJobRecord {
   counts: { index: number; tools: number; collections: number };
   gates: RebuildGateResult[];
   converter: { name: string } | null;
+  coverage?: RulesetCoverage;
   reason: string | null;
   recorded_at: string;
 }
@@ -362,6 +364,7 @@ export function runRebuildWithGates({
     content_hash?: string | null;
     counts?: { index: number; tools: number; collections: number };
     converter?: { name: string } | null;
+    coverage?: RulesetCoverage | null;
     package_format?: string;
     reason?: string | null;
   }): void => {
@@ -377,9 +380,27 @@ export function runRebuildWithGates({
       counts: fields.counts ?? { index: 0, tools: 0, collections: 0 },
       gates: fields.gates,
       converter: fields.converter ?? null,
+      ...(fields.coverage ? { coverage: fields.coverage } : {}),
       reason: fields.reason ?? null,
       recorded_at: new Date().toISOString(),
     });
+  };
+  const coverageForStaging = (): RulesetCoverage | null => {
+    try {
+      const indexPath = join(staging, "index.json");
+      const modelPath = join(staging, "model.json");
+      if (!existsSync(indexPath) || !existsSync(modelPath)) return null;
+      const index = JSON.parse(readFileSync(indexPath, "utf-8"));
+      const model = JSON.parse(readFileSync(modelPath, "utf-8"));
+      const sources = readdirSync(staging)
+        .filter((name) => name.toLowerCase().endsWith(".md"))
+        .sort()
+        .map((name) => ({ name, markdown: readFileSync(join(staging, name), "utf-8") }));
+      return calculateRulesetCoverage({ sources, index, model });
+    } catch {
+      // Coverage is observational and never changes the emit outcome.
+      return null;
+    }
   };
   const outIdx = args.indexOf("--out");
   if (outIdx < 0 || outIdx === args.length - 1) {
@@ -480,6 +501,7 @@ export function runRebuildWithGates({
   const failed = gates.find((g) => g.status === "fail");
   if (failed) {
     const summary = readSummary();
+    const coverage = coverageForStaging();
     rmSync(staging, { recursive: true, force: true });
     const reason = `${failed.name} failed: ${failed.defect ?? ""}`;
     emitRecord({
@@ -488,6 +510,7 @@ export function runRebuildWithGates({
       content_hash: summary.content_hash ?? null,
       counts: summary.counts,
       converter: summary.converter ?? metadataConverter,
+      coverage,
       package_format: summary.package_format,
       reason,
     });
@@ -495,6 +518,7 @@ export function runRebuildWithGates({
   }
 
   const summary = readSummary();
+  const coverage = coverageForStaging();
   const content_hash = summary.content_hash;
   const counts = summary.counts;
 
@@ -510,6 +534,7 @@ export function runRebuildWithGates({
     content_hash: content_hash ?? null,
     counts,
     converter: summary.converter ?? metadataConverter,
+    coverage,
     package_format: summary.package_format,
     reason: null,
   });

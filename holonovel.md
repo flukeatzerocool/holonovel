@@ -590,7 +590,7 @@ Sub-REQs (XXXa, XXXb) handle composable concerns. Enforced by `npm run check`._
 | §       | Title                               | REQs                                                |
 |---------|-------------------------------------|-----------------------------------------------------|
 | 5.1    | Output and Error Contracts                              | 001–004, 060–062, 064, 070, 071, 101, 113, 118, 179, 184, 194, 277, 280, 425, 548, 659, 668 |
-| 5.2    | Extraction and Confidence                               | 010–018, 099, 102, 111, 146, 147, 153, 154, 207, 209, 210, 212, 214, 215, 225, 270–272, 315, 324, 354, 452–454, 551, 559, 562, 582, 585, 670 |
+| 5.2    | Extraction and Confidence                               | 010–018, 099, 102, 111, 146, 147, 153, 154, 207, 209, 210, 212, 214, 215, 225, 270–272, 315, 324, 354, 452–454, 551, 559, 562, 582, 585, 670, 675 |
 | 5.3    | Tools, Resources, and Lookups                           | 020–025, 057–059, 063, 067, 078, 105–107, 110, 112, 138, 139, 160–164, 169, 182, 183, 187, 269, 278, 296, 323, 388, 408, 411, 413–415, 426, 427, 450, 552–555, 559a, 567–581, 583–584, 587–588, 606–610, 669, 673, 674 |
 | 5.4    | Decision Workflows                                      | 042, 056, 104, 140, 151, 152, 181, 190–193, 224, 235, 399, 548 |
 | 5.5    | Badges and Access                                       | 030–032, 066, 109, 133–137, 148–150, 159, 180, 211, 216, 220, 223, 275, 276, 281, 286, 304–306, 598–600 |
@@ -1213,21 +1213,20 @@ mechanically verified by `scripts/validate.ts`. When a spec revision adds a new
 | REQ-582 | T681 |
 | REQ-585 | T685 |
 | REQ-670 | T825 (scripts/test-convert-tooling.ts) |
+| REQ-675 | T830 (scripts/check-ruleset-model.ts, test-ruleset-gates, test-convert-build-pipeline) |
 
 **REQ-670 — Source conversion tooling.**
-`convert-source` SHALL provide `probe`, `annotate`, `fidelity` per Appendix G. PDF utilities SHALL be checked in fixed order; missing ones exit 1 naming it; PyMuPDF optional with poppler fallback. `probe`/`annotate` SHALL share table candidates, merge continued tables, column-order XML lines, confirm headings by font/TOC, reject all-caps labels, bound front-matter comments. `fidelity` SHALL sample G.2 rows, write diagnostics, linear-space block-hash order, normalize ligatures/hyphens, score tables, accept `--auto-compare` (PyMuPDF rows or notice). Extraction SHALL cache by source hash, tool version, mode under TMPDIR. Verification SHALL reject unknown flags and validate the record, failing under `--strict`. *Acceptance criterion:* T825 covers commands and validation. _Check:_ T825.
+`convert-source` SHALL provide `probe`, `annotate`, `combine`, `fidelity` per Appendix G. PDF utilities SHALL be checked in order, missing ones exit 1 named; PyMuPDF optional with poppler fallback. `probe`/`annotate` SHALL share table detection, XML column ordering, and bounded front-matter exclusion. `combine --out <combined.md> <label=md>...` SHALL reject bad/duplicate labels and prefix explicit anchors and links per label. `fidelity` SHALL emit sampled G.5 rows and diagnostics with linear-space block-hash order, normalization, table scores, and `--auto-compare`; extraction SHALL cache by source hash, tool version, mode in TMPDIR. Verification SHALL reject unknown flags and validate records under `--strict`. *Acceptance criterion:* T825 covers commands and validation. _Check:_ T825.
 
 **REQ-551 — Extraction structural verification.**
-At handoff and installation, `check-ruleset-model` SHALL verify each `source_anchor` resolves to an index id or anchor, each index anchor resolves to a source heading, and each `references` or `cross_refs` id closes against the index.
-A failure names the offending entry and anchor or id.
-With `--source`, anchors resolve via collision-safe `deriveAnchor`; converted packages fail without it, non-converted packages warn or check source.
-In the converted package, an excluded table passes unregistered and fails if a tool registers it.
-The checks SHALL run without model inference.
-*Acceptance criterion:* an unresolved anchor, open cross-reference, or registered excluded table fails naming it; a converted package without `--source` fails. _Check:_ T638.
+At handoff/installation, `check-ruleset-model` SHALL verify each `source_anchor` resolves to an index id or anchor, each index anchor resolves to a source heading, each `references`/`cross_refs` id closes against the index, and indexed source files have no duplicate anchor IDs (naming anchor and both files). Failures name the entry and anchor/id. With `--source`, anchors resolve via collision-safe `deriveAnchor`; converted packages fail without it; others warn or check source. An excluded converted table passes unregistered and fails if a tool registers it. Checks need no model inference. *Acceptance criterion:* unresolved anchors, open references, duplicate anchors, or registered excluded tables fail named; a converted package without `--source` fails. _Check:_ T638.
 
 **REQ-551a — Extractor divergence flags (Part a).**
 WHEN independent verification (REQ-275, REQ-276) re-extracts ruleset content, per-entry divergence between the builder's model and the verifier's model SHALL be recorded as a disposition item rather than silently reconciled. A divergence record SHALL name the entry, the differing fields, and both source anchors. An entry at or above the confidence floor (REQ-011) SHALL NOT be overwritten without the recorded disposition.
 *Acceptance criterion:* a re-extraction differing on one field records that entry with both anchors; the builder's value stands until a disposition is recorded. _Check:_ T639.
+
+**REQ-675 — Extraction coverage accounting.**
+`check-ruleset-model` SHALL fail duplicate anchor IDs across indexed source files (naming anchor and both files) and print coverage of source/covered anchors, uncovered sample, and table candidates versus represented/excluded tables, with `--json`. `build-ruleset` and `update` SHALL write optional `coverage` (`source_anchors`, `covered`, `percent`, `uncovered_sample`, table counts) on schema-1 `build-jobs.jsonl` lines; `ruleset:check` SHALL print the report. Coverage SHALL be report-only (no failure on zero/low coverage before a measured cutoff) and name counts and sample: `coverage: X of Y source anchors indexed; N uncovered (sample: ...)`. *Acceptance criterion:* T830 passes duplicate failure, coverage report/JSON, build-record coverage, and report-only low coverage. _Check:_ T830.
 
 ### 5.3 Tools, Resources, and Lookups
 
@@ -11113,6 +11112,7 @@ date-stamps matching CHANGELOG entries.
 | REQ-578 | Generated surface conformance | 2026-10-21 |
 | REQ-673 | Package surface declarations | 2026-12-28 |
 | REQ-674 | Ruleset index search ranking | 2026-12-29 |
+| REQ-675 | Extraction coverage accounting | 2026-12-29 |
 | REQ-577 | Composite session and turn actions | 2026-10-20 |
 | REQ-574 | Turn handles | 2026-10-20 |
 | REQ-579 | Legacy package rebuild | 2026-10-20 |
@@ -11965,6 +11965,7 @@ diet.
 | T671 | Automated | Generated surface conformance: assert an ungrouped generated action fails `build-ruleset` naming it; assert a conformant package emits; assert a flagged installed package loads without blocking. | REQ-578 |
 | T828 | Automated | Package surface declarations and group balance: assert a package tool declares `group`, `phases`, and `mutation_class` with the kind-matched class; assert explicit non-default host-derived fields (`entry`, `ruleset`, `preconditions`, `successors`, `edges`) are rejected; assert the host derives `entry:false`, `ruleset:slug`, and empty lists; assert an over-ten group fails the package gate naming the group and count; assert a package with a group below two tools passes; assert an installed legacy or over-ten package loads flagged in `spec_health` without hydration; assert removing a flagged package clears its alerts and load failures. | REQ-673 |
 | T829 | Automated | Ruleset search ranking: assert tokenization strips punctuation and possessives, filters the fixed stopword list, and scores matches deterministically with fixed field weights and a phrase bonus; assert golden queries (`Saves`, `Death Table`, `exhaustion`, `When to roll dice`) and their punctuation/stopword variants rank the existing entries in top 8 on both package `search_rules` and host `manage_ruleset (action: search)`; assert compact JSON and one-pass totals, deterministic ties by id then anchor, badge filtering before limit/total, preserved existing `thing` totals, and failure messages naming query and expected entry. | REQ-674 |
+| T830 | Automated | Extraction coverage accounting: assert `check-ruleset-model` fails duplicate anchor IDs across indexed source files naming the anchor and both files; assert it prints a coverage report (`coverage: X of Y source anchors indexed; N uncovered (sample: ...)` and table candidate/represented/excluded counts) and emits the same counts as JSON with `--json`; assert low coverage is report-only and does not fail; assert `convert-source combine` prefixes explicit anchors and internal links by label with provenance while leaving code spans/fences/external URLs intact and refuses duplicate/invalid labels; assert `build-ruleset`/`update` build records carry the optional `coverage` object and `ruleset:check` prints the report; assert nested `test-ruleset-nonovel` succeeds with outer `TTRPG_RULESET_DIRS` set. | REQ-675 |
 | T670 | Automated | Composite session and turn actions: assert `open_session` resumes, sets the badge, and returns a recap; assert `take_turn` returns a resolution, suggestions, and a handle; assert `close_session` returns a recap and saved context. | REQ-577 |
 | T667 | Automated | Turn handles: assert `take_turn` returns a handle; assert recording with it succeeds once and a replay refuses; assert recording without a handle refuses with a next step naming `take_turn`; assert a taken-but-unrecorded turn is reported as `[unrecorded-turn]` at close and that the close still succeeds. | REQ-574 |
 | T672 | Automated | Legacy package rebuild: assert a pre-contract package is reported for rebuild; assert a rebuilt package loads with declarations; assert a no-emitter package is deferred with its reason. | REQ-579 |
@@ -14128,6 +14129,8 @@ hash, or literal `missing`), `content_hash` (string or `null`), `package_format`
 `counts` (`{index, tools, collections}` where `collections` sums object-valued
 model keys excluding `info`, `creation`, `parser_verbs`, and `prompt_inputs`),
 `gates` (`{name, status, defect?}` entries), `converter` (`{name}` or `null`),
+optional `coverage` (`source_anchors`, `covered`, `percent`, `uncovered_sample`,
+`table_candidates`, `tables_represented`, `tables_excluded`; report-only, REQ-675),
 `reason` (string or `null`), and `recorded_at` (ISO timestamp). The success
 variant (`outcome: "ok"`) carries the staged manifest hash and counts and three
 passing gates. The gate-failure variant records all three gate results with the
@@ -14212,6 +14215,7 @@ builder asks only Convert's questions and validates structure (Appendix G, H).
 |---|---|
 | `npm run convert-source probe -- <source.pdf>` | Probe text layers, columns, tables, encryption, scan/OCR need, and TOC bookmarks |
 | `npm run convert-source annotate -- <source.pdf> --out <converted.md>` | Write annotated Markdown with page comments, anchors, and table candidates |
+| `npm run convert-source combine -- --out <combined.md> <label>=<md>...` | Combine annotated Markdown with label-prefixed anchors and links plus provenance |
 | `npm run convert-source fidelity -- ... --out <record.json>` | Emit the Appendix G.5 structured conversion record |
 | `npx tsx holonovel/scripts/check-conversion-evidence.ts --strict --record <record.json>` | Verify the structured conversion evidence |
 | `npm run build-ruleset <slug>=<dir>` | Emit a durable-parts directory into an installed package |
@@ -14246,8 +14250,14 @@ excluded table.
    headings. For a PDF, write annotated Markdown with page comments, unique
    anchors, and table candidates (source unchanged):
    `npm run convert-source annotate -- <source.pdf> --out <converted.md>`.
+   For a multi-book source, combine the annotated Markdown with unique labels
+   (`[a-z0-9-]+`) and label-prefixed anchors/links:
+   `npm run convert-source combine -- --out <combined.md> psg=<psg.md> wom=<wom.md>`.
 4. Pass 2 — validate structure against Appendix G (source conversion) and
-   Appendix H (preparation checklist).
+   Appendix H (preparation checklist). `check-ruleset-model` prints the
+   report-only coverage line and fails duplicate anchor IDs across indexed
+   source files naming the anchor and both files (run `combine` to disambiguate
+   books); `--json` prints the coverage report as JSON.
 5. Pass 2 — emit the Appendix G.5 structured record (supply `--comparison`
    rows or a `--single-converter-justification`, and `--artifact` rows as
    needed):
@@ -14283,10 +14293,11 @@ excluded table.
   names the failing field or threshold — fix the record and re-run
   `npx tsx holonovel/scripts/check-conversion-evidence.ts --strict --record <record.json>`.
 - The model gate reports a missing `--source`, unresolved anchor, open
-  cross-reference, or registered excluded table: run
-  `npm run ruleset:check -- <package-dir> --source <converted.md>` (the emitter
-  falls back to `<package-dir>/converted-source.md` when present), fix the
-  named entry or heading, and re-check.
+  cross-reference, registered excluded table, or duplicate anchor across
+  indexed source files: run `npm run ruleset:check -- <package-dir> --source <converted.md>`
+  (the emitter falls back to `<package-dir>/converted-source.md` when present),
+  fix the named entry or heading (or combine books with `convert-source combine`
+  to prefix anchors), and re-check.
 - A durable-parts emission fails `ruleset.json` schema validation: fix the
   offending key or path and re-run
   `npm run build-ruleset <slug>=<dir>` or the built-in emitter, whose direct

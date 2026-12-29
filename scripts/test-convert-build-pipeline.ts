@@ -283,6 +283,15 @@ async function main(): Promise<void> {
         typeof rec.recorded_at === "string" && !Number.isNaN(Date.parse(rec.recorded_at)),
         `recorded_at: ${rec.recorded_at}`,
       );
+      assert(
+        rec.coverage &&
+          rec.coverage.source_anchors === 2 &&
+          rec.coverage.covered === 2 &&
+          rec.coverage.percent === 100 &&
+          Array.isArray(rec.coverage.uncovered_sample) &&
+          rec.coverage.uncovered_sample.length === 0,
+        `coverage record wrong: ${JSON.stringify(rec.coverage)}`,
+      );
     });
 
     await test("T826/REQ-671: a gate-defective emit records a failed line and leaves the prior package unchanged", async () => {
@@ -416,6 +425,33 @@ async function main(): Promise<void> {
       assert(
         typeof rec.recorded_at === "string" && !Number.isNaN(Date.parse(rec.recorded_at)),
         `recorded_at: ${rec.recorded_at}`,
+      );
+      assert(
+        rec.coverage &&
+          rec.coverage.source_anchors === 2 &&
+          rec.coverage.covered === 2 &&
+          rec.coverage.percent === 100,
+        `update coverage record wrong: ${JSON.stringify(rec.coverage)}`,
+      );
+    });
+
+    await test("T830/REQ-675+REQ-671: nested ruleset harness clears inherited TTRPG_RULESET_DIRS", () => {
+      const env: NodeJS.ProcessEnv = {
+        ...process.env,
+        TTRPG_DATA_DIR: DATA_DIR,
+        TTRPG_RULESET_DIRS: INSTALL_DIR,
+      };
+      delete env.TTRPG_NOVEL;
+      delete env.TTRPG_RULESETS;
+      const nested = spawnSync("npx", ["tsx", join(ROOT, "holonovel", "scripts", "test-ruleset-nonovel.ts")], {
+        cwd: ROOT,
+        encoding: "utf-8",
+        timeout: 180000,
+        env,
+      });
+      assert(
+        nested.status === 0,
+        `nested harness failed with outer TTRPG_RULESET_DIRS set (status ${nested.status}): ${(nested.stdout ?? "").slice(-500)}${(nested.stderr ?? "").slice(-500)}`,
       );
     });
   } finally {

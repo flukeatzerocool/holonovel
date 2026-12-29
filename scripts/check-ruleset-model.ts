@@ -36,22 +36,25 @@ import { readFileSync, existsSync, readdirSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { handleHelp, parseValueFlag, rejectUnknown } from "./lib/args.js";
 import { deriveAnchor } from "../holonovel/src/core/anchors.js";
+import { calculateRulesetCoverage, type CoverageSource } from "./lib/ruleset-coverage.js";
 
-const USAGE = `Usage: check-ruleset-model <package-dir> [--source <file-or-dir>] [--report-only]
+const USAGE = `Usage: check-ruleset-model <package-dir> [--source <file-or-dir>] [--report-only] [--json]
 Validates <package-dir>/model.json against the REQ-559/REQ-551 model contract.
   --source <path>   source Markdown file or directory for anchor resolution
   --report-only     print findings and exit 0
+  --json            print the coverage report as JSON on stdout
   --help, -h        show this message
 `;
 const argv = process.argv.slice(2);
 handleHelp(argv, USAGE);
 rejectUnknown(
   argv,
-  new Set(["--report-only", "--source", "--help", "-h"]),
+  new Set(["--report-only", "--source", "--json", "--help", "-h"]),
   USAGE,
   new Set(["--source"]),
 );
 const reportOnly = argv.includes("--report-only");
+const jsonOutput = argv.includes("--json");
 const sourceRequested = argv.includes("--source");
 const sourceArg = parseValueFlag(argv, "--source");
 if (sourceRequested && (sourceArg === null || sourceArg.trim() === "")) {
@@ -165,6 +168,7 @@ function deriveFileAnchors(markdown: string): Set<string> {
 interface SourceBundle {
   isSingleFile: boolean;
   files: Map<string, Set<string>>;
+  rawFiles: Map<string, string>;
   singleAnchors: Set<string>;
   singleName: string;
 }
@@ -175,22 +179,29 @@ function loadSourceBundle(path: string): SourceBundle | null {
   try { info = statSync(path); } catch { return null; }
   if (info.isDirectory()) {
     const files = new Map<string, Set<string>>();
+    const rawFiles = new Map<string, string>();
     const walk = (current: string) => {
       for (const dirent of readdirSync(current, { withFileTypes: true })) {
         const full = join(current, dirent.name);
         if (dirent.isDirectory()) walk(full);
         else if (dirent.isFile() && dirent.name.toLowerCase().endsWith(".md")) {
-          files.set(basename(dirent.name).toLowerCase(), deriveFileAnchors(readFileSync(full, "utf-8")));
+          const text = readFileSync(full, "utf-8");
+          const name = basename(dirent.name).toLowerCase();
+          files.set(name, deriveFileAnchors(text));
+          rawFiles.set(name, text);
         }
       }
     };
     walk(path);
-    return { isSingleFile: false, files, singleAnchors: new Set(), singleName: "" };
+    return { isSingleFile: false, files, rawFiles, singleAnchors: new Set(), singleName: "" };
   }
-  const anchors = deriveFileAnchors(readFileSync(path, "utf-8"));
+  const text = readFileSync(path, "utf-8");
+  const anchors = deriveFileAnchors(text);
+  const name = basename(path).toLowerCase();
   return {
     isSingleFile: true,
-    files: new Map([[basename(path).toLowerCase(), anchors]]),
+    files: new Map([[name, anchors]]),
+    rawFiles: new Map([[name, text]]),
     singleAnchors: anchors,
     singleName: path,
   };
@@ -256,6 +267,31 @@ if (sourceBundle) {
       violations.push(`${label} anchor '${anchor}' does not resolve to a heading in source file '${fileLabel}' — fix: correct the anchor to a derived source heading or add the heading to the source`);
     }
   });
+
+  // REQ-675 — duplicate explicit/derived anchor IDs across indexed source files
+  // make combined references ambiguous; name the anchor and both files.
+  const indexedFiles = new Set(
+    indexEntries
+      .map((entry) => (isRecordObject(entry) && typeof entry.source_file === "string" ? basename(entry.source_file).toLowerCase() : ""))
+      .filter((name) => name.length > 0),
+  );
+  const checkedFiles = indexedFiles.size > 0
+    ? [...bundle.files.keys()].filter((name) => indexedFiles.has(name)).sort()
+    : [...bundle.files.keys()].sort();
+  const anchorFiles = new Map<string, string[]>();
+  for (const file of checkedFiles) {
+    for (const anchor of [...(bundle.files.get(file) ?? [])].sort()) {
+      const list = anchorFiles.get(anchor) ?? [];
+      if (!list.includes(file)) list.push(file);
+      anchorFiles.set(anchor, list);
+    }
+  }
+  for (const [anchor, files] of [...anchorFiles.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+    if (files.length < 2) continue;
+    violations.push(
+      `duplicate anchor ID '${anchor}' in indexed source files '${files[0]}' and '${files[1]}' — fix: prefix anchors with convert-source combine <label>=<md> or rename one source heading`,
+    );
+  }
 }
 
 // REQ-585 — a converted source declares itself, and every generation table
@@ -408,11 +444,35 @@ for (const tool of tools) {
 }
 for (const tc of tableColls) checkCollection(tc, model[tc]);
 
-for (const a of advisories) console.log(`${reportOnly ? "REPORT" : "ADVISORY"}: ${a}`);
+const coverageSources: CoverageSource[] = sourceBundle
+  ? [...sourceBundle.rawFiles.entries()].map(([name, markdown]) => ({ name, markdown }))
+  : [];
+const coverage = calculateRulesetCoverage({
+  sources: coverageSources,
+  index: indexEntries,
+  model,
+  tools,
+});
+if (jsonOutput) {
+  console.log(JSON.stringify(coverage, null, 2));
+} else {
+  const uncoveredCount = coverage.source_anchors - coverage.covered;
+  const sample = coverage.uncovered_sample.length > 0 ? coverage.uncovered_sample.join(", ") : "—";
+  console.log(
+    `coverage: ${coverage.covered} of ${coverage.source_anchors} source anchors indexed; ${uncoveredCount} uncovered (sample: ${sample}); tables: ${coverage.tables_represented} represented, ${coverage.tables_excluded} excluded of ${coverage.table_candidates} candidates`,
+  );
+}
+
+for (const a of advisories) {
+  if (jsonOutput) console.error(`${reportOnly ? "REPORT" : "ADVISORY"}: ${a}`);
+  else console.log(`${reportOnly ? "REPORT" : "ADVISORY"}: ${a}`);
+}
 if (violations.length > 0) {
   for (const v of violations) console.error(`${reportOnly ? "REPORT" : "FAIL"}: ${v}`);
   console.error(`\n${violations.length} ruleset model violation(s) (REQ-559)${reportOnly ? " [report-only]" : ""}`);
   process.exit(reportOnly ? 0 : 1);
 }
-console.log(`PASS: ruleset model conformant (REQ-559)${advisories.length > 0 ? ` (${advisories.length} advisory)` : ""}`);
+if (!jsonOutput) {
+  console.log(`PASS: ruleset model conformant (REQ-559)${advisories.length > 0 ? ` (${advisories.length} advisory)` : ""}`);
+}
 process.exit(0);

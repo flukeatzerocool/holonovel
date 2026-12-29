@@ -803,6 +803,63 @@ test("T638/REQ-551: ruleset:check forwards --source and --record and rejects unk
   assert(badFlagOut.includes("unknown flag"), `unknown-flag diagnostic missing: ${badFlagOut}`);
 });
 
+test("T830/REQ-675: duplicate anchor IDs across indexed source files fail naming anchor and files", () => {
+  const p: any = convertedParts();
+  p.index = [
+    { id: "a-warning", anchor: "content-warning", source_file: "a.md", content: "a", confidence: "HIGH" },
+    { id: "b-warning", anchor: "content-warning", source_file: "b.md", content: "b", confidence: "HIGH" },
+  ];
+  delete p.model.things["thing-1"].source_anchor;
+  const dir = join(TMP, "duplicate-anchors");
+  emitPackage(dir, p);
+  const sourceDir = join(TMP, "duplicate-anchors-source");
+  mkdirSync(sourceDir, { recursive: true });
+  writeFileSync(join(sourceDir, "a.md"), "# Content Warning {#content-warning}\n");
+  writeFileSync(join(sourceDir, "b.md"), "# Content Warning {#content-warning}\n");
+  const r = runGateWith(dir, ["--source", sourceDir]);
+  assert(r.code === 1, `duplicate anchor across files must fail, got ${r.code}: ${r.out}`);
+  assert(r.out.includes("content-warning") && r.out.includes("a.md") && r.out.includes("b.md"), `duplicate finding omits anchor/files: ${r.out}`);
+  assert(r.out.includes("fix:"), `duplicate finding lacks a remedy: ${r.out}`);
+});
+
+test("T830/REQ-675: coverage report and JSON print counts/sample without gating low coverage", () => {
+  const p: any = convertedParts();
+  delete p.model.generation_tables["gen-1"].structure_verified;
+  p.model.generation_tables["gen-1"].structure_excluded = "merged column";
+  const dir = join(TMP, "coverage-report");
+  emitPackage(dir, p);
+  const source = join(TMP, "coverage-report-source.md");
+  writeFileSync(
+    source,
+    "## Dice\n\n| Roll | Result |\n| --- | --- |\n| 1 | Head |\n\n## Notes\n\n## Notes\n\n## Unused One\n\n## Unused Two\n",
+  );
+  const normal = runGateWith(dir, ["--source", source]);
+  assert(normal.code === 0, `coverage must be report-only, got ${normal.code}: ${normal.out}`);
+  assert(
+    normal.out.includes("coverage: 3 of 5 source anchors indexed; 2 uncovered") &&
+      normal.out.includes("unused-one") &&
+      normal.out.includes("tables: 0 represented, 1 excluded of 1 candidates"),
+    `coverage report text wrong: ${normal.out}`,
+  );
+  const jsonRun = runGateWith(dir, ["--source", source, "--json"]);
+  assert(jsonRun.code === 0, `coverage JSON must pass, got ${jsonRun.code}: ${jsonRun.out}`);
+  const coverage = JSON.parse(jsonRun.out);
+  assert(
+    coverage.source_anchors === 5 &&
+      coverage.covered === 3 &&
+      coverage.percent === 60 &&
+      Array.isArray(coverage.uncovered_sample) &&
+      coverage.uncovered_sample.some((item: string) => item.includes("unused-one")) &&
+      coverage.table_candidates === 1 &&
+      coverage.tables_represented === 0 &&
+      coverage.tables_excluded === 1,
+    `coverage JSON wrong: ${JSON.stringify(coverage)}`,
+  );
+  const check = spawnSync("npx", ["tsx", CHECK_RULESET, dir, "--source", source], { cwd: REPO_ROOT, encoding: "utf-8" });
+  const checkOut = `${check.stdout ?? ""}${check.stderr ?? ""}`;
+  assert(check.status === 0 && checkOut.includes("coverage:"), `ruleset:check did not print coverage: ${checkOut}`);
+});
+
 test("T685/REQ-585: a converted table marked verified passes", () => {
   const parts: any = goodParts();
   parts.model.generation_tables["gen-1"].structure_verified = true;

@@ -999,6 +999,52 @@ await withTempRoot("convert-tooling-", async (TMP) => {
       `missing comparison/justification not named: ${noJustification.out}`,
     );
   });
+
+  test("T825/REQ-670: CBR2-R10 combine prefixes anchors/links safely and rejects duplicate labels", () => {
+    const a = join(TMP, "book-a.md");
+    const b = join(TMP, "book-b.md");
+    const out = join(TMP, "combined.md");
+    writeFileSync(
+      a,
+      "<!-- page 1 -->\n# Content Warning {#content-warning}\nSee [the warning](#content-warning) and [web](https://example.com/#content-warning).\nInline `{#content-warning}` and `[code](#content-warning)` stay.\n```md\n# Fenced {#content-warning}\n[fenced](#content-warning)\n```\n",
+    );
+    writeFileSync(
+      b,
+      "<!-- page 2 -->\n# Content Warning {#content-warning}\nSee [other](#content-warning).\n",
+    );
+    const ok = runConvert(["combine", "--out", out, `psg=${a}`, `wom=${b}`], {
+      root: TMP,
+      stubs: [],
+      config: {},
+    });
+    assert(ok.code === 0, `combine failed: ${ok.out}`);
+    const combined = readFileSync(out, "utf-8");
+    assert(combined.includes("<!-- page 1 -->") && combined.includes("<!-- page 2 -->"), "page comments lost");
+    assert(combined.includes("# Content Warning {#psg-content-warning}"), `psg anchor not prefixed:\n${combined}`);
+    assert(combined.includes("# Content Warning {#wom-content-warning}"), `wom anchor not prefixed:\n${combined}`);
+    assert(combined.includes("[the warning](#psg-content-warning)"), `psg link target not prefixed:\n${combined}`);
+    assert(combined.includes("[other](#wom-content-warning)"), `wom link target not prefixed:\n${combined}`);
+    assert(combined.includes("https://example.com/#content-warning"), "external URL fragment was rewritten");
+    assert(combined.includes("`{#content-warning}`") && combined.includes("`[code](#content-warning)`"), "inline code was rewritten");
+    assert(combined.includes("# Fenced {#content-warning}") && combined.includes("[fenced](#content-warning)"), "fenced code was rewritten");
+    assert(combined.includes("source begin label=psg") && combined.includes("source begin label=wom"), "provenance comments missing");
+
+    const duplicate = runConvert(["combine", "--out", join(TMP, "dup.md"), `psg=${a}`, `psg=${b}`], {
+      root: TMP,
+      stubs: [],
+      config: {},
+    });
+    assert(duplicate.code === 1, `duplicate label must exit 1, got ${duplicate.code}: ${duplicate.out}`);
+    assert(duplicate.out.includes("duplicate label") && duplicate.out.includes("psg"), `duplicate label not named: ${duplicate.out}`);
+    assert(!existsSync(join(TMP, "dup.md")), "duplicate-label combine wrote output");
+
+    const badLabel = runConvert(["combine", "--out", join(TMP, "bad-label.md"), `Bad_Label=${a}`], {
+      root: TMP,
+      stubs: [],
+      config: {},
+    });
+    assert(badLabel.code === 1 && badLabel.out.includes("label"), `invalid label not refused: ${badLabel.out}`);
+  });
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -56,6 +56,8 @@ hash, or literal `missing`), `content_hash` (string or `null`), `package_format`
 `counts` (`{index, tools, collections}` where `collections` sums object-valued
 model keys excluding `info`, `creation`, `parser_verbs`, and `prompt_inputs`),
 `gates` (`{name, status, defect?}` entries), `converter` (`{name}` or `null`),
+optional `coverage` (`source_anchors`, `covered`, `percent`, `uncovered_sample`,
+`table_candidates`, `tables_represented`, `tables_excluded`; report-only, REQ-675),
 `reason` (string or `null`), and `recorded_at` (ISO timestamp). The success
 variant (`outcome: "ok"`) carries the staged manifest hash and counts and three
 passing gates. The gate-failure variant records all three gate results with the
@@ -140,6 +142,7 @@ builder asks only Convert's questions and validates structure (Appendix G, H).
 |---|---|
 | `npm run convert-source probe -- <source.pdf>` | Probe text layers, columns, tables, encryption, scan/OCR need, and TOC bookmarks |
 | `npm run convert-source annotate -- <source.pdf> --out <converted.md>` | Write annotated Markdown with page comments, anchors, and table candidates |
+| `npm run convert-source combine -- --out <combined.md> <label>=<md>...` | Combine annotated Markdown with label-prefixed anchors and links plus provenance |
 | `npm run convert-source fidelity -- ... --out <record.json>` | Emit the Appendix G.5 structured conversion record |
 | `npx tsx holonovel/scripts/check-conversion-evidence.ts --strict --record <record.json>` | Verify the structured conversion evidence |
 | `npm run build-ruleset <slug>=<dir>` | Emit a durable-parts directory into an installed package |
@@ -174,8 +177,14 @@ excluded table.
    headings. For a PDF, write annotated Markdown with page comments, unique
    anchors, and table candidates (source unchanged):
    `npm run convert-source annotate -- <source.pdf> --out <converted.md>`.
+   For a multi-book source, combine the annotated Markdown with unique labels
+   (`[a-z0-9-]+`) and label-prefixed anchors/links:
+   `npm run convert-source combine -- --out <combined.md> psg=<psg.md> wom=<wom.md>`.
 4. Pass 2 — validate structure against Appendix G (source conversion) and
-   Appendix H (preparation checklist).
+   Appendix H (preparation checklist). `check-ruleset-model` prints the
+   report-only coverage line and fails duplicate anchor IDs across indexed
+   source files naming the anchor and both files (run `combine` to disambiguate
+   books); `--json` prints the coverage report as JSON.
 5. Pass 2 — emit the Appendix G.5 structured record (supply `--comparison`
    rows or a `--single-converter-justification`, and `--artifact` rows as
    needed):
@@ -211,10 +220,11 @@ excluded table.
   names the failing field or threshold — fix the record and re-run
   `npx tsx holonovel/scripts/check-conversion-evidence.ts --strict --record <record.json>`.
 - The model gate reports a missing `--source`, unresolved anchor, open
-  cross-reference, or registered excluded table: run
-  `npm run ruleset:check -- <package-dir> --source <converted.md>` (the emitter
-  falls back to `<package-dir>/converted-source.md` when present), fix the
-  named entry or heading, and re-check.
+  cross-reference, registered excluded table, or duplicate anchor across
+  indexed source files: run `npm run ruleset:check -- <package-dir> --source <converted.md>`
+  (the emitter falls back to `<package-dir>/converted-source.md` when present),
+  fix the named entry or heading (or combine books with `convert-source combine`
+  to prefix anchors), and re-check.
 - A durable-parts emission fails `ruleset.json` schema validation: fix the
   offending key or path and re-run
   `npm run build-ruleset <slug>=<dir>` or the built-in emitter, whose direct

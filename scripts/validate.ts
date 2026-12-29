@@ -2101,6 +2101,10 @@ const INTENDED_GAP_REQS = new Set([
   // by scripts/emit-ruleset-package.mjs, ruleset-package.mjs, and
   // ruleset-registry.ts, not runtime `holonovel/src` behavior.
   "REQ-671",
+  // Extraction coverage accounting (REQ-675) is builder/verifier tooling owed
+  // by scripts/lib/ruleset-coverage.ts, check-ruleset-model.ts, and build
+  // records, not runtime `holonovel/src` behavior.
+  "REQ-675",
   // Lean-narrator integration (2026-09-26): extraction structural verification
   // (REQ-551) and extractor divergence flags (REQ-551a) are builder/verifier
   // pipeline contracts owed by the build tooling, not the runtime server.

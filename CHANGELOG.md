@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-29 — Multi-book anchors, coverage accounting, and harness isolation (Increment E)
+
+`convert-source combine` prefixes multi-book anchors and links by label, ruleset checks and build records report report-only source coverage with duplicate-anchor refusal, and nested harnesses clear inherited ruleset dirs.
+
+- Adds `convert-source combine --out <combined.md> <label=md>...`: `[a-z0-9-]+` labels, duplicate-label exit 1 naming the label, provenance comments, page comment preservation, label-prefixed explicit anchors and internal link targets, and code/external-URL safety.
+- Adds `scripts/lib/ruleset-coverage.ts` and extends `check-ruleset-model` to fail duplicate anchor IDs across indexed source files naming both files and to print report-only coverage (`coverage: X of Y ...`, table candidate counts) with a `--json` option; `build-jobs.jsonl` lines gain optional `coverage`.
+- Fixes `holonovel/scripts/test-ruleset-nonovel.ts` `bootEnv()` to delete `TTRPG_RULESET_DIRS` and adds a pipeline regression running nested replay with an outer value set.
+- Adds REQ-675/T830 and amends REQ-551/REQ-670, Appendix V.1/V.2, §5 maps, and both canonical command maps; documents `combine` for operators.
+- No numeric coverage cutoff, package-format fingerprint, or persisted Novel format changed.
+
 ## 2026-12-29 — Ruleset search ranking and golden retrieval tests (Increment D)
 
 Ruleset index search now uses deterministic tokenized BM25-style ranking shared across the host and package surfaces, returning compact hits and one-pass totals.

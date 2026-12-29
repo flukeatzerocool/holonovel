@@ -629,4 +629,5 @@ Bucket legend: A = certain gap (no source citation) · B = needs review (cited, 
 | REQ-672 | Ruleset reload operation | 5.18 Workflow Entry Points | C | T827 | — |
 | REQ-673 | Package surface declarations | 5.3 Tools, Resources, and Lookups | C | T828 | — |
 | REQ-674 | Ruleset index search ranking | 5.3 Tools, Resources, and Lookups | C | T829 | — |
+| REQ-675 | Extraction coverage accounting | 5.2 Extraction and Confidence | E | T830 | — |
 

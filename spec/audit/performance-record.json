@@ -7,14 +7,14 @@
     "ruleset_scope": "ruleset-free",
     "slug": null
   },
-  "reason": "Increment D spec update: REQ-674 added for ruleset search ranking",
+  "reason": "Increment E spec update: REQ-675 coverage accounting, REQ-551/670 combine and duplicate-anchor gate",
   "ruleset_content_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "schema_version": 1,
   "scope": "reference-host",
-  "spec_hash": "f993f12b68baf89d8997c05923657b5032421cd70d2e0ef0f71b648c98f1b1f0",
+  "spec_hash": "53f6ecac337c8f98639d1441f4f0efc8f9c42b3698429f63c33c727d81f27c82",
   "terms": {
     "catalog_tokens": 31890,
-    "cold_start_ms": 664,
+    "cold_start_ms": 678,
     "conversion_fidelity": {
       "waived": "build-stage term; the record scope is the reference host and the dnd2024 package source is authored Markdown"
     },
