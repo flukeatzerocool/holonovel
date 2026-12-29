@@ -58,8 +58,9 @@ npm run weekly
 ```
 
 One fixed slot. Runs the full gate, the hermetic pipeline harness, the loop
-audit, the gate-cost report, the register check, and the marker check, then
-writes `spec/audit/weekly-<date>.md`.
+audit, the gate-cost report, the advisory upstream-pin check
+(`npm run check-upstream-pins -- --date <date> --gate`), the register check,
+and the marker check, then writes `spec/audit/weekly-<date>.md`.
 
 This is the **replenishment point**: new findings may enter the schedule here
 and nowhere else, so work in flight is not preempted. Items that are not
@@ -68,11 +69,37 @@ scheduled are explicitly parked, not "in progress".
 ## Monthly
 
 - Release tag (the pipeline tags when the version advances).
-- Dependency refresh.
-- Upstream watch: review `docs/upstream/cof.md` against the pinned commit, triage
-  every design-relevant delta, and update the pin and delta log. A delta that
-  changes a pending chunk amends that chunk's plan; a new capability waits for
-  the weekly replenishment point.
+- **Dependency and upstream refresh** — the single monthly date-renewal slot.
+  Normative records: `docs/upstream/pins.json` for the six external tools
+  (Node, poppler, tesseract, optional PyMuPDF, shellcheck, `mcp-publisher`)
+  and `docs/upstream/cof.md` for COF. The weekly sweep runs the advisory
+  `npm run check-upstream-pins -- --date <date> --gate` check so overdue
+  review dates are reported without failing the weekly run; dates are renewed
+  only in this monthly review, never at the weekly slot.
+  - **COF:** follow the review procedure in `docs/upstream/cof.md` and use its
+    own field names (`Reviewed date`, `Next review`) and disposition rules. A
+    delta that changes a pending chunk amends that chunk's plan; a new
+    capability waits for the weekly replenishment point; rejected and deferred
+    reasons are recorded per that procedure.
+  - **Pins:** for each entry open its `source`, check for a newer
+    release/security/behaviour change and whether the current version is
+    supported. A concrete version (`node`, `mcp-publisher`) records what the
+    repository requires; if upstream differs, treat it as a real change
+    needing action. For status-label entries (`host-installed`, `optional`,
+    `CI-runner-package`) keep the label unless vendor guidance changes.
+    Update `version` (and the consuming file) only when the update action
+    lands.
+  - **Renew or act:** if a review finds no action needed, renew the record's
+    review dates to the next monthly review. If it finds a real change needing
+    action (new version, advisory, breaking change, or end-of-life), do **not**
+    renew the dates: for a `pins.json` entry create a `ROADMAP.md` item with an
+    action and Trigger at the weekly replenishment point (never a standing
+    roadmap reminder), for COF follow its procedure, and renew the dates only
+    after that update lands.
+  - **Dependabot:** the update bot handles npm/actions/Docker pull requests,
+    including exact-version production pin bumps, through the normal checks;
+    the container base image is owned by the Docker entry and not duplicated
+    in `pins.json`.
 - Gate-retirement review: `npm run gate-cost -- --apply` downgrades a gate to
   advisory only when it has no findings across 20 consecutive runs **and** its
   manifest entry declares a `coveredBy` cover that still blocks the same finding

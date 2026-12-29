@@ -97,6 +97,7 @@ for (const e of edits) {
   }
 }
 const jsonTargets = [
+  join(root, "package-lock.json"),
   join(root, "holonovel", "package.json"),
   join(root, "holonovel", "package-lock.json"),
   join(root, "holonovel", "server.json"),
@@ -151,6 +152,21 @@ if (lock.version !== version || (lock.packages && lock.packages[""] && lock.pack
   console.log(`  OK   holonovel/package-lock.json: → ${version}`);
 } else {
   console.log(`  OK   holonovel/package-lock.json: already ${version}`);
+}
+
+// Sync the root lockfile's embedded version fields (root and packages[""]
+// entry) the same way, so the root tooling lock stays aligned with package.json.
+const rootLockPath = join(root, "package-lock.json");
+const rootLock = JSON.parse(readFileSync(rootLockPath, "utf-8"));
+if (rootLock.version !== version || (rootLock.packages && rootLock.packages[""] && rootLock.packages[""].version !== version)) {
+  rootLock.version = version;
+  if (rootLock.packages && rootLock.packages[""] && "version" in rootLock.packages[""]) {
+    rootLock.packages[""].version = version;
+  }
+  writeFileSync(rootLockPath, JSON.stringify(rootLock, null, 2) + "\n");
+  console.log(`  OK   package-lock.json (root): → ${version}`);
+} else {
+  console.log(`  OK   package-lock.json (root): already ${version}`);
 }
 
 // server.json carries the npm-canonical version (leading zeros stripped), the

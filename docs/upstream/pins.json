@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "pins": [
+    {
+      "name": "node",
+      "version": "24",
+      "source": "https://nodejs.org/en/about/previous-releases",
+      "reviewed_at": "2026-12-29",
+      "next_review": "2027-01-29"
+    },
+    {
+      "name": "poppler",
+      "version": "host-installed",
+      "source": "https://poppler.freedesktop.org/",
+      "reviewed_at": "2026-12-29",
+      "next_review": "2027-01-29"
+    },
+    {
+      "name": "tesseract",
+      "version": "host-installed",
+      "source": "https://github.com/tesseract-ocr/tesseract/releases",
+      "reviewed_at": "2026-12-29",
+      "next_review": "2027-01-29"
+    },
+    {
+      "name": "pymupdf",
+      "version": "optional",
+      "source": "https://pymupdf.readthedocs.io/",
+      "reviewed_at": "2026-12-29",
+      "next_review": "2027-01-29"
+    },
+    {
+      "name": "shellcheck",
+      "version": "CI-runner-package",
+      "source": "https://github.com/koalaman/shellcheck/releases",
+      "reviewed_at": "2026-12-29",
+      "next_review": "2027-01-29"
+    },
+    {
+      "name": "mcp-publisher",
+      "version": "1.8.1",
+      "source": "https://github.com/modelcontextprotocol/registry/releases",
+      "reviewed_at": "2026-12-29",
+      "next_review": "2027-01-29"
+    }
+  ]
+}

@@ -24,6 +24,14 @@ import { sameRemote } from "./lib/remote-url.js";
 import { parseAppendices } from "./lib/appendices.js";
 import { specCopyFindings } from "./lib/spec-copy.js";
 import { SERVERS } from "./lib/servers.js";
+import {
+  REQUIRED_PIN_NAMES,
+  duePins,
+  parseCofPin,
+  parsePinsJson,
+  runCheckCli,
+  validatePinSet,
+} from "./lib/upstream-pins.js";
 
 const root = join(import.meta.dirname, "..");
 const SPEC_TEXT = readSpec();
@@ -658,6 +666,224 @@ function main(): void {
     let threw = false;
     try { replaceReqIndexRegion("no markers", region); } catch (e) { threw = e instanceof ReqIndexDataError; }
     check(threw, "req-index: replace refuses a document with no marker pair");
+  }
+
+  // ── Upstream pin register and due-date check (2026-12-29) ────────────
+  {
+    const pin = (name: string, next_review = "2027-01-29") => ({
+      name,
+      version: "24",
+      source: `https://example.invalid/${name}`,
+      reviewed_at: "2026-12-29",
+      next_review,
+    });
+    const sixPins = REQUIRED_PIN_NAMES.map((name) => pin(name));
+    const pinsJson = (payload: unknown) => JSON.stringify(payload);
+    const goodPins = pinsJson({ schema_version: 1, pins: sixPins });
+    const cofMarkdown = [
+      "# Upstream watch",
+      "",
+      "| Field | Value |",
+      "|---|---|",
+      "| Upstream | `yannsouetre/cof` |",
+      "| Reviewed version | 1.2.1 |",
+      "| Reviewed commit | `102422f517b7c736a2485c0382fbf586067c976d` |",
+      "| Reviewed date | 2026-12-29 |",
+      "| Next review | 2027-01-29, or on a release notification |",
+    ].join("\n");
+
+    const parsed = parsePinsJson(goodPins);
+    check(parsed.pins.length === 6 && parsed.errors.length === 0, "upstream pins: valid six-entry register parses");
+    for (const [label, bad] of [
+      ["wrong schema_version", { schema_version: 2, pins: [] }],
+      ["missing pins array", { schema_version: 1 }],
+      ["non-array pins", { schema_version: 1, pins: {} }],
+    ] as const) {
+      const result = parsePinsJson(pinsJson(bad));
+      check(
+        result.pins.length === 0 && result.errors.length > 0 && result.errors[0]!.includes("pins.json"),
+        `upstream pins: envelope ${label} is rejected`,
+      );
+    }
+    const brokenJson = parsePinsJson("{not json");
+    check(
+      brokenJson.pins.length === 0 && brokenJson.errors.some((e) => e.includes("pins.json")),
+      "upstream pins: malformed JSON is rejected",
+    );
+
+    const mixed = parsePinsJson(
+      pinsJson({
+        schema_version: 1,
+        pins: [
+          pin("node"),
+          { ...pin("poppler"), version: "" },
+          { ...pin("tesseract"), reviewed_at: "2026-02-30" },
+          { ...pin("pymupdf"), next_review: "2026-13-01" },
+          pin("shellcheck"),
+          pin("node"),
+          pin("cof"),
+        ],
+      }),
+    );
+    check(
+      mixed.pins.length === 2 && mixed.pins[0]!.name === "node" && mixed.pins[1]!.name === "shellcheck",
+      "upstream pins: invalid, duplicate, and reserved entries are omitted",
+    );
+    check(mixed.errors.length === 5, `upstream pins: one error per omitted entry (${mixed.errors.length})`);
+    const firstWins = parsePinsJson(
+      pinsJson({
+        schema_version: 1,
+        pins: [
+          { ...pin("node"), version: "first" },
+          { ...pin("node"), version: "second" },
+        ],
+      }),
+    );
+    check(
+      firstWins.pins.length === 1 && firstWins.pins[0]!.version === "first",
+      "upstream pins: the first valid entry for a name wins",
+    );
+
+    const cof = parseCofPin(cofMarkdown);
+    check(
+      cof.pin !== null &&
+        cof.pin.name === "cof" &&
+        cof.pin.version === "1.2.1" &&
+        cof.pin.source === "https://github.com/yannsouetre/cof" &&
+        cof.pin.reviewed_at === "2026-12-29" &&
+        cof.pin.next_review === "2027-01-29" &&
+        cof.errors.length === 0,
+      "upstream pins: the COF pin table parses",
+    );
+    const noRow = parseCofPin("# Upstream watch\n\nNo pin table here.\n");
+    check(noRow.pin === null && noRow.errors.length > 0, "upstream pins: a missing COF table row errors");
+    const badCofDate = parseCofPin(cofMarkdown.replace("| Reviewed date | 2026-12-29 |", "| Reviewed date | 2026-02-30 |"));
+    check(badCofDate.pin === null && badCofDate.errors.length > 0, "upstream pins: an invalid COF date errors");
+
+    check(validatePinSet(sixPins, true).length === 0, "upstream pins: a complete pin set validates");
+    const missing = validatePinSet(sixPins.filter((p) => p.name !== "node"), true);
+    check(missing.length === 1 && missing[0]!.includes("node"), "upstream pins: a missing required name is reported");
+    const unexpected = validatePinSet([...sixPins, pin("rust")], true);
+    check(
+      unexpected.length === 1 && unexpected[0]!.includes("rust"),
+      "upstream pins: an unexpected name is reported",
+    );
+    const noCof = validatePinSet(sixPins, false);
+    check(noCof.length === 1 && noCof[0]!.includes("cof"), "upstream pins: an absent COF pin is reported");
+
+    check(duePins(sixPins, "2027-01-29").length === 0, "upstream pins: the review date itself is not overdue");
+    check(duePins(sixPins, "2027-01-30").length === 6, "upstream pins: the day after the review date is overdue");
+
+    const cli = (argv: string[], files: Record<string, string>) => {
+      const calls: string[] = [];
+      const result = runCheckCli(argv, (path) => {
+        calls.push(path);
+        return files[path] ?? null;
+      });
+      return { ...result, calls };
+    };
+    const files = {
+      "docs/upstream/pins.json": goodPins,
+      "docs/upstream/cof.md": cofMarkdown,
+    };
+
+    const help = cli(["--help"], files);
+    check(help.exitCode === 0 && help.stdout.includes("Usage:") && help.calls.length === 0, "upstream pins CLI: --help short-circuits without reading files");
+    const shortHelp = cli(["-h"], files);
+    check(shortHelp.exitCode === 0 && shortHelp.stdout.includes("Usage:") && shortHelp.calls.length === 0, "upstream pins CLI: -h short-circuits without reading files");
+    for (const [label, argv] of [
+      ["unknown flag", ["--nope"]],
+      ["missing value", ["--date"]],
+      ["invalid calendar date", ["--date", "2026-02-30"]],
+    ] as const) {
+      const bad = cli([...argv], files);
+      check(
+        bad.exitCode === 1 && bad.stderr.includes("Usage:") && bad.calls.length === 0,
+        `upstream pins CLI: ${label} exits 1 before reading files`,
+      );
+    }
+    const missingFile = cli([], { "docs/upstream/cof.md": cofMarkdown });
+    check(
+      missingFile.exitCode === 2 && missingFile.stdout === "" && missingFile.stderr.length > 0,
+      "upstream pins CLI: a missing required file exits 2",
+    );
+    const schemaClean = cli([], files);
+    check(
+      schemaClean.exitCode === 0 &&
+        schemaClean.stdout.includes("PASS: 7 upstream pins valid") &&
+        schemaClean.calls.join(",") === "docs/upstream/pins.json,docs/upstream/cof.md",
+      "upstream pins CLI: schema mode reports seven valid pins",
+    );
+    const schemaMalformed = cli(["--gate"], {
+      "docs/upstream/pins.json": pinsJson({ schema_version: 2, pins: [] }),
+      "docs/upstream/cof.md": cofMarkdown,
+    });
+    check(
+      schemaMalformed.exitCode === 1 && schemaMalformed.stdout.includes("malformed:"),
+      "upstream pins CLI: schema mode fails on malformed content (--gate ignored)",
+    );
+    const schemaGateClean = cli(["--gate"], files);
+    check(schemaGateClean.exitCode === 0, "upstream pins CLI: --gate is ignored in schema mode");
+
+    const overdueFiles = {
+      "docs/upstream/pins.json": pinsJson({
+        schema_version: 1,
+        pins: sixPins.map((p) => ({ ...p, next_review: "2027-01-29" })),
+      }),
+      "docs/upstream/cof.md": cofMarkdown,
+    };
+    const overdueReport = cli(["--date", "2027-02-01"], overdueFiles);
+    check(
+      overdueReport.exitCode === 0 &&
+        overdueReport.stdout.includes("overdue: node (next review 2027-01-29)") &&
+        overdueReport.stdout.includes("overdue: cof (next review 2027-01-29)"),
+      "upstream pins CLI: --date reports overdue pins and exits 0 without --gate",
+    );
+    const overdueGate = cli(["--date", "2027-02-01", "--gate"], overdueFiles);
+    check(overdueGate.exitCode === 1, "upstream pins CLI: --date --gate exits 1 on overdue pins");
+    const currentGate = cli(["--date", "2026-12-29", "--gate"], files);
+    check(
+      currentGate.exitCode === 0 &&
+        currentGate.stdout.includes("PASS: 7 upstream pins current as of 2026-12-29"),
+      "upstream pins CLI: --date --gate exits 0 when current",
+    );
+
+    const jsonOverdue = cli(["--date", "2027-02-01", "--json"], overdueFiles);
+    const jsonOverdueBody = JSON.parse(jsonOverdue.stdout);
+    check(
+      jsonOverdue.exitCode === 0 &&
+        jsonOverdue.calls.length === 2 &&
+        jsonOverdueBody.schema_version === 1 &&
+        jsonOverdueBody.date === "2027-02-01" &&
+        jsonOverdueBody.pins.length === 7 &&
+        jsonOverdueBody.pins.every((p: { overdue: boolean }) => p.overdue === true) &&
+        jsonOverdueBody.overdue.length === 7 &&
+        jsonOverdueBody.malformed.length === 0,
+      "upstream pins CLI: --date --json emits the overdue envelope",
+    );
+    const schemaJson = JSON.parse(cli(["--json"], files).stdout);
+    check(
+      schemaJson.date === null &&
+        schemaJson.overdue.length === 0 &&
+        schemaJson.pins.length === 7 &&
+        schemaJson.pins.every((p: { overdue: boolean }) => p.overdue === false),
+      "upstream pins CLI: schema-mode --json nulls the date and overdue",
+    );
+    const malformedJson = JSON.parse(
+      cli(["--date", "2027-02-01", "--json"], {
+        "docs/upstream/pins.json": pinsJson({
+          schema_version: 1,
+          pins: [...sixPins.slice(0, 5), { ...pin("node"), version: "" }],
+        }),
+        "docs/upstream/cof.md": cofMarkdown,
+      }).stdout,
+    );
+    check(
+      malformedJson.pins.length === 6 &&
+        malformedJson.malformed.length > 0 &&
+        malformedJson.overdue.includes("cof"),
+      "upstream pins CLI: --json includes only valid pins and reports malformed entries",
+    );
   }
 
   console.log(`\nspec-tooling self-tests: ${passed} passed, ${failed} failed`);

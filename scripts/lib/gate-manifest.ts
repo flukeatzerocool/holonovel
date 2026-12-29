@@ -249,6 +249,12 @@ const RAW_GATES: Gate[] = [
     full: npm("check-workflows"),
   },
   {
+    name: "check-upstream-pins",
+    description: "Upstream pin register schema and COF pin-table parseability",
+    fast: npm("check-upstream-pins"),
+    full: npm("check-upstream-pins"),
+  },
+  {
     name: "check-roadmap",
     description: "ROADMAP.md holds scheduled work only; the Non-goals pointer resolves",
     fast: npm("check-roadmap"),

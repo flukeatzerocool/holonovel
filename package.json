@@ -39,6 +39,7 @@
     "test:all": "npm --prefix holonovel run test:all",
     "test:holosuite-mutation": "npm --prefix holonovel run test:holosuite-mutation",
     "check-workflows": "npx tsx scripts/check-workflows.ts",
+    "check-upstream-pins": "npx tsx scripts/check-upstream-pins.ts",
     "check-roadmap": "npx tsx scripts/check-roadmap.ts",
     "roadmap:export": "npx tsx scripts/roadmap-export.ts",
     "test:roadmap-export": "npx tsx scripts/test-roadmap-export.ts",
@@ -150,11 +151,16 @@
   "engines": {
     "node": ">=24"
   },
+  "overrides": {
+    "glob": "15.0.20",
+    "minimatch": "11.0.31",
+    "katex": "0.19.4"
+  },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
     "@types/node": "^24",
-    "c8": "10.1.3",
-    "markdownlint-cli": "^0.49.1",
+    "c8": "12.0.0",
+    "markdownlint-cli": "0.50.1",
     "tsx": "^4",
     "typescript": ">=6"
   }

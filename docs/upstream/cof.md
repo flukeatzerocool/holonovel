@@ -20,10 +20,10 @@ Full license links and modification status for every borrowed source are in
 | Field | Value |
 |---|---|
 | Upstream | `yannsouetre/cof` |
-| Reviewed version | 1.2.1 |
-| Reviewed commit | `102422f517b7c736a2485c0382fbf586067c976d` |
-| Reviewed date | 2026-11-08 |
-| Next review | 2026-12-08, or on a release notification |
+| Reviewed version | 1.2.4 |
+| Reviewed commit | `3dbc48f9550a3dc8725423180d52f8318b738bb8` |
+| Reviewed date | 2026-12-29 |
+| Next review | 2027-01-29, or on a release notification |
 
 A release invalidates the pin; it does not invalidate the design. Integration
 is a decision, not a merge.
@@ -67,10 +67,17 @@ is a decision, not a merge.
    roadmap item only at the weekly replenishment point.
 
 No network call runs in a gate. The check is an operator or agent step in the
-monthly ritual (`docs/workflow-cadence.md`), and its output is this file.
+monthly ritual (`docs/workflow-cadence.md`), and its output is this file. The
+pin table is read by the weekly check (`scripts/check-upstream-pins.ts`); its
+review dates are renewed after each monthly review when no follow-up action is
+pending.
 
 ## Delta log
 
 | Date | Upstream | Delta class | What changed | Disposition |
 |---|---|---|---|---|
 | 2026-11-08 | 1.2.1 | design-relevant | Memories (1.1), psyche + people/places/objects (1.2), Character.AI import (1.2.1); roadmap announces `cof select`, a standalone player, and a reserved world category | Adopted the memory, divergence, disclosure and psyche vocabulary into the five roadmap chunks; rejected container, media, sampling |
+| 2026-12-29 | 1.2.4 | no-op | Tools-only releases 1.2.2–1.2.4 (player, gallery, builder, CLI, rights/consent refinements; format stays 1.2); draft contract widened; no change to the borrowed memory, psyche, divergence, or disclosure vocabulary | Renewed pin; no action |
+| 2026-12-29 | 1.2.4 | design-relevant | RFC 0007 (identity type `agent`, professional usage, skill header) published for comments; format 1.3, not implemented by 1.2.4 | deferred — outside the borrowed vocabulary until ratified and shipped in format 1.3; revisit at the next monthly review on or after 2027-01-29 |
+| 2026-12-29 | 1.2.4 | design-relevant | RFC 0008 (explicit `age_status` per preset) published for comments; format 1.3, not implemented by 1.2.4 | deferred — COF preset model is not part of the borrowed vocabulary; revisit at the next monthly review on or after 2027-01-29 |
+| 2026-12-29 | 1.2.4 | design-relevant | RFC 0009 (indicator nodes: new psyche kind `indicators`, identity/preset lists, amendment to RFC 0004 safety rule) published for comments; format 1.3, not implemented by 1.2.4 | deferred — open for comments until 2027-01-03 and not implemented by 1.2.4; reassess against REQ-636–REQ-643 at the next monthly review on or after 2027-01-29 |

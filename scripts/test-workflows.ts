@@ -100,7 +100,7 @@ function main(): void {
     "      - name: Lint",
     "        run: npm run lint",
     "      - name: Audit",
-    "        run: npm audit --omit=dev",
+    "        run: npm audit --audit-level=high",
     "  container:",
     "    steps:",
     "      - name: Build",

@@ -110,7 +110,10 @@ scripts/lib/gate-run-manifest.ts  Run manifest keyed on tree + content hash; the
 scripts/lib/hook-events.ts      Local hook invocation log for the loop audit
 scripts/gate-cost-report.ts     Per-gate cost and automatic retirement candidates
 scripts/weekly.ts         Weekly sweep: full gate, pipeline harness, loop audit,
-                          gate cost, registers, markers → spec/audit/weekly-<date>.md
+                          gate cost, advisory upstream-pins step, registers,
+                          markers → spec/audit/weekly-<date>.md
+scripts/lib/upstream-pins.ts  Pure upstream pin register parser and due-date check
+scripts/check-upstream-pins.ts  Gate: upstream pin register schema and COF pin-table parse
 scripts/check-gate-table.ts     Gate: AGENTS.md gate table equals the manifest
 scripts/test-push-pipeline.ts   Hermetic publication-pipeline harness (scratch
                           repo, bare remote, deploy clone)
@@ -427,6 +430,7 @@ This runs (the table is generated from the gate manifest):
 | `check-script-discipline` | yes | yes | Script shebang, role header, exit codes, path and shell rules |
 | `check-script-quality` | yes | yes | Reachability, duplicate helpers, repeated parses, parser bypass |
 | `check-workflows` | yes | yes | CI workflow hygiene rules |
+| `check-upstream-pins` | yes | yes | Upstream pin register schema and COF pin-table parseability |
 | `check-roadmap` | yes | yes | ROADMAP.md holds scheduled work only; the Non-goals pointer resolves |
 | `test:roadmap-export` | yes | yes | Self-tests for the roadmap parser, export, and byte-stable hash |
 | `check-traceability` | yes | yes | DECISIONS.md register drift against registered tools |
@@ -510,8 +514,8 @@ build tool, or one of the rows below (keyed `<job>/<step name>`).
 | `gates/Version consistency + currency (REQ-107a)` | Validates the publish-time version surface, not the working tree contract |
 | `gates/Pending-update gate smoke (REQ-394 / T462)` | Report-only smoke of the publication gate; the blocking form runs in the push pipeline |
 | `gates/Fetch release tags for upgrade compatibility` | The compatibility gate needs the latest release tag; CI fetches tags explicitly |
-| `gates/Audit root production dependencies` | Requires the npm registry (network), which the manifest forbids |
-| `gates/Audit server production dependencies` | Same audit against the server package |
+| `gates/Audit root dependencies` | Requires the npm registry (network), which the manifest forbids; audits all dependencies |
+| `gates/Audit server dependencies` | Same audit (all dependencies) against the server package |
 | `gates/Packed-artifact smoke (REQ-614)` | Packs and installs the server in an isolated prefix — minutes of work, not a local gate |
 | `container/Build the container image (REQ-428)` | Needs a Docker daemon |
 | `container/Start the host from the image` | Runs the built image |

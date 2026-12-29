@@ -64,15 +64,18 @@ input are rejected (REQ-052).
 
 ## Dependencies and audit
 
-The server's runtime dependencies are `@modelcontextprotocol/sdk` and `zod`. CI
-audits them at `--audit-level=high`; two moderate advisories remain, both in
-`hono@4.13.14`, which arrives transitively through the SDK's HTTP server
-adapter. Holonovel instantiates no HTTP server — the transport is stdio only
-(REQ-030, REQ-051) — and the advisories concern `validator('form')` on
-multipart requests, a path this server never constructs. The disposition is
-recorded rather than upgraded in place because bumping `hono` directly would
-desynchronise the SDK's own pin; the next `@modelcontextprotocol/sdk` bump is
-the place to clear them.
+The server's runtime dependencies are `@modelcontextprotocol/sdk` and `zod`,
+pinned exactly. Local verification runs plain `npm audit` (all dependencies,
+all severities) and `npm audit --omit=dev --audit-level=high` in both the
+repository root and the server package root; no known advisories remain.
+
+CI runs `npm audit --audit-level=high` over all dependencies in both roots
+(matching the two `ci.yml` steps, with no separate production step) and blocks
+on high or critical findings. Dependabot maintains dependency, action, and
+container pull requests, including exact-version production pin bumps as
+reviewed pull requests that pass the normal checks. The weekly pin check
+(`npm run check-upstream-pins`) covers the six external tools recorded in
+`docs/upstream/pins.json`.
 
 ## Reporting
 

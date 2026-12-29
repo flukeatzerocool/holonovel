@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-29 — Upstream monitoring and dependency currency
+
+Add the upstream pin register and dated review check, wire its advisory step into the weekly sweep, configure Dependabot for packages/actions/containers, widen CI audits to all dependencies, clear the known advisories, and align the lockfiles and COF review record.
+
+- Add `docs/upstream/pins.json` (six external-tool pins) and pure `scripts/lib/upstream-pins.ts` + `scripts/check-upstream-pins.ts` with date-free schema gate and `--date`/`--gate`/`--json` modes; register `check-upstream-pins` in `package.json` and the gate manifest/AGENTS table; cover parser, boundary, and CLI contracts in `scripts/test-spec-tooling.ts`.
+- Wire the advisory upstream-pin check into `scripts/weekly.ts` with the resolved report date.
+- Review COF at upstream main `3dbc48f9` (tag 1.2.4), renew its pin to 2027-01-29, and record deferred RFC 0007–0009 deltas in `docs/upstream/cof.md`; document the monthly dependency/upstream procedure in `docs/workflow-cadence.md`.
+- Add `.github/dependabot.yml` for npm (root and `/holonovel`), GitHub Actions, and the `/holonovel` Docker base image with monthly schedules and a per-entry open-PR limit of 5.
+- Upgrade root dev tooling to `c8@12.0.0` and `markdownlint-cli@0.50.1` with overrides for current transitive `glob`/`minimatch`/`katex` advisories, and clear server transitive advisories (`cross-spawn`, `hono`, `@hono/node-server`); plain `npm audit` and production high-severity audits pass in both roots.
+- Widen CI audit steps to `npm audit --audit-level=high` over all dependencies in both roots, update the CI-only table and workflow self-test, and refresh `SECURITY.md` for the audit scope, Dependabot, and weekly pin check.
+- Sync the root lockfile version in `scripts/version-bump.ts` and align `holonovel/package-lock.json` root engines to `>=22` and exact production pins.
+- Record the post-merge Dependabot verification prerequisite in the AAR (operator enables the bot, observes the first PR, and records the outcome; manual updates resume if unavailable).
+
 ## 2026-12-29 — Roadmap reconciliation retires shipped programmes
 
 Removes five completed programmes from `ROADMAP.md` so the roadmap holds scheduled work only, while retaining the four genuinely open items.

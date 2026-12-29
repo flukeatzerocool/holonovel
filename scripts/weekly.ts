@@ -32,15 +32,18 @@ interface Sweep {
   advisory?: boolean;
 }
 
-const SWEEPS: Sweep[] = [
-  { name: "full gate", command: ["npm", "run", "check"] },
-  { name: "pipeline harness", command: ["npm", "run", "test:pipeline"] },
-  { name: "loop audit", command: ["npm", "run", "loop-audit", "--", "--write", "--check"] },
-  { name: "gate cost", command: ["npm", "run", "gate-cost"] },
-  { name: "coverage", command: ["npm", "run", "coverage"], advisory: true },
-  { name: "registers", command: ["npm", "run", "check-registers:strict"] },
-  { name: "markers", command: ["npm", "run", "check-markers"] },
-];
+function buildSweeps(date: string): Sweep[] {
+  return [
+    { name: "full gate", command: ["npm", "run", "check"] },
+    { name: "pipeline harness", command: ["npm", "run", "test:pipeline"] },
+    { name: "loop audit", command: ["npm", "run", "loop-audit", "--", "--write", "--check"] },
+    { name: "gate cost", command: ["npm", "run", "gate-cost"] },
+    { name: "coverage", command: ["npm", "run", "coverage"], advisory: true },
+    { name: "upstream pins", command: ["npm", "run", "check-upstream-pins", "--", "--date", date, "--gate"], advisory: true },
+    { name: "registers", command: ["npm", "run", "check-registers:strict"] },
+    { name: "markers", command: ["npm", "run", "check-markers"] },
+  ];
+}
 
 function localToday(): string {
   const d = new Date();
@@ -54,15 +57,16 @@ function main(): void {
   rejectUnknown(argv, new Set(["--date", "--dry-run", "--help", "-h"]), USAGE);
   const date = parseValueFlag(argv, "--date") ?? localToday();
   const dryRun = parseFlag(argv, "--dry-run");
+  const sweeps = buildSweeps(date);
 
   if (dryRun) {
-    for (const sweep of SWEEPS) console.log(`would run: ${sweep.command.join(" ")}`);
+    for (const sweep of sweeps) console.log(`would run: ${sweep.command.join(" ")}`);
     process.exit(0);
   }
 
   const rows: string[] = [];
   let failed = 0;
-  for (const sweep of SWEEPS) {
+  for (const sweep of sweeps) {
     console.log(`\n=== ${sweep.name}: ${sweep.command.join(" ")} ===`);
     const started = Date.now();
     const result = spawnSync(sweep.command[0], sweep.command.slice(1), { cwd: ROOT, stdio: "inherit" });
