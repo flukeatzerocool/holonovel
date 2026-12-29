@@ -403,6 +403,38 @@ async function main() {
     if (searchIndex(ties, "alpha", 2).map((entry) => entry.id).join(",") !== "a,b") throw new Error("tie-break by id then anchor failed");
   });
 
+  await test("T4/REQ-012: search returns the expected section in the top 3 for exact, prefix, and substring queries", async () => {
+    const entries = JSON.parse(readFileSync(join(DATA_DIR, "rulesets", SLUG, "index.json"), "utf-8"));
+    const queries: Array<[string, string]> = [
+      ["accumulate", "exact"],
+      ["accum", "prefix"],
+      ["cumul", "substring"],
+    ];
+    for (const [query, label] of queries) {
+      const ids = searchIndex(entries, query, 3).map((entry: any) => String(entry.id ?? ""));
+      if (!ids.includes("psg-exhaustion")) {
+        throw new Error(`pure search ${label} '${query}' missed psg-exhaustion in top 3: ${ids.join(",")}`);
+      }
+    }
+    const p = await boot();
+    try {
+      const top3Has = (out: string): boolean =>
+        out.split("\n").slice(0, 3).some((line) => line.includes('"id":"psg-exhaustion"'));
+      for (const [query, label] of queries) {
+        const pkgOut = await call(p, `${SLUG}_search_rules`, { query });
+        if (!top3Has(pkgOut)) {
+          throw new Error(`package search_rules ${label} '${query}' missed psg-exhaustion in top 3: ${pkgOut.slice(0, 300)}`);
+        }
+        const hostOut = await call(p, "manage_ruleset", { action: "search", slug: SLUG, query, max_results: 3 });
+        if (!top3Has(hostOut)) {
+          throw new Error(`manage_ruleset search ${label} '${query}' missed psg-exhaustion in top 3: ${hostOut.slice(0, 300)}`);
+        }
+      }
+    } finally {
+      await kill(p);
+    }
+  });
+
   await test("T651/REQ-558: tools serve with no active Novel", async () => {
     const p = await boot();
     const out = await call(p, `${SLUG}_lookup_thing`, { key: "the-thing-2" });

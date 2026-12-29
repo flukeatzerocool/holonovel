@@ -11,6 +11,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync, readFileSync
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { installHarnessGuard, harnessComplete } from "./lib/harness-guard.js";
+import { resourceReader } from "./lib/jsonrpc.js";
 import { reconcileUserData } from "../src/core/state.js";
 import { DATA_FORMAT } from "../src/generated/contract-fingerprints.js";
 installHarnessGuard();
@@ -86,6 +87,7 @@ async function promptText(proc: ChildProcess, name: string): Promise<string> {
 function kill(proc: ChildProcess): Promise<void> {
   return new Promise((resolve) => { proc.on("exit", () => resolve()); proc.kill(); });
 }
+const readResource = resourceReader(send);
 
 async function main() {
   console.log("=== Novel persistence / transport conformance (§5.9) ===\n");
@@ -1112,6 +1114,86 @@ async function main() {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  // ── T72: Novel lifecycle create/state-file/restart/end/resume ───────
+  {
+    const dir = mkdtempSync(join(tmpdir(), "holonovel-t72-life-"));
+    let proc = await boot({ TTRPG_DATA_DIR: dir, TTRPG_STARTER_NOVEL: "off" });
+    const stop = async (): Promise<void> => {
+      if (proc.exitCode === null) await kill(proc);
+    };
+    try {
+      await test("T72/REQ-088h2: Novel lifecycle create, state file, restart, end, resume, duplicate, and no-active refusal", async () => {
+        await call(proc, "set_badge", { badge: "game_master" });
+        await call(proc, "manage_novel", { action: "create", name: "t72-life" });
+        await call(proc, "manage_character", { action: "create", name: "Hero" });
+        await call(proc, "manage_npc", { action: "create", name: "Innkeeper" });
+        await call(proc, "manage_scene", { action: "set", description: "The hearth glows." });
+        const savePath = join(dir, "novels", "t72-life.json");
+        if (!existsSync(savePath)) throw new Error("novel save file missing under novels/");
+        const dup = await call(proc, "manage_novel", { action: "create", name: "t72-life" });
+        assertContains(dup, "[STATE_CONFLICT]");
+
+        await stop();
+        proc = await boot({ TTRPG_DATA_DIR: dir, TTRPG_NOVEL: "t72-life" });
+        await call(proc, "set_badge", { badge: "game_master" });
+        const ents = JSON.parse(await readResource(proc, "entities://?format=json"));
+        assertContains(JSON.stringify(ents), "Hero");
+        const npcs = await call(proc, "manage_npc", { action: "list" });
+        assertContains(npcs, "Innkeeper");
+        const info = JSON.parse(await call(proc, "manage_novel", { action: "info" }));
+        assertContains(String(info.scene ?? ""), "hearth glows");
+
+        const confirm = await call(proc, "manage_novel", { action: "end" });
+        assertContains(confirm, "[NEED_INPUT]");
+        await call(proc, "respond_decision", { decision: "end_novel", option: "yes" });
+        if (existsSync(join(dir, "novels", "t72-life.json"))) throw new Error("save still present in novels/ after end");
+        const trashDir = join(dir, ".trash");
+        const trashed = existsSync(trashDir) && readdirSync(trashDir).some((f) => f.startsWith("t72-life-"));
+        if (!trashed) throw new Error("ended save not moved to .trash/");
+        const resume = await call(proc, "manage_novel", { action: "resume", slug: "t72-life" });
+        assertContains(resume, "[STATE_CONFLICT]");
+
+        await stop();
+        proc = await boot({ TTRPG_DATA_DIR: dir, TTRPG_STARTER_NOVEL: "off" });
+        const out = await call(proc, "manage_scene", { action: "set", description: "orphan" });
+        assertContains(out, "[STATE_CONFLICT]");
+      });
+    } finally {
+      await stop();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  // ── T73: Novel isolation via entities:// and generated-adventure scope ──
+  {
+    const dir = mkdtempSync(join(tmpdir(), "holonovel-t73-isolation-"));
+    const proc = await boot({ TTRPG_DATA_DIR: dir, TTRPG_STARTER_NOVEL: "off" });
+    try {
+      await call(proc, "set_badge", { badge: "game_master" });
+      await call(proc, "manage_novel", { action: "create", name: "iso-a" });
+      await call(proc, "manage_character", { action: "create", name: "Alpha" });
+      await call(proc, "manage_adventure", { action: "generate", premise: "The dragon hoard" });
+
+      await test("T73/REQ-088h2: Novel isolation via entities:// and generated-adventure scoping", async () => {
+        const entsA = JSON.parse(await readResource(proc, "entities://?format=json"));
+        assertContains(JSON.stringify(entsA), "Alpha");
+        const saveA = JSON.parse(readFileSync(join(dir, "novels", "iso-a.json"), "utf-8"));
+        if (!saveA.generated_adventure) throw new Error("iso-a save missing generated_adventure");
+        await call(proc, "manage_novel", { action: "create", name: "iso-b" });
+        const entsB = JSON.parse(await readResource(proc, "entities://?format=json"));
+        if (Object.keys(entsB).length !== 0) throw new Error(`iso-b entities not isolated: ${JSON.stringify(entsB)}`);
+        const saveB = JSON.parse(readFileSync(join(dir, "novels", "iso-b.json"), "utf-8"));
+        if (saveB.generated_adventure) throw new Error("iso-b inherited generated_adventure");
+        await call(proc, "manage_novel", { action: "resume", slug: "iso-a" });
+        const restored = JSON.parse(await readResource(proc, "entities://?format=json"));
+        assertContains(JSON.stringify(restored), "Alpha");
+      });
+    } finally {
+      await kill(proc);
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
 
   harnessComplete();
   console.log(`\n${passed} passed, ${failed} failed`);

@@ -5161,7 +5161,7 @@ test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is 
 | REQ-326d | Scene-world coupling (Part d) | 2026-08-11 | T373 |
 | REQ-327a | NPC-world coupling (Part a) | 2026-08-11 | — |
 | REQ-327b | NPC-world coupling (Part b) | 2026-08-11 | — |
-| REQ-327c | NPC-world coupling (Part c) | 2026-08-11 | T371 |
+| REQ-327c | NPC-world coupling (Part c) | 2026-08-11 | T374 |
 | REQ-367a | Property propagation across containment (Part a) | 2026-08-11 | — |
 | REQ-367b1 | Property propagation across containment (Part b1) | 2026-08-11 | — |
 | REQ-367b2 | Property propagation across containment (Part b2) | 2026-08-11 | — |

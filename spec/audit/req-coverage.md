@@ -11,7 +11,7 @@ Bucket legend: A = certain gap (no source citation) · B = needs review (cited, 
 | REQ-004 | Truncation (1 sub-part) | 5.1 Output and Error Contracts | C | T13 | — |
 | REQ-010 | Traceability | 5.2 Extraction and Confidence | E | T15 | — |
 | REQ-011 | Confidence (Part a) (3 sub-parts) | 5.2 Extraction and Confidence | E | T15, T93 | — |
-| REQ-012 | Graceful fallback | 5.2 Extraction and Confidence | C | T91 | — |
+| REQ-012 | Graceful fallback | 5.2 Extraction and Confidence | C | T4, T91 | — |
 | REQ-013 | No assumed mechanics | 5.2 Extraction and Confidence | E | T32 | — |
 | REQ-014 | Source immutability | 5.2 Extraction and Confidence | E | T224 | — |
 | REQ-015 | Action classification | 5.2 Extraction and Confidence | E | T15 | — |
@@ -54,7 +54,7 @@ Bucket legend: A = certain gap (no source citation) · B = needs review (cited, 
 | REQ-071 | Narrative tone samples (Part a) (2 sub-parts) | 5.1 Output and Error Contracts | C | T26, T791 | — |
 | REQ-072 | Session recap (Part a1) (11 sub-parts) | 5.6 State, Lifecycle, Entities, and Adventure Content | C | T53, T90, T212, T213, T214, T215, T261, T272, T518, T699 | — |
 | REQ-073 | Countdowns (Part c1) (5 sub-parts) | 5.6 State, Lifecycle, Entities, and Adventure Content | C | T54, T90, T136, T139, T261, T271, T312, T404, T406, T409, T410, T411 | — |
-| REQ-074 | Multi-entity support (Part a) (3 sub-parts) | 5.6 State, Lifecycle, Entities, and Adventure Content | C | T55, T216, T218, T220, S17 | — |
+| REQ-074 | Multi-entity support (Part a) (3 sub-parts) | 5.6 State, Lifecycle, Entities, and Adventure Content | C | T55, T73, T216, T218, T220, S17 | — |
 | REQ-075 | Named-NPC state (Part a) (11 sub-parts) | 5.6 State, Lifecycle, Entities, and Adventure Content | C | T56, T129, T409, T797, T513, T722, T723, T724, T725, T782, T809 | — |
 | REQ-076 | Scene-state ledger (Part b1) (9 sub-parts) | 5.6 State, Lifecycle, Entities, and Adventure Content | C | T57, T112, T132, T137, T331, S17 | — |
 | REQ-077 | Entity personality fields (Part a) (6 sub-parts) | 5.6 State, Lifecycle, Entities, and Adventure Content | C | T58, T63, T65, T200, T140, T260, T412 | — |
@@ -68,11 +68,11 @@ Bucket legend: A = certain gap (no source citation) · B = needs review (cited, 
 | REQ-085 | Macro system (Part a) (2 sub-parts) | 5.8 Synthesis, Lore, and Macros | C | T69 | — |
 | REQ-086 | Audit compression (Part a) (3 sub-parts) | 5.8 Synthesis, Lore, and Macros | C | T70 | — |
 | REQ-087 | Scene type tagging (Part a) (3 sub-parts) | 5.8 Synthesis, Lore, and Macros | C | T476, T71, T135 | — |
-| REQ-088 | Novel lifecycle (Part a) (9 sub-parts) | 5.9 Novel Persistence and Transport | C | T98, T122, T159, T402, T796 | — |
+| REQ-088 | Novel lifecycle (Part a) (9 sub-parts) | 5.9 Novel Persistence and Transport | C | T72, T73, T98, T122, T159, T379, T402, T796 | — |
 | REQ-089 | Novel setup (Part a) (6 sub-parts) | 5.9 Novel Persistence and Transport | C | T74, T74a, T219 | — |
-| REQ-090 | Adventure generation (Part a) (5 sub-parts) | 5.9 Novel Persistence and Transport | C | T75, T146, T367 | — |
+| REQ-090 | Adventure generation (Part a) (5 sub-parts) | 5.9 Novel Persistence and Transport | C | T73, T75, T146, T367 | — |
 | REQ-091 | Enhanced encounter generation (Part a) (2 sub-parts) | 5.9 Novel Persistence and Transport | C | T76 | — |
-| REQ-092 | Novel persistence (Part a) (9 sub-parts) | 5.9 Novel Persistence and Transport | C | T475, T77, T88, T125, T138, T156, T261 | — |
+| REQ-092 | Novel persistence (Part a) (9 sub-parts) | 5.9 Novel Persistence and Transport | C | T475, T72, T77, T88, T125, T138, T156, T261 | — |
 | REQ-093 | Novel listing and metadata (Part a) (3 sub-parts) | 5.9 Novel Persistence and Transport | C | T78, T99, T110 | — |
 | REQ-094 | Lorebook interchange (Part a) (3 sub-parts) | 5.9 Novel Persistence and Transport | C | T80 | — |
 | REQ-095 | Novel switching (Part a) (2 sub-parts) | 5.9 Novel Persistence and Transport | C | T98 | — |
@@ -287,7 +287,7 @@ Bucket legend: A = certain gap (no source citation) · B = needs review (cited, 
 | REQ-318 | Extended property contracts (Part a) (2 sub-parts) | 5.10 World-Model Layer | C | T363 | — |
 | REQ-319 | Extended parser command vocabulary (Part a) (4 sub-parts) | 5.10 World-Model Layer | C | T364 | — |
 | REQ-320 | Narrative-intent parser verbs (Part a) (3 sub-parts) | 5.10 World-Model Layer | C | T365 | — |
-| REQ-321 | Codex (Part a) (18 sub-parts) | 5.6 State, Lifecycle, Entities, and Adventure Content | C | T366, T382, T383, T397, T402, S17, T792 | — |
+| REQ-321 | Codex (Part a) (18 sub-parts) | 5.6 State, Lifecycle, Entities, and Adventure Content | C | T366, T379, T382, T383, T397, T402, S17, T792 | — |
 | REQ-322 | Vow-countdown coupling (Part a) (4 sub-parts) | 5.6 State, Lifecycle, Entities, and Adventure Content | C | T369 | — |
 | REQ-323 | command resolve action (Part a) (2 sub-parts) | 5.3 Tools, Resources, and Lookups | C | T370 | — |
 | REQ-324 | Constraint override extraction | 5.2 Extraction and Confidence | E | — | — |

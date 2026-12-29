@@ -6,7 +6,7 @@
 
 import { readFileSync } from "node:fs";
 import type { LinkageFinding, SurfaceRegistryEntry } from "./lib/req-checks.js";
-import { checkNewBucketB, CHECK_MARKERS, extractCheckCitations, checkReqEvidenceLinkage, checkEvidenceRecordContract, diffLinkageBaseline, LINKAGE_CLASSES, labelsFromContent } from "./lib/req-checks.js";
+import { checkNewBucketB, CHECK_MARKERS, extractCheckCitations, checkReqEvidenceLinkage, checkEvidenceRecordContract, diffLinkageBaseline, baselinedBucketCFindings, LINKAGE_CLASSES, labelsFromContent } from "./lib/req-checks.js";
 import { checkEmptyReqBodies, checkTruncatedReqBodies, checkReqIdGrammar, checkDecisionsCitations, checkPropertyGroupCount, checkBuildPhaseMapCounts, checkFamilyCheckCoverage, checkReqProceduralContent, checkReqDefaultClauses, checkReqWorkedExamples, checkReqThresholds, checkBaseCapabilityDefaults, checkIndependentVerificationCoverage, checkLicenseSourceParity, checkToolTokenDrift, checkReqSentenceCount, checkHarnessTitleIds, checkHarnessCommentIds, unresolvedPatternRuleTokens, parseSurfaceRegistry, unresolvedArchetypeExamples, unresolvedCouplingTokens, unresolvedRegistryLifecycle } from "./lib/req-checks.js";
 import { extractReferenceProse, extractActionBindings, findDuplicateReqIds, extractReqBodiesWithSentences } from "./lib/parse-spec.js";
 import { extractAppendixM, decideGuardedRuleChange } from "./lib/guarded-rule.js";
@@ -979,6 +979,24 @@ test("baseline: the class set is closed and non-empty", () => {
 test("baseline: a key is REQ+T-ID, so a second citing REQ is not waived", () => {
   const d = diffLinkageBaseline([finding("REQ-901", "T900"), finding("REQ-902", "T900")], [base("REQ-901", "T900")]);
   if (d.unbaselined.length !== 1 || d.unbaselined[0].reqId !== "REQ-902") throw new Error(JSON.stringify(d));
+});
+
+test("baseline bucket-C guard: a baselined automated-unexercised finding on a bucket-C REQ is returned", () => {
+  const got = baselinedBucketCFindings(
+    [finding("REQ-012", "T4")],
+    [base("REQ-012", "T4")],
+    (req) => req === "REQ-012",
+  );
+  if (got.length !== 1 || got[0].reqId !== "REQ-012" || got[0].tid !== "T4") throw new Error(JSON.stringify(got));
+});
+
+test("baseline bucket-C guard: the same finding on a non-bucket-C REQ is not returned", () => {
+  const got = baselinedBucketCFindings(
+    [finding("REQ-900", "T4")],
+    [base("REQ-900", "T4")],
+    (req) => req === "REQ-012",
+  );
+  if (got.length !== 0) throw new Error(JSON.stringify(got));
 });
 
 // ─── Evidence-record contract parser (T253) ─────────────────────────────

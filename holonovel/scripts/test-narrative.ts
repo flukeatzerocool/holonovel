@@ -5,7 +5,7 @@
 // couplings, voice feedback, background knowledge, and the coherence surfaces.
 
 import { spawn, ChildProcess } from "node:child_process";
-import { mkdtempSync, rmSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, existsSync } from "node:fs";
 import { resourceReader } from "./lib/jsonrpc.js";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -850,6 +850,42 @@ async function main() {
       const cap = await call(proc, "manage_codex", { action: "capture",  kind: "adventure" });
       assertContains(cap, "[OK] Codex entry 'adventure_test_quest' captured");
       assertContains(cap, "captured:test-quest");
+    });
+
+    await kill(proc);
+  }
+
+  // ── T379: codex adventure bootstrap is atomic and records provenance ──
+  {
+    const proc = await boot();
+
+    await test("T379/REQ-088h2: codex adventure bootstrap imports scaffold atomically", async () => {
+      await call(proc, "set_badge", { badge: "game_master" });
+      await call(proc, "manage_codex", { action: "set", kind: "adventure", name: "Dragon Hoard", content: {
+        title: "The Dragon Hoard",
+        premise: "A dragon demands tribute",
+        suggested_beats: [{ beat: "setup", scene_preview: "Enter the lair" }],
+        sections: {},
+      } });
+      await call(proc, "manage_codex", { action: "set", kind: "npc", name: "Blacksmith", content: { name: "Blacksmith", description: "A smith." } });
+      const created = await call(proc, "manage_novel", { action: "create", name: "my-game", codex_adventure: "adventure_dragon_hoard" });
+      assertContains(created, "my-game");
+      const savePath = join(DATA_DIR, "novels", "my-game.json");
+      assert(existsSync(savePath), "my-game save file missing");
+      const save = JSON.parse(readFileSync(savePath, "utf-8"));
+      assert(save.adventure_set === true, `adventure_set not true: ${JSON.stringify(save.adventure_set)}`);
+      assert(Array.isArray(save.story_beats) && save.story_beats.some((b: any) => b.source === "adventure-scaffold" && b.beat === "setup" && b.scene_preview === "Enter the lair"), `scaffold beat missing: ${JSON.stringify(save.story_beats)}`);
+      assert(Array.isArray(save.codex_sources) && save.codex_sources.some((s: any) => s.id === "adventure_dragon_hoard" && s.kind === "adventure" && typeof s.imported_at === "string" && typeof s.codex_modified_at === "string"), `provenance missing: ${JSON.stringify(save.codex_sources)}`);
+
+      const broken = await call(proc, "manage_novel", { action: "create", name: "broken", codex_adventure: "nonexistent" });
+      assertContains(broken, "[NOT_FOUND]");
+      assert(!existsSync(join(DATA_DIR, "novels", "broken.json")), "a refused create left broken.json on disk");
+      const wrongKind = await call(proc, "manage_novel", { action: "create", name: "wrong-kind", codex_adventure: "npc_blacksmith" });
+      assertContains(wrongKind, "[NOT_FOUND]");
+      assert(!existsSync(join(DATA_DIR, "novels", "wrong-kind.json")), "a wrong-kind create left wrong-kind.json on disk");
+
+      const activeInfo = await call(proc, "manage_novel", { action: "info" });
+      assertContains(activeInfo, "\"slug\": \"my-game\"");
     });
 
     await kill(proc);

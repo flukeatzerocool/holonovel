@@ -16,30 +16,6 @@
       "evidence": "Phase-1 `[category-confidence-block]` is a builder finding in DECISIONS (5); probe `category-confidence-block` → 0 hits"
     },
     {
-      "req": "REQ-012",
-      "tid": "T4",
-      "class": "server-drill",
-      "evidence": "exact/prefix/substring rank-3 requires live `manage_ruleset (action: search)`; probe `substring quer` → 0 hits"
-    },
-    {
-      "req": "REQ-088h2",
-      "tid": "T379",
-      "class": "server-drill",
-      "evidence": "codex→Novel bootstrap needs a live `manage_codex`/`manage_novel` call; probe `codex_adventure` → `test-narrative.ts:749` exercises the parameter, no title carries T379"
-    },
-    {
-      "req": "REQ-088h2",
-      "tid": "T72",
-      "class": "server-drill",
-      "evidence": "Novel state file/restart/end/resume needs a live server; probe `TTRPG_NOVEL` → 27 hits incl. `run_ruleset_pattern_buffer.ts:604`, no title carries T72"
-    },
-    {
-      "req": "REQ-088h2",
-      "tid": "T73",
-      "class": "server-drill",
-      "evidence": "Novel isolation across two Novels needs live calls; probe `novel isolation` → `run_ruleset_pattern_buffer.ts:235` (S13 scenario, not a test title)"
-    },
-    {
       "req": "REQ-100b",
       "tid": "T87",
       "class": "operator",
@@ -200,12 +176,6 @@
       "tid": "T360",
       "class": "server-drill",
       "evidence": "`manage_diagnostics (action: health)` coverage plus live searches; probe `search_index_coverage` → 0 hits"
-    },
-    {
-      "req": "REQ-327c",
-      "tid": "T371",
-      "class": "build-time",
-      "evidence": "constraint-override extraction with type/mechanic/anchor on a build; probe `constraint override` → `test-output-contracts.ts:2465` asserts T372 (the runtime catalog), not the extraction record"
     },
     {
       "req": "REQ-369b",

@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-29 — REQ evidence linkage: close the five bucket-C citations
+
+Close the five baselined `automated-unexercised` findings on bucket-C REQs, add real assertions where the server behaviour was missing, and guard the baseline so a bucket-C finding cannot recur silently.
+
+- Add a deterministic zero-hit prefix/substring fallback to `searchIndexWithTotal` in `holonovel/src/core/ruleset-search.ts` (the exact BM25 pass is unchanged), with `T4/REQ-012` covering exact, prefix, and substring top-3 queries on the pure and both server search surfaces (`test-ruleset-nonovel` 17 passed).
+- Make `manage_novel (action: create, codex_adventure=...)` validate the Codex entry before creating a save, materialize it through `materializeCodexEntry`, and record `codex_sources` provenance; add `T379/REQ-088h2` (`test-narrative` 104 passed).
+- Add `T72/REQ-088h2` (create, state file, restart, duplicate create, end to `.trash/`, resume refusal, no-active-Novel refusal) and `T73/REQ-088h2` (entity and generated-adventure isolation) to `test-persistence` (57 passed).
+- Re-cite `REQ-327c` from `T371` to the exercised `T374`; correct the overclaiming Appendix F `T72` and `T379` rows to the implemented contracts.
+- Add `baselinedBucketCFindings` in `scripts/lib/req-checks.ts` and error in `scripts/validate.ts` on a baselined `automated-unexercised` finding whose base REQ is bucket C, with positive/negative self-tests (`test:validators` 118 passed).
+- Regenerate `spec/audit/evidence-linkage-baseline.json` (45 → 40 entries, all bucket E), `spec/audit/req-coverage.md`, `holonovel/DECISIONS.md` index, `holonovel/src/generated/g7-attestation.ts`, the assembled spec, and the server spec copy; retire the ROADMAP item and record the closure in `spec/audit/review-register.md`.
+- Verified with `npm run check:fast` (76 passed, 0 failed) and `npx tsx scripts/validate.ts` (40 baselined, 0 unbaselined, 761 exercised test IDs, 0 errors). No numeric default, package-format fingerprint, or persisted Novel format changed.
+
 ## 2026-12-29 — Torre Nosferatu: parser substring fallback fix
 
 Stop parser object resolution from answering an unrecognized noun with a carried object, remove reverse-substring matches across the parser and shared resolvers, and keep forward partials for room-owned and inventory-targeted commands.

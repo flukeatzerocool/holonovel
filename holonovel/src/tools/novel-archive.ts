@@ -426,7 +426,7 @@ register("manage_adventure", {
 
 export function registerManageNovelTool(register: RegisterTool, ctx: ToolContext): void {
   const {
-    DATA_DIR, INTERCHANGE_FORMATS, badgeDisplayLabel, composeBadgeBriefing, computeBundleIntegrity, embeddedAdventureContent, forgetPacingSession, materializeEmbeddedAdventure, populatedPropertyGroups, redactNovelForPlayer, renamePacingSession, shareLicenseRefusal, stateDriftBlockMessage, stateDriftWarning, worldModelTools, audit, ok, err, raw, state, rulesets, raiseWorkflow,
+    DATA_DIR, INTERCHANGE_FORMATS, badgeDisplayLabel, composeBadgeBriefing, computeBundleIntegrity, embeddedAdventureContent, forgetPacingSession, materializeCodexEntry, materializeEmbeddedAdventure, populatedPropertyGroups, redactNovelForPlayer, renamePacingSession, shareLicenseRefusal, stateDriftBlockMessage, stateDriftWarning, worldModelTools, audit, ok, err, raw, state, rulesets, raiseWorkflow,
   } = ctx;
 
 register("manage_novel", {
@@ -441,18 +441,18 @@ register("manage_novel", {
       if (ruleset && !rulesets.isInstalled(ruleset)) {
         return err("INVALID_INPUT", `Ruleset '${ruleset}' is not installed. Valid rulesets: ${rulesets.installedSlugs().join(", ") || "(none)"}.`);
       }
+      // REQ-088/T379 — validate the Codex adventure before creating any save.
+      const codexEntry = codex_adventure ? state.codex.get(codex_adventure) : null;
+      if (codex_adventure && !codexEntry) return err("NOT_FOUND", `Codex adventure '${codex_adventure}' not found.`);
+      if (codexEntry && codexEntry.kind !== "adventure") return err("NOT_FOUND", `Codex entry '${codex_adventure}' is not of kind 'adventure'.`);
       const novel = state.createNovel(name, ruleset ?? null);
       if (genre) novel.genre = genre;
       if (description) novel.description = description;
-      if (codex_adventure) {
-        const entry = state.codex.get(codex_adventure);
-        if (!entry) return err("NOT_FOUND", `Codex adventure '${codex_adventure}' not found.`);
-        if (entry.kind !== "adventure") return err("NOT_FOUND", `Codex entry '${codex_adventure}' is not of kind 'adventure'.`);
-        const suggested = (entry.content as any)?.suggested_beats;
-        if (Array.isArray(suggested)) {
-          for (const sb of suggested) novel.story_beats.push({ beat: sb.beat, scene_preview: sb.scene_preview, source: "adventure-scaffold" });
-          novel.adventure_set = true;
-        }
+      if (codexEntry) {
+        const now = new Date().toISOString();
+        const provenance = { id: codexEntry.id, kind: codexEntry.kind, imported_at: now, codex_modified_at: codexEntry.codex_modified_at ?? now };
+        materializeCodexEntry(novel, codexEntry, provenance);
+        novel.codex_sources = [...(novel.codex_sources ?? []).filter((s: any) => s.id !== codexEntry.id), provenance];
       }
       if (genre || description || codex_adventure) state.saveNovel(novel);
       if (ruleset) { try { rulesets.hydrate(ruleset); } catch (e: any) { return err("INVALID_INPUT", e.message); } }

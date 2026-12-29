@@ -3618,7 +3618,7 @@ NPCs' `location` field SHALL resolve against the world-model room graph. When an
 Room-registered NPCs SHALL appear in `room_context` of `run_command (action: resolve)` results for that room. NPC presence in `badge_briefing` and `party://current` SHALL continue to be governed by `characters_present` on `manage_scene (action: set)` (REQ-307) — room registration supplements, it does not replace presence tracking. *Acceptance criterion:* `manage_npc (action: create, "Blacksmith", location="Forge")` where world model has room "Forge" — `run_command (action: resolve, "look")` from Forge lists Blacksmith. `manage_npc (action: update, "blacksmith", location="Inn")` — Blacksmith is no longer in Forge; listed in Inn.
 
 **REQ-327c — NPC-world coupling (Part c).**
-No matching room — Blacksmith carries free-text location only. _Check:_ T371.
+No matching room — Blacksmith carries free-text location only. _Check:_ T374.
 **REQ-367a — Property propagation across containment (Part a).**
 WHEN a container or vehicle carries a property that affects perception of its contents, the property SHALL propagate from the container boundary. Propagation SHALL evaluate containment from outermost to innermost. An opaque or `dark` container at any level in the chain SHALL block perception of all recursively contained things — propagation SHALL stop at the first opaque boundary. Inner containers' `transparent` properties are irrelevant when an outer container is opaque.
 

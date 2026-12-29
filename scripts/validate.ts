@@ -45,6 +45,7 @@ import {
   checkReqEvidenceLinkage,
   checkEvidenceRecordContract,
   diffLinkageBaseline,
+  baselinedBucketCFindings,
   LINKAGE_CLASSES,
   type LinkageBaselineEntry,
   labelsFromContent,
@@ -3131,6 +3132,16 @@ function main(): void {
   for (const key of linkDiff.stale) { console.log(`ERROR: REQ-EVIDENCE baseline ${key} — no matching finding; delete the entry`); errors++; }
   for (const f of linkDiff.unbaselined.slice(0, 10)) console.log(`ERROR: REQ-EVIDENCE ${f.reqId} — ${f.tid} — ${f.verdict} (not in the reviewed baseline)`);
   errors += linkDiff.unbaselined.length;
+  const bucketCReqs = new Set(implRows.filter((r) => r.bucket === "C").map((r) => r.reqId));
+  const bucketCBaseline = baselinedBucketCFindings(
+    linkage,
+    loadedBaseline.entries,
+    (reqId) => bucketCReqs.has(baseReq(reqId)),
+  );
+  for (const f of bucketCBaseline) {
+    console.log(`ERROR: REQ-EVIDENCE ${f.reqId} — ${f.tid} — baselined automated-unexercised finding on a bucket-C REQ`);
+    errors++;
+  }
   const baselinedCount = linkage.length - linkDiff.unbaselined.length;
   console.log(`REQ evidence linkage: ${baselinedCount} baselined, ${linkDiff.unbaselined.length} unbaselined finding(s)`);
 

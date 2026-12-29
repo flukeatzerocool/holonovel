@@ -12,13 +12,6 @@
   this rule; `## Non-goals` is exempt.
 -->
 
-## REQ evidence linkage (P2)
-
-- Admit a declared gate kind or give each uncovered REQ a T-named assertion, closing the citations that no script cites.
-- Extend the linkage predicate only where a real assertion exists, and keep the baseline dispositions reviewed.
-
-**Trigger:** the next coverage-register refresh that leaves a bucket-C REQ without a named assertion.
-
 ## Web-source blind pilot D (P1)
 
 - Run the D&D 5e blind/holdout pilot from the pinned snapshot in the bubblewrap sandbox per the approved web-source plan increment D (out-of-repo run root, sealed blind report, aggregate summary only).

@@ -11,6 +11,68 @@ condition — not a gate's emitted message; a message alone is not evidence.
 
 ## Resolved
 
+### 2026-12-29 REQ evidence linkage (P2) closed
+
+- **Closed the five bucket-C citations.** `REQ-327c` re-cited `T371` (constraint
+  override extraction) to the exercised `T374`; `T4` (`REQ-012`), `T72`/`T73`
+  (`REQ-088h2`), and `T379` (`REQ-088h2`) now name real `test()` assertions in
+  the gated harnesses. Appendix F rows `T72` and `T379` were corrected from
+  overclaiming wording to the implemented `.trash/` disposal and Codex
+  `suggested_beats` scaffold + atomic refusal contracts.
+- **Added the bucket-C baseline guard.** `baselinedBucketCFindings` in
+  `scripts/lib/req-checks.ts` and the `scripts/validate.ts` call now error on a
+  baselined `automated-unexercised` finding whose base REQ is bucket C, with
+  positive/negative self-tests in `scripts/test-req-checks.ts`.
+- **Verified counts.** `npx tsx scripts/validate.ts` reports `REQ evidence
+  linkage: 40 baselined, 0 unbaselined finding(s)`, `Source-cited REQs: 906;
+  exercised test IDs: 761; total REQs: 626`, buckets `C 505 / E 121`, `0
+  error(s)`; harnesses `test-ruleset-nonovel` 17, `test-narrative` 104,
+  `test-persistence` 57, `test:validators` 118 all 0 failed; `npm run
+  check:fast` `76 passed, 0 failed`. The baseline fell from 45 to 40 entries,
+  all on bucket-E REQs.
+
+### 2026-11-15 REQ evidence linkage (P1)
+
+Chunk 2 of 3 landed 2026-11-16 (`docs/plans/2026-11-16-roadmap-drain-3`): the
+linkage predicate now admits the label shapes the root gates actually emit — a
+`test(...)` name, either argument of `check(...)`, and a string in an emitting
+position (a `.push(`/`console.*` argument or a `return` inside a
+`function check*(…): string[]`), in `scripts/lib/req-checks.ts`. Comments, data
+arrays, unused literals, regex sources, and code text inside a fixture literal are
+excluded. **91 findings remain (was 99).** Eight closed: six on labels that already
+existed (`T464`, `T465`, `T467`, `T491` twice, `T492`) and two named on the checks
+that assert them (`T543` §5.2 coverage map, `T544` whitelist discipline in
+`checkIntendedGapDispositions`). The other 30 gate-side citations are **not**
+evidence-bearing: 16 rows describe builder drills recorded in `DECISIONS.md`, 11
+have no admitted assertion (the gate uses `fail()` or no test names the row), and 3
+name paths that do not exist — `T541` says `scripts/check-vendor-manifest.ts` (the
+file is `holonovel/scripts/check-vendor-manifest.ts`) and `T542` names
+`scripts/check-conversion-evidence.ts`, which does not exist. The residue is
+unchanged at **61 citations over 49 REQs** that no script cites at all. Chunk 3
+opens on the kind question: admit a declared gate kind, or give each REQ a T-named
+assertion.
+
+The 2026-11-16 chunk 1 note follows.
+
+Chunk 1 of 3 landed 2026-11-16 (`docs/plans/2026-11-16-roadmap-drain-2`): the 23
+`Manual` rows are documented in `holonovel/DECISIONS.md` § "Manual verification
+procedures — 2026-11-16" (14 T-IDs), so the pass now reports **99** findings,
+all `Automated`; the regenerated corpus is
+`docs/plans/2026-11-15-req-evidence-linkage/corpus.md`. The remaining work is
+the 99 `Automated` IDs that no harness test names, 99 of which belong to REQs
+already whitelisted in `INTENDED_GAP_REQS`; that list is a source-citation
+disposition, not an evidence one, so nothing is suppressed and triage splits
+them across chunks 2–3. The duplicated `T553` identifier this pass also surfaced
+is resolved below (2026-11-16).
+
+**Closed 2026-11-17** (`docs/plans/2026-11-17-roadmap-drain-11`): the residue was
+ratified row by row rather than drained further. `T253` gained an asserting site
+(`checkEvidenceRecordContract`), `T87`'s Appendix F row was reconciled with
+REQ-100a, and the remaining 46 rows carry a reviewed disposition class and an
+evidence string in `spec/audit/evidence-linkage-baseline.json`, which the check
+now enforces in error mode. ROADMAP item 3 is retired; see the Resolved entry at
+the end of this register.
+
 ### 2026-12-29 convert/build remediation II programme
 
 Closed by `docs/plans/2026-12-29-convert-build-remediation-ii-programme.md` (increments A–F).
@@ -3358,48 +3420,6 @@ retired with the `Loop-gate fix-up rate re-measurement` section.
   was one hit before the fix and zero after.
 
 ## Scheduled-roadmap
-
-### 2026-11-15 REQ evidence linkage (P1)
-
-Chunk 2 of 3 landed 2026-11-16 (`docs/plans/2026-11-16-roadmap-drain-3`): the
-linkage predicate now admits the label shapes the root gates actually emit — a
-`test(...)` name, either argument of `check(...)`, and a string in an emitting
-position (a `.push(`/`console.*` argument or a `return` inside a
-`function check*(…): string[]`), in `scripts/lib/req-checks.ts`. Comments, data
-arrays, unused literals, regex sources, and code text inside a fixture literal are
-excluded. **91 findings remain (was 99).** Eight closed: six on labels that already
-existed (`T464`, `T465`, `T467`, `T491` twice, `T492`) and two named on the checks
-that assert them (`T543` §5.2 coverage map, `T544` whitelist discipline in
-`checkIntendedGapDispositions`). The other 30 gate-side citations are **not**
-evidence-bearing: 16 rows describe builder drills recorded in `DECISIONS.md`, 11
-have no admitted assertion (the gate uses `fail()` or no test names the row), and 3
-name paths that do not exist — `T541` says `scripts/check-vendor-manifest.ts` (the
-file is `holonovel/scripts/check-vendor-manifest.ts`) and `T542` names
-`scripts/check-conversion-evidence.ts`, which does not exist. The residue is
-unchanged at **61 citations over 49 REQs** that no script cites at all. Chunk 3
-opens on the kind question: admit a declared gate kind, or give each REQ a T-named
-assertion.
-
-The 2026-11-16 chunk 1 note follows.
-
-Chunk 1 of 3 landed 2026-11-16 (`docs/plans/2026-11-16-roadmap-drain-2`): the 23
-`Manual` rows are documented in `holonovel/DECISIONS.md` § "Manual verification
-procedures — 2026-11-16" (14 T-IDs), so the pass now reports **99** findings,
-all `Automated`; the regenerated corpus is
-`docs/plans/2026-11-15-req-evidence-linkage/corpus.md`. The remaining work is
-the 99 `Automated` IDs that no harness test names, 99 of which belong to REQs
-already whitelisted in `INTENDED_GAP_REQS`; that list is a source-citation
-disposition, not an evidence one, so nothing is suppressed and triage splits
-them across chunks 2–3. The duplicated `T553` identifier this pass also surfaced
-is resolved below (2026-11-16).
-
-**Closed 2026-11-17** (`docs/plans/2026-11-17-roadmap-drain-11`): the residue was
-ratified row by row rather than drained further. `T253` gained an asserting site
-(`checkEvidenceRecordContract`), `T87`'s Appendix F row was reconciled with
-REQ-100a, and the remaining 46 rows carry a reviewed disposition class and an
-evidence string in `spec/audit/evidence-linkage-baseline.json`, which the check
-now enforces in error mode. ROADMAP item 3 is retired; see the Resolved entry at
-the end of this register.
 
 ### 2026-11-16 — REQ evidence linkage chunk 3 (partial, split recorded)
 

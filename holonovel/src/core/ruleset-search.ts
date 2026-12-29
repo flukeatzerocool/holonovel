@@ -247,6 +247,44 @@ function compareText(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
+// REQ-012/T4 — when no entry carries any query term as an exact token, fall
+// back to a deterministic token prefix/substring pass over the same fields.
+function fallbackScoreFields(
+  fields: Record<keyof typeof FIELD_WEIGHTS, string[]>,
+  queryTokens: string[],
+): number {
+  if (queryTokens.length === 0) return 0;
+  let score = 0;
+  const matched = new Set<string>();
+  for (const term of queryTokens) {
+    for (const field of Object.keys(FIELD_WEIGHTS) as Array<keyof typeof FIELD_WEIGHTS>) {
+      for (const token of fields[field]) {
+        if (token === term) {
+          score += FIELD_WEIGHTS[field] * 1.5;
+          matched.add(term);
+        } else if (token.startsWith(term)) {
+          score += FIELD_WEIGHTS[field];
+          matched.add(term);
+        } else if (token.includes(term)) {
+          score += FIELD_WEIGHTS[field] * 0.5;
+          matched.add(term);
+        }
+      }
+    }
+  }
+  if (matched.size === 0) return 0;
+  const coverage = matched.size / queryTokens.length;
+  return score * (0.5 + 0.5 * coverage);
+}
+
+function compareScored<T extends SearchEntry>(a: { entry: T; score: number }, b: { entry: T; score: number }): number {
+  return (
+    b.score - a.score ||
+    compareText(String(a.entry.id ?? ""), String(b.entry.id ?? "")) ||
+    compareText(String(a.entry.anchor ?? ""), String(b.entry.anchor ?? ""))
+  );
+}
+
 export function searchIndexWithTotal<T extends SearchEntry>(
   entries: T[],
   query: string,
@@ -293,15 +331,19 @@ export function searchIndexWithTotal<T extends SearchEntry>(
     const score = scoreFields(doc.fields, queryTokens, model);
     if (score > 0) scored.push({ entry: doc.entry, score });
   }
-  scored.sort(
-    (a, b) =>
-      b.score - a.score ||
-      compareText(String(a.entry.id ?? ""), String(b.entry.id ?? "")) ||
-      compareText(String(a.entry.anchor ?? ""), String(b.entry.anchor ?? "")),
-  );
+  let ranked = scored;
+  if (ranked.length === 0) {
+    const fallback: Array<{ entry: T; score: number }> = [];
+    for (const doc of docs) {
+      const score = fallbackScoreFields(doc.fields, queryTokens);
+      if (score > 0) fallback.push({ entry: doc.entry, score });
+    }
+    ranked = fallback;
+  }
+  ranked.sort(compareScored);
   return {
-    hits: scored.slice(0, Math.max(0, maxResults)).map((item) => item.entry),
-    total: scored.length,
+    hits: ranked.slice(0, Math.max(0, maxResults)).map((item) => item.entry),
+    total: ranked.length,
   };
 }
 

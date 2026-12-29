@@ -7,14 +7,14 @@
     "ruleset_scope": "ruleset-free",
     "slug": null
   },
-  "reason": "REQ-676 web source conversion added to spec",
+  "reason": "REQ evidence linkage closed: T379/T72 Appendix F reconciliation updated the assembled spec",
   "ruleset_content_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "schema_version": 1,
   "scope": "reference-host",
-  "spec_hash": "dfc85227637ff02924cf5e70357709f41a46f9a505f686c0fb8aa252f5d3caf1",
+  "spec_hash": "d64e19e65b5648a47a045bdb30442f85b1f5ef6032d1f1e0348635e7feb3a77f",
   "terms": {
     "catalog_tokens": 31890,
-    "cold_start_ms": 701,
+    "cold_start_ms": 702,
     "conversion_fidelity": {
       "waived": "build-stage term; the record scope is the reference host and the dnd2024 package source is authored Markdown"
     },

@@ -1140,6 +1140,23 @@ export function diffLinkageBaseline(
   return diff;
 }
 
+// A baselined automated-unexercised finding whose cited REQ is bucket C means
+// the coverage register claims evidence the linkage report cannot name. The
+// roadmap trigger ("the next coverage-register refresh that leaves a bucket-C
+// REQ without a named assertion") must fail rather than recur silently.
+export function baselinedBucketCFindings(
+  findings: readonly LinkageFinding[],
+  entries: readonly LinkageBaselineEntry[],
+  isBucketC: (reqId: string) => boolean,
+): LinkageFinding[] {
+  const baselineKeys = new Set(entries.map((entry) => linkageKey(entry.req, entry.tid)));
+  return findings.filter((finding) =>
+    finding.verdict === "automated-unexercised" &&
+    baselineKeys.has(linkageKey(finding.reqId, finding.tid)) &&
+    isBucketC(finding.reqId),
+  );
+}
+
 // T253 (REQ-211c) — a DECISIONS.md (6) evidence record must parse to the minimum
 // field set without prose interpretation: workflow identifier, timestamp,
 // environment pins, pass/fail status, and a sub-check enumeration. The record is
