@@ -18,11 +18,12 @@
  * Exit codes: 0 = success, 1 = usage/validation/missing-utility failure,
  * 2 = fatal unreadable input or unexpected error.
  */
-import { existsSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { handleHelp, parseValueFlag, rejectUnknown } from "./lib/args.js";
 import {
   MissingUtilityError,
   annotatePdf,
+  autoComparisonRows,
   buildConversionRecord,
   defaultConverter,
   probePdf,
@@ -41,6 +42,7 @@ Commands:
 
 Fidelity options:
   --comparison <page>:<converter>:<disagreements>:<disposition>  (repeatable)
+  --auto-compare                               Compare sampled pages against PyMuPDF
   --artifact <page>:<kind>:<disposition>:<description>           (repeatable)
   --single-converter-justification <text>
   --provenance tool|hand-authored              (default: tool)
@@ -177,6 +179,7 @@ function runFidelity(args: string[]): number {
       "--out",
       "--converted",
       "--comparison",
+      "--auto-compare",
       "--artifact",
       "--single-converter-justification",
       "--provenance",
@@ -200,11 +203,9 @@ function runFidelity(args: string[]): number {
   requireInput(converted, "converted Markdown");
 
   const comparisons = collectFlagValues(args, "--comparison").map(parseComparison);
+  const autoCompare = args.includes("--auto-compare");
   const artifacts = collectFlagValues(args, "--artifact").map(parseArtifact);
   const singleJustification = flagValue(args, "--single-converter-justification") ?? "";
-  if (comparisons.length === 0 && singleJustification.trim().length === 0) {
-    fail("fidelity: provide at least one --comparison or a non-empty --single-converter-justification");
-  }
   const provenanceRaw = flagValue(args, "--provenance") ?? "tool";
   if (provenanceRaw !== "tool" && provenanceRaw !== "hand-authored") {
     fail("--provenance must be 'tool' or 'hand-authored'");
@@ -234,6 +235,27 @@ function runFidelity(args: string[]): number {
       converter: { name: converterName, version: converterVersion },
       workDir,
     });
+    if (autoCompare) {
+      const samplePages = [...new Set(record.pages.map((row) => row.page))];
+      const autoRows = autoComparisonRows(pdf, samplePages, readFileSync(converted, "utf-8"));
+      if (autoRows === null) {
+        console.error(
+          "--auto-compare: PyMuPDF unavailable; retaining the supplied comparisons or --single-converter-justification path.",
+        );
+      } else {
+        const merged = [...record.cross_converter.comparisons];
+        for (const row of autoRows) {
+          const existing = merged.some((item) => item.page === row.page && item.converter === row.converter);
+          if (!existing) merged.push(row);
+        }
+        record.cross_converter.comparisons = merged;
+      }
+    }
+    if (record.cross_converter.comparisons.length === 0 && singleJustification.trim().length === 0) {
+      fail(
+        "fidelity: provide at least one --comparison, --auto-compare with PyMuPDF, or a non-empty --single-converter-justification",
+      );
+    }
     const diagnosticsPath = out.endsWith(".json")
       ? out.replace(/\.json$/, ".diagnostics.json")
       : `${out}.diagnostics.json`;

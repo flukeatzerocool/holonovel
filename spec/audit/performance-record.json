@@ -7,14 +7,14 @@
     "ruleset_scope": "ruleset-free",
     "slug": null
   },
-  "reason": "Increment B spec update: REQ-452 and REQ-670 amended for table parity and sampled fidelity diagnostics",
+  "reason": "Increment C spec update: REQ-670 amended for linear reading order, extraction cache, and auto-compare",
   "ruleset_content_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "schema_version": 1,
   "scope": "reference-host",
-  "spec_hash": "28cae83966b6af402dcdba6bcc975bb3877f04be0ad981d704c5d3a20d2b7e3f",
+  "spec_hash": "68629d4500264d49a7cd10335a06a1e0f5df2560b7574e1789d01449f855f797",
   "terms": {
     "catalog_tokens": 31890,
-    "cold_start_ms": 689,
+    "cold_start_ms": 672,
     "conversion_fidelity": {
       "waived": "build-stage term; the record scope is the reference host and the dnd2024 package source is authored Markdown"
     },

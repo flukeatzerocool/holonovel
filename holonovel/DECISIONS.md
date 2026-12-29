@@ -5663,3 +5663,23 @@ test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is 
 | REQ-649 | NPC identity summary | 2026-11-08 | T772 |
 
 <!-- req-index:end -->
+
+### Convert extraction speed and reading-order memory — 2026-12-29
+
+Increment C replaces the full-matrix reading-order DP with a linear-space block-hash
+LCS and adds a shared extraction cache for `probe`, `annotate`, and `fidelity`.
+
+- **Before:** the 2026-12-29 Cyberpunk RED / Mothership evaluation
+  (`/tmp/opencode/holonovel-ruleset-eval-2026-12-29/records/stage1-analysis.json`)
+  measured CPR `probe` 114.1s, `annotate` 55.8s, and `fidelity` OOM at the default heap
+  (`OOM heap limit (458 pages)`); the 10k×10k block regression measured an 800,889,184-byte
+  heap delta from the quadratic matrix.
+- **After:** the 10k×10k regression completes under the default heap with a heap delta
+  well below 256 MB using O(m) row arrays over FNV-1a block hashes; repeated `probe`
+  invocations in one TMPDIR perform two `pdftohtml` calls total (first run) and two on the
+  second run (cache hit). The local synthetic suite exercises the cache and linear-space
+  reading order; the commercial CPR/Mothership books stay outside git and their recorded
+  before timings are the evidence baseline.
+- **Rejected alternative:** keep the full-matrix DP and re-extract per command. The DP
+  OOMs on large books and re-extraction repeats the largest cost three times; linear-space
+  LCS and a bounded TMPDIR cache remove both without changing the fidelity formulas.

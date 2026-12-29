@@ -16,7 +16,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "n
 import { dirname, join } from "node:path";
 import { hashFile, sha256 } from "./lib/hash.js";
 import { withTempRoot } from "./lib/temp.js";
-import { validateConversionRecord } from "./lib/convert-pdf.js";
+import { readingOrderScore, validateConversionRecord } from "./lib/convert-pdf.js";
 
 const ROOT = join(import.meta.dirname, "..");
 const TSX_CLI = join(ROOT, "node_modules", "tsx", "dist", "cli.mjs");
@@ -72,6 +72,7 @@ const cfgPath = process.env.CONVERT_STUB_CONFIG;
 const cfg = cfgPath && fs.existsSync(cfgPath) ? JSON.parse(fs.readFileSync(cfgPath, "utf8")) : {};
 const args = process.argv.slice(2);
 const tool = ${JSON.stringify(tool)};
+if (cfg.callLog) fs.appendFileSync(cfg.callLog, tool + " " + args.join(" ") + "\\n");
 if (tool === "pdftotext") {
   if (args.includes("-v")) {
     process.stderr.write("pdftotext version " + (cfg.version || "26.08.0") + "\\n");
@@ -106,6 +107,14 @@ if (tool === "python3") {
   const cIdx = args.indexOf("-c");
   const code = cIdx >= 0 ? args[cIdx + 1] : "";
   if (cIdx >= 0 && args.length > cIdx + 2) {
+    if (code && code.includes("get_text")) {
+      process.stdout.write(JSON.stringify(cfg.fitzPages || {}));
+      process.exit(0);
+    }
+    if (code && code.includes("find_tables")) {
+      process.stdout.write(JSON.stringify(cfg.fitzTables || []));
+      process.exit(0);
+    }
     process.stdout.write(JSON.stringify(cfg.toc || []));
     process.exit(0);
   }
@@ -120,6 +129,7 @@ interface StubRunOptions {
   root: string;
   stubs: string[];
   config?: Record<string, unknown>;
+  tmpdir?: string;
 }
 
 function writeStubs(dir: string, tools: string[]): void {
@@ -137,9 +147,16 @@ function runConvert(args: string[], options: StubRunOptions): { code: number; st
   writeStubs(bin, options.stubs);
   const cfgPath = join(work, "config.json");
   writeFileSync(cfgPath, JSON.stringify(options.config ?? {}));
+  const tempRoot = options.tmpdir ?? join(work, "tmp");
+  mkdirSync(tempRoot, { recursive: true });
   const r = spawnSync(process.execPath, [TSX_CLI, CONVERT_SOURCE, ...args], {
     encoding: "utf-8",
-    env: { ...process.env, PATH: `${bin}:${NODE_BIN_DIR}`, CONVERT_STUB_CONFIG: cfgPath },
+    env: {
+      ...process.env,
+      PATH: `${bin}:${NODE_BIN_DIR}`,
+      CONVERT_STUB_CONFIG: cfgPath,
+      TMPDIR: tempRoot,
+    },
   });
   const stdout = r.stdout ?? "";
   const stderr = r.stderr ?? "";
@@ -839,6 +856,147 @@ await withTempRoot("convert-tooling-", async (TMP) => {
     assert(
       validateConversionRecord(missingDisposition).some((error: string) => error.includes("disposition")),
       "missing page disposition not reported",
+    );
+  });
+
+  test("T825/REQ-670: CBR2-R5 large block sequence uses linear memory under default heap", () => {
+    const childPath = join(TMP, "reading-order-child.ts");
+    const modulePath = join(ROOT, "scripts", "lib", "convert-pdf.ts");
+    writeFileSync(
+      childPath,
+      `import { readingOrderScore } from ${JSON.stringify(modulePath)};\n` +
+        `const n = 10000;\n` +
+        `const lines = Array.from({ length: n }, (_, i) => \`Block \${i} semantic content for reading order\`);\n` +
+        `const source = lines.join("\\n");\n` +
+        `const converted = lines.map((line, i) => (i % 997 === 0 ? line + " edited" : line)).join("\\n");\n` +
+        `const before = process.memoryUsage().heapUsed;\n` +
+        `const score = readingOrderScore(source, converted);\n` +
+        `const heapDelta = process.memoryUsage().heapUsed - before;\n` +
+        `console.log(JSON.stringify({ score, heapDelta }));\n`,
+    );
+    const result = spawnSync(process.execPath, [TSX_CLI, childPath], {
+      cwd: ROOT,
+      encoding: "utf-8",
+      timeout: 120_000,
+      env: { ...process.env },
+    });
+    assert(result.status === 0, `10k reading-order child failed (status ${result.status}): ${result.stderr ?? ""}`);
+    const parsed = JSON.parse((result.stdout ?? "").trim().split("\n").pop() ?? "{}");
+    assert(parsed.score > 90, `reading-order score too low: ${JSON.stringify(parsed)}`);
+    assert(parsed.heapDelta < 256 * 1024 * 1024, `reading order used quadratic memory: ${parsed.heapDelta}`);
+  });
+
+  test("T825/REQ-670: CBR2-R5 reading order aggregates per page when page comments exist", () => {
+    const source = "<!-- page 1 -->\nA B C\n<!-- page 2 -->\nD E F\n";
+    const converted = "<!-- page 1 -->\nD E F\n<!-- page 2 -->\nA B C\n";
+    assert(readingOrderScore(source, converted) === 0, `per-page aggregation not applied: ${readingOrderScore(source, converted)}`);
+  });
+
+  test("T825/REQ-670: CBR2-R6 probe reuses the shared extraction cache across runs", () => {
+    const filler = longText();
+    const config = {
+      info: "Pages: 1\nEncrypted: no\n",
+      layout: filler,
+      plain: filler,
+      xml: `<pdf2xml><page number="1"><text top="10" left="10" width="400">${filler}</text></page></pdf2xml>`,
+      callLog: join(TMP, "cache-calls.log"),
+    };
+    const cacheEnv = join(TMP, "cache-env");
+    mkdirSync(cacheEnv, { recursive: true });
+    const first = runConvert(["probe", pdf], {
+      root: TMP,
+      stubs: ["pdftotext", "pdftohtml", "pdfinfo"],
+      config,
+      tmpdir: cacheEnv,
+    });
+    assert(first.code === 0, `first probe failed: ${first.out}`);
+    const callsAfterFirst = readFileSync(config.callLog, "utf-8")
+      .split("\n")
+      .filter((line) => line.startsWith("pdftohtml ")).length;
+    assert(callsAfterFirst === 2, `expected two pdftohtml calls on cold probe, got ${callsAfterFirst}`);
+    const second = runConvert(["probe", pdf], {
+      root: TMP,
+      stubs: ["pdftotext", "pdftohtml", "pdfinfo"],
+      config,
+      tmpdir: cacheEnv,
+    });
+    assert(second.code === 0, `second probe failed: ${second.out}`);
+    const callsAfterSecond = readFileSync(config.callLog, "utf-8")
+      .split("\n")
+      .filter((line) => line.startsWith("pdftohtml ")).length;
+    assert(callsAfterSecond === callsAfterFirst, `probe re-extracted instead of caching: ${callsAfterFirst} -> ${callsAfterSecond}`);
+  });
+
+  test("T825/REQ-670: CBR2-R7 fidelity --auto-compare emits PyMuPDF comparison rows", () => {
+    const pageText = `Combat overview ${longText()}`;
+    const converted = join(TMP, "auto-compare.md");
+    writeFileSync(converted, pageText);
+    const out = join(TMP, "auto-compare.json");
+    const r = runConvert(["fidelity", pdf, "--converted", converted, "--out", out, "--auto-compare"], {
+      root: TMP,
+      stubs: ["pdftotext", "pdftohtml", "pdfinfo", "python3"],
+      config: {
+        version: "26.08.0",
+        info: "Pages: 1\nEncrypted: no\n",
+        layout: pageText,
+        plain: pageText,
+        xml: `<pdf2xml><page number="1"><text top="10" left="10" width="400">${pageText}</text></page></pdf2xml>`,
+        fitzPages: { "1": `${pageText} extra` },
+      },
+    });
+    assert(r.code === 0, `auto-compare failed: ${r.out}`);
+    const record = JSON.parse(readFileSync(out, "utf-8"));
+    const comparison = record.cross_converter.comparisons.find((row: any) => row.converter === "pymupdf");
+    assert(
+      comparison && comparison.page === 1 && comparison.disagreements >= 1 && comparison.disposition === "waived",
+      `auto comparison row wrong: ${JSON.stringify(record.cross_converter)}`,
+    );
+    assert(validateConversionRecord(record).length === 0, `auto-compare record invalid: ${validateConversionRecord(record).join("; ")}`);
+  });
+
+  test("T825/REQ-670: CBR2-R7 fidelity --auto-compare falls back with a named notice when PyMuPDF is absent", () => {
+    const pageText = `Combat overview ${longText()}`;
+    const converted = join(TMP, "auto-compare-absent.md");
+    writeFileSync(converted, pageText);
+    const out = join(TMP, "auto-compare-absent.json");
+    const config = {
+      version: "26.08.0",
+      fitz: false,
+      info: "Pages: 1\nEncrypted: no\n",
+      layout: pageText,
+      plain: pageText,
+      xml: `<pdf2xml><page number="1"><text top="10" left="10" width="400">${pageText}</text></page></pdf2xml>`,
+    };
+    const r = runConvert(
+      [
+        "fidelity",
+        pdf,
+        "--converted",
+        converted,
+        "--out",
+        out,
+        "--auto-compare",
+        "--single-converter-justification",
+        "poppler only",
+      ],
+      { root: TMP, stubs: ["pdftotext", "pdftohtml", "pdfinfo", "python3"], config },
+    );
+    assert(r.code === 0, `auto-compare fallback failed: ${r.out}`);
+    assert(r.out.includes("--auto-compare") && /PyMuPDF/i.test(r.out), `named notice missing: ${r.out}`);
+    const record = JSON.parse(readFileSync(out, "utf-8"));
+    assert(
+      record.cross_converter.comparisons.length === 0 &&
+        record.cross_converter.single_converter_justification === "poppler only",
+      `fallback justification not preserved: ${JSON.stringify(record.cross_converter)}`,
+    );
+    const noJustification = runConvert(
+      ["fidelity", pdf, "--converted", converted, "--out", join(TMP, "auto-absent-nojust.json"), "--auto-compare"],
+      { root: TMP, stubs: ["pdftotext", "pdftohtml", "pdfinfo", "python3"], config },
+    );
+    assert(noJustification.code === 1, `absent auto-compare without justification must exit 1: ${noJustification.out}`);
+    assert(
+      noJustification.out.includes("--comparison") || noJustification.out.includes("single-converter"),
+      `missing comparison/justification not named: ${noJustification.out}`,
     );
   });
 });

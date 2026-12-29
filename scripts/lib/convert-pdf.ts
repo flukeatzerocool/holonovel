@@ -9,11 +9,22 @@
 // unavailable. No source PDF is ever written.
 
 import { spawnSync } from "node:child_process";
-import { accessSync, constants, readdirSync, readFileSync, statSync } from "node:fs";
+import {
+  accessSync,
+  constants,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { deriveAnchor } from "../../holonovel/src/core/anchors.js";
 import { classifyFrontMatterZone } from "./front-matter.js";
-import { hashFile } from "./hash.js";
+import { hashFile, sha256 } from "./hash.js";
 
 export const REQUIRED_PDF_UTILITIES = ["pdftotext", "pdftohtml", "pdfinfo"] as const;
 export const OCR_PDF_UTILITIES = ["pdftoppm", "tesseract"] as const;
@@ -104,18 +115,86 @@ export function readPdfInfo(pdfPath: string): PdfInfoSummary {
   };
 }
 
+const EXTRACTION_CACHE_DIR_NAME = "convert-extract-cache-v1";
+const EXTRACTION_CACHE_MAX_FILES = 64;
+let cachedPopplerVersion: string | null = null;
+
+function extractionCacheVersion(): string {
+  if (cachedPopplerVersion === null) {
+    try {
+      cachedPopplerVersion = detectPopplerVersion();
+    } catch {
+      // Version detection is part of the cache key; fallback keeps extraction working.
+      cachedPopplerVersion = "unknown";
+    }
+  }
+  return cachedPopplerVersion;
+}
+
+function pruneExtractionCache(dir: string): void {
+  try {
+    const entries = readdirSync(dir)
+      .map((name) => {
+        try {
+          return { name, mtime: statSync(join(dir, name)).mtimeMs };
+        } catch {
+          // Entry disappeared between listing and stat; skip it.
+          return null;
+        }
+      })
+      .filter((entry): entry is { name: string; mtime: number } => entry !== null);
+    if (entries.length <= EXTRACTION_CACHE_MAX_FILES) return;
+    entries.sort((a, b) => a.mtime - b.mtime);
+    for (const entry of entries.slice(0, entries.length - EXTRACTION_CACHE_MAX_FILES)) {
+      try {
+        rmSync(join(dir, entry.name), { force: true });
+      } catch {
+        // Best-effort eviction; the cache stays bounded on the next write.
+      }
+    }
+  } catch {
+    // Pruning is advisory; extraction must still succeed when cache maintenance fails.
+  }
+}
+
+function cachedExtraction(kind: "text" | "xml", mode: string, pdfPath: string, run: () => string): string {
+  const key = sha256(`${hashFile(pdfPath)}|poppler@${extractionCacheVersion()}|${kind}:${mode}`);
+  const dir = join(tmpdir(), EXTRACTION_CACHE_DIR_NAME);
+  const target = join(dir, `${key}.txt`);
+  try {
+    return readFileSync(target, "utf-8");
+  } catch {
+    // Cache miss; extract and store below.
+  }
+  const value = run();
+  try {
+    mkdirSync(dir, { recursive: true });
+    const temporary = join(dir, `${key}.${process.pid}.tmp`);
+    writeFileSync(temporary, value);
+    renameSync(temporary, target);
+    pruneExtractionCache(dir);
+  } catch {
+    // Cache writes are best-effort and never change extraction output.
+  }
+  return value;
+}
+
 export function extractPdfText(pdfPath: string, mode: "plain" | "layout" = "plain"): string {
-  const args = mode === "layout" ? ["-layout", pdfPath, "-"] : [pdfPath, "-"];
-  const result = runTool("pdftotext", args);
-  if (result.status !== 0) throw new Error(`pdftotext failed: ${result.stderr.trim()}`);
-  return result.stdout;
+  return cachedExtraction("text", mode, pdfPath, () => {
+    const args = mode === "layout" ? ["-layout", pdfPath, "-"] : [pdfPath, "-"];
+    const result = runTool("pdftotext", args);
+    if (result.status !== 0) throw new Error(`pdftotext failed: ${result.stderr.trim()}`);
+    return result.stdout;
+  });
 }
 
 export function extractPdfXml(pdfPath: string, hidden: boolean): string {
-  const args = ["-xml", "-stdout", ...(hidden ? ["-hidden"] : []), pdfPath];
-  const result = runTool("pdftohtml", args);
-  if (result.status !== 0) throw new Error(`pdftohtml failed: ${result.stderr.trim()}`);
-  return result.stdout;
+  return cachedExtraction("xml", hidden ? "hidden" : "visible", pdfPath, () => {
+    const args = ["-xml", "-stdout", ...(hidden ? ["-hidden"] : []), pdfPath];
+    const result = runTool("pdftohtml", args);
+    if (result.status !== 0) throw new Error(`pdftohtml failed: ${result.stderr.trim()}`);
+    return result.stdout;
+  });
 }
 
 export function splitPdfPages(text: string, pageCount: number): string[] {
@@ -526,6 +605,78 @@ export function readPyMuPdfTables(pdfPath: string): TableCandidate[] {
     // Unreadable PyMuPDF table output falls back to poppler/XML detection.
     return [];
   }
+}
+
+export function readPyMuPdfPageTexts(pdfPath: string, pages: number[]): Map<number, string> | null {
+  if (!findUtility("python3")) return null;
+  const probe = runTool("python3", ["-c", "import fitz"]);
+  if (probe.status !== 0) return null;
+  const uniquePages = [...new Set(pages)].filter((page) => isPositiveInt(page)).sort((a, b) => a - b);
+  if (uniquePages.length === 0) return new Map();
+  const script =
+    "import json, sys\n" +
+    "import fitz\n" +
+    "doc = fitz.open(sys.argv[1])\n" +
+    "pages = [int(x) for x in sys.argv[2].split(',')]\n" +
+    "out = {}\n" +
+    "for p in pages:\n" +
+    "    if 1 <= p <= len(doc):\n" +
+    "        out[str(p)] = doc[p - 1].get_text()\n" +
+    "print(json.dumps(out))";
+  const result = runTool("python3", ["-c", script, pdfPath, uniquePages.join(",")]);
+  if (result.status !== 0) return null;
+  try {
+    const parsed: unknown = JSON.parse(result.stdout.trim() || "{}");
+    if (!isRecord(parsed)) return null;
+    const texts = new Map<number, string>();
+    for (const page of uniquePages) {
+      const value = parsed[String(page)];
+      if (typeof value === "string") texts.set(page, value);
+    }
+    return texts;
+  } catch {
+    // Unreadable PyMuPDF page text falls back to the single-converter path.
+    return null;
+  }
+}
+
+function tokenDisagreementCount(sourceText: string, convertedText: string): number {
+  const sourceTokens = tokenizeText(sourceText);
+  const convertedTokens = tokenizeText(convertedText);
+  const counts = new Map<string, number>();
+  for (const token of sourceTokens) counts.set(token, (counts.get(token) ?? 0) + 1);
+  let matched = 0;
+  for (const token of convertedTokens) {
+    const remaining = counts.get(token) ?? 0;
+    if (remaining > 0) {
+      counts.set(token, remaining - 1);
+      matched++;
+    }
+  }
+  return sourceTokens.length + convertedTokens.length - 2 * matched;
+}
+
+export function autoComparisonRows(
+  pdfPath: string,
+  pageNumbers: number[],
+  convertedText: string,
+): ConversionComparison[] | null {
+  const pages = readPyMuPdfPageTexts(pdfPath, pageNumbers);
+  if (pages === null) return null;
+  const convertedPages = splitConvertedPages(convertedText);
+  const rows: ConversionComparison[] = [];
+  for (const page of [...new Set(pageNumbers)].filter((value) => isPositiveInt(value)).sort((a, b) => a - b)) {
+    const sourceText = pages.get(page) ?? "";
+    const convertedSegment = convertedPages ? (convertedPages.get(page) ?? "") : convertedText;
+    const disagreements = tokenDisagreementCount(sourceText, convertedSegment);
+    rows.push({
+      page,
+      converter: "pymupdf",
+      disagreements,
+      disposition: disagreements === 0 ? "none" : "waived",
+    });
+  }
+  return rows;
 }
 
 function mergeTableSignals(xmlTables: TableCandidate[], pyTables: TableCandidate[]): TableCandidate[] {
@@ -1012,28 +1163,160 @@ export function tableStructureFidelity(sourceText: string, convertedText: string
   };
 }
 
-function normalizeBlocks(text: string): string[] {
-  return text
-    .split(/\n+/)
-    .map((line) => normalizeForFidelity(line.replace(/<!--[\s\S]*?-->/g, "")))
-    .filter((line) => line.length > 0);
+function semanticBlocks(text: string): string[] {
+  const withoutComments = text.replace(/<!--[\s\S]*?-->/g, "\n");
+  const blocks: string[] = [];
+  for (const rawLine of withoutComments.split(/\r?\n/)) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) continue;
+    if (trimmed.includes("|") && !/[A-Za-z0-9]/.test(trimmed)) continue;
+    const cleaned = trimmed
+      .replace(/^#{1,6}\s+/, "")
+      .replace(/\s*\{#[^}]+\}\s*$/, "")
+      .replace(/^>\s?/, "");
+    const normalized = normalizeForFidelity(cleaned);
+    if (normalized) blocks.push(normalized);
+  }
+  return blocks;
+}
+
+function hashBlock(block: string): number {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < block.length; index++) {
+    hash ^= block.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
+}
+
+function lcsRowPrefix(
+  a: Uint32Array,
+  aStart: number,
+  aEnd: number,
+  b: Uint32Array,
+  bStart: number,
+  bEnd: number,
+): Int32Array {
+  const m = bEnd - bStart;
+  let previous = new Int32Array(m + 1);
+  let current = new Int32Array(m + 1);
+  for (let i = aStart; i < aEnd; i++) {
+    current[0] = 0;
+    const token = a[i]!;
+    for (let j = 1; j <= m; j++) {
+      current[j] =
+        token === b[bStart + j - 1]
+          ? previous[j - 1]! + 1
+          : Math.max(previous[j]!, current[j - 1]!);
+    }
+    const swap = previous;
+    previous = current;
+    current = swap;
+  }
+  return previous;
+}
+
+function lcsRowSuffix(
+  a: Uint32Array,
+  aStart: number,
+  aEnd: number,
+  b: Uint32Array,
+  bStart: number,
+  bEnd: number,
+): Int32Array {
+  const m = bEnd - bStart;
+  let previous = new Int32Array(m + 1);
+  let current = new Int32Array(m + 1);
+  for (let i = aEnd - 1; i >= aStart; i--) {
+    current[m] = 0;
+    const token = a[i]!;
+    for (let j = m - 1; j >= 0; j--) {
+      current[j] =
+        token === b[bStart + j]
+          ? previous[j + 1]! + 1
+          : Math.max(previous[j]!, current[j + 1]!);
+    }
+    const swap = previous;
+    previous = current;
+    current = swap;
+  }
+  return previous;
+}
+
+function lcsLinearSpace(a: Uint32Array, b: Uint32Array): number {
+  let aStart = 0;
+  let bStart = 0;
+  let aEnd = a.length;
+  let bEnd = b.length;
+  let prefix = 0;
+  while (aStart < aEnd && bStart < bEnd && a[aStart] === b[bStart]) {
+    aStart++;
+    bStart++;
+    prefix++;
+  }
+  let suffix = 0;
+  while (aEnd > aStart && bEnd > bStart && a[aEnd - 1] === b[bEnd - 1]) {
+    aEnd--;
+    bEnd--;
+    suffix++;
+  }
+  const n = aEnd - aStart;
+  const m = bEnd - bStart;
+  if (n === 0 || m === 0) return prefix + suffix;
+  if (n === 1) {
+    const target = a[aStart];
+    for (let j = bStart; j < bEnd; j++) {
+      if (b[j] === target) return prefix + suffix + 1;
+    }
+    return prefix + suffix;
+  }
+  if (m === 1) {
+    const target = b[bStart];
+    for (let i = aStart; i < aEnd; i++) {
+      if (a[i] === target) return prefix + suffix + 1;
+    }
+    return prefix + suffix;
+  }
+  const middle = aStart + Math.floor(n / 2);
+  const left = lcsRowPrefix(a, aStart, middle, b, bStart, bEnd);
+  const right = lcsRowSuffix(a, middle, aEnd, b, bStart, bEnd);
+  let best = 0;
+  for (let j = 0; j <= m; j++) best = Math.max(best, left[j]! + right[j]!);
+  return prefix + suffix + best;
+}
+
+function blocksToHashes(blocks: string[]): Uint32Array {
+  const hashes = new Uint32Array(blocks.length);
+  for (let index = 0; index < blocks.length; index++) hashes[index] = hashBlock(blocks[index]!);
+  return hashes;
+}
+
+function lcsRatio(sourceBlocks: string[], convertedBlocks: string[]): number {
+  if (sourceBlocks.length === 0 && convertedBlocks.length === 0) return 100;
+  if (sourceBlocks.length === 0 || convertedBlocks.length === 0) return 0;
+  const matched = lcsLinearSpace(blocksToHashes(sourceBlocks), blocksToHashes(convertedBlocks));
+  return round2((matched / Math.max(sourceBlocks.length, convertedBlocks.length)) * 100);
 }
 
 export function readingOrderScore(sourceText: string, convertedText: string): number {
-  const source = normalizeBlocks(sourceText);
-  const converted = normalizeBlocks(convertedText);
-  if (source.length === 0 && converted.length === 0) return 100;
-  if (source.length === 0 || converted.length === 0) return 0;
-  const dp: number[][] = Array.from({ length: source.length + 1 }, () => new Array<number>(converted.length + 1).fill(0));
-  for (let i = 1; i <= source.length; i++) {
-    for (let j = 1; j <= converted.length; j++) {
-      dp[i]![j] =
-        source[i - 1] === converted[j - 1]
-          ? dp[i - 1]![j - 1]! + 1
-          : Math.max(dp[i - 1]![j]!, dp[i]![j - 1]!);
+  const sourcePages = splitConvertedPages(sourceText);
+  const convertedPages = splitConvertedPages(convertedText);
+  if (sourcePages && convertedPages) {
+    const sharedPages = [...sourcePages.keys()].filter((page) => convertedPages.has(page)).sort((a, b) => a - b);
+    if (sharedPages.length > 0) {
+      let matched = 0;
+      let total = 0;
+      for (const page of sharedPages) {
+        const sourceBlocks = semanticBlocks(sourcePages.get(page) ?? "");
+        const convertedBlocks = semanticBlocks(convertedPages.get(page) ?? "");
+        if (sourceBlocks.length === 0 && convertedBlocks.length === 0) continue;
+        matched += lcsLinearSpace(blocksToHashes(sourceBlocks), blocksToHashes(convertedBlocks));
+        total += Math.max(sourceBlocks.length, convertedBlocks.length);
+      }
+      if (total > 0) return round2((matched / total) * 100);
     }
   }
-  return round2((dp[source.length]![converted.length]! / Math.max(source.length, converted.length)) * 100);
+  return lcsRatio(semanticBlocks(sourceText), semanticBlocks(convertedText));
 }
 
 export interface ConversionComparison {

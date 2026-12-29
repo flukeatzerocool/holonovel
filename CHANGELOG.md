@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-29 — Linear reading order, extraction cache, and real auto-compare (Increment C)
+
+Reading-order scoring is now linear-space over semantic block hashes, probe/annotate/fidelity share a bounded TMPDIR extraction cache, and `convert-source fidelity --auto-compare` emits real PyMuPDF comparison rows or a named fallback notice.
+
+- Before the fix the 2026-12-29 evaluation measured CPR probe 114.1s, annotate 55.8s, and fidelity OOM at default heap; the old 10k×10k reading-order DP allocated an 800,889,184-byte heap delta. After, the 10k×10k regression runs in linear memory (<256 MB delta) and repeated probe extraction reuses the cache instead of re-running `pdftohtml`.
+- `scripts/lib/convert-pdf.ts` replaces the full DP matrix with linear-space block-hash LCS and per-page aggregation, adds extraction caching keyed by source SHA-256/poppler version/mode under a registered TMPDIR prefix, and emits PyMuPDF sample-page comparisons.
+- `scripts/convert-source.ts` adds `--auto-compare`, merging `pymupdf` comparison rows (`none`/`waived`) or printing a named notice while preserving the single-converter justification path.
+- Adds CBR2-R5/R6/R7 tests; amends REQ-670, Appendix G.2/G.3/G.5/G.6, and T825/T542; records before/after and the rejected alternative in `holonovel/DECISIONS.md`.
+- Rejected alternative: keep the full-matrix DP and re-extract per command.
+- No numeric quality default, package-format fingerprint, or persisted Novel format changed.
+
 ## 2026-12-29 — Convert table parity and sampled fidelity diagnostics (Increment B)
 
 Probe and annotate now agree on table candidates and merge continued tables, while fidelity emits sampled G.2 rows plus a full diagnostics sidecar even when a record is refused.
