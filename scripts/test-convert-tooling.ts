@@ -552,6 +552,141 @@ await withTempRoot("convert-tooling-", async (TMP) => {
     });
     assert(noOutFidelity.code === 1 && noOutFidelity.out.includes("--out"), `fidelity missing --out not named: ${noOutFidelity.out}`);
   });
+
+  test("T825/REQ-670: CBR2-R1 two-column page keeps column order across same-y lines", () => {
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<pdf2xml>
+<fontspec id="0" size="10" family="Times" color="#000000"/>
+<fontspec id="1" size="18" family="Times" color="#000000"/>
+<page number="1">
+<text top="10" left="10" width="420" height="20" font="1">Layout</text>
+<text top="40" left="10" width="180" height="12" font="0">Left column first line</text>
+<text top="40" left="260" width="180" height="12" font="0">Right column first line</text>
+<text top="55" left="10" width="180" height="12" font="0">Left column second line</text>
+<text top="55" left="260" width="180" height="12" font="0">Right column second line</text>
+</page>
+</pdf2xml>`;
+    const outPath = join(TMP, "columns.md");
+    const r = runConvert(["annotate", pdf, "--out", outPath], {
+      root: TMP,
+      stubs: ["pdftotext", "pdftohtml", "pdfinfo"],
+      config: { info: "Pages: 1\nEncrypted: no\n", layout: "", plain: "", xml },
+    });
+    assert(r.code === 0, `annotate failed: ${r.out}`);
+    const markdown = readFileSync(outPath, "utf-8");
+    assert(markdown.includes("# Layout {#layout}"), `full-width heading missing: ${markdown}`);
+    const leftFirst = markdown.indexOf("Left column first line");
+    const leftSecond = markdown.indexOf("Left column second line");
+    const rightFirst = markdown.indexOf("Right column first line");
+    const rightSecond = markdown.indexOf("Right column second line");
+    assert(
+      leftFirst >= 0 && leftSecond > leftFirst && rightFirst > leftSecond && rightSecond > rightFirst,
+      `columns interleaved or merged:\n${markdown}`,
+    );
+    assert(!markdown.includes("Left column first line Right column first line"), "same-y column lines were merged");
+  });
+
+  test("T825/REQ-670: CBR2-R1 font hierarchy confirms headings and rejects all-caps table labels", () => {
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<pdf2xml>
+<fontspec id="0" size="10" family="Times" color="#000000"/>
+<fontspec id="1" size="18" family="Times" color="#000000"/>
+<page number="1">
+<text top="10" left="10" width="200" height="20" font="1">Combat</text>
+<text top="35" left="10" width="200" height="12" font="0">DAMAGE BONUS</text>
+<text top="50" left="10" width="200" height="12" font="0">Roll a die and add the modifier.</text>
+<text top="70" left="10" width="200" height="12" font="0"><b>Gear</b></text>
+<text top="85" left="10" width="200" height="12" font="0">Carry the listed equipment.</text>
+</page>
+</pdf2xml>`;
+    const outPath = join(TMP, "headings.md");
+    const r = runConvert(["annotate", pdf, "--out", outPath], {
+      root: TMP,
+      stubs: ["pdftotext", "pdftohtml", "pdfinfo"],
+      config: { info: "Pages: 1\nEncrypted: no\n", layout: "", plain: "", xml },
+    });
+    assert(r.code === 0, `annotate failed: ${r.out}`);
+    const markdown = readFileSync(outPath, "utf-8");
+    assert(markdown.includes("# Combat {#combat}"), `large-font heading missing: ${markdown}`);
+    assert(!markdown.includes("# DAMAGE BONUS") && !markdown.includes("## DAMAGE BONUS"), `all-caps label promoted to heading:\n${markdown}`);
+    assert(markdown.includes("DAMAGE BONUS"), `all-caps label dropped:\n${markdown}`);
+    assert(markdown.includes("Gear {#gear") && /^#+ Gear \{#gear/m.test(markdown), `bold heading missing:\n${markdown}`);
+  });
+
+  test("T825/REQ-670: CBR2-R2 sheet with a CREDITS field is kept and records the excluded page", () => {
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<pdf2xml>
+<fontspec id="0" size="10" family="Times" color="#000000"/>
+<fontspec id="1" size="18" family="Times" color="#000000"/>
+<page number="1">
+<text top="10" left="10" width="200" height="20" font="1">Credits</text>
+<text top="35" left="10" width="200" height="12" font="0">ISBN 978-0-000000-00-0</text>
+<text top="50" left="10" width="200" height="12" font="0">Ninth Printing</text>
+</page>
+<page number="2">
+<text top="10" left="10" width="200" height="12" font="0">CREDITS: 500</text>
+<text top="25" left="10" width="200" height="12" font="0">ALIAS: V</text>
+<text top="40" left="10" width="200" height="12" font="0">ROLE: Solo</text>
+</page>
+</pdf2xml>`;
+    const outPath = join(TMP, "sheet.md");
+    const r = runConvert(["annotate", pdf, "--out", outPath], {
+      root: TMP,
+      stubs: ["pdftotext", "pdftohtml", "pdfinfo"],
+      config: { info: "Pages: 2\nEncrypted: no\n", layout: "", plain: "", xml },
+    });
+    assert(r.code === 0, `annotate failed: ${r.out}`);
+    const markdown = readFileSync(outPath, "utf-8");
+    assert(markdown.includes("CREDITS: 500"), `sheet CREDITS field dropped:\n${markdown}`);
+    assert(markdown.includes("ALIAS: V") && markdown.includes("ROLE: Solo"), `sheet fields dropped:\n${markdown}`);
+    assert(!markdown.includes("ISBN"), `front-matter ISBN not excluded:\n${markdown}`);
+    assert(markdown.includes("<!-- front-matter excluded pages: 1 -->"), `excluded page range comment missing:\n${markdown}`);
+    assert(markdown.includes("<!-- front-matter excluded page=1"), `per-page disposition comment missing:\n${markdown}`);
+  });
+
+  test("T825/REQ-670: CBR2-R2 rules page headed CREDITS after the boundary and CONDITIONS heading are kept", () => {
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<pdf2xml>
+<fontspec id="0" size="10" family="Times" color="#000000"/>
+<fontspec id="1" size="18" family="Times" color="#000000"/>
+<page number="1">
+<text top="10" left="10" width="200" height="20" font="1">Credits</text>
+<text top="35" left="10" width="200" height="12" font="0">ISBN 978-0-000000-00-0</text>
+</page>
+<page number="2">
+<text top="10" left="10" width="200" height="20" font="1">Combat</text>
+<text top="35" left="10" width="200" height="12" font="0">Roll a die and add the modifier.</text>
+</page>
+<page number="3">
+<text top="10" left="10" width="200" height="20" font="1">CREDITS</text>
+<text top="35" left="10" width="240" height="12" font="0">Starting credits determine the gear a character can buy.</text>
+<text top="60" left="10" width="200" height="20" font="1">CONDITIONS</text>
+<text top="85" left="10" width="240" height="12" font="0">Apply these conditions after the roll.</text>
+</page>
+</pdf2xml>`;
+    const outPath = join(TMP, "rules-credits.md");
+    const r = runConvert(["annotate", pdf, "--out", outPath], {
+      root: TMP,
+      stubs: ["pdftotext", "pdftohtml", "pdfinfo", "python3"],
+      config: {
+        info: "Pages: 3\nEncrypted: no\n",
+        layout: "",
+        plain: "",
+        xml,
+        toc: [
+          { level: 1, title: "Credits", page: 1 },
+          { level: 1, title: "Combat", page: 2 },
+        ],
+      },
+    });
+    assert(r.code === 0, `annotate failed: ${r.out}`);
+    const markdown = readFileSync(outPath, "utf-8");
+    assert(markdown.includes("CREDITS {#credits"), `rules page CREDITS heading dropped:\n${markdown}`);
+    assert(markdown.includes("Starting credits determine the gear a character can buy."), `rules page body dropped:\n${markdown}`);
+    assert(markdown.includes("CONDITIONS {#conditions"), `CONDITIONS heading dropped:\n${markdown}`);
+    assert(markdown.includes("Apply these conditions after the roll."), `CONDITIONS body dropped:\n${markdown}`);
+    assert(!markdown.includes("ISBN"), `front-matter page not excluded:\n${markdown}`);
+  });
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

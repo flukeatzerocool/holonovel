@@ -25,7 +25,7 @@ import {
   APPENDIX_U_LICENSES,
 } from "../src/rulesets.js";
 import { PACKAGE_FORMAT } from "../src/generated/contract-fingerprints.js";
-import { isColophonHeading } from "../../scripts/lib/front-matter.js";
+import { classifyFrontMatterZone, isColophonHeading, isFrontMatterHeading } from "../../scripts/lib/front-matter.js";
 import { installHarnessGuard, harnessComplete } from "./lib/harness-guard.js";
 installHarnessGuard();
 
@@ -349,9 +349,29 @@ test("T655/REQ-562: colophon headings are excluded, ruleset headings kept", () =
   for (const h of ["Credits", "Senior Editor: Alex Marciniszyn", "Ninth Printing — October 1992", "ISBN 0-916211-00-0", "Chief Artist: Kevin Long", "Typography: Maryann Siembieda", "Acknowledgments"]) {
     assert(isColophonHeading(h), `expected colophon: ${h}`);
   }
-  for (const h of ["Combat", "Mecha Damage", "Pilot Veritech Fighter", "Random Hit Location", "Experience Points"]) {
+  for (const h of ["Combat", "Mecha Damage", "Pilot Veritech Fighter", "Random Hit Location", "Experience Points", "Combat Credits", "CONDITIONS"]) {
     assert(!isColophonHeading(h), `expected ruleset heading: ${h}`);
   }
+  assert(isFrontMatterHeading("Table of Contents") && isFrontMatterHeading("Credits"), "front-matter heading predicate missing TOC/credits");
+  const tocZone = classifyFrontMatterZone(
+    [
+      { page: 1, lines: [{ text: "Credits", heading: true }, { text: "ISBN 0-000-00000-0", heading: false }] },
+      { page: 2, lines: [{ text: "Combat", heading: true }, { text: "Roll a die.", heading: false }] },
+      { page: 3, lines: [{ text: "CREDITS", heading: true }, { text: "Starting credits buy gear.", heading: false }] },
+    ],
+    [
+      { level: 1, title: "Credits", page: 1 },
+      { level: 1, title: "Combat", page: 2 },
+    ],
+  );
+  assert(tocZone.exclusions.get(1)?.wholePage === true, "TOC boundary did not exclude leading front-matter page");
+  assert(!tocZone.exclusions.has(2) && !tocZone.exclusions.has(3), "TOC boundary excluded a body rules page");
+  const noTocZone = classifyFrontMatterZone([
+    { page: 1, lines: [{ text: "Credits", heading: true }, { text: "ISBN 0-000-00000-0", heading: false }] },
+    { page: 2, lines: [{ text: "CREDITS", heading: true }, { text: "Starting credits buy gear.", heading: false }] },
+  ]);
+  assert(noTocZone.exclusions.get(1)?.wholePage === true, "leading colophon page was not excluded");
+  assert(!noTocZone.exclusions.has(2), "bounded classifier dropped a rules page headed CREDITS");
 });
 
 test("T654/REQ-561: two emissions of identical parts are byte-identical", () => {

@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-29 — Convert layout, headings, and bounded front-matter exclusion (Increment A)
+
+Convert annotation now preserves two-column reading order, confirms headings from font hierarchy or TOC bookmarks, and bounds front-matter exclusion to the leading zone with explicit page comments.
+
+- `scripts/lib/convert-pdf.ts` `parseXmlStructure` groups XML text into column bands from x-coordinates, keeps full-width elements separate, and emits lines column-by-column; bold markup/font families feed heading weight.
+- `headingLevelFor` requires font-size/weight hierarchy or TOC bookmark confirmation and rejects all-caps body/table labels; `annotatePdf` reads optional TOC bookmarks.
+- `scripts/lib/front-matter.ts` anchors colophon matching and adds `classifyFrontMatterZone` with TOC/first-body-heading boundaries, so sheets with a `CREDITS` field and rules pages headed `CREDITS`/`CONDITIONS` are kept.
+- `renderAnnotatedMarkdown` resets state per page and emits explicit `front-matter excluded` page/prefix comments.
+- Adds four CBR2-R1/R2 fixtures to `scripts/test-convert-tooling.ts` and bounded-classifier assertions to T655; amends REQ-562 and REQ-670, Appendix G.3, and the T655/T825 rows.
+- No numeric default, package-format fingerprint, or persisted Novel format changed.
+
 ## 2026-12-28 — Final verification and closeout (Increment J)
 
 Closes the Convert/Build remediation programme by recording terminal dispositions for R1, R1b, and R2–R10 and closing residuals R11–R13, after verifying the whole programme tree.

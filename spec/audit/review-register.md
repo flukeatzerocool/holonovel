@@ -11,6 +11,13 @@ condition — not a gate's emitted message; a message alone is not evidence.
 
 ## Resolved
 
+### 2026-12-29 convert/build remediation II programme
+
+Closed by `docs/plans/2026-12-29-convert-build-remediation-ii-programme.md` (increments A–F).
+
+- **CBR2-R1 — Column-aware grouping, font-based headings, TOC structure. Resolved 2026-12-29 (Increment A).** Predicate: `scripts/lib/convert-pdf.ts:205-256` detects column boundaries and emits column-major lines with full-width elements separate; `scripts/lib/convert-pdf.ts:557-590` confirms headings by font-size/weight hierarchy or TOC bookmark and rejects all-caps body labels; T825 cases at `scripts/test-convert-tooling.ts:556-614`.
+- **CBR2-R2 — Bounded front-matter exclusion without sticky page drops. Resolved 2026-12-29 (Increment A).** Predicate: `scripts/lib/front-matter.ts:57-159` anchors colophon labels and bounds exclusions through `classifyFrontMatterZone`; `scripts/lib/convert-pdf.ts:618-720` resets per-page state and emits explicit `front-matter excluded` comments; T655/T825 cases at `holonovel/scripts/test-ruleset-gates.ts:348` and `scripts/test-convert-tooling.ts:616-674`.
+
 ### 2026-12-28 convert/build remediation programme
 
 Closed by `docs/plans/2026-12-27-convert-build-remediation-programme.md` (increments A–J).

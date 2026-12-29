@@ -12,7 +12,7 @@ import { spawnSync } from "node:child_process";
 import { accessSync, constants, readdirSync, readFileSync, statSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { deriveAnchor } from "../../holonovel/src/core/anchors.js";
-import { isColophonHeading } from "./front-matter.js";
+import { classifyFrontMatterZone } from "./front-matter.js";
 import { hashFile } from "./hash.js";
 
 export const REQUIRED_PDF_UTILITIES = ["pdftotext", "pdftohtml", "pdfinfo"] as const;
@@ -151,6 +151,7 @@ export interface PdfXmlLine {
   font: number;
   size: number;
   text: string;
+  bold?: boolean;
 }
 
 export interface PdfXmlPage {
@@ -163,50 +164,132 @@ export interface PdfXmlDocument {
   fontSizes: Map<number, number>;
 }
 
+interface XmlTextItem {
+  top: number;
+  left: number;
+  width: number;
+  font: number;
+  size: number;
+  text: string;
+  bold: boolean;
+}
+
+function estimateItemWidth(item: XmlTextItem): number {
+  if (item.width > 0) return item.width;
+  return Math.max(item.size, 1) * item.text.length * 0.5;
+}
+
+function groupXmlItems(items: XmlTextItem[]): PdfXmlLine[] {
+  const sorted = [...items].sort((a, b) => a.top - b.top || a.left - b.left);
+  const lines: PdfXmlLine[] = [];
+  for (const item of sorted) {
+    const last = lines[lines.length - 1];
+    if (last && Math.abs(last.top - item.top) <= 2.5) {
+      last.text = `${last.text} ${item.text}`.trim();
+      if (item.left < last.left) last.left = item.left;
+      last.bold = Boolean(last.bold || item.bold);
+    } else {
+      lines.push({
+        top: item.top,
+        left: item.left,
+        font: item.font,
+        size: item.size,
+        text: item.text,
+        bold: item.bold,
+      });
+    }
+  }
+  return lines;
+}
+
+function detectColumnBoundary(items: XmlTextItem[]): number | null {
+  if (items.length < 2) return null;
+  const pageLeft = Math.min(...items.map((item) => item.left));
+  const pageRight = Math.max(...items.map((item) => item.left + estimateItemWidth(item)));
+  const pageWidth = Math.max(1, pageRight - pageLeft);
+  const sorted = [...items].sort((a, b) => a.left - b.left);
+  let best: { gap: number; rightLeft: number } | null = null;
+  for (let index = 0; index < sorted.length - 1; index++) {
+    const leftValue = sorted[index]!.left;
+    const rightValue = sorted[index + 1]!.left;
+    const gap = rightValue - leftValue;
+    if (gap < Math.max(24, pageWidth * 0.15)) continue;
+    if (rightValue < pageLeft + pageWidth * 0.25) continue;
+    if (!best || gap > best.gap) best = { gap, rightLeft: rightValue };
+  }
+  if (!best) return null;
+  return best.rightLeft - Math.max(8, pageWidth * 0.02);
+}
+
+function xmlItemsToLines(items: XmlTextItem[]): PdfXmlLine[] {
+  const boundary = detectColumnBoundary(items);
+  if (boundary === null) return groupXmlItems(items);
+  const left: XmlTextItem[] = [];
+  const right: XmlTextItem[] = [];
+  const full: XmlTextItem[] = [];
+  for (const item of items) {
+    const rightEdge = item.left + estimateItemWidth(item);
+    if (item.left >= boundary) right.push(item);
+    else if (rightEdge <= boundary + 1) left.push(item);
+    else full.push(item);
+  }
+  if (left.length === 0 || right.length === 0) return groupXmlItems(items);
+  const leftLines = groupXmlItems(left);
+  const rightLines = groupXmlItems(right);
+  const fullLines = groupXmlItems(full);
+  const lines: PdfXmlLine[] = [];
+  let leftIndex = 0;
+  let rightIndex = 0;
+  for (const fullLine of fullLines) {
+    while (leftIndex < leftLines.length && leftLines[leftIndex]!.top < fullLine.top - 2.5) {
+      lines.push(leftLines[leftIndex++]!);
+    }
+    while (rightIndex < rightLines.length && rightLines[rightIndex]!.top < fullLine.top - 2.5) {
+      lines.push(rightLines[rightIndex++]!);
+    }
+    lines.push(fullLine);
+  }
+  while (leftIndex < leftLines.length) lines.push(leftLines[leftIndex++]!);
+  while (rightIndex < rightLines.length) lines.push(rightLines[rightIndex++]!);
+  return lines;
+}
+
 export function parseXmlStructure(xml: string): PdfXmlDocument {
   const fontSizes = new Map<number, number>();
+  const fontBolds = new Map<number, boolean>();
   for (const match of xml.matchAll(/<fontspec\b([^>]*)\/?>/g)) {
     const attrs = parseAttrs(match[1]!);
     const id = Number.parseInt(attrs.id ?? "", 10);
     const size = Number.parseFloat(attrs.size ?? "");
     if (!Number.isNaN(id) && !Number.isNaN(size)) fontSizes.set(id, size);
+    if (!Number.isNaN(id)) {
+      fontBolds.set(id, /bold|black|heavy|semibold/i.test(attrs.family ?? ""));
+    }
   }
   const pages: PdfXmlPage[] = [];
   for (const match of xml.matchAll(/<page\b([^>]*)>([\s\S]*?)<\/page>/g)) {
     const attrs = parseAttrs(match[1]!);
     const number = Number.parseInt(attrs.number ?? "", 10) || pages.length + 1;
-    const items: Array<{ top: number; left: number; font: number; text: string }> = [];
+    const items: XmlTextItem[] = [];
     for (const textMatch of match[2]!.matchAll(/<text\b([^>]*)>([\s\S]*?)<\/text>/g)) {
       const textAttrs = parseAttrs(textMatch[1]!);
-      const text = decodeXml(textMatch[2]!.replace(/<[^>]+>/g, ""))
+      const inner = textMatch[2]!;
+      const text = decodeXml(inner.replace(/<[^>]+>/g, ""))
         .replace(/\s+/g, " ")
         .trim();
       if (!text) continue;
+      const font = Number.parseInt(textAttrs.font ?? "-1", 10);
       items.push({
         top: Number.parseFloat(textAttrs.top ?? "0") || 0,
         left: Number.parseFloat(textAttrs.left ?? "0") || 0,
-        font: Number.parseInt(textAttrs.font ?? "-1", 10),
+        width: Number.parseFloat(textAttrs.width ?? "0") || 0,
+        font,
+        size: fontSizes.get(font) ?? 0,
         text,
+        bold: /<(?:b|strong)\b/i.test(inner) || Boolean(fontBolds.get(font)),
       });
     }
-    items.sort((a, b) => a.top - b.top || a.left - b.left);
-    const lines: PdfXmlLine[] = [];
-    for (const item of items) {
-      const last = lines[lines.length - 1];
-      if (last && Math.abs(last.top - item.top) <= 2.5) {
-        last.text = `${last.text} ${item.text}`.trim();
-        if (item.left < last.left) last.left = item.left;
-      } else {
-        lines.push({
-          top: item.top,
-          left: item.left,
-          font: item.font,
-          size: fontSizes.get(item.font) ?? 0,
-          text: item.text,
-        });
-      }
-    }
-    pages.push({ number, lines });
+    pages.push({ number, lines: xmlItemsToLines(items) });
   }
   return { pages, fontSizes };
 }
@@ -463,20 +546,35 @@ function headingSizesOf(doc: PdfXmlDocument, bodySize: number): number[] {
   return [...sizes].sort((a, b) => b - a);
 }
 
-function headingLevelFor(line: PdfXmlLine, bodySize: number, sizes: number[]): number {
+function normalizeHeadingText(text: string): string {
+  return text
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+function headingLevelFor(
+  line: PdfXmlLine,
+  bodySize: number,
+  sizes: number[],
+  tocLevels?: Map<string, number>,
+): number {
+  const text = line.text.replace(/\s+/g, " ").trim();
+  if (!text) return 0;
+  if (text.includes("|") || text.includes("\t")) return 0;
+  const tocLevel = tocLevels?.get(normalizeHeadingText(text));
+  if (tocLevel !== undefined) return Math.max(1, Math.min(6, tocLevel));
+  const allCapsLabel = /^[A-Z][A-Z0-9 &\-:]{2,}$/.test(text) && !/[.!?]$/.test(text);
   if (line.size > bodySize * 1.1) {
     const index = sizes.indexOf(line.size);
     return Math.min(6, (index === -1 ? 0 : index) + 1);
   }
-  const text = line.text.trim();
-  if (/^[A-Z][A-Z0-9 &\-:]{2,}$/.test(text) && text.length <= 60 && !/[.!?]$/.test(text)) {
+  if (line.bold && line.size >= bodySize * 0.98 && !allCapsLabel) {
+    if (text.length > 80 || /[.!?]$/.test(text)) return 0;
     return Math.min(6, sizes.length + 1);
   }
   return 0;
-}
-
-function isTocHeading(text: string): boolean {
-  return /^(table of contents|contents|toc)\b/i.test(text.trim());
 }
 
 function renderMarkdownTable(run: TableRun): string {
@@ -495,42 +593,90 @@ export interface AnnotateResult {
   page_count: number;
 }
 
-export function renderAnnotatedMarkdown(doc: PdfXmlDocument, pageCount: number, bodySize: number, sizes: number[]): string {
+function formatPageRanges(pages: number[]): string {
+  const sorted = [...new Set(pages)].sort((a, b) => a - b);
+  const ranges: string[] = [];
+  let start = sorted[0];
+  let previous = sorted[0];
+  for (const page of sorted.slice(1)) {
+    if (page === previous + 1) {
+      previous = page;
+      continue;
+    }
+    ranges.push(start === previous ? String(start) : `${start}-${previous}`);
+    start = page;
+    previous = page;
+  }
+  if (start !== undefined) ranges.push(start === previous ? String(start) : `${start}-${previous}`);
+  return ranges.join(",");
+}
+
+export interface RenderAnnotateOptions {
+  toc?: TocBookmarks;
+}
+
+export function renderAnnotatedMarkdown(
+  doc: PdfXmlDocument,
+  pageCount: number,
+  bodySize: number,
+  sizes: number[],
+  options: RenderAnnotateOptions = {},
+): string {
   const existing = new Set<string>();
-  const parts: string[] = [];
-  let skipping = false;
-  for (let pageIndex = 0; pageIndex < pageCount; pageIndex++) {
-    const page = doc.pages.find((candidate) => candidate.number === pageIndex + 1) ?? doc.pages[pageIndex];
-    parts.push(`<!-- page ${pageIndex + 1} -->`);
+  const pagesByNumber = new Map(doc.pages.map((page) => [page.number, page]));
+  const tocItems = options.toc?.available ? options.toc.items : [];
+  const tocLevels = new Map<string, number>();
+  for (const item of tocItems) {
+    const key = normalizeHeadingText(item.title);
+    if (key && !tocLevels.has(key)) tocLevels.set(key, item.level);
+  }
+  const pageData = Array.from({ length: pageCount }, (_, pageIndex) => {
+    const page = pagesByNumber.get(pageIndex + 1) ?? doc.pages[pageIndex];
     const lines = page?.lines ?? [];
+    const levels = lines.map((line) => headingLevelFor(line, bodySize, sizes, tocLevels));
+    return { pageNumber: pageIndex + 1, lines, levels };
+  });
+  const zone = classifyFrontMatterZone(
+    pageData.map((page) => ({
+      page: page.pageNumber,
+      lines: page.lines.map((line, index) => ({ text: line.text, heading: page.levels[index]! > 0 })),
+    })),
+    tocItems,
+  );
+  const parts: string[] = [];
+  const excludedFullPages: number[] = [];
+  for (const page of pageData) {
+    const pageNumber = page.pageNumber;
+    parts.push(`<!-- page ${pageNumber} -->`);
+    const exclusion = zone.exclusions.get(pageNumber);
+    if (exclusion?.wholePage) {
+      excludedFullPages.push(pageNumber);
+      parts.push(`<!-- front-matter excluded page=${pageNumber} -->`);
+      parts.push("");
+      continue;
+    }
+    if (exclusion) {
+      parts.push(`<!-- front-matter excluded page=${pageNumber} prefix-lines=${exclusion.prefixEnd} -->`);
+    }
+    const lines = page.lines;
+    const levels = page.levels;
     const runs = detectTableRunsInLines(lines.map((line) => line.text));
     const runByStart = new Map(runs.map((run) => [run.startLine, run]));
-    let index = 0;
+    let index = exclusion ? exclusion.prefixEnd : 0;
     while (index < lines.length) {
       const line = lines[index]!;
-      const level = headingLevelFor(line, bodySize, sizes);
+      const level = levels[index]!;
       if (level > 0) {
         const text = line.text.replace(/\s+/g, " ").trim();
-        if (isColophonHeading(text) || isTocHeading(text)) {
-          skipping = true;
-          parts.push("<!-- front-matter excluded -->");
-          index++;
-          continue;
-        }
-        skipping = false;
         const anchor = deriveAnchor(text, undefined, existing);
         parts.push(`${"#".repeat(level)} ${text} {#${anchor}}`);
-        index++;
-        continue;
-      }
-      if (skipping) {
         index++;
         continue;
       }
       const run = runByStart.get(index);
       if (run) {
         const rendered = renderMarkdownTable(run);
-        parts.push(`<!-- table-candidate page=${pageIndex + 1} rows=${run.rows} columns=${run.columns} -->`);
+        parts.push(`<!-- table-candidate page=${pageNumber} rows=${run.rows} columns=${run.columns} -->`);
         if (rendered) parts.push(rendered);
         index = run.endLine + 1;
         continue;
@@ -540,6 +686,9 @@ export function renderAnnotatedMarkdown(doc: PdfXmlDocument, pageCount: number, 
       index++;
     }
     parts.push("");
+  }
+  if (excludedFullPages.length > 0) {
+    parts.unshift(`<!-- front-matter excluded pages: ${formatPageRanges(excludedFullPages)} -->`);
   }
   while (parts.length > 0 && parts[parts.length - 1] === "") parts.pop();
   return `${parts.join("\n")}\n`;
@@ -553,8 +702,9 @@ export function annotatePdf(pdfPath: string): AnnotateResult {
   const pageCount = info.pageCount || doc.pages.length || 1;
   const bodySize = bodyFontSize(doc);
   const sizes = headingSizesOf(doc, bodySize);
+  const toc = readBookmarks(pdfPath);
   return {
-    markdown: renderAnnotatedMarkdown(doc, pageCount, bodySize, sizes),
+    markdown: renderAnnotatedMarkdown(doc, pageCount, bodySize, sizes, { toc }),
     page_count: pageCount,
   };
 }

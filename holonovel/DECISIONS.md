@@ -2544,7 +2544,7 @@ row). All other `TTRPG_*` variables are system or presentation.
 | Field | Value |
 |-------|-------|
 | Delta class | major |
-| Spec version | 2026.12.28 |
+| Spec version | 2026.12.29 |
 | Prior baseline | 2026-09-11 at spec hash `7effb44f…` |
 | Changed | spec + implementation + tooling — the §6.7 Update workflow run in full to reconcile the deployed server with the M1–M3/N1–N3 feature-parity program delivered after the prior baseline. State model changed (§7.7 gained the Event Log, Evidence, Belief State, Causal State, Transition Ledger, Knowledge Corpus, Agent Tasks, and Perception Ledger property groups) and the tool surface advanced 26 → 34 (`manage_belief`, `manage_identity`, `manage_causal`, `manage_corpus`, `manage_index`, `manage_graph`, `manage_agent`, `manage_perception`), so the delta classifies **major** and no fingerprint component was reusable. Also folded in the conformance-remediation work (REQ-129 cardinality, REQ-239 audit compaction, REQ-097 health fields, REQ-546 corpus bounds, REQ-388 `holodeck_config`, REQ-450 tool annotations). |
 | Reused | none — all five implementation-fingerprint components changed |
@@ -5545,7 +5545,7 @@ test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is 
 | REQ-559a | Roll-tool default dice | 2026-12-28 | T652 |
 | REQ-560 | Build-time package replay | 2026-10-05 | T653 |
 | REQ-561 | Deterministic package emission | 2026-10-05 | T654 |
-| REQ-562 | Convert front-matter exclusion | 2026-10-05 | T655 |
+| REQ-562 | Convert front-matter exclusion | 2026-12-29 | T655 |
 | REQ-563 | Ruleset package emitter | 2026-10-10 | T656 |
 | REQ-564 | Update-workflow tool-quality remediation | 2026-10-10 | T657 |
 | REQ-565 | Bundled starter Novel | 2026-10-12 | T658 |
@@ -5625,7 +5625,7 @@ test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is 
 | REQ-667b | Free-space preflight | 2026-12-21 | T817 |
 | REQ-668 | Empty-result reason | 2026-12-21 | T818 |
 | REQ-669 | Output language | 2026-12-22 | T819 |
-| REQ-670 | Source conversion tooling | 2026-12-28 | T825 |
+| REQ-670 | Source conversion tooling | 2026-12-29 | T825 |
 | REQ-671 | Durable-parts package emission and build record | 2026-12-28 | T826 |
 | REQ-672 | Ruleset reload operation | 2026-12-28 | T827 |
 | REQ-083g | State-condition activation | 2026-11-30 | T813 |
