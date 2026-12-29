@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-29 — Evaluation protocol, fixture baseline, and programme closeout (Increment F)
+
+Adds the synthetic blind/holdout evaluation template and protocol document, records the report-only fixture-pack coverage baseline, and closes the remediation II programme with all CBR2-R1–R14 disposed.
+
+- Adds `docs/ruleset-evaluation.md` and `docs/ruleset-evaluation-template.json`: isolation/env clearing, sealed blind/holdout protocol, PDF-independent fact verification, timing/token/peak-RSS instrumentation, search recall@k/MRR, conversion fidelity/coverage, and run-manifest format using synthetic CC0 placeholder data only.
+- Records the fixture-pack coverage baseline in `holonovel/DECISIONS.md` (20/20 source anchors indexed across four fixture packages, 7 tables represented, 0 excluded); no numeric cutoff is adopted.
+- Confirms synthetic regression fixtures cover multi-column layout, table parity, front-matter edges, 10k×10k reading order, duplicate anchors, search misses, coverage, and nested env isolation.
+- References the evaluation docs from both canonical command maps and Appendix V.2; resolves CBR2-R13/R14 so all CBR2-R1–R14 have terminal dispositions.
+- Closeout verification: `npm run check`, `npm run check:fast`, `npm --prefix holonovel run test:all` (67/67), `check-registers`, `check-fixture-emitter`, `check-tool-definitions-sync`, `check-gate-table`, `check-goal-evidence`, and `check-roadmap` all exit 0; no numeric default, package-format fingerprint, or persisted Novel format changed.
+
 ## 2026-12-29 — Multi-book anchors, coverage accounting, and harness isolation (Increment E)
 
 `convert-source combine` prefixes multi-book anchors and links by label, ruleset checks and build records report report-only source coverage with duplicate-anchor refusal, and nested harnesses clear inherited ruleset dirs.

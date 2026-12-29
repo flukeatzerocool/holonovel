@@ -14233,6 +14233,14 @@ between them.
 package content and adds or hides slugs live, and warns `restart_required`
 only when a tool schema digest changed; restart the host only then (REQ-672).
 
+**Evaluation protocol.** For a repeatable blind/holdout comparison follow
+`docs/ruleset-evaluation.md` with the synthetic
+`docs/ruleset-evaluation-template.json` question-bank template: isolate the
+run outside the repository, clear `TTRPG_NOVEL`, `TTRPG_RULESETS`, and
+`TTRPG_RULESET_DIRS`, verify facts against the source pages independently of
+the converted index, and record timing/token/peak-RSS, search recall@k/MRR,
+conversion fidelity, coverage, and the run manifest.
+
 **Happy path.**
 
 **Two-pass extraction.** Pass 1 probes and annotates the source: record

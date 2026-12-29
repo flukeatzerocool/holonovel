@@ -7,14 +7,14 @@
     "ruleset_scope": "ruleset-free",
     "slug": null
   },
-  "reason": "Increment E spec update: REQ-675 coverage accounting, REQ-551/670 combine and duplicate-anchor gate",
+  "reason": "Increment F spec update: Appendix V.2 evaluation protocol reference",
   "ruleset_content_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "schema_version": 1,
   "scope": "reference-host",
-  "spec_hash": "53f6ecac337c8f98639d1441f4f0efc8f9c42b3698429f63c33c727d81f27c82",
+  "spec_hash": "ef6bb50d39d5e369a5401eb44ddb782bba3dd1718c9631c812c77a4720be601a",
   "terms": {
     "catalog_tokens": 31890,
-    "cold_start_ms": 678,
+    "cold_start_ms": 673,
     "conversion_fidelity": {
       "waived": "build-stage term; the record scope is the reference host and the dnd2024 package source is authored Markdown"
     },

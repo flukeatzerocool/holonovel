@@ -1,0 +1,155 @@
+{
+  "schema_version": 1,
+  "title": "Synthetic ruleset blind/holdout evaluation template",
+  "license": "CC0-1.0 — synthetic fixture, no commercial ruleset content",
+  "ruleset": {
+    "slug": "synthetic-fixture",
+    "source": "synthetic-ruleset.md",
+    "source_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "page_count": 12,
+    "conversion_record": "run/fidelity.json",
+    "conversion_diagnostics": "run/fidelity.diagnostics.json"
+  },
+  "isolation": {
+    "builder_question_access": false,
+    "judge_question_bank_access": true,
+    "holdout_sealed_until_blind_complete": true,
+    "out_of_repo_run_root": "/tmp/opencode/<evaluation-run-id>",
+    "cleared_env": [
+      "TTRPG_NOVEL",
+      "TTRPG_RULESETS",
+      "TTRPG_RULESET_DIRS"
+    ],
+    "fresh_env": {
+      "TTRPG_DATA_DIR": "/tmp/opencode/<evaluation-run-id>/data"
+    }
+  },
+  "question_bank": {
+    "bank_id": "synthetic-bank-001",
+    "bank_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "split": "blind",
+    "pre_registered_at": "2026-12-29",
+    "contamination_rule": "The builder reads only split=blind questions and never this file after pre-registration; the judge scores answers against source pages independently of retrieval hits.",
+    "source_of_truth": "original source page text, verified before the run without trusting the converted index",
+    "fact_verification": {
+      "independent_of_pdf_bank": true,
+      "verified_against": "source-page text and rendered source not converted Markdown",
+      "verified_by": "separate reviewer",
+      "verified_at": "2026-12-29"
+    },
+    "questions": [
+      {
+        "id": "q-001",
+        "split": "blind",
+        "category": "procedure",
+        "query": "How does the synthetic fixture resolve a contested check?",
+        "expected_answer_terms": ["contested check", "resolve", "modifier"],
+        "expected_source": {
+          "file": "synthetic-ruleset.md",
+          "anchor": "contested-checks",
+          "page": 4,
+          "verification_excerpt": "Synthetic source excerpt checked independently of the converted Markdown."
+        },
+        "forbidden_terms": ["question-bank-only wording"],
+        "rubric": {
+          "correct_points": 1,
+          "partial_points": 0.5,
+          "incorrect_points": 0,
+          "require_source_citation": true
+        }
+      },
+      {
+        "id": "q-002",
+        "split": "holdout",
+        "category": "table",
+        "query": "What result does the synthetic consequence table give for a roll of 4?",
+        "expected_answer_terms": ["4", "synthetic result"],
+        "expected_source": {
+          "file": "synthetic-ruleset.md",
+          "anchor": "consequence-table",
+          "page": 7,
+          "verification_excerpt": "Synthetic table row checked independently of the converted Markdown."
+        },
+        "forbidden_terms": ["question-bank-only wording"],
+        "rubric": {
+          "correct_points": 1,
+          "partial_points": 0.5,
+          "incorrect_points": 0,
+          "require_source_citation": true
+        }
+      }
+    ]
+  },
+  "retrieval_queries": [
+    {
+      "id": "r-001",
+      "query": "contested check",
+      "expected_entry_ids": ["synthetic-contested-checks"],
+      "k": 8
+    }
+  ],
+  "conversion_samples": [
+    {
+      "page": 1,
+      "content_type": "phase-1 trial",
+      "fidelity_floor": 70
+    },
+    {
+      "page": 7,
+      "content_type": "table",
+      "fidelity_floor": 90
+    },
+    {
+      "page": 4,
+      "content_type": "procedure",
+      "fidelity_floor": 90
+    }
+  ],
+  "metrics": {
+    "search_recall_at_k": true,
+    "search_mrr": true,
+    "conversion_content_fidelity": true,
+    "conversion_table_structure_fidelity": true,
+    "coverage_source_anchors_percent": true,
+    "extraction_wall_time_ms": true,
+    "extraction_tokens_in": true,
+    "extraction_tokens_out": true,
+    "peak_rss_mb": true
+  },
+  "run_manifest_template": {
+    "schema_version": 1,
+    "run_id": "<YYYY-MM-DD>-<slug>-<model>",
+    "date": "YYYY-MM-DD",
+    "model": "<model-id>",
+    "harness_version": "2026.12.29",
+    "ruleset_slug": "synthetic-fixture",
+    "ruleset_source_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "question_bank_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "split": "blind",
+    "env_cleared": ["TTRPG_NOVEL", "TTRPG_RULESETS", "TTRPG_RULESET_DIRS"],
+    "tool_call_count": 0,
+    "extraction": {
+      "wall_time_ms": 0,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "peak_rss_mb": 0
+    },
+    "search": {
+      "k": 8,
+      "queries": [],
+      "recall_at_k": 0,
+      "mrr": 0
+    },
+    "conversion": {
+      "fidelity_record": "run/fidelity.json",
+      "diagnostics_sidecar": "run/fidelity.diagnostics.json",
+      "coverage": {
+        "source_anchors": 0,
+        "covered": 0,
+        "percent": 0,
+        "uncovered_sample": []
+      }
+    },
+    "answers": []
+  }
+}

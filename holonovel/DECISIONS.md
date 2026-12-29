@@ -5704,3 +5704,25 @@ search surfaces.
   and field-weighted matches); add an external vector index (breaks offline,
   deterministic operation and adds a dependency); keep pretty-printed JSON (larger
   payloads without caller benefit).
+
+### Fixture-pack coverage baseline — 2026-12-29
+
+Increment F measures the report-only coverage baseline over the four
+repository fixture packages (`npx tsx scripts/check-ruleset-model.ts <package>
+--json`; non-converted fixtures carry no source Markdown, so source anchors
+are their index anchors and table candidates are 0).
+
+- **fixture:** 0 of 0 source anchors indexed (100% by definition), 0 tables
+  represented, 0 excluded.
+- **tin-lanterns:** 9 of 9 source anchors indexed (100%), 2 tables represented,
+  0 excluded.
+- **captain-proton:** 6 of 6 source anchors indexed (100%), 4 tables
+  represented, 0 excluded.
+- **court-intrigue:** 5 of 5 source anchors indexed (100%), 1 table
+  represented, 0 excluded.
+- **Aggregate:** 20 of 20 source anchors indexed (100%), 0 uncovered sample,
+  7 tables represented, 0 excluded, 0 source-table candidates.
+- **Decision:** no numeric coverage cutoff is adopted from this baseline. Any
+  future cutoff requires the measured-default rule (before/after figures plus
+  the rejected alternative in this file and `CHANGELOG.md`) and a dated
+  `ROADMAP.md` entry; coverage remains strictly report-only in this programme.
