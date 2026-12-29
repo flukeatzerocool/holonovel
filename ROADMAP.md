@@ -25,13 +25,6 @@
 
 **Trigger:** the observed human sessions are run.
 
-## Upstream monitoring and dependency currency (P1)
-
-- Execute the approved plan `.holonovel-state/plans/2026-12-29-upstream-monitoring/plan.md` as one atomic increment commit: pin register and schema gate, weekly advisory, Dependabot config, audit remediation and CI scope, lockfile bookkeeping, and COF upstream review.
-- Keep the increment record local, stop and report at the first red gate, and record the post-merge Dependabot verification prerequisite in the AAR.
-
-**Trigger:** the plan is approved; starts with the next fresh session and closes when the single increment commit lands and the COF review is recorded (or reported open with any follow-up scheduled).
-
 ## Non-goals
 
 Authoritative list and rationale: `holonovel/DECISIONS.md` § Non-goals.

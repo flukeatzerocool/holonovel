@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-29 — Retire the Upstream monitoring roadmap section
+
+Retires the Upstream monitoring and dependency currency section from `ROADMAP.md` after its accepted increment landed as commit `61a8f1af`.
+
+- Removes the scheduled section from `ROADMAP.md`; the shipped monitor, pin gate, Dependabot config, audit remediation, lockfile bookkeeping, and COF review record remain in `CHANGELOG.md`, the code, and the local increment AAR.
+- Keeps the remaining open Web-source blind pilot D and Torre human-sessions sections untouched.
+
 ## 2026-12-29 — REQ evidence linkage: close the five bucket-C citations
 
 Close the five baselined `automated-unexercised` findings on bucket-C REQs, add real assertions where the server behaviour was missing, and guard the baseline so a bucket-C finding cannot recur silently.
