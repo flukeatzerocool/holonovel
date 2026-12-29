@@ -134,8 +134,14 @@ server.registerTool("manage_ruleset", {
         return adventureBody + body + countReport(returned + adventureRendered.length, total + adventureRendered.length);
       };
       if (slug && rulesets.isInstalled(slug)) {
-        // REQ-210d — hits and the reported total are both badge-filtered.
-        const hits = rulesetSurface.searchIndexVisible(slug, String(args.query), args.max_results ?? 10, getBadge());
+        // REQ-210d/REQ-674 — hits and the reported total are both badge-filtered
+        // and computed in one scoring pass; hit JSON is compact.
+        const { hits, total } = rulesetSurface.searchIndexVisibleWithTotal(
+          slug,
+          String(args.query),
+          args.max_results ?? 10,
+          getBadge(),
+        );
         if (hits.length === 0 && adventureRendered.length === 0) {
           return withNoResultsReason(
             withContext(ok(`No ruleset entry matches '${args.query}'.`), contextFor("manage_ruleset", "search"), { textBlock: false }),
@@ -143,7 +149,6 @@ server.registerTool("manage_ruleset", {
             "no_matches",
           );
         }
-        const total = hits.length === 0 ? 0 : rulesetSurface.searchIndexVisible(slug, String(args.query), 100000, getBadge()).length;
         // REQ-588 — bound the context one search returns; report suppressed
         // results and truncate an oversized passage with a resource pointer.
         const budget = searchMaxTokens();
@@ -151,7 +156,7 @@ server.registerTool("manage_ruleset", {
         const rendered: string[] = [];
         let usedChars = 0;
         for (const h of hits) {
-          const entry = JSON.stringify({ ...h, ...sourceAnchor(h) }, null, 2) + sourceBlock(h);
+          const entry = JSON.stringify({ ...h, ...sourceAnchor(h) }) + sourceBlock(h);
           let text = entry;
           if (entry.length > perResultChars) {
             text = entry.slice(0, perResultChars) + `\n[truncated — read ruleset://${slug}/${h.id ?? h.anchor}]`;

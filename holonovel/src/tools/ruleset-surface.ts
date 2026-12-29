@@ -75,6 +75,13 @@ export interface RulesetSurface {
   isPackageResourceUri(uri: string): boolean;
   packageResourceMime(uri: string): string | undefined;
   searchIndexVisible(slug: string, query: string, maxResults: number, badge: Badge): RulesetIndexEntry[];
+  /** REQ-674 — one-pass ranked search returning hits and badge-filtered total. */
+  searchIndexVisibleWithTotal(
+    slug: string,
+    query: string,
+    maxResults: number,
+    badge: Badge,
+  ): { hits: RulesetIndexEntry[]; total: number };
   /** REQ-210d — the shared composed visibility test for indexed entries. */
   visibleIndexEntry(entry: any, badge: Badge): boolean;
   /** REQ-389b — packages rejected at registration; `spec_health` reads this. */
@@ -217,8 +224,17 @@ function visibleIndexEntry(entry: any, badge: Badge): boolean {
 // REQ-210d/REQ-002c1/REQ-445 — every host search surface goes through this
 // helper: hits and the reported match total are both post-filter, and an
 // all-invisible result set is indistinguishable from no match.
+function searchIndexVisibleWithTotal(
+  slug: string,
+  query: string,
+  maxResults: number,
+  badge: Badge,
+): { hits: RulesetIndexEntry[]; total: number } {
+  return rulesets.searchWithTotal(slug, query, maxResults, (entry) => visibleIndexEntry(entry, badge));
+}
+
 function searchIndexVisible(slug: string, query: string, maxResults: number, badge: Badge): RulesetIndexEntry[] {
-  return rulesets.search(slug, query, maxResults, (entry) => visibleIndexEntry(entry, badge));
+  return searchIndexVisibleWithTotal(slug, query, maxResults, badge).hits;
 }
 
 // Generic ruleset tool handlers. Tools are expressed as data (REQ-389); the
@@ -305,11 +321,11 @@ function gatedRulesetTool(slug: string, schema: RulesetToolSchema, _toolName: st
         const q = String(args.query ?? "");
         // REQ-210d — hits and the reported total are both badge-filtered; a
         // blank query takes the same filter.
-        const hits = searchIndexVisible(slug, q, args.max_results ?? 10, getBadge());
+        const { hits, total } = searchIndexVisibleWithTotal(slug, q, args.max_results ?? 10, getBadge());
         if (hits.length === 0) return err("NOT_FOUND", `No ruleset entry matches '${q}'.`);
-        const body = hits.map((h: any) => JSON.stringify({ ...h, ...sourceAnchor(h) }, null, 2)).join("\n");
+        // REQ-674 — compact JSON and one scoring pass for hits and total.
+        const body = hits.map((h: any) => JSON.stringify({ ...h, ...sourceAnchor(h) })).join("\n");
         // REQ-113 — total match count vs returned count.
-        const total = searchIndexVisible(slug, q, 100000, getBadge()).length;
         return raw(body + countReport(hits.length, total));
       }
       case "roll": {
@@ -597,6 +613,7 @@ function reloadPackages(): RulesetReloadResponse {
     isPackageResourceUri,
     packageResourceMime,
     searchIndexVisible,
+    searchIndexVisibleWithTotal,
     visibleIndexEntry,
     loadErrors: rulesetLoadErrors,
     clearPackageLoadErrors,

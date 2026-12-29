@@ -20,6 +20,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, cpSync, readFileSync, ex
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { computeContentHash } from "../src/rulesets.js";
+import { searchIndex, searchIndexWithTotal, scoreSearchEntry, tokenizeSearchQuery } from "../src/core/ruleset-search.js";
 import { PACKAGE_FORMAT } from "../src/generated/contract-fingerprints.js";
 import { installHarnessGuard, harnessComplete } from "./lib/harness-guard.js";
 installHarnessGuard();
@@ -77,6 +78,21 @@ function installFixture(opts: { slug?: string; legacy?: boolean; legacySurface?:
     index[3].badge_scope = "game_master";
     index[4].badge_scope = "game_master";
   }
+  // REQ-674 — synthetic golden retrieval entries plus lexical distractors that
+  // score highly under naive substring matching but lose to field-weighted BM25.
+  for (let i = 1; i <= 8; i++) {
+    index.push({ id: `decoy-s1-${i}`, anchor: "Saves", source_file: "fixture.md", content: "Saves reference filler entry.", category: "concepts", confidence: "HIGH" });
+    index.push({ id: `decoy-e1-${i}`, anchor: "Exhaustion", source_file: "fixture.md", content: "Exhaustion reference filler entry.", category: "concepts", confidence: "HIGH" });
+    index.push({ id: `decoy-d${i}death`, anchor: "Table Entry", source_file: "fixture.md", content: "Filler record for ranking.", category: "concepts", confidence: "HIGH" });
+    index.push({ id: `decoy-w1-${i}`, anchor: "Reference Entry", source_file: "fixture.md", content: "When to roll dice for sample filler.", category: "concepts", confidence: "HIGH" });
+  }
+  index.push(
+    { id: "psg-saves", anchor: "Saves", source_file: "fixture.md", content: "Roll a save to avoid harm; apply modifiers before comparing the result.", category: "rules", confidence: "HIGH" },
+    { id: "psg-death-table", anchor: "Mortality Results", source_file: "fixture.md", content: "A death table result determines the lasting injury after a character falls to zero hits.", category: "tables", confidence: "HIGH" },
+    { id: "psg-exhaustion", anchor: "Exhaustion", source_file: "fixture.md", content: "Exhaustion penalties accumulate after forced marches.", category: "rules", confidence: "HIGH" },
+    { id: "wom-when-to-roll", anchor: "When to Roll", source_file: "fixture.md", content: "Roll dice when the outcome is uncertain and the stakes matter.", category: "rules", confidence: "HIGH" },
+    { id: "gm-exhaustion", anchor: "GM Exhaustion", source_file: "fixture.md", content: "Secret exhaustion penalties.", category: scoped ? "concepts" : "gm", confidence: "HIGH", ...(scoped ? { badge_scope: "game_master" } : {}) },
+  );
   const model = {
     concepts: {},
     things: { "the-thing-2": { name: "Big Thing", aliases: ["Huge Thing"], content: "A big thing.", source_file: "fixture.md" }, "gm-secret-thing": { name: "GM Secret Thing", aliases: ["Forbidden Alias"], content: "hidden gm thing", badge_scope: "game_master", source_file: "fixture.md" } },
@@ -368,6 +384,24 @@ async function main() {
   // REQ-210d — the legacy variant ships no `badge_scope` on its index entries.
   installFixture({ slug: LEGACY_SLUG, legacy: true });
 
+  await test("T829/REQ-674: pure search API tokenizes, scores, ranks, and totals deterministically", () => {
+    const entries = JSON.parse(readFileSync(join(DATA_DIR, "rulesets", SLUG, "index.json"), "utf-8"));
+    if (tokenizeSearchQuery("Death's Table!").join(" ") !== "death table") throw new Error("possessive/punctuation tokenization wrong");
+    if (tokenizeSearchQuery("the when to of roll dice").join(" ") !== "roll dice") throw new Error("stopword filtering wrong");
+    const death = entries.find((entry: any) => entry.id === "psg-death-table");
+    if (!(scoreSearchEntry(death, tokenizeSearchQuery("Death Table")) > 0)) throw new Error("scoreSearchEntry returned no score for a match");
+    const one = searchIndexWithTotal(entries, "Saves", 1);
+    if (one.hits.length !== 1 || one.total <= 1) throw new Error(`one-pass total wrong: ${JSON.stringify({ hits: one.hits.length, total: one.total })}`);
+    const a = searchIndex(entries, "When to roll dice", 8).map((entry: any) => entry.id);
+    const b = searchIndex(entries, "When to roll dice", 8).map((entry: any) => entry.id);
+    if (a.join(",") !== b.join(",") || a[0] !== "wom-when-to-roll") throw new Error(`ranking not deterministic or relevant miss: ${a.join(",")}`);
+    const ties = [
+      { id: "b", anchor: "Same", category: "x", content: "alpha" },
+      { id: "a", anchor: "Same", category: "x", content: "alpha" },
+    ];
+    if (searchIndex(ties, "alpha", 2).map((entry) => entry.id).join(",") !== "a,b") throw new Error("tie-break by id then anchor failed");
+  });
+
   await test("T651/REQ-558: tools serve with no active Novel", async () => {
     const p = await boot();
     const out = await call(p, `${SLUG}_lookup_thing`, { key: "the-thing-2" });
@@ -515,6 +549,50 @@ async function main() {
     const legacyGm = await call(p, `${LEGACY_SLUG}_search_rules`, { query: "hidden gm thing" });
     assertContains(legacyGm, "hidden gm thing", "GM sees the legacy entry");
     await kill(p);
+  });
+
+  await test("T829/REQ-674: golden queries rank relevant entries, stay compact, deterministic, and badge-scoped", async () => {
+    const p = await boot();
+    try {
+      await call(p, "manage_novel", { action: "create", name: "t829", ruleset: SLUG });
+      await call(p, "set_badge", { badge: "game_master" });
+      const golden: Array<[string, string]> = [
+        ["Saves", "psg-saves"],
+        ["Death Table", "psg-death-table"],
+        ["exhaustion", "psg-exhaustion"],
+        ["When to roll dice", "wom-when-to-roll"],
+        ["Death's Table!", "psg-death-table"],
+        ["the when to of roll dice", "wom-when-to-roll"],
+      ];
+      for (const [query, expected] of golden) {
+        const pkgOut = await call(p, `${SLUG}_search_rules`, { query });
+        const hostOut = await call(p, "manage_ruleset", { action: "search", slug: SLUG, query, max_results: 8 });
+        if (!pkgOut.includes(`"id":"${expected}"`)) throw new Error(`package search '${query}' missed ${expected} or output was not compact`);
+        if (!hostOut.includes(`"id":"${expected}"`)) throw new Error(`host search '${query}' missed ${expected} or output was not compact`);
+        if (pkgOut.includes(`"id": "${expected}"`) || hostOut.includes(`"id": "${expected}"`)) throw new Error(`search '${query}' emitted pretty-printed JSON`);
+        const decoyIndex = pkgOut.indexOf('"id":"decoy-');
+        if (decoyIndex >= 0 && pkgOut.indexOf(`"id":"${expected}"`) > decoyIndex) {
+          throw new Error(`package search '${query}' ranked ${expected} behind a decoy`);
+        }
+      }
+      const first = await call(p, "manage_ruleset", { action: "search", slug: SLUG, query: "Death Table", max_results: 8 });
+      const second = await call(p, "manage_ruleset", { action: "search", slug: SLUG, query: "Death Table", max_results: 8 });
+      if (first !== second) throw new Error("host search is not deterministic");
+      await call(p, "set_badge", { badge: "player" });
+      const playerPkg = await call(p, `${SLUG}_search_rules`, { query: "exhaustion" });
+      const playerHost = await call(p, "manage_ruleset", { action: "search", slug: SLUG, query: "exhaustion", max_results: 8 });
+      if (playerPkg.includes("gm-exhaustion") || playerHost.includes("gm-exhaustion")) {
+        throw new Error("player search disclosed the game-master exhaustion entry");
+      }
+      await call(p, "set_badge", { badge: "game_master" });
+      const gmHost = await call(p, "manage_ruleset", { action: "search", slug: SLUG, query: "exhaustion", max_results: 8 });
+      if (!gmHost.includes('"id":"gm-exhaustion"')) throw new Error("GM search omitted the game-master exhaustion entry");
+      await call(p, "set_badge", { badge: "player" });
+      const thingHost = await call(p, "manage_ruleset", { action: "search", query: "thing", slug: SLUG, max_results: 1 });
+      if (!thingHost.includes("[1 of 2 results]")) throw new Error(`existing thing query total changed: ${thingHost}`);
+    } finally {
+      await kill(p);
+    }
   });
 
   await test("T651/REQ-558d: spec_health reports installed packages and confidence", async () => {

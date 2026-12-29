@@ -10,6 +10,7 @@ import * as fs from "fs";
 import * as path from "path";
 import * as crypto from "crypto";
 import { createRng, sessionRoll } from "./core/rng.js";
+import { searchIndexWithTotal, type SearchResult } from "./core/ruleset-search.js";
 import { configNumber } from "./core/config.js";
 import { preflightFreeSpace, type FreeSpaceBytesFn } from "./core/state.js";
 import { isSafeSlug, resolveWithin } from "./core/data-dir.js";
@@ -1242,31 +1243,25 @@ export class RulesetManager {
     return total;
   }
 
-  // Full-text search over the hydrated index. Simple normalized substring
-  // scoring across id/anchor/content/category.
+  // REQ-674 — deterministic BM25-style ranking over the hydrated index through
+  // the pure ruleset-search module.
   // REQ-210d — `visible` is the badge-visibility seam. The host passes a
   // predicate so an entry the caller's badge cannot see is dropped before the
   // result limit and before any total count, including on the blank-query
   // path below; the library form (no predicate) is the unfiltered one, for
   // GM-only callers.
   search(slug: string, query: string, maxResults: number = 10, visible?: (entry: RulesetIndexEntry) => boolean): RulesetIndexEntry[] {
+    return this.searchWithTotal(slug, query, maxResults, visible).hits;
+  }
+
+  searchWithTotal(
+    slug: string,
+    query: string,
+    maxResults: number = 10,
+    visible?: (entry: RulesetIndexEntry) => boolean,
+  ): SearchResult<RulesetIndexEntry> {
     const pkg = this.hydrate(slug);
-    const allowed = visible ? pkg.index.filter(visible) : pkg.index;
-    const q = query.trim().toLowerCase();
-    if (!q) return allowed.slice(0, maxResults);
-    const scored: { entry: RulesetIndexEntry; score: number }[] = [];
-    for (const entry of allowed) {
-      const hay = `${entry.id} ${entry.anchor} ${entry.category} ${entry.content}`.toLowerCase();
-      let score = 0;
-      if (hay.includes(q)) score += 10;
-      for (const term of q.split(/\s+/)) {
-        if (term && hay.includes(term)) score += 2;
-      }
-      if (entry.id.includes(q) || entry.anchor.toLowerCase().includes(q)) score += 5;
-      if (score > 0) scored.push({ entry, score });
-    }
-    scored.sort((a, b) => b.score - a.score);
-    return scored.slice(0, maxResults).map((s) => s.entry);
+    return searchIndexWithTotal(pkg.index, query, maxResults, visible);
   }
 
   // Install a package bundle (the six files) under the install dir, validating

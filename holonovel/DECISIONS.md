@@ -4294,7 +4294,7 @@ specification cites nothing. This index reports the specification's citations, n
 record's evidence inventory. Checked by `npm run check-req-index` against T29's row and
 test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is H6's scope.
 
-1363 requirements; 754 name a test id, 4 name a non-test surface, 605 name nothing.
+1364 requirements; 755 name a test id, 4 name a non-test surface, 605 name nothing.
 
 | REQ | Title | Appendix E date | Evidence |
 | --- | --- | --- | --- |
@@ -5564,6 +5564,7 @@ test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is 
 | REQ-576 | Audited override | 2026-10-20 | T669 |
 | REQ-578 | Generated surface conformance | 2026-10-21 | T671 |
 | REQ-673 | Package surface declarations | 2026-12-28 | T828 |
+| REQ-674 | Ruleset index search ranking | 2026-12-29 | T829 |
 | REQ-577 | Composite session and turn actions | 2026-10-20 | T670 |
 | REQ-574 | Turn handles | 2026-10-20 | T667 |
 | REQ-579 | Legacy package rebuild | 2026-10-20 | T672 |
@@ -5683,3 +5684,22 @@ LCS and adds a shared extraction cache for `probe`, `annotate`, and `fidelity`.
 - **Rejected alternative:** keep the full-matrix DP and re-extract per command. The DP
   OOMs on large books and re-extraction repeats the largest cost three times; linear-space
   LCS and a bounded TMPDIR cache remove both without changing the fidelity formulas.
+
+### Ruleset search ranking — 2026-12-29
+
+Increment D replaces substring scoring and pretty-printed search hits with a pure
+deterministic BM25-style ranking module shared by `RulesetsManager.search` and both
+search surfaces.
+
+- **Before:** on the synthetic fixture (5 base entries + 32 lexical distractors + 5
+  golden entries), the four golden queries (`Saves`, `Death Table`, `exhaustion`,
+  `When to roll dice`) achieved recall@8 0/4; pretty-printed hit JSON for the top 8
+  results totaled 5,796 bytes / 1,449 tokens (bytes ÷ 4 estimator).
+- **After:** the same four queries achieve recall@8 4/4 with the expected entries
+  ranked first; compact JSON hits total 5,176 bytes / 1,294 tokens (−10.7% bytes,
+  −10.7% tokens). Existing `thing` query totals and badge-filtered counts are
+  preserved.
+- **Rejected alternatives:** keep substring scoring (misses tokenized, punctuation,
+  and field-weighted matches); add an external vector index (breaks offline,
+  deterministic operation and adds a dependency); keep pretty-printed JSON (larger
+  payloads without caller benefit).

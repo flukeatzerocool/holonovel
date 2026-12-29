@@ -7,14 +7,14 @@
     "ruleset_scope": "ruleset-free",
     "slug": null
   },
-  "reason": "Increment C spec update: REQ-670 amended for linear reading order, extraction cache, and auto-compare",
+  "reason": "Increment D spec update: REQ-674 added for ruleset search ranking",
   "ruleset_content_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "schema_version": 1,
   "scope": "reference-host",
-  "spec_hash": "68629d4500264d49a7cd10335a06a1e0f5df2560b7574e1789d01449f855f797",
+  "spec_hash": "f993f12b68baf89d8997c05923657b5032421cd70d2e0ef0f71b648c98f1b1f0",
   "terms": {
     "catalog_tokens": 31890,
-    "cold_start_ms": 672,
+    "cold_start_ms": 664,
     "conversion_fidelity": {
       "waived": "build-stage term; the record scope is the reference host and the dnd2024 package source is authored Markdown"
     },

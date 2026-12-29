@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-29 — Ruleset search ranking and golden retrieval tests (Increment D)
+
+Ruleset index search now uses deterministic tokenized BM25-style ranking shared across the host and package surfaces, returning compact hits and one-pass totals.
+
+- Before/after on the synthetic golden fixture: recall@8 rose from 0/4 to 4/4 for `Saves`, `Death Table`, `exhaustion`, and `When to roll dice`; top-8 hit payload fell from 5,796 bytes / 1,449 tokens to 5,176 bytes / 1,294 tokens (−10.7%) through compact JSON. Rejected alternatives: keep substring scoring, add an external vector index, or keep pretty JSON.
+- Adds `holonovel/src/core/ruleset-search.ts` (`tokenizeSearchQuery`, `scoreSearchEntry`, `searchIndex`, `searchIndexWithTotal`) with fixed field weights, 6.0 phrase bonus, stopword/punctuation/possessive normalization, coverage weighting, and id/anchor tie-break.
+- Routes `RulesetsManager.search`, package `search_rules`, and host `manage_ruleset (action: search)` through it; preserves badge filtering, adventure-hit merge, REQ-588 budget, and blank/no-match shapes, computing totals in one scoring pass with compact JSON.
+- Adds REQ-674/T829 and synthetic golden entries/distractors with pure and both-surface golden, punctuation, determinism, badge, compact, and total tests.
+- No numeric quality default, package-format fingerprint, or persisted Novel format changed.
+
 ## 2026-12-29 — Linear reading order, extraction cache, and real auto-compare (Increment C)
 
 Reading-order scoring is now linear-space over semantic block hashes, probe/annotate/fidelity share a bounded TMPDIR extraction cache, and `convert-source fidelity --auto-compare` emits real PyMuPDF comparison rows or a named fallback notice.

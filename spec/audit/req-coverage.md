@@ -628,4 +628,5 @@ Bucket legend: A = certain gap (no source citation) · B = needs review (cited, 
 | REQ-671 | Durable-parts package emission and build record | 5.18 Workflow Entry Points | E | T826 | — |
 | REQ-672 | Ruleset reload operation | 5.18 Workflow Entry Points | C | T827 | — |
 | REQ-673 | Package surface declarations | 5.3 Tools, Resources, and Lookups | C | T828 | — |
+| REQ-674 | Ruleset index search ranking | 5.3 Tools, Resources, and Lookups | C | T829 | — |
 

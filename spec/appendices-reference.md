@@ -1366,6 +1366,7 @@ date-stamps matching CHANGELOG entries.
 | REQ-576 | Audited override | 2026-10-20 |
 | REQ-578 | Generated surface conformance | 2026-10-21 |
 | REQ-673 | Package surface declarations | 2026-12-28 |
+| REQ-674 | Ruleset index search ranking | 2026-12-29 |
 | REQ-577 | Composite session and turn actions | 2026-10-20 |
 | REQ-574 | Turn handles | 2026-10-20 |
 | REQ-579 | Legacy package rebuild | 2026-10-20 |
@@ -2217,6 +2218,7 @@ diet.
 | T669 | Automated | Audited override: assert an Editor-badge bypass succeeds and records an audit entry; assert the same call under Player refuses. | REQ-576 |
 | T671 | Automated | Generated surface conformance: assert an ungrouped generated action fails `build-ruleset` naming it; assert a conformant package emits; assert a flagged installed package loads without blocking. | REQ-578 |
 | T828 | Automated | Package surface declarations and group balance: assert a package tool declares `group`, `phases`, and `mutation_class` with the kind-matched class; assert explicit non-default host-derived fields (`entry`, `ruleset`, `preconditions`, `successors`, `edges`) are rejected; assert the host derives `entry:false`, `ruleset:slug`, and empty lists; assert an over-ten group fails the package gate naming the group and count; assert a package with a group below two tools passes; assert an installed legacy or over-ten package loads flagged in `spec_health` without hydration; assert removing a flagged package clears its alerts and load failures. | REQ-673 |
+| T829 | Automated | Ruleset search ranking: assert tokenization strips punctuation and possessives, filters the fixed stopword list, and scores matches deterministically with fixed field weights and a phrase bonus; assert golden queries (`Saves`, `Death Table`, `exhaustion`, `When to roll dice`) and their punctuation/stopword variants rank the existing entries in top 8 on both package `search_rules` and host `manage_ruleset (action: search)`; assert compact JSON and one-pass totals, deterministic ties by id then anchor, badge filtering before limit/total, preserved existing `thing` totals, and failure messages naming query and expected entry. | REQ-674 |
 | T670 | Automated | Composite session and turn actions: assert `open_session` resumes, sets the badge, and returns a recap; assert `take_turn` returns a resolution, suggestions, and a handle; assert `close_session` returns a recap and saved context. | REQ-577 |
 | T667 | Automated | Turn handles: assert `take_turn` returns a handle; assert recording with it succeeds once and a replay refuses; assert recording without a handle refuses with a next step naming `take_turn`; assert a taken-but-unrecorded turn is reported as `[unrecorded-turn]` at close and that the close still succeeds. | REQ-574 |
 | T672 | Automated | Legacy package rebuild: assert a pre-contract package is reported for rebuild; assert a rebuilt package loads with declarations; assert a no-emitter package is deferred with its reason. | REQ-579 |
