@@ -31,7 +31,7 @@ emits, gates, installs, and records its recipe (REQ-671).
 |---|---|
 | `npm run build-ruleset <slug>=<path>` | Intake a source or durable-parts directory, emit, gate, install, and record the recipe |
 | `node scripts/emit-ruleset-package.mjs --parts <dir> --slug <slug> --out <dir>` | Built-in durable-parts emitter: emit, gate, install, and record the recipe |
-| `npm run ruleset:check -- <package-dir>` | Combined package gate before handoff (schema, model, ruleset-free replay) |
+| `npm run ruleset:check -- <package-dir> [--source <source.md>] [--record <record.json>]` | Combined package gate before handoff (schema, model with source anchors, ruleset-free replay; adds conversion-evidence verification with `--record`) |
 | `npm run build:covered-package` | Emit the covered reference fixture package |
 | `npm run check-fixture-emitter` | Freshness-gate the covered reference fixture emission |
 | `manage_ruleset (action: reload)` | Refresh changed package content and add or hide slugs in the running host |
@@ -66,12 +66,16 @@ only when a tool schema digest changed; restart the host only then (REQ-672).
 3. Construction (§6.4): write the ruleset profile, maps, and tables.
 4. Package step (§6.4.2): emit the declarative package (REQ-389) to the install
    directory, then run the combined package gate before handoff:
-   `npm run ruleset:check -- <package-dir>`. It runs the three checks —
-   `check-ruleset-package` (REQ-430 tool schemas and aggregate budget),
-   `check-ruleset-model` (REQ-559/REQ-559a model shape and optional-dice
-   default), and the ruleset-free replay `test-ruleset-nonovel --package`
-   (REQ-560/REQ-559a) — forwards each failing check's output, and names a
-   `fix:` remedy for every defect. A schema or model defect blocks handoff;
+   `npm run ruleset:check -- <package-dir> --source <source.md> [--record <record.json>]`.
+   It runs the three checks — `check-ruleset-package` (REQ-430 tool schemas and
+   aggregate budget), `check-ruleset-model` (REQ-559/REQ-559a/REQ-551 model
+   shape, anchor and cross-reference resolution, and optional-dice default), and
+   the ruleset-free replay `test-ruleset-nonovel --package` (REQ-560/REQ-559a) —
+   and adds `check-conversion-evidence --strict --record <record.json>` as a
+   fourth check when `--record` is supplied; it forwards each failing check's
+   output and names a `fix:` remedy for every defect. Pass `--source` for a
+   converted package (its absence fails the model gate); a non-converted package
+   warns when `--source` is omitted. A schema or model defect blocks handoff;
    duplicate entry/table names are advisory only.
 5. Verify (§6.5): run the convergence loop until no blocking findings remain.
 6. Call `manage_ruleset (action: reload)` so the running host scans the install
@@ -100,10 +104,11 @@ only when a tool schema digest changed; restart the host only then (REQ-672).
   finds gaps, it does not waive them).
 - Package step fails the manifest hash check: re-emit with
   `npm run build-ruleset <slug>=<path>`, re-run
-  `npm run ruleset:check -- <package-dir>`, and confirm the manifest matches
-  the indexed content before install.
+  `npm run ruleset:check -- <package-dir> --source <source.md>` (add
+  `--record <record.json>` to verify conversion evidence in the same pass), and
+  confirm the manifest matches the indexed content before install.
 - The running host reports a package-incompatible or stale slug: verify with
-  `npm run ruleset:check -- <package-dir>`, then call
+  `npm run ruleset:check -- <package-dir> --source <source.md>`, then call
   `manage_ruleset (action: reload)`. If reload warns `restart_required`, restart
   the host and confirm the slug with `manage_ruleset (action: list)`.
 
@@ -121,7 +126,7 @@ builder asks only Convert's questions and validates structure (Appendix G, H).
 | `npm run convert-source fidelity -- ... --out <record.json>` | Emit the Appendix G.5 structured conversion record |
 | `npx tsx holonovel/scripts/check-conversion-evidence.ts --strict --record <record.json>` | Verify the structured conversion evidence |
 | `npm run build-ruleset <slug>=<dir>` | Emit a durable-parts directory into an installed package |
-| `npm run ruleset:check -- <package-dir>` | Combined package gate before handoff |
+| `npm run ruleset:check -- <package-dir> [--source <source.md>] [--record <record.json>]` | Combined package gate before handoff, with source-anchor and conversion-evidence checks |
 | `npm run test:convert-tooling` | Self-tests for the `convert-source` tooling |
 
 **Source vs deployed.** Run every repository command from the workspace
@@ -137,22 +142,32 @@ only when a tool schema digest changed; restart the host only then (REQ-672).
 
 **Happy path.**
 
+**Two-pass extraction.** Pass 1 probes and annotates the source: record
+headings, derived anchors, and table candidates (`probe`, then `annotate`).
+Pass 2 measures fidelity and cross-verifies the converter, then closes the
+structured anchors in the package model before Build (`fidelity`, then the
+combined gate). Do not begin Build until pass 2 resolves every anchor and
+excluded table.
+
 1. Name the PDF/HTML/web source and the target ruleset.
-2. Probe a PDF source for hidden text layers, columns, tables, encryption,
-   scan/OCR need, and TOC bookmarks:
+2. Pass 1 — probe a PDF source for hidden text layers, columns, tables,
+   encryption, scan/OCR need, and TOC bookmarks:
    `npm run convert-source probe -- <source.pdf>`.
-3. Convert each source to Markdown, preserving structure and headings. For a
-   PDF, write annotated Markdown with page comments, unique anchors, and table
-   candidates (source unchanged):
+3. Pass 1 — convert each source to Markdown, preserving structure and
+   headings. For a PDF, write annotated Markdown with page comments, unique
+   anchors, and table candidates (source unchanged):
    `npm run convert-source annotate -- <source.pdf> --out <converted.md>`.
-4. Validate structure against Appendix G (source conversion) and Appendix H
-   (preparation checklist).
-5. Emit the Appendix G.5 structured record (supply `--comparison` rows or a
-   `--single-converter-justification`, and `--artifact` rows as needed):
+4. Pass 2 — validate structure against Appendix G (source conversion) and
+   Appendix H (preparation checklist).
+5. Pass 2 — emit the Appendix G.5 structured record (supply `--comparison`
+   rows or a `--single-converter-justification`, and `--artifact` rows as
+   needed):
    `npm run convert-source fidelity -- <source.pdf> --converted <converted.md> --out <record.json> --single-converter-justification "<reason>"`.
-6. Verify the conversion evidence:
-   `npx tsx holonovel/scripts/check-conversion-evidence.ts --strict --record <record.json>`
-   (or the DECISIONS.md G.5 table fallback when no structured record exists).
+6. Pass 2 — verify the conversion evidence and the package anchors together:
+   `npm run ruleset:check -- <package-dir> --source <converted.md> --record <record.json>`
+   (or `npx tsx holonovel/scripts/check-conversion-evidence.ts --strict --record <record.json>`
+   for the record alone, or the DECISIONS.md G.5 table fallback when no
+   structured record exists).
 7. Confirm the converted Markdown is Build-ready before handing off to the
    Build workflow.
 8. When the converted source is assembled into durable parts, write
@@ -178,12 +193,17 @@ only when a tool schema digest changed; restart the host only then (REQ-672).
   `--provenance hand-authored --justification "<reason>"`. A rejected record
   names the failing field or threshold — fix the record and re-run
   `npx tsx holonovel/scripts/check-conversion-evidence.ts --strict --record <record.json>`.
+- The model gate reports a missing `--source`, unresolved anchor, open
+  cross-reference, or registered excluded table: run
+  `npm run ruleset:check -- <package-dir> --source <converted.md>` (the emitter
+  falls back to `<package-dir>/converted-source.md` when present), fix the
+  named entry or heading, and re-check.
 - A durable-parts emission fails `ruleset.json` schema validation: fix the
   offending key or path and re-run
   `npm run build-ruleset <slug>=<dir>` or the built-in emitter, whose direct
   invocation removes failed output and leaves the installed package untouched;
-  confirm with `npm run ruleset:check -- <package-dir>`, then call
-  `manage_ruleset (action: reload)` and restart only if reload warns
+  confirm with `npm run ruleset:check -- <package-dir> --source <converted.md> [--record <record.json>]`,
+  then call `manage_ruleset (action: reload)` and restart only if reload warns
   `restart_required`.
 
 ### V.3 Synthesize

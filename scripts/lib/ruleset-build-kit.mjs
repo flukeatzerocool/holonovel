@@ -188,10 +188,14 @@ export function backupInstallDir(outDir, installDir, slug) {
 // and refuses to finalize on any defect: REQ-430 (tool schemas), REQ-559
 // (model shape) and REQ-560 (ruleset-free replay). Returns the combined output;
 // callers treat a non-null message as a refusal.
-export function runPackageGates(dir, repoRoot) {
+export function runPackageGates(dir, repoRoot, opts = {}) {
+  const source = opts.source ?? (fs.existsSync(path.join(dir, "converted-source.md"))
+    ? path.join(dir, "converted-source.md")
+    : null);
+  const modelArgs = source ? [dir, "--source", source] : [dir];
   const gates = [
     ["scripts/check-ruleset-package.ts", [dir]],
-    ["scripts/check-ruleset-model.ts", [dir]],
+    ["scripts/check-ruleset-model.ts", modelArgs],
     ["holonovel/scripts/test-ruleset-nonovel.ts", ["--package", dir]],
   ];
   const failures = [];
@@ -222,10 +226,10 @@ export function writePackageFiles(outDir, files) {
 export function emitFromBaseline({ slug, name, repoRoot, scriptDir, argv, defaultBaselineDir }) {
   const opts = parseBuildArgs(argv, {
     baseline: "baselineDir", out: "out", "dry-run": "dryRun", "no-backup": "noBackup", json: "json",
-    staged: "staged",
+    staged: "staged", source: "source",
   });
   if (opts.help) {
-    console.log(`usage: node scripts/ruleset-builds/${slug}/build-package.mjs [--baseline <dir>] [--out <dir>] [--dry-run] [--staged] [--no-backup] [--json]`);
+    console.log(`usage: node scripts/ruleset-builds/${slug}/build-package.mjs [--baseline <dir>] [--out <dir>] [--source <path>] [--dry-run] [--staged] [--no-backup] [--json]`);
     return 0;
   }
   // REQ-397 — do not invent an in-tree state directory. Same precedence as the
@@ -316,7 +320,7 @@ export function emitFromBaseline({ slug, name, repoRoot, scriptDir, argv, defaul
   // installed package untouched.
   const staging = `${outDir}.staging-${process.pid}`;
   writePackageFiles(staging, files);
-  const failures = runPackageGates(staging, repoRoot);
+  const failures = runPackageGates(staging, repoRoot, { source: typeof opts.source === "string" ? opts.source : undefined });
   if (failures) {
     fs.rmSync(staging, { recursive: true, force: true });
     console.error(`\npackage gates failed (REQ-430) — ${slug} not finalized:\n${failures}`);

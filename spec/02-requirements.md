@@ -624,7 +624,7 @@ mechanically verified by `scripts/validate.ts`. When a spec revision adds a new
 | REQ-452 | T542 (conversion-evidence checker) |
 | REQ-453 | T543 (validated by scripts/validate.ts) |
 | REQ-454 | T544 (validated by scripts/validate.ts) |
-| REQ-551 | builder-side — assembly-time structural checks (scripts/validate.ts) |
+| REQ-551 | T638 (scripts/check-ruleset-model.ts) |
 | REQ-559 | T652 (scripts/check-ruleset-model) |
 | REQ-562 | T655 (scripts/lib/front-matter) |
 | REQ-582 | T681 |
@@ -635,8 +635,12 @@ mechanically verified by `scripts/validate.ts`. When a spec revision adds a new
 The Convert entry point SHALL provide `convert-source` with `probe`, `annotate`, and `fidelity` subcommands for PDF sources per Appendix G.3, G.5, and G.6. Mandatory PDF utilities SHALL be checked in fixed order, and a missing utility SHALL exit 1 naming it, with optional PyMuPDF falling back to poppler. Fidelity SHALL compute order-insensitive content fidelity, separate reading order, and OCR confidence, emit the Appendix G.5 record with provenance and `source_workflow`, and require a justification for hand-authored records. Verification SHALL reject unknown flags and validate the structured record, exiting non-zero only under `--strict`. *Acceptance criterion:* T825 exercises probe, annotate, fidelity, and structured-record validation. _Check:_ T825.
 
 **REQ-551 — Extraction structural verification.**
-Before a ruleset package is assembled, the builder SHALL run deterministic structural checks over the extracted model: every indexed anchor SHALL resolve to a source heading, every extracted entry SHALL carry a source anchor, and every declared cross-reference SHALL close against the index. A failed check SHALL block assembly and name the offending entries. The checks SHALL run without model inference.
-*Acceptance criterion:* a model with an unresolved anchor or an open cross-reference blocks assembly with the entries named. _Check:_ T638.
+At handoff and installation, `check-ruleset-model` SHALL verify each `source_anchor` resolves to an index id or anchor, each index anchor resolves to a source heading, and each `references` or `cross_refs` id closes against the index.
+A failure names the offending entry and anchor or id.
+With `--source`, anchors resolve via collision-safe `deriveAnchor`; converted packages fail without it, non-converted packages warn or check source.
+In the converted package, an excluded table passes unregistered and fails if a tool registers it.
+The checks SHALL run without model inference.
+*Acceptance criterion:* an unresolved anchor, open cross-reference, or registered excluded table fails naming it; a converted package without `--source` fails. _Check:_ T638.
 
 **REQ-551a — Extractor divergence flags (Part a).**
 WHEN independent verification (REQ-275, REQ-276) re-extracts ruleset content, per-entry divergence between the builder's model and the verifier's model SHALL be recorded as a disposition item rather than silently reconciled. A divergence record SHALL name the entry, the differing fields, and both source anchors. An entry at or above the confidence floor (REQ-011) SHALL NOT be overwritten without the recorded disposition.

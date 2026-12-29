@@ -34,7 +34,10 @@ function test(name: string, fn: () => void): void {
 function assert(cond: boolean, msg: string): void { if (!cond) throw new Error(msg); }
 
 function runGate(dir: string): { code: number; out: string } {
-  const r = spawnSync("npx", ["tsx", GATE, dir], { encoding: "utf-8" });
+  return runGateWith(dir, []);
+}
+function runGateWith(dir: string, args: string[]): { code: number; out: string } {
+  const r = spawnSync("npx", ["tsx", GATE, dir, ...args], { encoding: "utf-8" });
   return { code: r.status ?? -1, out: (r.stdout ?? "") + (r.stderr ?? "") };
 }
 
@@ -479,12 +482,211 @@ test("T681/REQ-582: a goal-matched action with routing text passes", () => {
   assert(r.code === 0, `expected exit 0, got ${r.code}: ${r.out}`);
 });
 
+// T638/REQ-551 — structural anchors, cross-references, source-heading
+// resolution, source-policy gating, and excluded-table registration. The
+// converted fixture carries derived anchors ("Dice", "notes", collision anchor
+// "notes-1") and a source markdown file whose repeated "Notes" heading proves
+// the collision-safe `deriveAnchor` path.
+function writeSource(name: string, headings: string[]): string {
+  const file = join(TMP, name);
+  writeFileSync(file, `${headings.map((h) => `## ${h}\n`).join("\n")}`);
+  return file;
+}
+
+function convertedParts(): any {
+  const p: any = goodParts();
+  p.packageFormat = PACKAGE_FORMAT;
+  p.sourceWorkflow = "convert";
+  p.index = [
+    { id: "thing-1", anchor: "Dice", source_file: "f.md", content: "x", confidence: "HIGH" },
+    { id: "notes-1", anchor: "notes", source_file: "f.md", content: "n", confidence: "HIGH" },
+    { id: "notes-2", anchor: "notes-1", source_file: "f.md", content: "n2", confidence: "HIGH" },
+  ];
+  p.model.things["thing-1"].source_anchor = "Dice";
+  p.model.generation_tables["gen-1"].structure_verified = true;
+  return p;
+}
+
+function writeConvertedSource(name: string, headings = ["Dice", "Notes", "Notes"]): string {
+  return writeSource(name, headings);
+}
+
+test("T638/REQ-551: converted package without --source fails; with a source file or directory passes", () => {
+  const dir = join(TMP, "convert-source-policy");
+  emitPackage(dir, convertedParts());
+  const without = runGate(dir);
+  assert(without.code === 1, `converted package without --source must fail, got ${without.code}: ${without.out}`);
+  assert(without.out.includes("--source"), `missing-source finding does not name --source: ${without.out}`);
+  assert(without.out.includes("fix:"), `missing-source finding lacks a remedy: ${without.out}`);
+
+  const sourceFile = writeConvertedSource("converted-source-file.md");
+  const withFile = runGateWith(dir, ["--source", sourceFile]);
+  assert(withFile.code === 0, `--source file must resolve the converted fixture, got ${withFile.code}: ${withFile.out}`);
+
+  const sourceDir = join(TMP, "converted-source-dir");
+  mkdirSync(sourceDir, { recursive: true });
+  writeFileSync(join(sourceDir, "f.md"), readFileSync(sourceFile, "utf-8"));
+  const withDir = runGateWith(dir, ["--source", sourceDir]);
+  assert(withDir.code === 0, `--source directory must resolve source_file f.md, got ${withDir.code}: ${withDir.out}`);
+});
+
+test("T638/REQ-551: missing source heading, source file, or model anchor fails naming entry, anchor/file, and fix", () => {
+  const dir = join(TMP, "convert-missing-anchor");
+  emitPackage(dir, convertedParts());
+  const missingHeading = writeConvertedSource("missing-anchor-source.md", ["Notes", "Notes"]);
+  const r = runGateWith(dir, ["--source", missingHeading]);
+  assert(r.code === 1, `missing source heading must fail, got ${r.code}: ${r.out}`);
+  assert(r.out.includes("thing-1"), `missing-heading finding omits the entry: ${r.out}`);
+  assert(r.out.includes("Dice"), `missing-heading finding omits the anchor: ${r.out}`);
+  assert(r.out.includes("fix:"), `missing-heading finding lacks a remedy: ${r.out}`);
+
+  const sourceDir = join(TMP, "missing-anchor-dir");
+  mkdirSync(sourceDir, { recursive: true });
+  writeFileSync(join(sourceDir, "other.md"), "## Dice\n## Notes\n## Notes\n");
+  const missingFile = runGateWith(dir, ["--source", sourceDir]);
+  assert(missingFile.code === 1, `missing source file must fail, got ${missingFile.code}: ${missingFile.out}`);
+  assert(missingFile.out.includes("f.md"), `missing-file finding omits the file: ${missingFile.out}`);
+  assert(missingFile.out.includes("fix:"), `missing-file finding lacks a remedy: ${missingFile.out}`);
+
+  const badModel = convertedParts();
+  badModel.model.things["thing-1"].source_anchor = "ghost-anchor";
+  const badDir = join(TMP, "convert-missing-model-anchor");
+  emitPackage(badDir, badModel);
+  const modelRun = runGateWith(badDir, ["--source", missingHeading]);
+  assert(modelRun.code === 1, `unresolved model source_anchor must fail, got ${modelRun.code}: ${modelRun.out}`);
+  assert(modelRun.out.includes("thing-1") && modelRun.out.includes("ghost-anchor"), `model anchor finding omits entry/anchor: ${modelRun.out}`);
+  assert(modelRun.out.includes("fix:"), `model anchor finding lacks a remedy: ${modelRun.out}`);
+});
+
+// @branch REQ-551 references
+// @branch REQ-551 cross-refs
+test("T638/REQ-551: open cross_refs/references id fails naming entry and id; closed ids pass", () => {
+  const source = writeConvertedSource("cross-ref-source.md");
+
+  const openRefs = convertedParts();
+  openRefs.model.things["thing-1"].cross_refs = ["ghost-id"];
+  const refsDir = join(TMP, "convert-open-cross-refs");
+  emitPackage(refsDir, openRefs);
+  const refsRun = runGateWith(refsDir, ["--source", source]);
+  assert(refsRun.code === 1, `open cross_refs must fail, got ${refsRun.code}: ${refsRun.out}`);
+  assert(refsRun.out.includes("thing-1") && refsRun.out.includes("ghost-id"), `cross_refs finding omits entry/id: ${refsRun.out}`);
+  assert(refsRun.out.includes("fix:"), `cross_refs finding lacks a remedy: ${refsRun.out}`);
+
+  const openReferences = convertedParts();
+  openReferences.model.info.core_mechanic.references = ["ghost-id"];
+  const referencesDir = join(TMP, "convert-open-references");
+  emitPackage(referencesDir, openReferences);
+  const referencesRun = runGateWith(referencesDir, ["--source", source]);
+  assert(referencesRun.code === 1, `open references must fail, got ${referencesRun.code}: ${referencesRun.out}`);
+  assert(referencesRun.out.includes("core_mechanic") && referencesRun.out.includes("ghost-id"), `references finding omits entry/id: ${referencesRun.out}`);
+  assert(referencesRun.out.includes("fix:"), `references finding lacks a remedy: ${referencesRun.out}`);
+
+  const closed = convertedParts();
+  closed.model.things["thing-1"].references = ["thing-1", { id: "notes-1" }];
+  closed.model.things["thing-1"].cross_refs = ["notes-2"];
+  const closedDir = join(TMP, "convert-closed-refs");
+  emitPackage(closedDir, closed);
+  const closedRun = runGateWith(closedDir, ["--source", source]);
+  assert(closedRun.code === 0, `closed references/cross_refs must pass, got ${closedRun.code}: ${closedRun.out}`);
+});
+
+test("T638/REQ-551: non-converted package warns without --source and checks source with it", () => {
+  const dir = join(TMP, "nonconverted-source-policy");
+  emitPackage(dir, goodParts());
+  const plain = runGate(dir);
+  assert(plain.code === 0, `non-converted package without --source must stay conformant, got ${plain.code}: ${plain.out}`);
+  assert(/warn/i.test(plain.out) && /skipp?ed/i.test(plain.out), `non-converted run omits the source-skip warning: ${plain.out}`);
+  assert(plain.out.includes("--source"), `source-skip warning omits --source: ${plain.out}`);
+
+  const source = writeSource("nonconverted-source.md", ["Thing"]);
+  const checked = runGateWith(dir, ["--source", source]);
+  assert(checked.code === 0, `non-converted package with matching --source must pass, got ${checked.code}: ${checked.out}`);
+
+  const badParts = goodParts();
+  badParts.index[0].anchor = "Nope";
+  const badDir = join(TMP, "nonconverted-bad-source");
+  emitPackage(badDir, badParts);
+  const bad = runGateWith(badDir, ["--source", source]);
+  assert(bad.code === 1, `non-converted package with unmatched --source must fail, got ${bad.code}: ${bad.out}`);
+  assert(bad.out.includes("Nope") && bad.out.includes("fix:"), `non-converted source failure omits anchor/remedy: ${bad.out}`);
+});
+
+test("T638/REQ-551: converted excluded table passes unregistered and fails when registered by a tool", () => {
+  const source = writeConvertedSource("excluded-table-source.md");
+  const unregistered = convertedParts();
+  delete unregistered.model.generation_tables["gen-1"].structure_verified;
+  unregistered.model.generation_tables["gen-1"].structure_excluded = "merged column in source table";
+  const okDir = join(TMP, "excluded-table-unregistered");
+  emitPackage(okDir, unregistered);
+  const ok = runGateWith(okDir, ["--source", source]);
+  assert(ok.code === 0, `excluded unregistered table must pass, got ${ok.code}: ${ok.out}`);
+
+  const tableTool = convertedParts();
+  delete tableTool.model.generation_tables["gen-1"].structure_verified;
+  tableTool.model.generation_tables["gen-1"].structure_excluded = "merged column in source table";
+  tableTool.tools.push({
+    name: "gen_table", title: "Gen Table",
+    description: "Roll on the generation table. Use when: rolling. Do NOT use when: other — use core_mechanic.",
+    kind: "table", group: "table", phases: ["scene"], collection: "generation_tables",
+    inputSchema: { type: "object", properties: {} },
+  });
+  const tableDir = join(TMP, "excluded-table-registered-table");
+  emitPackage(tableDir, tableTool);
+  const tableRun = runGateWith(tableDir, ["--source", source]);
+  assert(tableRun.code === 1, `excluded table registered by a table tool must fail, got ${tableRun.code}: ${tableRun.out}`);
+  assert(tableRun.out.includes("gen-1") && tableRun.out.includes("fix:"), `excluded-table failure omits entry/remedy: ${tableRun.out}`);
+
+  const lookupTool = convertedParts();
+  delete lookupTool.model.generation_tables["gen-1"].structure_verified;
+  lookupTool.model.generation_tables["gen-1"].structure_excluded = "merged column in source table";
+  lookupTool.tools.push({
+    name: "lookup_gen", title: "Lookup Gen",
+    description: "Look up a generation table row. Use when: resolving. Do NOT use when: other — use core_mechanic.",
+    kind: "lookup", group: "lookup", phases: ["scene"], collection: "generation_tables",
+    inputSchema: { type: "object", properties: { key: { type: "string", description: "k" } }, required: ["key"] },
+  });
+  const lookupDir = join(TMP, "excluded-table-registered-lookup");
+  emitPackage(lookupDir, lookupTool);
+  const lookupRun = runGateWith(lookupDir, ["--source", source]);
+  assert(lookupRun.code === 1, `excluded table registered by a lookup tool must fail, got ${lookupRun.code}: ${lookupRun.out}`);
+  assert(lookupRun.out.includes("gen-1") && lookupRun.out.includes("fix:"), `excluded-table lookup failure omits entry/remedy: ${lookupRun.out}`);
+});
+
+test("T638/REQ-551: ruleset:check forwards --source and --record and rejects unknown flags", () => {
+  const dir = join(TMP, "ruleset-check-source");
+  emitPackage(dir, convertedParts());
+  const source = writeConvertedSource("ruleset-check-source.md");
+
+  const without = spawnSync("npx", ["tsx", CHECK_RULESET, dir], { cwd: REPO_ROOT, encoding: "utf-8" });
+  const withoutOut = `${without.stdout ?? ""}${without.stderr ?? ""}`;
+  assert(without.status === 1, `converted package without --source must fail ruleset:check, got ${without.status}: ${withoutOut}`);
+  assert(withoutOut.includes("--source"), `ruleset:check failure omits --source: ${withoutOut}`);
+
+  const withSource = spawnSync("npx", ["tsx", CHECK_RULESET, dir, "--source", source], { cwd: REPO_ROOT, encoding: "utf-8" });
+  const withSourceOut = `${withSource.stdout ?? ""}${withSource.stderr ?? ""}`;
+  assert(withSource.status === 0, `ruleset:check --source must pass the converted fixture, got ${withSource.status}: ${withSourceOut}`);
+  assert(withSourceOut.includes("3/3 checks passed"), `ruleset:check summary changed unexpectedly: ${withSourceOut}`);
+
+  const recordPath = join(TMP, "ruleset-check-record.json");
+  writeFileSync(recordPath, JSON.stringify({ schema_version: 1 }, null, 2));
+  const withRecord = spawnSync("npx", ["tsx", CHECK_RULESET, dir, "--source", source, "--record", recordPath], { cwd: REPO_ROOT, encoding: "utf-8" });
+  const withRecordOut = `${withRecord.stdout ?? ""}${withRecord.stderr ?? ""}`;
+  assert(withRecord.status === 1, `bad --record must fail ruleset:check, got ${withRecord.status}: ${withRecordOut}`);
+  assert(withRecordOut.includes("check-conversion-evidence"), `--record gate not named: ${withRecordOut}`);
+  assert(withRecordOut.includes("structured record"), `conversion-evidence failure not forwarded: ${withRecordOut}`);
+
+  const badFlag = spawnSync("npx", ["tsx", CHECK_RULESET, dir, "--bogus"], { cwd: REPO_ROOT, encoding: "utf-8" });
+  const badFlagOut = `${badFlag.stdout ?? ""}${badFlag.stderr ?? ""}`;
+  assert(badFlag.status === 1, `unknown flag must exit 1, got ${badFlag.status}: ${badFlagOut}`);
+  assert(badFlagOut.includes("unknown flag"), `unknown-flag diagnostic missing: ${badFlagOut}`);
+});
+
 test("T685/REQ-585: a converted table marked verified passes", () => {
   const parts: any = goodParts();
   parts.model.generation_tables["gen-1"].structure_verified = true;
   const dir = join(TMP, "convert-verified");
   emitPackage(dir, { ...parts, sourceWorkflow: "convert" });
-  const r = runGate(dir);
+  const r = runGateWith(dir, ["--source", writeSource("convert-verified-source.md", ["Thing"])]);
   assert(r.code === 0, `expected exit 0, got ${r.code}: ${r.out}`);
 });
 
@@ -493,7 +695,7 @@ test("T685/REQ-585: a converted table excluded with a reason passes", () => {
   parts.model.generation_tables["gen-1"].structure_excluded = "merged column in source table";
   const dir = join(TMP, "convert-excluded");
   emitPackage(dir, { ...parts, sourceWorkflow: "convert" });
-  const r = runGate(dir);
+  const r = runGateWith(dir, ["--source", writeSource("convert-excluded-source.md", ["Thing"])]);
   assert(r.code === 0, `expected exit 0, got ${r.code}: ${r.out}`);
 });
 
@@ -501,7 +703,7 @@ test("T685/REQ-585: an unmarked converted table fails naming it", () => {
   const parts: any = goodParts();
   const dir = join(TMP, "convert-unmarked");
   emitPackage(dir, { ...parts, sourceWorkflow: "convert" });
-  const r = runGate(dir);
+  const r = runGateWith(dir, ["--source", writeSource("convert-unmarked-source.md", ["Thing"])]);
   assert(r.code === 1, `expected exit 1, got ${r.code}: ${r.out}`);
   assert(r.out.includes("generation_tables 'gen-1' has no structure verification"), `missing converted-table defect: ${r.out}`);
 });
@@ -1093,6 +1295,103 @@ test("T542/REQ-452: structured --record validates fields, thresholds, dispositio
   const missingRecord = join(TMP, "record-missing.json");
   const missingFile = spawnSync("npx", ["tsx", CONVERSION_GATE, "--strict", "--record", missingRecord], { encoding: "utf-8" });
   assert((missingFile.status ?? -1) === 2, `missing --record input must exit 2, got ${missingFile.status}`);
+});
+
+test("T542/REQ-452: OCR scan floor and confidence are coupled", () => {
+  const CONVERSION_GATE = join(REPO_ROOT, "holonovel", "scripts", "check-conversion-evidence.ts");
+  const runRecord = (record: any) => {
+    const file = join(TMP, `ocr-record-${Math.random().toString(36).slice(2)}.json`);
+    writeFileSync(file, JSON.stringify(record, null, 2));
+    const r = spawnSync("npx", ["tsx", CONVERSION_GATE, "--strict", "--record", file], { encoding: "utf-8" });
+    return { code: r.status ?? -1, out: `${r.stdout ?? ""}${r.stderr ?? ""}` };
+  };
+
+  const lowNoOcr = conversionRecordFixture();
+  lowNoOcr.ocr = { used: false, confidence: null, mean_chars_per_page: 120 };
+  const lowRun = runRecord(lowNoOcr);
+  assert(lowRun.code === 1, `below-floor scan without OCR must fail strict: ${lowRun.out}`);
+  assert(lowRun.out.includes("ocr") && /floor|200/.test(lowRun.out), `OCR floor failure not named: ${lowRun.out}`);
+
+  const lowOcr = conversionRecordFixture();
+  lowOcr.ocr = { used: true, confidence: 82, mean_chars_per_page: 120 };
+  const ocrRun = runRecord(lowOcr);
+  assert(ocrRun.code === 0, `below-floor scan with OCR confidence 82 must pass strict: ${ocrRun.out}`);
+
+  const nullConfidence = conversionRecordFixture();
+  nullConfidence.ocr = { used: true, confidence: null, mean_chars_per_page: 120 };
+  const nullRun = runRecord(nullConfidence);
+  assert(nullRun.code === 1, `OCR used with null confidence must fail strict: ${nullRun.out}`);
+  assert(nullRun.out.includes("ocr.confidence"), `OCR confidence failure not named: ${nullRun.out}`);
+
+  const strayConfidence = conversionRecordFixture();
+  strayConfidence.ocr = { used: false, confidence: 80, mean_chars_per_page: 1200 };
+  const strayRun = runRecord(strayConfidence);
+  assert(strayRun.code === 1, `ocr.used false with a confidence must fail strict: ${strayRun.out}`);
+  assert(strayRun.out.includes("ocr.confidence"), `stray OCR confidence failure not named: ${strayRun.out}`);
+});
+
+test("T542/REQ-452: DECISIONS cross-converter disagreements require a disposition", () => {
+  const CONVERSION_GATE = join(REPO_ROOT, "holonovel", "scripts", "check-conversion-evidence.ts");
+  const runDecisions = (text: string) => {
+    const file = join(TMP, `decisions-cross-${Math.random().toString(36).slice(2)}.md`);
+    writeFileSync(file, text);
+    const r = spawnSync("npx", ["tsx", CONVERSION_GATE, "--strict", "--decisions", file], { encoding: "utf-8" });
+    return { code: r.status ?? -1, out: `${r.stdout ?? ""}${r.stderr ?? ""}` };
+  };
+
+  const unresolved = runDecisions(
+    decisionsFallbackFixture({ cross: "cross-converter: poppler vs PyMuPDF, 3 disagreements" }),
+  );
+  assert(unresolved.code === 1, `unresolved cross-converter disagreements must fail strict: ${unresolved.out}`);
+  assert(unresolved.out.includes("disposition"), `disposition finding not named: ${unresolved.out}`);
+  assert(unresolved.out.includes("3 disagreements"), `offending line not named: ${unresolved.out}`);
+
+  const resolved = runDecisions(
+    decisionsFallbackFixture({ cross: "cross-converter: poppler vs PyMuPDF, 3 disagreements waived after review" }),
+  );
+  assert(resolved.code === 0, `dispositioned disagreements must pass strict: ${resolved.out}`);
+});
+
+test("T542/REQ-452: --record takes precedence over DECISIONS, and hand-authored needs justification", () => {
+  const CONVERSION_GATE = join(REPO_ROOT, "holonovel", "scripts", "check-conversion-evidence.ts");
+  const run = (args: string[]) => {
+    const r = spawnSync("npx", ["tsx", CONVERSION_GATE, ...args], { encoding: "utf-8" });
+    return { code: r.status ?? -1, out: `${r.stdout ?? ""}${r.stderr ?? ""}` };
+  };
+
+  const badDecisions = join(TMP, "precedence-bad-decisions.md");
+  writeFileSync(badDecisions, decisionsFallbackFixture({ omitTrial: true }));
+  const goodDecisions = join(TMP, "precedence-good-decisions.md");
+  writeFileSync(goodDecisions, decisionsFallbackFixture());
+  const goodRecord = join(TMP, "precedence-good-record.json");
+  writeFileSync(goodRecord, JSON.stringify(conversionRecordFixture(), null, 2));
+  const badRecordObj = conversionRecordFixture();
+  badRecordObj.pages = [];
+  const badRecord = join(TMP, "precedence-bad-record.json");
+  writeFileSync(badRecord, JSON.stringify(badRecordObj, null, 2));
+
+  const recordWins = run(["--strict", "--decisions", badDecisions, "--record", goodRecord]);
+  assert(recordWins.code === 0, `valid --record must take precedence over bad DECISIONS: ${recordWins.out}`);
+
+  const recordFails = run(["--strict", "--decisions", goodDecisions, "--record", badRecord]);
+  assert(recordFails.code === 1, `invalid --record must fail even with good DECISIONS: ${recordFails.out}`);
+
+  const handAuthored = conversionRecordFixture();
+  handAuthored.provenance = "hand-authored";
+  handAuthored.justification = "   ";
+  const handFile = join(TMP, "precedence-hand-authored.json");
+  writeFileSync(handFile, JSON.stringify(handAuthored, null, 2));
+  const handRun = run(["--strict", "--record", handFile]);
+  assert(handRun.code === 1, `hand-authored record with blank justification must fail strict: ${handRun.out}`);
+  assert(handRun.out.includes("justification"), `hand-authored justification failure not named: ${handRun.out}`);
+
+  const handGood = conversionRecordFixture();
+  handGood.provenance = "hand-authored";
+  handGood.justification = "Manually reconciled against the scanned table on page 2.";
+  const handGoodFile = join(TMP, "precedence-hand-authored-good.json");
+  writeFileSync(handGoodFile, JSON.stringify(handGood, null, 2));
+  const handGoodRun = run(["--strict", "--record", handGoodFile]);
+  assert(handGoodRun.code === 0, `justified hand-authored record must pass strict: ${handGoodRun.out}`);
 });
 
 // T802/REQ-196h — red row for I5. A declared create reports the stored roster

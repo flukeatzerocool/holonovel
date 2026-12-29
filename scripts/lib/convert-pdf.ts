@@ -897,6 +897,17 @@ export function validateConversionRecord(value: unknown): string[] {
     ) {
       errors.push("ocr.mean_chars_per_page: must be a non-negative number");
     }
+    if (ocr.used === false && ocr.confidence !== null) {
+      errors.push("ocr.confidence: must be null when ocr.used is false — fix: set ocr.confidence to null or record ocr.used: true with a 0-100 confidence");
+    }
+    if (
+      typeof ocr.mean_chars_per_page === "number" &&
+      Number.isFinite(ocr.mean_chars_per_page) &&
+      ocr.mean_chars_per_page < SCAN_CHAR_FLOOR &&
+      ocr.used !== true
+    ) {
+      errors.push(`ocr.used: mean_chars_per_page ${ocr.mean_chars_per_page} is below the ${SCAN_CHAR_FLOOR}-character scan floor — fix: run OCR and record ocr.used: true with a 0-100 confidence`);
+    }
   }
 
   if (!Array.isArray(value.pages)) {
@@ -1085,9 +1096,14 @@ export function evaluateDecisionsFallback(text: string): DecisionsFallbackResult
   const pendingInTable = table.rows.some((row) => fallbackDisposition(row.disposition) === "pending");
   const pendingInWaivers = /\bpending\b/i.test(waivers);
   const justificationLine = text.split("\n").some((line) => /^\s*Justification\s*:\s*\S/i.test(line));
-  const crossLine = text
-    .split("\n")
-    .some((line) => /cross[- ]?converter/i.test(line) || /\[single-converter\]/i.test(line));
+  const crossLines = text.split("\n").filter((line) => /cross[- ]?converter/i.test(line));
+  const crossLine = crossLines.length > 0 || /\[single-converter\]/i.test(text);
+  const unresolvedCrossLine = crossLines.find((line) => {
+    const match = line.match(/(\d+)\s+disagreements?/i);
+    if (!match) return false;
+    if (Number(match[1]) <= 0) return false;
+    return !/\b(?:fixed|waived|resolved)\b/i.test(line);
+  });
   const readingOrder = text.split("\n").some((line) => /reading[- ]?order/i.test(line));
 
   const checks: ConversionCheck[] = [
@@ -1113,6 +1129,12 @@ export function evaluateDecisionsFallback(text: string): DecisionsFallbackResult
         trialRows.every((row) => row.fidelity !== null && row.fidelity >= PHASE1_FIDELITY_FLOOR),
     },
     { label: "cross-converter verification recorded in DECISIONS.md (5)/(6)", ok: crossLine },
+    {
+      label: unresolvedCrossLine
+        ? `cross-converter disagreements require a fixed/waived/resolved disposition: ${unresolvedCrossLine.trim()}`
+        : "cross-converter disagreements carry a fixed/waived/resolved disposition",
+      ok: unresolvedCrossLine === undefined,
+    },
     { label: "Justification line recorded in DECISIONS.md (G.5)", ok: justificationLine },
     { label: "reading-order metric recorded separately (G.2)", ok: readingOrder },
     {

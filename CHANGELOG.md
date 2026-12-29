@@ -1,5 +1,47 @@
 # Changelog
 
+## 2026-12-28 — Anchor, table, OCR, and cross-reference integrity (Increment F)
+
+Enforces REQ-551 structurally in `check-ruleset-model` and tightens
+conversion-evidence checks before handoff and installation.
+
+- Adds `--source <file-or-dir>` to `scripts/check-ruleset-model.ts` through the
+  shared args parser: every model entry `source_anchor` resolves to an index id
+  or anchor, every `references`/`cross_refs` id closes against the index id set,
+  and source headings resolve through the server's collision-safe `deriveAnchor`;
+  a converted package without `--source` fails naming the flag, a non-converted
+  package without it warns, and a non-converted package with it checks source;
+  a converted `structure_excluded` table passes unregistered and fails when a
+  table or collection lookup tool registers it; every finding names a `fix:`
+  remedy.
+- Forwards `--source` and `--record` through `scripts/check-ruleset.ts` (the
+  `--record` path adds a fourth `check-conversion-evidence --strict --record`
+  gate), the shared build kit (`runPackageGates`/`emitFromBaseline`), the
+  built-in emitter, and `runRebuildWithGates` for staged converted packages.
+- Couples OCR confidence and mean characters per page to the inherited
+  200-character scan floor in `validateConversionRecord`, and rejects a
+  DECISIONS fallback cross-converter line with a non-zero disagreement count and
+  no `fixed`/`waived`/`resolved` disposition in `evaluateDecisionsFallback`;
+  `--record` precedence and hand-authored justification remain enforced.
+- Amends REQ-551 to handoff/installation timing and the structural gate,
+  updates its §5.2 coverage-map row, Appendix E row, Appendix F T638/T542 rows,
+  G.3 table-extraction and OCR rules, G.5 record/fallback rules, V.1/V.2
+  combined flags and two-pass extraction guidance, and the DECISIONS.md REQ-551
+  disposition; no numeric default changed.
+- Extends `holonovel/scripts/test-ruleset-gates.ts` with `T638/REQ-551:` cases
+  (converted fixture, source file/directory, missing source/anchor, open
+  `references`/`cross_refs`, source-policy warning, excluded table registration,
+  `ruleset:check` forwarding) and `T542/REQ-452:` cases (OCR floor/confidence,
+  cross-converter disposition, `--record` precedence, hand-authored
+  justification); red observed first (8 new failures), green after (61 passed,
+  0 failed).
+- Regenerated surfaces: `holonovel.md`, `spec/build-phase-map.md`,
+  `holonovel/src/generated/g7-attestation.ts`, and
+  `spec/audit/performance-record.json`; fingerprints, tool definitions,
+  registers, README markers, and tool-surface budgets showed no drift. REQ count
+  and requirement-index rows unchanged (622 REQs, 1362 index rows); REQ-551
+  boundary body 547 → 758 characters, REQ-452 unchanged at 758.
+
 ## 2026-12-28 — Operator command map and source-vs-deployed guidance (Increment E)
 
 Makes canonical Convert/Build commands discoverable in the operator runbooks,

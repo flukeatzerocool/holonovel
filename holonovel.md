@@ -1207,7 +1207,7 @@ mechanically verified by `scripts/validate.ts`. When a spec revision adds a new
 | REQ-452 | T542 (conversion-evidence checker) |
 | REQ-453 | T543 (validated by scripts/validate.ts) |
 | REQ-454 | T544 (validated by scripts/validate.ts) |
-| REQ-551 | builder-side — assembly-time structural checks (scripts/validate.ts) |
+| REQ-551 | T638 (scripts/check-ruleset-model.ts) |
 | REQ-559 | T652 (scripts/check-ruleset-model) |
 | REQ-562 | T655 (scripts/lib/front-matter) |
 | REQ-582 | T681 |
@@ -1218,8 +1218,12 @@ mechanically verified by `scripts/validate.ts`. When a spec revision adds a new
 The Convert entry point SHALL provide `convert-source` with `probe`, `annotate`, and `fidelity` subcommands for PDF sources per Appendix G.3, G.5, and G.6. Mandatory PDF utilities SHALL be checked in fixed order, and a missing utility SHALL exit 1 naming it, with optional PyMuPDF falling back to poppler. Fidelity SHALL compute order-insensitive content fidelity, separate reading order, and OCR confidence, emit the Appendix G.5 record with provenance and `source_workflow`, and require a justification for hand-authored records. Verification SHALL reject unknown flags and validate the structured record, exiting non-zero only under `--strict`. *Acceptance criterion:* T825 exercises probe, annotate, fidelity, and structured-record validation. _Check:_ T825.
 
 **REQ-551 — Extraction structural verification.**
-Before a ruleset package is assembled, the builder SHALL run deterministic structural checks over the extracted model: every indexed anchor SHALL resolve to a source heading, every extracted entry SHALL carry a source anchor, and every declared cross-reference SHALL close against the index. A failed check SHALL block assembly and name the offending entries. The checks SHALL run without model inference.
-*Acceptance criterion:* a model with an unresolved anchor or an open cross-reference blocks assembly with the entries named. _Check:_ T638.
+At handoff and installation, `check-ruleset-model` SHALL verify each `source_anchor` resolves to an index id or anchor, each index anchor resolves to a source heading, and each `references` or `cross_refs` id closes against the index.
+A failure names the offending entry and anchor or id.
+With `--source`, anchors resolve via collision-safe `deriveAnchor`; converted packages fail without it, non-converted packages warn or check source.
+In the converted package, an excluded table passes unregistered and fails if a tool registers it.
+The checks SHALL run without model inference.
+*Acceptance criterion:* an unresolved anchor, open cross-reference, or registered excluded table fails naming it; a converted package without `--source` fails. _Check:_ T638.
 
 **REQ-551a — Extractor divergence flags (Part a).**
 WHEN independent verification (REQ-275, REQ-276) re-extracts ruleset content, per-entry divergence between the builder's model and the verifier's model SHALL be recorded as a disposition item rather than silently reconciled. A divergence record SHALL name the entry, the differing fields, and both source anchors. An entry at or above the confidence floor (REQ-011) SHALL NOT be overwritten without the recorded disposition.
@@ -11031,7 +11035,7 @@ date-stamps matching CHANGELOG entries.
 | REQ-548d | Machine-readable decision options | 2026-09-26 |
 | REQ-067d | Task-map intent routing | 2026-09-26 |
 | REQ-114c | Tool-selection coverage (Part c) | 2026-10-21 |
-| REQ-551 | Extraction structural verification | 2026-09-26 |
+| REQ-551 | Extraction structural verification | 2026-12-28 |
 | REQ-551a | Extractor divergence flags (Part a) | 2026-09-26 |
 | REQ-552 | TDQS conformance contract | 2026-10-02 |
 | REQ-553 | Tool-definition hard gates | 2026-12-28 |
@@ -11742,7 +11746,7 @@ diet.
 | T539 | Automated | Pattern Buffer partial-run disposition: a Pattern Buffer execution recording fewer verdicts than the scoped set without a fingerprint-rule reason or an operator-acceptance entry naming each skipped sub-workflow fails handoff verification; with such an entry, the run passes. | REQ-141l |
 | T540 | Automated | Blocking classification single source: assert every sub-workflow marked blocking in its prose pass criterion appears in the §6.6 exit-criteria blocking list, and vice versa; a conflict is a process-compliance finding. | REQ-142c |
 | T541 | Automated | Vendor manifest verification: run `holonovel/scripts/check-vendor-manifest.ts` against `narrative_world_model/MANIFEST.md` — assert every hash-bearing row matches its source file's recomputed SHA-256, that every row carries an absolute `https://source_url`, and that a modified vendor source file or a row with its URL deleted fails the strict check until the manifest entry is re-audited or the URL restored. | REQ-451, REQ-451a |
-| T542 | Automated | Conversion evidence verification: run `holonovel/scripts/check-conversion-evidence.ts` against DECISIONS.md or a structured `--record <json>` — assert a ruleset-free or Markdown-only build reports "conversion not selected — waived" and exits zero; assert unknown flags exit 1; assert `--strict` alone turns findings into exit 1 (report-only exits 0); assert a structured G.5 record or DECISIONS G.5 table fallback is validated for required fields, types, non-empty arrays, thresholds (90% content, 70% Phase-1 trial row), dispositions with no `pending`, provenance justification for hand-authored records, reading-order separation, and cross-converter or `[single-converter]` recording; assert prose percentages and reading-order lines are ignored. | REQ-452 |
+| T542 | Automated | Conversion evidence verification: run `holonovel/scripts/check-conversion-evidence.ts` against DECISIONS.md or a structured `--record <json>` — assert a ruleset-free or Markdown-only build reports "conversion not selected — waived" and exits zero; assert unknown flags exit 1; assert `--strict` alone turns findings into exit 1 (report-only exits 0); assert a structured G.5 record or DECISIONS G.5 table fallback is validated for required fields, types, non-empty arrays, thresholds (90% content, 70% Phase-1 trial row), dispositions with no `pending`, provenance justification for hand-authored records, reading-order separation, and cross-converter or `[single-converter]` recording; assert OCR confidence and mean characters per page couple to the 200-character scan floor (below the floor requires `ocr.used: true` with a 0-100 confidence, `ocr.used: false` requires null confidence); assert cross-converter disagreements require a `fixed`/`waived`/`resolved` disposition in the structured record and the DECISIONS fallback; assert `--record` takes precedence over DECISIONS when both are supplied, and blank hand-authored justification fails; assert prose percentages and reading-order lines are ignored. | REQ-452 |
 | T543 | Automated | Extraction evidence-map parity: assert every REQ in §5.2 has a coverage-map row or an explicit non-harness disposition; assert a §5.2 REQ lacking both fails validation. | REQ-453 |
 | T544 | Automated | Intended-gap whitelist discipline: assert `npm run validate` exits non-zero when a whitelisted REQ is cited in server source without a disposition; assert a builder-side whitelisted REQ passes; assert REQ-067 is absent from the intended-gap whitelist and buckets to C when source-cited and exercised. | REQ-454 |
 | T545 | Automated | Event log append: append two observations and assert deterministic ordinals 1 then 2 in append order, reproduced on replay with the same inputs; after a restart the retained ordinals survive and the next append continues at the next ordinal. | REQ-455 |
@@ -11857,7 +11861,7 @@ diet.
 | T635 | Automated | Machine-readable decision options: a `[NEED_INPUT]` decision carries a structured option set matching its text options. | REQ-548d |
 | T636 | Automated | Task-map intent routing: discovery returns an example invocation per category reflecting live registrations. | REQ-067d |
 | T637 | Automated | Tool-selection coverage: assert every registered action has a curated intent whose expected action it is; assert a fixture selecting a sibling action records a wrong selection naming both actions; assert the recorded threshold matches §6.5. | REQ-114c |
-| T638 | Automated | Extraction structural verification: DECISIONS.md records the structural-check disposition. | REQ-551 |
+| T638 | Automated | Extraction structural verification: run `check-ruleset-model` over fixtures and converted test packages — assert every `source_anchor` resolves to an index id or anchor, every declared `references` or `cross_refs` id closes against the index id set, and index/model anchors resolve to collision-safe derived source headings via `deriveAnchor` under `--source`; assert a converted package without `--source` fails naming the flag and `fix:`, a non-converted package without `--source` warns and passes, and a non-converted package with `--source` checks its source; assert a missing source file, missing heading, or unresolved anchor names the entry, anchor or file, and remedy; assert a converted `structure_excluded` table passes unregistered and fails when a `kind: "table"` or collection lookup tool registers it; assert `ruleset:check` forwards `--source` and `--record` (as a fourth `check-conversion-evidence --strict --record` gate) and rejects unknown flags. | REQ-551 |
 | T639 | Automated | Extractor divergence flags: DECISIONS.md records the divergence-disposition policy. | REQ-551a |
 | T640 | Automated | Play-loop orientation token: `badge_briefing` includes the orientation token under each AI role, and it survives a minimal briefing budget. | REQ-412a |
 | T641 | Automated | Narration grounding set: a state-mutating response carries a grounding set when validation is enabled. | REQ-312e |
@@ -12176,8 +12180,9 @@ mode used for a copy-protected source SHALL be recorded in DECISIONS.md (2).
 **Table extraction.** Extract table structure with a table-aware extractor; do not rely on
 text extraction, which linearizes rows and cells. Verify row and column counts against the
 G.1 table dimensions and score table fidelity with a structure-aware metric (for example
-TEDS). A table whose structure cannot be recovered is an artifact with disposition
-`pending`.
+TEDS). A table whose structure cannot be recovered is recorded in the package model with a
+non-empty `structure_excluded` reason and SHALL remain unregistered: a table tool or a
+lookup tool on that table collection that registers it fails the model gate.
 
 **Multi-page table reassembly.** Detect table fragments split across page breaks.
 Continuation indicators include: a header row repeated on the subsequent page, the
@@ -12193,9 +12198,10 @@ category in DECISIONS.md (5). Every mechanical image receives a `pending` dispos
 
 **OCR fallback.** After text extraction, count extracted characters per page. If the
 mean across sampled pages is below 200 characters, the PDF is likely scan-based.
-Attempt OCR with the engine and language recorded in DECISIONS.md (2). Flag OCR
-output as a converted source with a `converted-from-scan` annotation in
-DECISIONS.md (5).
+Attempt OCR with the engine and language recorded in DECISIONS.md (2), recording
+`ocr.used: true`, a 0-100 `ocr.confidence`, and `ocr.mean_chars_per_page` in the G.5
+record; `ocr.used: false` records `ocr.confidence: null`. Flag OCR output as a
+converted source with a `converted-from-scan` annotation in DECISIONS.md (5).
 
 ### G.4 HTML-Specific Protocol
 
@@ -12267,13 +12273,19 @@ narrative:
 requires a non-empty `justification`. Content fidelity is checked at 90% per content-type
 row and the Phase-1 trial at 70%; `reading_order.score` is recorded separately and never
 compared to those thresholds; no `pending` disposition is emitted. Verification reads the
-record with `check-conversion-evidence --record <json>`.
+record with `check-conversion-evidence --record <json>`, which takes precedence over the
+DECISIONS.md fallback when both are supplied. A record whose `ocr.mean_chars_per_page` is
+below the 200-character scan floor requires `ocr.used: true` and a 0-100 `ocr.confidence`;
+`ocr.used: false` requires `ocr.confidence: null`. A cross-converter comparison with a
+non-zero disagreement count requires a `fixed`, `waived`, or `resolved` disposition.
 
 **DECISIONS.md fallback.** Where the legacy DECISIONS.md form is used, verification parses
 only the G.5 table above, requires a defined `phase-1 trial` row, and requires a non-empty
 `Justification:` line plus a cross-converter line or a `[single-converter]` finding with
-justification. Reading-order lines and prose percentages are not fidelity records and
-SHALL NOT be compared to the thresholds.
+justification. A cross-converter line stating a non-zero disagreement count SHALL carry a
+`fixed`, `waived`, or `resolved` disposition; otherwise verification fails naming the line.
+Reading-order lines and prose percentages are not fidelity records and SHALL NOT be
+compared to the thresholds.
 
 Additional context (diff narrative, converter parameters, sampling-phase results) MAY
 follow the table as prose.
@@ -14045,7 +14057,7 @@ emits, gates, installs, and records its recipe (REQ-671).
 |---|---|
 | `npm run build-ruleset <slug>=<path>` | Intake a source or durable-parts directory, emit, gate, install, and record the recipe |
 | `node scripts/emit-ruleset-package.mjs --parts <dir> --slug <slug> --out <dir>` | Built-in durable-parts emitter: emit, gate, install, and record the recipe |
-| `npm run ruleset:check -- <package-dir>` | Combined package gate before handoff (schema, model, ruleset-free replay) |
+| `npm run ruleset:check -- <package-dir> [--source <source.md>] [--record <record.json>]` | Combined package gate before handoff (schema, model with source anchors, ruleset-free replay; adds conversion-evidence verification with `--record`) |
 | `npm run build:covered-package` | Emit the covered reference fixture package |
 | `npm run check-fixture-emitter` | Freshness-gate the covered reference fixture emission |
 | `manage_ruleset (action: reload)` | Refresh changed package content and add or hide slugs in the running host |
@@ -14080,12 +14092,16 @@ only when a tool schema digest changed; restart the host only then (REQ-672).
 3. Construction (§6.4): write the ruleset profile, maps, and tables.
 4. Package step (§6.4.2): emit the declarative package (REQ-389) to the install
    directory, then run the combined package gate before handoff:
-   `npm run ruleset:check -- <package-dir>`. It runs the three checks —
-   `check-ruleset-package` (REQ-430 tool schemas and aggregate budget),
-   `check-ruleset-model` (REQ-559/REQ-559a model shape and optional-dice
-   default), and the ruleset-free replay `test-ruleset-nonovel --package`
-   (REQ-560/REQ-559a) — forwards each failing check's output, and names a
-   `fix:` remedy for every defect. A schema or model defect blocks handoff;
+   `npm run ruleset:check -- <package-dir> --source <source.md> [--record <record.json>]`.
+   It runs the three checks — `check-ruleset-package` (REQ-430 tool schemas and
+   aggregate budget), `check-ruleset-model` (REQ-559/REQ-559a/REQ-551 model
+   shape, anchor and cross-reference resolution, and optional-dice default), and
+   the ruleset-free replay `test-ruleset-nonovel --package` (REQ-560/REQ-559a) —
+   and adds `check-conversion-evidence --strict --record <record.json>` as a
+   fourth check when `--record` is supplied; it forwards each failing check's
+   output and names a `fix:` remedy for every defect. Pass `--source` for a
+   converted package (its absence fails the model gate); a non-converted package
+   warns when `--source` is omitted. A schema or model defect blocks handoff;
    duplicate entry/table names are advisory only.
 5. Verify (§6.5): run the convergence loop until no blocking findings remain.
 6. Call `manage_ruleset (action: reload)` so the running host scans the install
@@ -14114,10 +14130,11 @@ only when a tool schema digest changed; restart the host only then (REQ-672).
   finds gaps, it does not waive them).
 - Package step fails the manifest hash check: re-emit with
   `npm run build-ruleset <slug>=<path>`, re-run
-  `npm run ruleset:check -- <package-dir>`, and confirm the manifest matches
-  the indexed content before install.
+  `npm run ruleset:check -- <package-dir> --source <source.md>` (add
+  `--record <record.json>` to verify conversion evidence in the same pass), and
+  confirm the manifest matches the indexed content before install.
 - The running host reports a package-incompatible or stale slug: verify with
-  `npm run ruleset:check -- <package-dir>`, then call
+  `npm run ruleset:check -- <package-dir> --source <source.md>`, then call
   `manage_ruleset (action: reload)`. If reload warns `restart_required`, restart
   the host and confirm the slug with `manage_ruleset (action: list)`.
 
@@ -14135,7 +14152,7 @@ builder asks only Convert's questions and validates structure (Appendix G, H).
 | `npm run convert-source fidelity -- ... --out <record.json>` | Emit the Appendix G.5 structured conversion record |
 | `npx tsx holonovel/scripts/check-conversion-evidence.ts --strict --record <record.json>` | Verify the structured conversion evidence |
 | `npm run build-ruleset <slug>=<dir>` | Emit a durable-parts directory into an installed package |
-| `npm run ruleset:check -- <package-dir>` | Combined package gate before handoff |
+| `npm run ruleset:check -- <package-dir> [--source <source.md>] [--record <record.json>]` | Combined package gate before handoff, with source-anchor and conversion-evidence checks |
 | `npm run test:convert-tooling` | Self-tests for the `convert-source` tooling |
 
 **Source vs deployed.** Run every repository command from the workspace
@@ -14151,22 +14168,32 @@ only when a tool schema digest changed; restart the host only then (REQ-672).
 
 **Happy path.**
 
+**Two-pass extraction.** Pass 1 probes and annotates the source: record
+headings, derived anchors, and table candidates (`probe`, then `annotate`).
+Pass 2 measures fidelity and cross-verifies the converter, then closes the
+structured anchors in the package model before Build (`fidelity`, then the
+combined gate). Do not begin Build until pass 2 resolves every anchor and
+excluded table.
+
 1. Name the PDF/HTML/web source and the target ruleset.
-2. Probe a PDF source for hidden text layers, columns, tables, encryption,
-   scan/OCR need, and TOC bookmarks:
+2. Pass 1 — probe a PDF source for hidden text layers, columns, tables,
+   encryption, scan/OCR need, and TOC bookmarks:
    `npm run convert-source probe -- <source.pdf>`.
-3. Convert each source to Markdown, preserving structure and headings. For a
-   PDF, write annotated Markdown with page comments, unique anchors, and table
-   candidates (source unchanged):
+3. Pass 1 — convert each source to Markdown, preserving structure and
+   headings. For a PDF, write annotated Markdown with page comments, unique
+   anchors, and table candidates (source unchanged):
    `npm run convert-source annotate -- <source.pdf> --out <converted.md>`.
-4. Validate structure against Appendix G (source conversion) and Appendix H
-   (preparation checklist).
-5. Emit the Appendix G.5 structured record (supply `--comparison` rows or a
-   `--single-converter-justification`, and `--artifact` rows as needed):
+4. Pass 2 — validate structure against Appendix G (source conversion) and
+   Appendix H (preparation checklist).
+5. Pass 2 — emit the Appendix G.5 structured record (supply `--comparison`
+   rows or a `--single-converter-justification`, and `--artifact` rows as
+   needed):
    `npm run convert-source fidelity -- <source.pdf> --converted <converted.md> --out <record.json> --single-converter-justification "<reason>"`.
-6. Verify the conversion evidence:
-   `npx tsx holonovel/scripts/check-conversion-evidence.ts --strict --record <record.json>`
-   (or the DECISIONS.md G.5 table fallback when no structured record exists).
+6. Pass 2 — verify the conversion evidence and the package anchors together:
+   `npm run ruleset:check -- <package-dir> --source <converted.md> --record <record.json>`
+   (or `npx tsx holonovel/scripts/check-conversion-evidence.ts --strict --record <record.json>`
+   for the record alone, or the DECISIONS.md G.5 table fallback when no
+   structured record exists).
 7. Confirm the converted Markdown is Build-ready before handing off to the
    Build workflow.
 8. When the converted source is assembled into durable parts, write
@@ -14192,12 +14219,17 @@ only when a tool schema digest changed; restart the host only then (REQ-672).
   `--provenance hand-authored --justification "<reason>"`. A rejected record
   names the failing field or threshold — fix the record and re-run
   `npx tsx holonovel/scripts/check-conversion-evidence.ts --strict --record <record.json>`.
+- The model gate reports a missing `--source`, unresolved anchor, open
+  cross-reference, or registered excluded table: run
+  `npm run ruleset:check -- <package-dir> --source <converted.md>` (the emitter
+  falls back to `<package-dir>/converted-source.md` when present), fix the
+  named entry or heading, and re-check.
 - A durable-parts emission fails `ruleset.json` schema validation: fix the
   offending key or path and re-run
   `npm run build-ruleset <slug>=<dir>` or the built-in emitter, whose direct
   invocation removes failed output and leaves the installed package untouched;
-  confirm with `npm run ruleset:check -- <package-dir>`, then call
-  `manage_ruleset (action: reload)` and restart only if reload warns
+  confirm with `npm run ruleset:check -- <package-dir> --source <converted.md> [--record <record.json>]`,
+  then call `manage_ruleset (action: reload)` and restart only if reload warns
   `restart_required`.
 
 ### V.3 Synthesize

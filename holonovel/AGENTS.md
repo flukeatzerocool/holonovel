@@ -458,7 +458,7 @@ data live in the deployed data directory. Root scripts run as
 | `npm run convert-source probe` / `annotate` / `fidelity` | Probe a PDF, write annotated Markdown, and emit the Appendix G.5 conversion record | Source repository root (root script) |
 | `npx tsx holonovel/scripts/check-conversion-evidence.ts --strict --record <record.json>` | Verify structured conversion evidence | Source repository root |
 | `npm run build-ruleset <slug>=<path>` | Intake a source or durable-parts directory, emit, gate, install, and record the recipe | Source repository root (root script) |
-| `npm run ruleset:check -- <package-dir>` | Run the combined package gate before handoff | Source repository root (root script) |
+| `npm run ruleset:check -- <package-dir> [--source <source.md>] [--record <record.json>]` | Run the combined package gate before handoff, with source-anchor and conversion-evidence checks | Source repository root (root script) |
 | `npm run update-rulesets` | Print the per-package compatibility report | Source repository root (root script) |
 | `npm run update -- --packages-only` | Reconcile stale packages and user data | Source repository root (root script) |
 | `manage_ruleset (action: reload)` | Refresh changed package content in the running host | Running host (MCP tool) |

@@ -1,7 +1,7 @@
 #!/usr/bin/env npx tsx
 /**
  * check-ruleset-model.ts — model-shape gate for a built ruleset package
- * (REQ-559). [gate]
+ * (REQ-559, REQ-551). [gate]
  *
  * `check-ruleset-package` validates the declared tool schemas (REQ-430); this
  * gate validates the package MODEL those tools resolve against, closing the
@@ -17,24 +17,48 @@
  *   (d) no table entry keeps only an auto-generated `${file}-${headers}-${rows}`
  *       key without a human `name`;
  *   (g) every `create` tool carries a resolvable `model.creation[tool.name]`
- *       declaration (REQ-042g).
+ *       declaration (REQ-042g);
+ *   (h) REQ-551 structural integrity: every declared `source_anchor` resolves
+ *       to an index id or anchor, every `references`/`cross_refs` id closes
+ *       against the index id set, and with `--source` index anchors resolve to
+ *       derived, collision-safe source headings via the server's `deriveAnchor`.
+ *       A converted package requires `--source`; a non-converted package warns
+ *       without it and checks source when it is given. A converted
+ *       `structure_excluded` table passes unregistered and fails when a table
+ *       or collection lookup tool registers it.
  *
  * Every violation names its remedy (` — fix: ...`, REQ-430/REQ-553).
  *
- * Usage: npx tsx scripts/check-ruleset-model.ts <package-dir> [--report-only]
+ * Usage: npx tsx scripts/check-ruleset-model.ts <package-dir> [--source <file-or-dir>] [--report-only]
  * Exit codes: 0 = conformant (or report-only clean), 1 = violations, 2 = fatal.
  */
-import { readFileSync, existsSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync, existsSync, readdirSync, statSync } from "node:fs";
+import { basename, join } from "node:path";
+import { handleHelp, parseValueFlag, rejectUnknown } from "./lib/args.js";
+import { deriveAnchor } from "../holonovel/src/core/anchors.js";
 
+const USAGE = `Usage: check-ruleset-model <package-dir> [--source <file-or-dir>] [--report-only]
+Validates <package-dir>/model.json against the REQ-559/REQ-551 model contract.
+  --source <path>   source Markdown file or directory for anchor resolution
+  --report-only     print findings and exit 0
+  --help, -h        show this message
+`;
 const argv = process.argv.slice(2);
-if (argv.includes("--help") || argv.includes("-h")) {
-  console.log("Usage: check-ruleset-model <package-dir> [--report-only]");
-  console.log("Validates <package-dir>/model.json against the REQ-559 model contract.");
-  process.exit(0);
-}
+handleHelp(argv, USAGE);
+rejectUnknown(
+  argv,
+  new Set(["--report-only", "--source", "--help", "-h"]),
+  USAGE,
+  new Set(["--source"]),
+);
 const reportOnly = argv.includes("--report-only");
-const dir = argv.find((a) => !a.startsWith("-"));
+const sourceRequested = argv.includes("--source");
+const sourceArg = parseValueFlag(argv, "--source");
+if (sourceRequested && (sourceArg === null || sourceArg.trim() === "")) {
+  console.error("FATAL: missing value for --source — usage: check-ruleset-model <package-dir> [--source <file-or-dir>]");
+  process.exit(2);
+}
+const dir = argv.find((a) => !a.startsWith("-") && a !== sourceArg);
 if (!dir) { console.error("FATAL: no package directory given — usage: check-ruleset-model <package-dir>"); process.exit(2); }
 
 const modelPath = join(dir, "model.json");
@@ -45,11 +69,17 @@ if (!existsSync(toolsPath)) { console.error(`FATAL: ${toolsPath} not found`); pr
 let model: Record<string, any>;
 let tools: Record<string, any>[];
 let manifest: Record<string, any> = {};
+let indexEntries: Record<string, any>[] = [];
 try {
   model = JSON.parse(readFileSync(modelPath, "utf-8"));
   tools = JSON.parse(readFileSync(toolsPath, "utf-8"));
   const manifestPath = join(dir, "manifest.json");
   if (existsSync(manifestPath)) manifest = JSON.parse(readFileSync(manifestPath, "utf-8"));
+  const indexPath = join(dir, "index.json");
+  if (existsSync(indexPath)) {
+    const parsedIndex = JSON.parse(readFileSync(indexPath, "utf-8"));
+    if (Array.isArray(parsedIndex)) indexEntries = parsedIndex;
+  }
 } catch (e) { console.error(`FATAL: package JSON is invalid: ${(e as Error).message}`); process.exit(2); }
 
 const normId = (s: unknown) => String(s ?? "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
@@ -75,15 +105,178 @@ function backingEntry(model: Record<string, any>, toolName: string): any {
 
 const violations: string[] = [];
 
+function isRecordObject(value: unknown): value is Record<string, any> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+const anchorKey = (value: unknown) => String(value ?? "").trim().toLowerCase();
+
+// REQ-551 — index id/anchor sets used by the structural checks.
+const indexIds = new Set<string>();
+const indexAnchors = new Set<string>();
+for (const entry of indexEntries) {
+  if (!isRecordObject(entry)) continue;
+  if (typeof entry.id === "string" && entry.id.trim()) indexIds.add(anchorKey(entry.id));
+  if (typeof entry.anchor === "string" && entry.anchor.trim()) indexAnchors.add(anchorKey(entry.anchor));
+}
+
+function checkStructuralRefs(label: string, entry: Record<string, any>): void {
+  if (entry.source_anchor !== undefined) {
+    if (typeof entry.source_anchor !== "string" || entry.source_anchor.trim() === "") {
+      violations.push(`${label} source_anchor must be a non-empty string — fix: set source_anchor to an index entry id or anchor`);
+    } else if (!indexIds.has(anchorKey(entry.source_anchor)) && !indexAnchors.has(anchorKey(entry.source_anchor))) {
+      violations.push(`${label} source_anchor '${entry.source_anchor}' does not resolve to an index entry id or anchor — fix: add the anchor to index.json or correct source_anchor`);
+    }
+  }
+  for (const field of ["references", "cross_refs"] as const) {
+    const raw = entry[field];
+    if (raw === undefined) continue;
+    const items = Array.isArray(raw) ? raw : [raw];
+    for (const item of items) {
+      const id = isRecordObject(item) ? item.id : item;
+      if (typeof id !== "string" || id.trim() === "") {
+        violations.push(`${label} ${field} entry has no string id — fix: name a referenced index entry id in ${field}`);
+        continue;
+      }
+      if (indexIds.has(anchorKey(id))) continue;
+      violations.push(`${label} ${field} id '${id}' does not close against index.json — fix: add the referenced entry id to index.json or remove the stale ${field} id`);
+    }
+  }
+}
+
+function deriveFileAnchors(markdown: string): Set<string> {
+  const existingRaw = new Set<string>();
+  const anchors = new Set<string>();
+  let inFence = false;
+  for (const line of markdown.split("\n")) {
+    if (/^\s*(?:```|~~~)/.test(line)) { inFence = !inFence; continue; }
+    if (inFence) continue;
+    const match = line.match(/^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$/);
+    if (!match) continue;
+    const heading = match[1].trim();
+    if (!heading) continue;
+    const anchor = deriveAnchor(heading, undefined, existingRaw);
+    existingRaw.add(anchor);
+    anchors.add(anchor.toLowerCase());
+  }
+  return anchors;
+}
+
+interface SourceBundle {
+  isSingleFile: boolean;
+  files: Map<string, Set<string>>;
+  singleAnchors: Set<string>;
+  singleName: string;
+}
+
+function loadSourceBundle(path: string): SourceBundle | null {
+  if (!existsSync(path)) return null;
+  let info: ReturnType<typeof statSync>;
+  try { info = statSync(path); } catch { return null; }
+  if (info.isDirectory()) {
+    const files = new Map<string, Set<string>>();
+    const walk = (current: string) => {
+      for (const dirent of readdirSync(current, { withFileTypes: true })) {
+        const full = join(current, dirent.name);
+        if (dirent.isDirectory()) walk(full);
+        else if (dirent.isFile() && dirent.name.toLowerCase().endsWith(".md")) {
+          files.set(basename(dirent.name).toLowerCase(), deriveFileAnchors(readFileSync(full, "utf-8")));
+        }
+      }
+    };
+    walk(path);
+    return { isSingleFile: false, files, singleAnchors: new Set(), singleName: "" };
+  }
+  const anchors = deriveFileAnchors(readFileSync(path, "utf-8"));
+  return {
+    isSingleFile: true,
+    files: new Map([[basename(path).toLowerCase(), anchors]]),
+    singleAnchors: anchors,
+    singleName: path,
+  };
+}
+
+// REQ-551 — every model entry and index entry that declares a source_anchor or
+// reference closes against the index; sources are checked when provided.
+for (const [collName, coll] of Object.entries(model)) {
+  if (!isRecordObject(coll)) continue;
+  for (const [key, entry] of Object.entries(coll)) {
+    if (!isRecordObject(entry)) continue;
+    checkStructuralRefs(`model.${collName} '${key}'`, entry);
+  }
+}
+indexEntries.forEach((entry, position) => {
+  if (!isRecordObject(entry)) return;
+  const id = typeof entry.id === "string" && entry.id.trim() ? entry.id : `#${position}`;
+  checkStructuralRefs(`index entry '${id}'`, entry);
+});
+
+const isConverted = manifest.source_workflow === "convert";
+if (!sourceArg && !isConverted) {
+  console.log("WARN: non-converted package — source heading/anchor resolution skipped; pass --source <file-or-dir> to check index anchors against source headings");
+}
+let sourceBundle: SourceBundle | null = null;
+if (sourceArg) {
+  sourceBundle = loadSourceBundle(sourceArg);
+  if (!sourceBundle) {
+    violations.push(`--source '${sourceArg}' not found — fix: pass an existing Markdown file or directory of Markdown files`);
+  }
+} else if (isConverted) {
+  violations.push("converted package requires --source <file-or-dir> to resolve index anchors against source headings — fix: run check-ruleset-model with --source <source.md or directory>");
+}
+if (sourceBundle) {
+  const bundle = sourceBundle;
+  indexEntries.forEach((entry, position) => {
+    if (!isRecordObject(entry)) return;
+    const id = typeof entry.id === "string" && entry.id.trim() ? entry.id : `#${position}`;
+    const label = `index entry '${id}'`;
+    const anchor = typeof entry.anchor === "string" ? entry.anchor.trim() : "";
+    const sourceFile = typeof entry.source_file === "string" ? entry.source_file.trim() : "";
+    let anchors: Set<string> | null = null;
+    let fileLabel = "";
+    if (bundle.isSingleFile) {
+      anchors = bundle.singleAnchors;
+      fileLabel = sourceFile || basename(bundle.singleName);
+    } else if (sourceFile) {
+      fileLabel = basename(sourceFile);
+      anchors = bundle.files.get(fileLabel.toLowerCase()) ?? null;
+      if (!anchors) {
+        violations.push(`${label} source_file '${fileLabel}' was not found in --source '${sourceArg}' — fix: include ${fileLabel} in the source directory or correct source_file`);
+        return;
+      }
+    } else {
+      violations.push(`${label} has no source_file to resolve in --source '${sourceArg}' — fix: set source_file to the source Markdown basename or pass a single source file`);
+      return;
+    }
+    if (!anchor) {
+      violations.push(`${label} has no anchor to resolve against source file '${fileLabel}' — fix: record the derived source heading anchor on the index entry`);
+      return;
+    }
+    if (!anchors.has(anchor.toLowerCase())) {
+      violations.push(`${label} anchor '${anchor}' does not resolve to a heading in source file '${fileLabel}' — fix: correct the anchor to a derived source heading or add the heading to the source`);
+    }
+  });
+}
+
 // REQ-585 — a converted source declares itself, and every generation table
-// must then be verified or explicitly excluded with a reason.
-if (manifest.source_workflow === "convert") {
+// must then be verified or explicitly excluded with a reason; an excluded
+// table passes unregistered and fails when a tool registers it (REQ-551).
+if (isConverted) {
   for (const coll of ["generation_tables", "tables"]) {
     for (const [key, entry] of Object.entries((model[coll] ?? {}) as Record<string, any>)) {
       const verified = entry?.structure_verified === true;
       const excluded = typeof entry?.structure_excluded === "string" && entry.structure_excluded.trim().length > 0;
       if (!verified && !excluded) {
         violations.push(`converted ${coll} '${key}' has no structure verification or exclusion reason — fix: set structure_verified: true or record a structure_excluded reason`);
+        continue;
+      }
+      if (excluded) {
+        const registering = tools.find((tool) => isRecordObject(tool) && (
+          tool.kind === "table" || (tool.kind === "lookup" && tool.collection === coll)
+        ));
+        if (registering) {
+          violations.push(`converted ${coll} '${key}' is excluded (structure_excluded) but registered by tool '${registering.name}' — fix: remove the registering tool or verify the table and replace structure_excluded with structure_verified: true`);
+        }
       }
     }
   }

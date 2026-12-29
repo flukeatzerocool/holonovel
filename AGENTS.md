@@ -148,7 +148,7 @@ holonovel-only harnesses run as `npm --prefix holonovel run <script>`.
 | `npx tsx holonovel/scripts/check-conversion-evidence.ts --strict --record <record.json>` | Verify the structured conversion evidence | Source repository root |
 | `npm run build-ruleset <slug>=<path>` | Intake a source or durable-parts directory, emit, gate, install, and record the recipe | Source repository root (root script) |
 | `node scripts/emit-ruleset-package.mjs --parts <dir> --slug <slug> --out <dir>` | Invoke the built-in durable-parts emitter directly | Source repository root |
-| `npm run ruleset:check -- <package-dir>` | Run the combined package gate (schema, model, ruleset-free replay) | Source repository root (root script) |
+| `npm run ruleset:check -- <package-dir> [--source <source.md>] [--record <record.json>]` | Run the combined package gate (schema, model anchors, ruleset-free replay; conversion evidence with `--record`) | Source repository root (root script) |
 | `npm run update-rulesets` | Print the per-package compatibility report | Source repository root (root script) |
 | `npm run update -- --packages-only` | Reconcile stale packages and user data | Source repository root (root script) |
 | `npm run test:convert-tooling` | Self-tests for the `convert-source` tooling | Source repository root (root script) |

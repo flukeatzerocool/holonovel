@@ -27,11 +27,12 @@ import {
 } from "./lib/ruleset-build-kit.mjs";
 import { emitDurablePackage, RULESET_SOURCE_LICENSES } from "./lib/ruleset-package.mjs";
 
-const USAGE = `usage: node scripts/emit-ruleset-package.mjs --parts <dir> [--slug <slug>] --out <dir> [--staged] [--dry-run] [--json] [--no-backup] [--license <value>] [--help]
+const USAGE = `usage: node scripts/emit-ruleset-package.mjs --parts <dir> [--slug <slug>] --out <dir> [--source <path>] [--staged] [--dry-run] [--json] [--no-backup] [--license <value>] [--help]
 
   --parts <dir>     Durable parts directory (index/model/tools/resources/prompts + ruleset.json)
   --slug <slug>     Package slug (default: the parts directory basename)
   --out <dir>       Output package directory
+  --source <path>   Source Markdown file or directory forwarded to the model gate
   --staged          Pure: write package files into --out; skip gates and backups
   --dry-run         Validate and report content_hash/counts without writing
   --json            Machine-readable output
@@ -43,7 +44,7 @@ const USAGE = `usage: node scripts/emit-ruleset-package.mjs --parts <dir> [--slu
 class InputError extends Error {}
 
 function parseArgs(argv) {
-  const valueFlags = new Set(["parts", "slug", "out", "license"]);
+  const valueFlags = new Set(["parts", "slug", "out", "license", "source"]);
   const boolFlags = new Set(["staged", "dry-run", "json", "no-backup", "help"]);
   const opts = { staged: false, dryRun: false, json: false, noBackup: false, help: false };
   for (let i = 0; i < argv.length; i++) {
@@ -175,10 +176,12 @@ function main(argv) {
     console.error(`emit-ruleset-package: ${e.message}`);
     return 1;
   }
-  const failures = runPackageGates(staging, repoRoot);
+  const failures = runPackageGates(staging, repoRoot, {
+    source: opts.source !== undefined ? path.resolve(opts.source) : undefined,
+  });
   if (failures) {
     fs.rmSync(staging, { recursive: true, force: true });
-    console.error(`\npackage gates failed (REQ-430, REQ-559, REQ-560) — ${slug} not finalized:\n${failures}`);
+    console.error(`\npackage gates failed (REQ-430, REQ-551, REQ-559, REQ-560) — ${slug} not finalized:\n${failures}`);
     return 1;
   }
   if (!opts.noBackup && fs.existsSync(outDir)) {

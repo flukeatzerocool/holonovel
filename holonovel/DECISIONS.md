@@ -1923,7 +1923,7 @@ that carries it.
 ### Lean-narrator integration — 2026-09-26
 
 - REQ-114c tool-selection coverage: threshold recorded at 0.90; every registered action carries at least one selecting intent. Finding: none below threshold.
-- REQ-551 extraction structural verification: disposition — anchor resolution, per-entry source anchors, and cross-reference closure run before package assembly; report-only baseline recorded, blocking on failure.
+- REQ-551 extraction structural verification: disposition — anchor resolution, per-entry source anchors, cross-reference closure, and excluded-table registration checks run in `check-ruleset-model` at package handoff and before installation; report-only baseline recorded, blocking on failure.
 - REQ-551a extractor divergence flags: disposition — per-entry divergence recorded with both source anchors; the builder's value stands until a disposition is recorded.
 - REQ-548b protocol: pinned MCP protocol version advanced to a version supporting `outputSchema`; structured results mirror the text envelope (REQ-548a).
 - REQ-388 config classification: `TTRPG_GUIDANCE_PROFILE` is Behavioral (couples per P58); default `full`. No new tools; tool budget unchanged.
@@ -5474,7 +5474,7 @@ test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is 
 | REQ-548d | Machine-readable decision options | 2026-09-26 | T635 |
 | REQ-067d | Task-map intent routing | 2026-09-26 | T636 |
 | REQ-114c | Tool-selection coverage (Part c) | 2026-10-21 | T637 |
-| REQ-551 | Extraction structural verification | 2026-09-26 | T638 |
+| REQ-551 | Extraction structural verification | 2026-12-28 | T638 |
 | REQ-551a | Extractor divergence flags (Part a) | 2026-09-26 | T639 |
 | REQ-552 | TDQS conformance contract | 2026-10-02 | T644, T679, T680, T730 |
 | REQ-553 | Tool-definition hard gates | 2026-12-28 | T645 |

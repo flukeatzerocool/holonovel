@@ -7,14 +7,14 @@
     "ruleset_scope": "ruleset-free",
     "slug": null
   },
-  "reason": "Increment E operator command map: spec hash and tool footprint refresh",
+  "reason": "Increment F anchor/table/OCR integrity",
   "ruleset_content_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "schema_version": 1,
   "scope": "reference-host",
-  "spec_hash": "9f0cf57854a8c86a725d3a9f4c5dff1e6a4f25bf1e5071037f397551d6a11310",
+  "spec_hash": "9e03f966c29a4d3b0a488f9d0ce825cd460169f68993a3b157c2b5b2a7c33d28",
   "terms": {
     "catalog_tokens": 31890,
-    "cold_start_ms": 612,
+    "cold_start_ms": 648,
     "conversion_fidelity": {
       "waived": "build-stage term; the record scope is the reference host and the dnd2024 package source is authored Markdown"
     },

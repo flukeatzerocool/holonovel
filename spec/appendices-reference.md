@@ -1295,7 +1295,7 @@ date-stamps matching CHANGELOG entries.
 | REQ-548d | Machine-readable decision options | 2026-09-26 |
 | REQ-067d | Task-map intent routing | 2026-09-26 |
 | REQ-114c | Tool-selection coverage (Part c) | 2026-10-21 |
-| REQ-551 | Extraction structural verification | 2026-09-26 |
+| REQ-551 | Extraction structural verification | 2026-12-28 |
 | REQ-551a | Extractor divergence flags (Part a) | 2026-09-26 |
 | REQ-552 | TDQS conformance contract | 2026-10-02 |
 | REQ-553 | Tool-definition hard gates | 2026-12-28 |
@@ -2006,7 +2006,7 @@ diet.
 | T539 | Automated | Pattern Buffer partial-run disposition: a Pattern Buffer execution recording fewer verdicts than the scoped set without a fingerprint-rule reason or an operator-acceptance entry naming each skipped sub-workflow fails handoff verification; with such an entry, the run passes. | REQ-141l |
 | T540 | Automated | Blocking classification single source: assert every sub-workflow marked blocking in its prose pass criterion appears in the §6.6 exit-criteria blocking list, and vice versa; a conflict is a process-compliance finding. | REQ-142c |
 | T541 | Automated | Vendor manifest verification: run `holonovel/scripts/check-vendor-manifest.ts` against `narrative_world_model/MANIFEST.md` — assert every hash-bearing row matches its source file's recomputed SHA-256, that every row carries an absolute `https://source_url`, and that a modified vendor source file or a row with its URL deleted fails the strict check until the manifest entry is re-audited or the URL restored. | REQ-451, REQ-451a |
-| T542 | Automated | Conversion evidence verification: run `holonovel/scripts/check-conversion-evidence.ts` against DECISIONS.md or a structured `--record <json>` — assert a ruleset-free or Markdown-only build reports "conversion not selected — waived" and exits zero; assert unknown flags exit 1; assert `--strict` alone turns findings into exit 1 (report-only exits 0); assert a structured G.5 record or DECISIONS G.5 table fallback is validated for required fields, types, non-empty arrays, thresholds (90% content, 70% Phase-1 trial row), dispositions with no `pending`, provenance justification for hand-authored records, reading-order separation, and cross-converter or `[single-converter]` recording; assert prose percentages and reading-order lines are ignored. | REQ-452 |
+| T542 | Automated | Conversion evidence verification: run `holonovel/scripts/check-conversion-evidence.ts` against DECISIONS.md or a structured `--record <json>` — assert a ruleset-free or Markdown-only build reports "conversion not selected — waived" and exits zero; assert unknown flags exit 1; assert `--strict` alone turns findings into exit 1 (report-only exits 0); assert a structured G.5 record or DECISIONS G.5 table fallback is validated for required fields, types, non-empty arrays, thresholds (90% content, 70% Phase-1 trial row), dispositions with no `pending`, provenance justification for hand-authored records, reading-order separation, and cross-converter or `[single-converter]` recording; assert OCR confidence and mean characters per page couple to the 200-character scan floor (below the floor requires `ocr.used: true` with a 0-100 confidence, `ocr.used: false` requires null confidence); assert cross-converter disagreements require a `fixed`/`waived`/`resolved` disposition in the structured record and the DECISIONS fallback; assert `--record` takes precedence over DECISIONS when both are supplied, and blank hand-authored justification fails; assert prose percentages and reading-order lines are ignored. | REQ-452 |
 | T543 | Automated | Extraction evidence-map parity: assert every REQ in §5.2 has a coverage-map row or an explicit non-harness disposition; assert a §5.2 REQ lacking both fails validation. | REQ-453 |
 | T544 | Automated | Intended-gap whitelist discipline: assert `npm run validate` exits non-zero when a whitelisted REQ is cited in server source without a disposition; assert a builder-side whitelisted REQ passes; assert REQ-067 is absent from the intended-gap whitelist and buckets to C when source-cited and exercised. | REQ-454 |
 | T545 | Automated | Event log append: append two observations and assert deterministic ordinals 1 then 2 in append order, reproduced on replay with the same inputs; after a restart the retained ordinals survive and the next append continues at the next ordinal. | REQ-455 |
@@ -2121,7 +2121,7 @@ diet.
 | T635 | Automated | Machine-readable decision options: a `[NEED_INPUT]` decision carries a structured option set matching its text options. | REQ-548d |
 | T636 | Automated | Task-map intent routing: discovery returns an example invocation per category reflecting live registrations. | REQ-067d |
 | T637 | Automated | Tool-selection coverage: assert every registered action has a curated intent whose expected action it is; assert a fixture selecting a sibling action records a wrong selection naming both actions; assert the recorded threshold matches §6.5. | REQ-114c |
-| T638 | Automated | Extraction structural verification: DECISIONS.md records the structural-check disposition. | REQ-551 |
+| T638 | Automated | Extraction structural verification: run `check-ruleset-model` over fixtures and converted test packages — assert every `source_anchor` resolves to an index id or anchor, every declared `references` or `cross_refs` id closes against the index id set, and index/model anchors resolve to collision-safe derived source headings via `deriveAnchor` under `--source`; assert a converted package without `--source` fails naming the flag and `fix:`, a non-converted package without `--source` warns and passes, and a non-converted package with `--source` checks its source; assert a missing source file, missing heading, or unresolved anchor names the entry, anchor or file, and remedy; assert a converted `structure_excluded` table passes unregistered and fails when a `kind: "table"` or collection lookup tool registers it; assert `ruleset:check` forwards `--source` and `--record` (as a fourth `check-conversion-evidence --strict --record` gate) and rejects unknown flags. | REQ-551 |
 | T639 | Automated | Extractor divergence flags: DECISIONS.md records the divergence-disposition policy. | REQ-551a |
 | T640 | Automated | Play-loop orientation token: `badge_briefing` includes the orientation token under each AI role, and it survives a minimal briefing budget. | REQ-412a |
 | T641 | Automated | Narration grounding set: a state-mutating response carries a grounding set when validation is enabled. | REQ-312e |
@@ -2440,8 +2440,9 @@ mode used for a copy-protected source SHALL be recorded in DECISIONS.md (2).
 **Table extraction.** Extract table structure with a table-aware extractor; do not rely on
 text extraction, which linearizes rows and cells. Verify row and column counts against the
 G.1 table dimensions and score table fidelity with a structure-aware metric (for example
-TEDS). A table whose structure cannot be recovered is an artifact with disposition
-`pending`.
+TEDS). A table whose structure cannot be recovered is recorded in the package model with a
+non-empty `structure_excluded` reason and SHALL remain unregistered: a table tool or a
+lookup tool on that table collection that registers it fails the model gate.
 
 **Multi-page table reassembly.** Detect table fragments split across page breaks.
 Continuation indicators include: a header row repeated on the subsequent page, the
@@ -2457,9 +2458,10 @@ category in DECISIONS.md (5). Every mechanical image receives a `pending` dispos
 
 **OCR fallback.** After text extraction, count extracted characters per page. If the
 mean across sampled pages is below 200 characters, the PDF is likely scan-based.
-Attempt OCR with the engine and language recorded in DECISIONS.md (2). Flag OCR
-output as a converted source with a `converted-from-scan` annotation in
-DECISIONS.md (5).
+Attempt OCR with the engine and language recorded in DECISIONS.md (2), recording
+`ocr.used: true`, a 0-100 `ocr.confidence`, and `ocr.mean_chars_per_page` in the G.5
+record; `ocr.used: false` records `ocr.confidence: null`. Flag OCR output as a
+converted source with a `converted-from-scan` annotation in DECISIONS.md (5).
 
 ### G.4 HTML-Specific Protocol
 
@@ -2531,13 +2533,19 @@ narrative:
 requires a non-empty `justification`. Content fidelity is checked at 90% per content-type
 row and the Phase-1 trial at 70%; `reading_order.score` is recorded separately and never
 compared to those thresholds; no `pending` disposition is emitted. Verification reads the
-record with `check-conversion-evidence --record <json>`.
+record with `check-conversion-evidence --record <json>`, which takes precedence over the
+DECISIONS.md fallback when both are supplied. A record whose `ocr.mean_chars_per_page` is
+below the 200-character scan floor requires `ocr.used: true` and a 0-100 `ocr.confidence`;
+`ocr.used: false` requires `ocr.confidence: null`. A cross-converter comparison with a
+non-zero disagreement count requires a `fixed`, `waived`, or `resolved` disposition.
 
 **DECISIONS.md fallback.** Where the legacy DECISIONS.md form is used, verification parses
 only the G.5 table above, requires a defined `phase-1 trial` row, and requires a non-empty
 `Justification:` line plus a cross-converter line or a `[single-converter]` finding with
-justification. Reading-order lines and prose percentages are not fidelity records and
-SHALL NOT be compared to the thresholds.
+justification. A cross-converter line stating a non-zero disagreement count SHALL carry a
+`fixed`, `waived`, or `resolved` disposition; otherwise verification fails naming the line.
+Reading-order lines and prose percentages are not fidelity records and SHALL NOT be
+compared to the thresholds.
 
 Additional context (diff narrative, converter parameters, sampling-phase results) MAY
 follow the table as prose.

@@ -312,9 +312,21 @@ export function runRebuildWithGates({
     return { ok: false, reason: `metadata application failed: ${(e as Error).message}`, gates: [] };
   }
 
+  const modelGateArgs = [staging];
+  const convertedSource = join(staging, "converted-source.md");
+  if (existsSync(convertedSource)) {
+    try {
+      const stagedManifest = JSON.parse(readFileSync(join(staging, "manifest.json"), "utf-8"));
+      if (stagedManifest?.source_workflow === "convert") {
+        modelGateArgs.push("--source", convertedSource);
+      }
+    } catch {
+      // Unreadable manifest is a gate failure; let check-ruleset-model report it.
+    }
+  }
   const gateDefs: Array<[string, string, string[]]> = [
     ["check-ruleset-package", "scripts/check-ruleset-package.ts", [staging]],
-    ["check-ruleset-model", "scripts/check-ruleset-model.ts", [staging]],
+    ["check-ruleset-model", "scripts/check-ruleset-model.ts", modelGateArgs],
     ["test-ruleset-nonovel", "holonovel/scripts/test-ruleset-nonovel.ts", ["--package", staging]],
   ];
   const gates: RebuildGateResult[] = [];
