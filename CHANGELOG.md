@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-29 — Roadmap reconciliation retires shipped programmes
+
+Removes five completed programmes from `ROADMAP.md` so the roadmap holds scheduled work only, while retaining the four genuinely open items.
+
+- Retires the Hardening programme (15 increments, AAR `LOOP PAUSED`), Review remediation programme (A–G, close AAR `LOOP PAUSED`), Novel play fidelity programme (A–J, close AAR `LOOP PAUSED`), Convert/Build remediation programme (A–J, close AAR `LOOP PAUSED`), and Convert/Build remediation II programme (A–F, close AAR `LOOP PAUSED`); their shipped work remains recorded in `CHANGELOG.md` and the local increment records.
+- Keeps the open REQ evidence linkage (P2), Web-source blind pilot D (P1), Torre Nosferatu follow-ups (P1), and Upstream monitoring and dependency currency (P1) sections, each with unmet trigger evidence.
+
 ## 2026-12-29 — Web-source Build download, HTML conversion, and fidelity tooling
 
 Add the Appendix G.4 web-source path to Convert and Build: fetch a same-origin site into a verifiable snapshot, convert HTML to annotated Markdown with handoff records, accept URLs or snapshot directories in `build-ruleset` with recorded provenance, and emit report-only HTML fidelity metrics plus the sandboxed evaluation protocol.
