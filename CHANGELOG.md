@@ -1,5 +1,44 @@
 # Changelog
 
+## 2026-12-28 — Operator command map and source-vs-deployed guidance (Increment E)
+
+Makes canonical Convert/Build commands discoverable in the operator runbooks,
+maintainer guides, and the `manage_ruleset` description, and separates the
+source repository from the deployed copy.
+
+- Adds consolidated `**Command map.**` tables, `**Source vs deployed.**` notes,
+  reload-before-restart guidance, and concrete recovery commands to Appendix V.1
+  (Add a ruleset), V.2 (Convert), and V.7 (Update a ruleset); removes the stale
+  no-hot-reload claims now that `manage_ruleset (action: reload)` refreshes
+  changed package content and warns `restart_required` only on a tool schema
+  digest change (REQ-672, REQ-420).
+- Adds a `Convert/Build command map` section to `AGENTS.md` and
+  `holonovel/AGENTS.md` with the root-script vs `npm --prefix holonovel run`
+  namespace split, the source repository `/home/fluke/Holonovel` vs deployed
+  `/home/fluke/Holonovel-deployed/holonovel` paths, and reload-before-restart
+  guidance; updates the `holonovel/AGENTS.md` `manage_ruleset` surface bullet.
+- Rewrites the `manage_ruleset` description (995 → 989 bytes, within the
+  1000-byte budget) to name reload-after-rebuild, restart-only-on-
+  `restart_required`, and source-vs-deployed guidance; regenerates
+  `holonovel/tool-definitions.json`, `spec/audit/tool-surface-baseline.json`,
+  and `spec/audit/performance-record.json`, and refreshes the wiki tool catalog
+  and markers.
+- Extends T464/REQ-395b in `scripts/test-spec-tooling.ts` with flag-independent
+  heading/keyword assertions for the three runbook command maps,
+  source-vs-deployed notes, recovery commands, reload-before-restart guidance,
+  both `AGENTS.md` guides, and the `manage_ruleset` description (red observed
+  first: 21 failed; green: 176 passed, 0 failed); extends the Appendix F T464
+  row.
+- No REQ body, numeric default, package-format fingerprint, or persisted Novel
+  format changed (1362 index rows; 622 REQs unchanged). Regenerated/updated
+  surfaces: `holonovel.md`, `spec/build-phase-map.md`,
+  `holonovel/src/generated/g7-attestation.ts`, `docs/goal-evidence.md`
+  (full-surface token claim 31,892 → 31,890), `holonovel/DECISIONS.md`
+  (decision note; recorded surface budgets full 31,892 → 31,890 and standard
+  26,740 → 26,738, small 1,180 unchanged), and the ignored package spec copy
+  `holonovel/holonovel.md`; contract fingerprints, tool-surface registry/replay,
+  `spec/audit/req-coverage.md`, and README showed no drift.
+
 ## 2026-12-28 — Gate truthfulness, roll-tool rule, and actionable diagnostics (Increment D)
 
 Fixes mutation-verb false positives at the TDQS detector, adds the optional-dice

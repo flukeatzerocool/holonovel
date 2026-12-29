@@ -439,6 +439,58 @@ function main(): void {
   }
   check(/Appendix V \(Workflow Runbooks\)/.test(readingGuide), "T464/REQ-395b: the reading guide reaches Appendix V");
 
+  // T464/REQ-395b — operator command map and source-vs-deployed guidance.
+  // Assertions match headings and keywords only, never exact command flags.
+  for (const id of ["V.1", "V.2", "V.7"]) {
+    const section = sections.find((s) => s.split("\n")[0].startsWith(`${id} `));
+    check(Boolean(section), `T464/REQ-395b: Appendix V carries runbook ${id}`);
+    if (!section) continue;
+    check(
+      /Command map/i.test(section) || /\|\s*Command\s*\|/i.test(section),
+      `T464/REQ-395b: ${id} carries a consolidated command map`,
+    );
+    check(
+      /source (repository|checkout)/i.test(section) && /\bdeployed\b/i.test(section),
+      `T464/REQ-395b: ${id} states source-vs-deployed`,
+    );
+    check(
+      /reload/i.test(section) && /restart/i.test(section),
+      `T464/REQ-395b: ${id} names reload before restart`,
+    );
+    check(
+      !/no hot[- ]reload|does not hot[- ]reload/i.test(section),
+      `T464/REQ-395b: ${id} does not claim no hot reload`,
+    );
+    const recovery = section.split("**Recovery.**")[1] ?? "";
+    check(/`[^`]+`/.test(recovery), `T464/REQ-395b: ${id} recovery names a concrete command`);
+  }
+  const rootAgents = readFileSync(join(root, "AGENTS.md"), "utf-8");
+  const serverAgents = readFileSync(join(root, "holonovel", "AGENTS.md"), "utf-8");
+  for (const [name, text] of [["AGENTS.md", rootAgents], ["holonovel/AGENTS.md", serverAgents]] as const) {
+    check(/Convert\/Build command map/i.test(text), `T464/REQ-395b: ${name} carries the Convert/Build command map`);
+    for (const command of ["convert-source", "build-ruleset", "ruleset:check", "update-rulesets"]) {
+      check(text.includes(command), `T464/REQ-395b: ${name} names ${command}`);
+    }
+    check(
+      /source (repository|checkout)/i.test(text) && /\bdeployed\b/i.test(text),
+      `T464/REQ-395b: ${name} states source-vs-deployed`,
+    );
+    check(/reload/i.test(text) && /restart/i.test(text), `T464/REQ-395b: ${name} names reload before restart`);
+  }
+  const toolDefinitions = JSON.parse(
+    readFileSync(join(root, "holonovel", "tool-definitions.json"), "utf-8"),
+  ) as { tools: Array<{ name: string; description: string }> };
+  const manageRulesetDescription =
+    toolDefinitions.tools.find((tool) => tool.name === "manage_ruleset")?.description ?? "";
+  check(
+    /reload/i.test(manageRulesetDescription) && /restart/i.test(manageRulesetDescription),
+    "T464/REQ-395b: the manage_ruleset description names reload before restart",
+  );
+  check(
+    /source (repository|checkout)/i.test(manageRulesetDescription) && /\bdeployed\b/i.test(manageRulesetDescription),
+    "T464/REQ-395b: the manage_ruleset description states source-vs-deployed",
+  );
+
   // Assembler appendix completeness (ROADMAP: assembled spec dropped Appendix
   // O.8–O.13). The parser slices by heading boundaries, so a continuation block
   // after an intra-appendix `---` stays with its appendix and a source preamble

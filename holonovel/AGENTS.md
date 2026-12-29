@@ -233,7 +233,7 @@ src/library.ts          Package library entry: core and world namespaces plus
 - **manage_artifact** (action: list/install/remove/verify) — host-level artifact registry and offline exchange admission for Novel packs, adventure modules, ruleset packages, and codex packs (REQ-620/REQ-621)
 - **manage_adventure** (action: generate/generate_encounter/load/list) — adventure scaffolds and encounters
 - **manage_synthesis** (action: run/revert/list/activate/deactivate/toggle/toggle_action/player_add/player_remove/player_list/verify/record_ruling/revert_ruling/ruling_list) — Ruleset Wisdom, local citation verification, and the GM-only ruling ledger
-- **manage_ruleset** (action: search/install/remove/list/bind/reload/import_supplementary/remove_supplementary) — ruleset lookup and package management, including live reload from disk; the table roll moved to `resolve_mechanic (action: roll)`
+- **manage_ruleset** (action: search/install/remove/list/bind/reload/import_supplementary/remove_supplementary) — ruleset lookup and package management, including live reload from disk (call `reload` after a rebuild or install and restart only when reload warns `restart_required`; see the Convert/Build command map); the table roll moved to `resolve_mechanic (action: roll)`
 - **manage_scene** (action: set/directive/choices/oracle) — scene state and narrative framing
 - **manage_staging** (action: presence/autonomy/cast/next_speaker) — scene presence, autonomy, and social-cast staging; split from `manage_scene` (REQ-413/REQ-581)
 - **manage_context** (action: recap/verbosity/briefing_order/discover) — play-facing recap, verbosity, briefing order, and tool discovery
@@ -442,6 +442,33 @@ This server ships in one repo but runs in two locations:
    files between the two repos.
 4. Ruleset packages (e.g. `dnd5e`) live only in the deployed instance's
    install directory — keep them out of the workspace git tree (REQ-395a).
+
+### Convert/Build command map
+
+Canonical commands for adding, converting, rebuilding, and checking rulesets.
+Run repository scripts from the workspace source repository
+(`/home/fluke/Holonovel` root), never from the deployed copy
+(`/home/fluke/Holonovel-deployed/holonovel`); installed packages and runtime
+data live in the deployed data directory. Root scripts run as
+`npm run <script>` from the repository root; holonovel-only harnesses run as
+`npm --prefix holonovel run <script>`.
+
+| Command | Purpose | Where it runs |
+|---|---|---|
+| `npm run convert-source probe` / `annotate` / `fidelity` | Probe a PDF, write annotated Markdown, and emit the Appendix G.5 conversion record | Source repository root (root script) |
+| `npx tsx holonovel/scripts/check-conversion-evidence.ts --strict --record <record.json>` | Verify structured conversion evidence | Source repository root |
+| `npm run build-ruleset <slug>=<path>` | Intake a source or durable-parts directory, emit, gate, install, and record the recipe | Source repository root (root script) |
+| `npm run ruleset:check -- <package-dir>` | Run the combined package gate before handoff | Source repository root (root script) |
+| `npm run update-rulesets` | Print the per-package compatibility report | Source repository root (root script) |
+| `npm run update -- --packages-only` | Reconcile stale packages and user data | Source repository root (root script) |
+| `manage_ruleset (action: reload)` | Refresh changed package content in the running host | Running host (MCP tool) |
+| `npm --prefix holonovel run test:all` | Run the server harness suite | Source repository root (workspace script) |
+
+**Reload before restart.** After a package is rebuilt or installed, call
+`manage_ruleset (action: reload)` in the running host. Reload refreshes changed
+package content and adds or hides slugs live; restart only when reload warns
+`restart_required` because a tool schema digest changed. Appendix V.1, V.2, and
+V.7 carry the full runbook command maps.
 
 ## Retiring a server (data preservation)
 

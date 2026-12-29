@@ -6,7 +6,7 @@
 
 **Recorded description budget:** 1000 bytes (REQ-024c)
 
-**Recorded surface budgets:** full 31,892 tokens; standard 26,740; small 1,180; estimator UTF-8 bytes / 4, rounded up (REQ-571, Appendix T.3)
+**Recorded surface budgets:** full 31,890 tokens; standard 26,738; small 1,180; estimator UTF-8 bytes / 4, rounded up (REQ-571, Appendix T.3)
 
 **Roadmap rule:** `ROADMAP.md` holds scheduled work only — one section per item, 1–3 bullets, and a `**Trigger:**` line. Standing facts live here; `npm run check-roadmap` enforces the split and resolves the `## Non-goals` pointer.
 
@@ -120,6 +120,22 @@ unchanged, and §5.17's package-format fingerprint and persisted Novel format
 are untouched. Rejected alternative: keeping raw defect strings without
 remedies and letting an optional-dice roll tool silently fall through to the
 `1d20` host default, which hides an unintended die from the package author.
+
+### Operator command map and source-vs-deployed guidance — 2026-12-28
+
+Increment E is guidance-only: the Appendix V.1/V.2/V.7 command maps,
+source-vs-deployed notes, recovery commands, and reload-before-restart guidance,
+the `AGENTS.md` and `holonovel/AGENTS.md` Convert/Build command maps, and the
+`manage_ruleset` description change add operator guidance without adding or
+amending a requirement or numeric default. The `manage_ruleset` description
+moves from 995 to 989 bytes (within the 1000-byte budget); the measured surface
+budgets move from full 31,892 to 31,890 tokens and standard 26,740 to 26,738,
+small 1,180 unchanged. §5.17's package-format fingerprint and the persisted
+Novel format are untouched, and the tool surface, contract fingerprints, and
+requirement count (1362 rows; 622 REQs) are unchanged. Rejected alternative:
+leaving the runbooks outcome-only and letting operators mix the source
+repository with the deployed copy; the reload-before-restart guidance reflects
+REQ-672's honest limit (a changed tool schema digest still requires a restart).
 
 ### Performance record refresh and measured-default rule — 2026-12-21
 

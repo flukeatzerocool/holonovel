@@ -1,19 +1,19 @@
 {
   "schema_version": 4,
   "tool_count": 37,
-  "tools_list_bytes": 127566,
+  "tools_list_bytes": 127560,
   "surface_footprint": {
     "estimator": "utf8-bytes-div-4-ceil",
     "profiles": {
       "full": {
         "tools": 37,
-        "bytes": 127566,
-        "tokens": 31892
+        "bytes": 127560,
+        "tokens": 31890
       },
       "standard": {
         "tools": 37,
-        "bytes": 106957,
-        "tokens": 26740
+        "bytes": 106951,
+        "tokens": 26738
       },
       "small": {
         "tools": 6,
@@ -42,8 +42,8 @@
           },
           "lookup": {
             "tools": 6,
-            "bytes": 4001,
-            "tokens": 1001
+            "bytes": 3992,
+            "tokens": 998
           },
           "referee": {
             "tools": 6,
@@ -1660,8 +1660,8 @@
     {
       "name": "manage_ruleset",
       "title": "Ruleset Package Management",
-      "description": "Manage ruleset packages: search the index, install/remove/list packages, bind a Novel, reload from disk without restart, or import/remove supplementary Wisdom. search accepts an optional slug, works with no active Novel, and is read-only; reload classifies added, re_added, changed, unchanged, removed, and errors, refreshing resources and warning restart_required when tool schemas change; install, remove, reload, import_supplementary, and remove_supplementary mutate state, are audited, and are reversible. install of an existing slug conflicts, and remove refuses while a Novel is bound to that slug. binding scopes Novel-dependent features; import_supplementary prefers inline wisdom and reads source when absent. Table rolls are resolve_mechanic (action: roll). Use when: searching rules content, managing packages, binding a Novel, reloading changed packages, or adding/removing supplementary Wisdom. Do NOT use when: the ruleset name is unknown — use manage_context (action: discover).",
-      "description_bytes": 995,
+      "description": "Manage ruleset packages: search the index, install/remove/list, bind a Novel, reload from disk without restart, or import/remove supplementary Wisdom. search accepts a slug and works with no active Novel; reload classifies added, re_added, changed, unchanged, removed, and errors, refreshing resources and warning restart_required when schemas change. Run reload after a rebuild; restart only if reload warns restart_required. Build/Convert commands run from the source repository, never the deployed copy; packages live in the deployed data directory. An existing slug conflicts on install; remove refuses a bound Novel. install, remove, reload, and supplementary import/remove mutate state, are audited and reversible. Table rolls use resolve_mechanic (action: roll). Use when: searching rules, managing packages, binding a Novel, reloading changed packages, or adding/removing supplementary Wisdom. Do NOT use when: the ruleset name is unknown — use manage_context (action: discover).",
+      "description_bytes": 989,
       "action_enum": [
         "search",
         "install",
@@ -1720,8 +1720,8 @@
         "hasOutputSchema": true,
         "hasAnnotations": true,
         "titleIsMeaningful": true,
-        "definitionBytes": 3501,
-        "descriptionBytes": 995
+        "definitionBytes": 3495,
+        "descriptionBytes": 989
       },
       "category": "",
       "gate": ""

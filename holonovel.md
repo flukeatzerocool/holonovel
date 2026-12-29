@@ -11262,7 +11262,7 @@ diet.
 | T461 | Automated | Badge boundary directive and player register: invoke `badge_briefing` as Player — assert the boundary directive sentence ("You are in the story. Confine tool use and responses to the current Novel. To step away from the table, call `set_badge(\"none\")`.") appears after foundations and before anti-slop guidance. Invoke as Game Master — assert the same directive appears identically. Configure a small briefing budget — assert the directive is never truncated. Assert the `Player-Register` line defaults to `character`; set `manage_character (action: signal, signal: "register", value: "meta")` — assert the line changes and `run_command (action: suggest)` drops its "Actions for <name>:" framing while keeping the mechanical blocks; send an empty value — assert the reset to `character`; restart the server and resume the Novel — assert the register returns to `character` (REQ-064f, not persisted). | REQ-064, REQ-135 |
 | T462 | Automated | Pending-update gate: advance a Minor or Major spec delta without advancing the implementation fingerprints — assert publication tooling blocks with a pending-update notice naming the server. Run the §6.7 update — assert fingerprints advance and publication succeeds. Assert a patch-class delta publishes without the notice. Assert an operator override recorded in DECISIONS.md lifts the block. Assert that when the spec repository and the deployed server are separate directories, the gate evaluates the deployed server tree, not the spec repo's own tree. | REQ-394, REQ-398 |
 | T463 | Automated | Build entry point: invoke `build-ruleset` with no arguments — assert it prints usage and the install directory and exits 0. Invoke with a `slug=path` pair pointing at a dir without Markdown — assert a named failure and nonzero exit. Invoke with a durable parts directory (five parts + `ruleset.json`) — assert the built-in emitter accepts it, applies metadata, copies `converted_source`, and emits a package; feed it a gate-defective durable parts directory — assert a named failure leaving the install target untouched; with a slug that has a committed emitter, assert the committed emitter keeps precedence and receives durable metadata on staging before gates. | REQ-395a |
-| T464 | Automated | Runbooks: assert Appendix V contains a runbook for each of Convert, Build, Synthesize, and Update, each naming an entry point, happy-path steps, and recovery steps; assert the reading guide (§0) references Appendix V. | REQ-395b |
+| T464 | Automated | Runbooks: assert Appendix V contains a runbook for each of Convert, Build, Synthesize, and Update, each naming an entry point, happy-path steps, and recovery steps; assert V.1, V.2, and V.7 carry a consolidated command map, a source-vs-deployed note, and reload-before-restart guidance without a no-hot-reload claim, with a concrete command in each recovery passage; assert AGENTS.md and holonovel/AGENTS.md carry the Convert/Build command map naming convert-source, build-ruleset, ruleset:check, and update-rulesets; assert the manage_ruleset tool description names reload before restart and source-vs-deployed; assert the reading guide (§0) references Appendix V. | REQ-395b |
 | T465 | Automated | Deploy preservation: install a package, create a Novel and a codex entry, and record byte-for-byte hashes of the install directory and the user-data directory. Run a deploy step (git pull plus a clean of untracked files) — assert the install directory, installed package, and every Novel, roster, codex, server-note, and world-model entry are byte-for-byte identical afterward. Assert a deploy step whose git operations would delete or revert the install or user-data directory is rejected before any file is removed. Assert the default data directory does not resolve inside a git work tree. | REQ-396 |
 | T466 | Automated | In-tree state guard: start a server inside a git work tree, create a Novel and a codex entry, then run `git clean -fdx` and `git reset --hard` — assert the Novel, codex, roster, server notes, and installed packages are byte-for-byte identical afterward. Assert a server that must place state in-tree reports `[state-in-tree]` in `spec_health` and on stderr at startup, and that the warning does not block startup. | REQ-397 |
 | T467 | Automated | Two-repo propagation: a publication run lands the deployed clone exactly on the published head, and a stubbed verification must not report a completed deploy (pipeline Case 2); a diverged deploy clone fails closed with no completion marker (pipeline Case 7). The pending-update block half is carried by T462, whose gate runs against a separate `--server-dir` tree. "Never by a bare file copy" is exercised by the deploy step's git-only path rather than asserted separately. | REQ-398 |
@@ -14039,6 +14039,29 @@ durable parts directory (`index/model/tools/resources/prompts` plus
 (`node scripts/emit-ruleset-package.mjs --parts <dir> --slug <slug> --out <dir>`)
 emits, gates, installs, and records its recipe (REQ-671).
 
+**Command map.**
+
+| Command | Purpose |
+|---|---|
+| `npm run build-ruleset <slug>=<path>` | Intake a source or durable-parts directory, emit, gate, install, and record the recipe |
+| `node scripts/emit-ruleset-package.mjs --parts <dir> --slug <slug> --out <dir>` | Built-in durable-parts emitter: emit, gate, install, and record the recipe |
+| `npm run ruleset:check -- <package-dir>` | Combined package gate before handoff (schema, model, ruleset-free replay) |
+| `npm run build:covered-package` | Emit the covered reference fixture package |
+| `npm run check-fixture-emitter` | Freshness-gate the covered reference fixture emission |
+| `manage_ruleset (action: reload)` | Refresh changed package content and add or hide slugs in the running host |
+| `manage_ruleset (action: bind)` | Bind a Novel to the installed slug |
+
+**Source vs deployed.** Run every repository command from the workspace
+source repository (`/home/fluke/Holonovel` root), never from the deployed copy
+(`/home/fluke/Holonovel-deployed/holonovel`). Installed packages and runtime
+data live in the deployed data directory; do not hand-copy sources or packages
+between them.
+
+**Reload before restart.** After a package is rebuilt or installed, call
+`manage_ruleset (action: reload)` in the running host. Reload refreshes changed
+package content and adds or hides slugs live, and warns `restart_required`
+only when a tool schema digest changed; restart the host only then (REQ-672).
+
 **Happy path.**
 
 1. Run `build-ruleset example=/abs/path/to/books` to confirm intake and record the
@@ -14065,8 +14088,10 @@ emits, gates, installs, and records its recipe (REQ-671).
    `fix:` remedy for every defect. A schema or model defect blocks handoff;
    duplicate entry/table names are advisory only.
 5. Verify (§6.5): run the convergence loop until no blocking findings remain.
-6. Restart the host to load the package — the host scans the install directory at boot and
-   does not hot-reload a changed package (REQ-420).
+6. Call `manage_ruleset (action: reload)` so the running host scans the install
+   directory, refreshes changed package content, and adds or hides slugs live;
+   restart the host only when reload warns `restart_required` because a tool
+   schema digest changed (REQ-420, REQ-672).
 7. Bind a Novel to the slug (`manage_ruleset (action: bind)`) and confirm the slug's tools
    serve without re-parsing source Markdown.
 
@@ -14076,22 +14101,53 @@ emits, gates, installs, and records its recipe (REQ-671).
   Markdown, or a durable parts directory carrying all five parts plus a valid
   `ruleset.json` (required `name`; optional `source_license`, `creator`,
   `attribution`, `source_workflow`, `converted_source`, `converter`, `built_at`;
-  unknown keys fail naming the key). The entry point names the failure.
+  unknown keys fail naming the key), then re-run
+  `npm run build-ruleset <slug>=<path>`. The entry point names the failure.
 - A durable emission fails a gate or the schema: fix the named `ruleset.json`
-  key or part and re-run `build-ruleset` or the built-in emitter directly. A
-  direct invocation gates before installing, removes failed output, and leaves
-  the installed target untouched; do not copy files into the inbox or edit the
-  registry by hand.
+  key or part and re-run `npm run build-ruleset <slug>=<path>` or the built-in
+  emitter `node scripts/emit-ruleset-package.mjs --parts <dir> --slug <slug> --out <dir>`,
+  then run `npm run ruleset:check -- <package-dir>`. A direct invocation gates
+  before installing, removes failed output, and leaves the installed target
+  untouched; do not copy files into the inbox or edit the registry by hand.
 - Discovery flags unrecoverable source: fix or supply the source, then re-run
-  Discovery — do not waive a subsystem (convergence finds gaps, it does not
-  waive them).
-- Package step fails the manifest hash check: re-emit the package and confirm
-  the manifest matches the indexed content before install.
+  `npm run build-ruleset <slug>=<path>` — do not waive a subsystem (convergence
+  finds gaps, it does not waive them).
+- Package step fails the manifest hash check: re-emit with
+  `npm run build-ruleset <slug>=<path>`, re-run
+  `npm run ruleset:check -- <package-dir>`, and confirm the manifest matches
+  the indexed content before install.
+- The running host reports a package-incompatible or stale slug: verify with
+  `npm run ruleset:check -- <package-dir>`, then call
+  `manage_ruleset (action: reload)`. If reload warns `restart_required`, restart
+  the host and confirm the slug with `manage_ruleset (action: list)`.
 
 ### V.2 Convert
 
 **Entry point.** The Convert workflow (§6.1), selected by the operator; the
 builder asks only Convert's questions and validates structure (Appendix G, H).
+
+**Command map.**
+
+| Command | Purpose |
+|---|---|
+| `npm run convert-source probe -- <source.pdf>` | Probe text layers, columns, tables, encryption, scan/OCR need, and TOC bookmarks |
+| `npm run convert-source annotate -- <source.pdf> --out <converted.md>` | Write annotated Markdown with page comments, anchors, and table candidates |
+| `npm run convert-source fidelity -- ... --out <record.json>` | Emit the Appendix G.5 structured conversion record |
+| `npx tsx holonovel/scripts/check-conversion-evidence.ts --strict --record <record.json>` | Verify the structured conversion evidence |
+| `npm run build-ruleset <slug>=<dir>` | Emit a durable-parts directory into an installed package |
+| `npm run ruleset:check -- <package-dir>` | Combined package gate before handoff |
+| `npm run test:convert-tooling` | Self-tests for the `convert-source` tooling |
+
+**Source vs deployed.** Run every repository command from the workspace
+source repository (`/home/fluke/Holonovel` root), never from the deployed copy
+(`/home/fluke/Holonovel-deployed/holonovel`). Installed packages and runtime
+data live in the deployed data directory; do not hand-copy sources or packages
+between them.
+
+**Reload before restart.** After a package is rebuilt or installed, call
+`manage_ruleset (action: reload)` in the running host. Reload refreshes changed
+package content and adds or hides slugs live, and warns `restart_required`
+only when a tool schema digest changed; restart the host only then (REQ-672).
 
 **Happy path.**
 
@@ -14124,18 +14180,25 @@ builder asks only Convert's questions and validates structure (Appendix G, H).
 
 **Recovery.**
 
-If a converter drops headings or tables, re-run with a validated converter
-(Appendix G.6 cross-verifies converters) rather than hand-editing the output.
-A missing PDF utility fails with exit 1 naming the missing tool; install it or
-use the poppler fallback path (optional PyMuPDF only adds TOC bookmarks). When
-no second converter is available, re-run `convert-source fidelity` with a
-non-empty `--single-converter-justification`; a hand-authored record needs
-`--provenance hand-authored --justification "<reason>"`. A rejected record
-names the failing field or threshold — fix the record and re-run
-`check-conversion-evidence --strict --record <record.json>`. A durable-parts
-emission that fails `ruleset.json` schema validation names the offending key or
-path; fix it and re-run the built-in emitter, whose direct invocation removes
-failed output and leaves the installed package untouched.
+- A converter drops headings or tables: re-run
+  `npm run convert-source annotate -- <source.pdf> --out <converted.md>` with a
+  validated converter (Appendix G.6 cross-verifies converters) rather than
+  hand-editing the output.
+- A missing PDF utility fails with exit 1 naming the missing tool: install it
+  or use the poppler fallback path (optional PyMuPDF only adds TOC bookmarks),
+  then re-run `npm run convert-source probe -- <source.pdf>`.
+- No second converter is available: re-run `convert-source fidelity` with a
+  non-empty `--single-converter-justification`; a hand-authored record needs
+  `--provenance hand-authored --justification "<reason>"`. A rejected record
+  names the failing field or threshold — fix the record and re-run
+  `npx tsx holonovel/scripts/check-conversion-evidence.ts --strict --record <record.json>`.
+- A durable-parts emission fails `ruleset.json` schema validation: fix the
+  offending key or path and re-run
+  `npm run build-ruleset <slug>=<dir>` or the built-in emitter, whose direct
+  invocation removes failed output and leaves the installed package untouched;
+  confirm with `npm run ruleset:check -- <package-dir>`, then call
+  `manage_ruleset (action: reload)` and restart only if reload warns
+  `restart_required`.
 
 ### V.3 Synthesize
 
@@ -14239,6 +14302,28 @@ compatibility report; `npm run update -- --packages-only` (scripts/update.ts,
 REQ-395c) to reconcile packages and user data together; packaged installs use
 `holonovel update --packages-only` (REQ-650).
 
+**Command map.**
+
+| Command | Purpose |
+|---|---|
+| `npm run update-rulesets` | Print usage, the install directory, and the per-package compatibility summary |
+| `npm run update -- --packages-only` | Reconcile packages and user data together |
+| `npm run build-ruleset <slug>=<path>` | Rebuild a stale slug from its recorded recipe (supplements use `<slug>+=<path>`) |
+| `npm run ruleset:check -- <package-dir>` | Combined package gate for the rebuilt package |
+| `manage_ruleset (action: reload)` | Refresh changed package content in the running host |
+| `holonovel update --packages-only` | Reconcile packages on a packaged install (REQ-650) |
+
+**Source vs deployed.** Run every repository command from the workspace
+source repository (`/home/fluke/Holonovel` root), never from the deployed copy
+(`/home/fluke/Holonovel-deployed/holonovel`). Installed packages and runtime
+data live in the deployed data directory; do not hand-copy sources or packages
+between them.
+
+**Reload before restart.** After a package is rebuilt or installed, call
+`manage_ruleset (action: reload)` in the running host. Reload refreshes changed
+package content and adds or hides slugs live, and warns `restart_required`
+only when a tool schema digest changed; restart the host only then (REQ-672).
+
 **Happy path.**
 
 1. Run `update-rulesets` with no arguments — it prints usage, the install
@@ -14254,7 +14339,10 @@ REQ-395c) to reconcile packages and user data together; packaged installs use
 3. `update-rulesets` reports a supplement slug whose recorded base content hash
    no longer matches the base's current emission, naming both hashes; re-run
    `build-ruleset <slug>+=<path>` to re-overlay against the new base.
-4. Restart the host to load the rebuilt package (boot-time scan; no hot reload).
+4. Call `manage_ruleset (action: reload)` so the running host refreshes the
+   rebuilt package's changed content and resources; restart the host only when
+   reload warns `restart_required` because a tool schema digest changed
+   (REQ-672).
 5. Confirm `spec_health` no longer reports `[package-incompatible]` for the
    slug after the rebuild.
 
@@ -14264,9 +14352,18 @@ host update; run it manually when only a package is stale.
 **Recovery.**
 
 - A legacy package lacks a `package_format` fingerprint: rebuild it once via
-  `build-ruleset` — it is flagged stale, never dropped or hard-blocked.
-- The registry has no entry for a stale slug: re-run `build-ruleset
-  <slug>=<path>` with the explicit source path, which re-records it.
+  `npm run build-ruleset <slug>=<path>` — it is flagged stale, never dropped or
+  hard-blocked. Run `npm run ruleset:check -- <package-dir>`, then call
+  `manage_ruleset (action: reload)` and restart only if reload warns
+  `restart_required`.
+- A supplement slug's recorded base content hash no longer matches: re-overlay
+  with `npm run build-ruleset <slug>+=<path>`, verify with
+  `npm run ruleset:check -- <package-dir>`, then call
+  `manage_ruleset (action: reload)`.
+- The registry has no entry for a stale slug: re-run
+  `npm run build-ruleset <slug>=<path>` with the explicit source path, which
+  re-records it; then verify with `npm run ruleset:check -- <package-dir>` and
+  reload with `manage_ruleset (action: reload)`.
 
 ### V.8 Migrate user data
 
