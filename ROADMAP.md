@@ -47,6 +47,13 @@
 
 **Trigger:** the programme plan is approved; starts with the next fresh session and closes when all ten increments land or the programme stops at a recorded stop point.
 
+## Convert/Build remediation II programme (P1)
+
+- Execute `docs/plans/2026-12-29-convert-build-remediation-ii-programme.md` increment by increment (A–F), each as its own local approved plan and single commit.
+- Keep increment records local under `.holonovel-state/plans/`, record terminal dispositions under `CBR2-R1`–`CBR2-R14` in `spec/audit/review-register.md`, keep commercial PDFs and converted passes out of git, and stop at the first red baseline or failed gate and report it.
+
+**Trigger:** the programme plan is approved; starts with the next fresh session and closes when all six increments land or the programme stops at a recorded stop point.
+
 ## Torre Nosferatu follow-ups (P1)
 
 - Run the observed human sessions in `holonovel/scripts/playtest/observed.md` (five players, two sittings) and fold the failed-probe log into the authoring brief.
