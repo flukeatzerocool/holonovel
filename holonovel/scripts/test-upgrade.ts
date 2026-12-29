@@ -149,6 +149,38 @@ try {
     assert(backups.length === 1, `expected one backup dir, got ${backups.length}`);
   });
 
+  test("T828/REQ-673: legacy surface defect migrates alert-only while a real defect defers", () => {
+    const seed = (slug: string, tool: any): { dir: string; installDir: string } => {
+      const dir = tempDir(`pkg-${slug}-`);
+      const installDir = join(dir, "rulesets");
+      const pkgDir = join(installDir, slug);
+      mkdirSync(pkgDir, { recursive: true });
+      const content = { index: [] as any[], model: {} as any, tools: [tool], resources: [] as any[], prompts: [] as any[] };
+      for (const [name, value] of Object.entries({
+        "index.json": content.index, "model.json": content.model, "tools.json": content.tools,
+        "resources.json": content.resources, "prompts.json": content.prompts,
+      })) writeFileSync(join(pkgDir, name), JSON.stringify(value));
+      const manifest = fixture("package-old-manifest.json");
+      manifest.slug = slug;
+      manifest.content_hash = computeContentHash(content.index, content.model, content.tools, content.resources, content.prompts);
+      writeFileSync(join(pkgDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
+      return { dir, installDir };
+    };
+    const legacyTool = {
+      name: "legacy_lookup", title: "Legacy Lookup",
+      description: "Look up a legacy entry. Use when: testing migration. Do NOT use when: another entry is needed.",
+      kind: "lookup", group: "lookup", phases: ["scene"], collection: "concepts",
+      inputSchema: { type: "object", properties: { key: { type: "string", description: "Entry key." } } },
+    };
+    const legacy = seed("legacymigrate", legacyTool);
+    const migrated = upgradeInstalledPackage(legacy.installDir, "legacymigrate", { apply: true, hostVersion: "test", freeSpaceBytes: () => null });
+    assert(migrated.outcome === "updated", `legacy missing mutation_class should migrate alert-only: ${JSON.stringify(migrated)}`);
+
+    const broken = seed("brokenmigrate", { ...legacyTool, title: "", mutation_class: "read" });
+    const deferred = upgradeInstalledPackage(broken.installDir, "brokenmigrate", { apply: true, hostVersion: "test", freeSpaceBytes: () => null });
+    assert(deferred.outcome === "deferred" && /missing title/.test(deferred.reason ?? ""), `real defect should defer: ${JSON.stringify(deferred)}`);
+  });
+
   test("T817/REQ-667a: a compressed stale v3 Novel is updated, stays compressed, and loads", () => {
     const dir = tempDir("gzip-stale-");
     mkdirSync(join(dir, "novels"), { recursive: true });

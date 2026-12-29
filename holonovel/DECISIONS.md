@@ -137,6 +137,25 @@ leaving the runbooks outcome-only and letting operators mix the source
 repository with the deployed copy; the reload-before-restart guidance reflects
 REQ-672's honest limit (a changed tool schema digest still requires a restart).
 
+### Package surface declarations and group balance — 2026-12-28
+
+Ruleset package tools now declare `group`, `phases`, and `mutation_class`
+(`read` for lookup/search/info/roll/table, `write` for create), while the host
+derives `entry:false`, `ruleset:slug`, and empty preconditions, successors,
+and edges and rejects non-default explicit values (REQ-673, REQ-578). The
+package gate refuses a group over ten tools; the host flags an over-ten or
+missing-field installed package in `spec_health` without blocking loading.
+Compatibility decision: a legacy package missing `mutation_class` (or the
+existing group/phases declarations) still loads, is reported in
+`ruleset_package_alerts` and `legacy_package_rebuilds` without hydration, and
+`upgradeInstalledPackage` treats those legacy surface defects as alert-only so
+format migration is not blocked; other schema defects still defer. Packages
+permit groups below two tools; the one-entry-per-group rule binds host actions
+and the under-two merge rule binds host proxies only, while package extension
+groups are out of scope (host-only for now). No numeric default changed: the
+ten-tool group limit is inherited from Appendix T.3; the package-format
+fingerprint and persisted Novel format are untouched.
+
 ### Performance record refresh and measured-default rule — 2026-12-21
 
 `spec/audit/performance-record.json` was refreshed by the new host benchmark so
@@ -4275,7 +4294,7 @@ specification cites nothing. This index reports the specification's citations, n
 record's evidence inventory. Checked by `npm run check-req-index` against T29's row and
 test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is H6's scope.
 
-1362 requirements; 753 name a test id, 4 name a non-test surface, 605 name nothing.
+1363 requirements; 754 name a test id, 4 name a non-test surface, 605 name nothing.
 
 | REQ | Title | Appendix E date | Evidence |
 | --- | --- | --- | --- |
@@ -5544,6 +5563,7 @@ test-resolution clauses (spec §9 item 3); T29's waived-test cross-reference is 
 | REQ-575 | Cross-group edges | 2026-10-20 | T668, T676 |
 | REQ-576 | Audited override | 2026-10-20 | T669 |
 | REQ-578 | Generated surface conformance | 2026-10-21 | T671 |
+| REQ-673 | Package surface declarations | 2026-12-28 | T828 |
 | REQ-577 | Composite session and turn actions | 2026-10-20 | T670 |
 | REQ-574 | Turn handles | 2026-10-20 | T667 |
 | REQ-579 | Legacy package rebuild | 2026-10-20 | T672 |

@@ -93,6 +93,11 @@ export const CORE_TOOL_PHASES = [
   "none", "setup", "scene", "combat", "downtime", "closed",
 ] as const;
 
+export type RulesetToolMutationClass = "read" | "write";
+
+// REQ-673 — package tools declare group, phases, and mutation_class; the host
+// derives the remaining REQ-567 surface fields. The derived fields are typed so
+// explicit non-default values can be rejected.
 export interface RulesetToolSchema {
   name: string;
   title: string;
@@ -100,11 +105,86 @@ export interface RulesetToolSchema {
   kind: "lookup" | "search" | "roll" | "table" | "info" | "create";
   group?: string;
   phases?: string[];
+  mutation_class?: RulesetToolMutationClass;
+  entry?: boolean;
+  ruleset?: string | null;
+  preconditions?: string[];
+  successors?: string[];
+  edges?: string[];
   collection?: string;
   // REQ-558c — fixed dice notation for a roll tool when the caller supplies
   // none (e.g. a percentile `1d100` skill check); absent → host default `1d20`.
   defaultDice?: string;
   inputSchema: any;
+}
+
+// REQ-673 — mutation_class follows the declared kind: the five read kinds read,
+// and `create` writes.
+export const RULESET_TOOL_MUTATION_CLASSES: readonly RulesetToolMutationClass[] = ["read", "write"];
+
+export function expectedMutationClass(kind: RulesetToolSchema["kind"]): RulesetToolMutationClass {
+  return kind === "create" ? "write" : "read";
+}
+
+export interface DerivedRulesetToolSurface {
+  group: string;
+  phases: string[];
+  entry: false;
+  mutation_class: RulesetToolMutationClass;
+  ruleset: string | null;
+  preconditions: string[];
+  successors: string[];
+  edges: string[];
+}
+
+// REQ-673 — the host-owned derivation for a package tool's surface declaration.
+// Explicit package values for the derived fields are rejected by validation.
+export function deriveRulesetToolSurface(schema: RulesetToolSchema, slug?: string): DerivedRulesetToolSurface {
+  return {
+    group: schema.group ?? "",
+    phases: Array.isArray(schema.phases) ? [...schema.phases] : [],
+    entry: false,
+    mutation_class: schema.mutation_class ?? expectedMutationClass(schema.kind),
+    ruleset: slug ?? null,
+    preconditions: [],
+    successors: [],
+    edges: [],
+  };
+}
+
+// Appendix T.3 — a package group holds at most ten tools; groups below two
+// tools are permitted for packages (the under-two merge rule binds host proxies).
+export const PACKAGE_GROUP_TOOL_LIMIT = 10;
+
+export interface PackageGroupBalanceDefect {
+  group: string;
+  count: number;
+  defect: string;
+}
+
+export function validatePackageGroupBalance(tools: RulesetToolSchema[]): PackageGroupBalanceDefect[] {
+  const counts = new Map<string, number>();
+  for (const tool of tools) {
+    const group = typeof tool?.group === "string" ? tool.group.trim() : "";
+    if (!group) continue;
+    counts.set(group, (counts.get(group) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .filter(([, count]) => count > PACKAGE_GROUP_TOOL_LIMIT)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([group, count]) => ({
+      group,
+      count,
+      defect: `group '${group}' has ${count} tools (over the ${PACKAGE_GROUP_TOOL_LIMIT}-tool limit); split the group`,
+    }));
+}
+
+// REQ-673 — the pre-field legacy surface defects are alert-only during format
+// migration: the package still loads and is reported for rebuild.
+export function isLegacySurfaceDefect(defect: string): boolean {
+  return defect === "missing mutation_class"
+    || defect === "missing surface group"
+    || defect === "missing surface phases";
 }
 
 // REQ-042g — a ruleset-declared interactive creation workflow. The host reads
@@ -268,9 +348,18 @@ export function upgradeInstalledPackage(
   } catch (e) {
     return { slug, outcome: "deferred", reason: `${reason}: unreadable package file (${(e as Error).message})` };
   }
-  const defects = tools.flatMap((tool) => validateToolSchema(tool).map((defect) => `${tool.name}: ${defect}`));
-  if (defects.length > 0) {
-    return { slug, outcome: "deferred", reason: `${reason}: tool schema defect (${defects[0]})` };
+  // REQ-673 — legacy packages missing a surface declaration (mutation_class,
+  // group, or phases) still migrate their package format and remain flagged by
+  // the host; other schema defects still defer.
+  const defects = tools.flatMap((tool) =>
+    validateToolSchema(tool, slug).map((defect) => ({ tool: tool.name, defect })));
+  const blocking = defects.filter((d) => !isLegacySurfaceDefect(d.defect));
+  if (blocking.length > 0) {
+    return { slug, outcome: "deferred", reason: `${reason}: tool schema defect (${blocking[0].tool}: ${blocking[0].defect})` };
+  }
+  const balanceDefects = validatePackageGroupBalance(tools);
+  if (balanceDefects.length > 0) {
+    return { slug, outcome: "deferred", reason: `${reason}: tool schema defect (${balanceDefects[0].defect})` };
   }
   const hash = computeContentHash(index, model, tools, resources, prompts);
   if (hash !== manifest.content_hash) {
@@ -448,7 +537,7 @@ interface PackageToolQualityState {
 }
 
 function scoreRulesetTool(slug: string, schema: RulesetToolSchema, siblings: string[]): RulesetToolQualityEntry {
-  const defects = validateToolSchema(schema);
+  const defects = validateToolSchema(schema, slug);
   const def: ToolDefinition = {
     name: schema.name,
     title: schema.title,
@@ -511,7 +600,26 @@ function packageBudgetAlert(tools: RulesetToolSchema[]): { tool: string; defects
   };
 }
 
-export function validateToolSchema(schema: RulesetToolSchema): string[] {
+// REQ-430/REQ-673 — one evaluation path shared by declared validation at
+// registration, hydration, and the per-tool quality report, so a flagged
+// package is reported without requiring hydration.
+function evaluateRulesetTools(slug: string, tools: RulesetToolSchema[]): {
+  entries: RulesetToolQualityEntry[];
+  alerts: { tool: string; defects: string[] }[];
+  conformant: number;
+} {
+  const entries = scoreRulesetTools(slug, tools);
+  const alerts = entries.filter((e) => !e.conformant).map((e) => ({ tool: e.tool, defects: e.defects }));
+  const budget = packageBudgetAlert(tools);
+  if (budget) alerts.push(budget);
+  for (const defect of validatePackageGroupBalance(tools)) {
+    alerts.push({ tool: "(group)", defects: [defect.defect] });
+  }
+  const conformant = entries.filter((e) => e.conformant).length;
+  return { entries, alerts, conformant };
+}
+
+export function validateToolSchema(schema: RulesetToolSchema, slug?: string): string[] {
   const defects: string[] = [];
   if (!schema.title || String(schema.title).trim() === "") defects.push("missing title");
   const desc = String(schema.description ?? "");
@@ -555,6 +663,31 @@ export function validateToolSchema(schema: RulesetToolSchema): string[] {
       if (!(CORE_TOOL_PHASES as readonly string[]).includes(phase)) {
         defects.push(`unknown surface phase '${phase}'`);
       }
+    }
+  }
+  // REQ-673 — a package tool declares its kind-matched mutation class; a
+  // legacy package missing the field still loads and is flagged.
+  if (schema.mutation_class === undefined || schema.mutation_class === null || String(schema.mutation_class).trim() === "") {
+    defects.push("missing mutation_class");
+  } else if (!(RULESET_TOOL_MUTATION_CLASSES as readonly string[]).includes(schema.mutation_class)) {
+    defects.push(`unknown mutation_class '${schema.mutation_class}'`);
+  } else {
+    const expected = expectedMutationClass(schema.kind);
+    if (schema.mutation_class !== expected) {
+      defects.push(`mutation_class '${schema.mutation_class}' does not match kind '${schema.kind}' (expected '${expected}')`);
+    }
+  }
+  // REQ-673 — host-derived fields must be omitted or carry their default value.
+  if (schema.entry !== undefined && schema.entry !== false) {
+    defects.push(`non-default host field entry '${String(schema.entry)}' (host derives false)`);
+  }
+  if (schema.ruleset !== undefined && schema.ruleset !== null && (slug === undefined || schema.ruleset !== slug)) {
+    defects.push(`non-default host field ruleset '${String(schema.ruleset)}' (host derives '${slug ?? "null"}')`);
+  }
+  for (const field of ["preconditions", "successors", "edges"] as const) {
+    const value = schema[field];
+    if (value !== undefined && (!Array.isArray(value) || value.length > 0)) {
+      defects.push(`non-default host field ${field} ${JSON.stringify(value)} (host derives [])`);
     }
   }
   return defects;
@@ -858,13 +991,22 @@ export class RulesetManager {
       .sort((a, b) => a.slug.localeCompare(b.slug));
   }
 
-  // REQ-430 — non-conformant ruleset-derived tools, surfaced in spec_health
-  // naming slug, tool, and defects. Only hydrated packages are validated
-  // (validation happens at load, i.e. at hydration).
+  // REQ-430/REQ-673 — non-conformant ruleset-derived tools, surfaced in
+  // spec_health naming slug, tool, and defects. Declared schemas are validated
+  // at registration, so alerts are populated without requiring hydration.
   toolQualityAlerts(): { slug: string; tool: string; defects: string[] }[] {
     const out: { slug: string; tool: string; defects: string[] }[] = [];
     for (const [slug, q] of this.toolQuality) {
       for (const a of q.alerts) out.push({ slug, tool: a.tool, defects: a.defects });
+    }
+    // Non-hydrated packages not yet validated at registration still report
+    // their declared-schema alerts (REQ-430/REQ-673).
+    for (const slug of this.installed.keys()) {
+      if (this.toolQuality.has(slug)) continue;
+      const tools = this.toolSchemas(slug);
+      if (tools.length === 0) continue;
+      const { alerts } = evaluateRulesetTools(slug, tools);
+      for (const a of alerts) out.push({ slug, tool: a.tool, defects: a.defects });
     }
     return out;
   }
@@ -889,14 +1031,7 @@ export class RulesetManager {
     const slugs = this.installedSlugs().slice().sort((a, b) => a.localeCompare(b));
     for (const slug of slugs) {
       const tools = this.toolSchemas(slug);
-      const entries = scoreRulesetTools(slug, tools);
-      const alerts: { tool: string; defects: string[] }[] = [];
-      for (const entry of entries) {
-        if (!entry.conformant) alerts.push({ tool: entry.tool, defects: entry.defects });
-      }
-      const budget = packageBudgetAlert(tools);
-      if (budget) alerts.push(budget);
-      const conformant = entries.filter((e) => e.conformant).length;
+      const { entries, alerts, conformant } = evaluateRulesetTools(slug, tools);
       const nonConformant = alerts.length;
       packages[slug] = buildPackageToolQuality(slug, entries, conformant, nonConformant);
       allEntries.push(...entries);
@@ -991,11 +1126,9 @@ export class RulesetManager {
     this.verbRefusalsBySlug.set(slug, declaredVerbs.refusals);
     const pkg: RulesetPackage = { slug, manifest, index, model, tools, resources, prompts };
     this.hydrated.set(slug, pkg);
-    // REQ-430 — validate tool schemas at load; non-conformant tools stay
-    // registered but are flagged in spec_health (never block package loading).
-    const entries = scoreRulesetTools(slug, pkg.tools);
-    const alerts = entries.filter((e) => !e.conformant).map((e) => ({ tool: e.tool, defects: e.defects }));
-    const conformant = entries.filter((e) => e.conformant).length;
+    // REQ-430/REQ-673 — validate tool schemas at load; non-conformant tools
+    // stay registered but are flagged in spec_health (never block loading).
+    const { entries, alerts, conformant } = evaluateRulesetTools(slug, pkg.tools);
     this.toolQuality.set(slug, {
       conformant,
       alerts,
@@ -1062,12 +1195,7 @@ export class RulesetManager {
   // tools.json) without hydrating its index/model, so non-conformant tools are
   // flagged in spec_health while REQ-390 lazy hydration is preserved.
   validateDeclaredToolSchemas(slug: string, tools: RulesetToolSchema[]): void {
-    const entries = scoreRulesetTools(slug, tools);
-    const alerts = entries.filter((e) => !e.conformant).map((e) => ({ tool: e.tool, defects: e.defects }));
-    const conformant = entries.filter((e) => e.conformant).length;
-    // REQ-430 — the package's aggregate tools/list contribution.
-    const budget = packageBudgetAlert(tools);
-    if (budget) alerts.push(budget);
+    const { entries, alerts, conformant } = evaluateRulesetTools(slug, tools);
     this.toolQuality.set(slug, {
       conformant,
       alerts,

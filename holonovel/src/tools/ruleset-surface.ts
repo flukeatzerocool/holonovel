@@ -79,6 +79,8 @@ export interface RulesetSurface {
   visibleIndexEntry(entry: any, badge: Badge): boolean;
   /** REQ-389b — packages rejected at registration; `spec_health` reads this. */
   loadErrors: ReadonlyArray<{ slug: string; reason: string }>;
+  /** REQ-673 — clear a slug's registration load errors on removal/reload. */
+  clearPackageLoadErrors(slug: string): void;
   /** REQ-196h — a package tool's claim class, derived from its schema kind. */
   packageToolClaimClass(kind: string): ClaimClass | null;
   /** REQ-196h/C-1 — the drain's separate Novel claim. */
@@ -406,6 +408,11 @@ function gatedRulesetTool(slug: string, schema: RulesetToolSchema, _toolName: st
 // REQ-389b/REQ-393 — a package that fails loading (e.g. content-hash mismatch)
 // is recorded and skipped; the host boots and serves the other packages.
 const rulesetLoadErrors: { slug: string; reason: string }[] = [];
+function clearPackageLoadErrors(slug: string): void {
+  for (let i = rulesetLoadErrors.length - 1; i >= 0; i--) {
+    if (rulesetLoadErrors[i].slug === slug) rulesetLoadErrors.splice(i, 1);
+  }
+}
 // REQ-672 — the tool digest recorded at handler registration, compared on a
 // later reload to decide whether the existing handlers are still current.
 const registeredToolDigests = new Map<string, string>();
@@ -421,6 +428,7 @@ function registerPackageTools(slug: string): void {
     rulesetLoadErrors.push({ slug, reason: e.message });
     return;
   }
+  clearPackageLoadErrors(slug);
   registeredPackageSlugs.add(slug);
   registeredToolDigests.set(slug, computeToolDigest(schemas));
   rulesets.clearToolsHiddenPendingRestart(slug);
@@ -563,10 +571,12 @@ function reloadPackages(): RulesetReloadResponse {
   for (const slug of classification.removed) {
     deregisterPackageResources(slug);
     rulesets.clearToolsHiddenPendingRestart(slug);
+    clearPackageLoadErrors(slug);
   }
   for (const error of classification.errors) {
     deregisterPackageResources(error.slug);
     rulesets.clearToolsHiddenPendingRestart(error.slug);
+    clearPackageLoadErrors(error.slug);
   }
   restart_required.sort((a, b) => a.slug.localeCompare(b.slug));
   return { ...classification, restart_required };
@@ -589,6 +599,7 @@ function reloadPackages(): RulesetReloadResponse {
     searchIndexVisible,
     visibleIndexEntry,
     loadErrors: rulesetLoadErrors,
+    clearPackageLoadErrors,
     packageToolClaimClass,
     packageDrainClaimClass,
   };

@@ -38,6 +38,7 @@ const TOOL = (slug: string) => ({
   kind: "lookup",
   group: "lookup",
   phases: ["none", "setup", "scene", "combat", "downtime", "closed"],
+  mutation_class: "read",
   collection: "concepts",
   inputSchema: { type: "object", properties: { key: { type: "string", description: "The entry name." } } },
 });
@@ -50,6 +51,7 @@ function packageFiles(slug: string, _corruptHash = false) {
     kind: "roll",
     group: "resolve",
     phases: ["scene", "combat"],
+    mutation_class: "read",
     inputSchema: { type: "object", properties: { weapon: { type: "string", description: "The weapon name." } } },
   };
   const files: Record<string, any> = {

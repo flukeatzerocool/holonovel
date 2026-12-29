@@ -11,6 +11,7 @@
       "scene",
       "closed"
     ],
+    "mutation_class": "read",
     "inputSchema": {
       "type": "object",
       "properties": {}
@@ -30,6 +31,7 @@
       "downtime",
       "closed"
     ],
+    "mutation_class": "read",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -58,6 +60,7 @@
       "downtime",
       "closed"
     ],
+    "mutation_class": "read",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -86,6 +89,7 @@
       "scene",
       "closed"
     ],
+    "mutation_class": "write",
     "inputSchema": {
       "type": "object",
       "properties": {

@@ -197,31 +197,31 @@ function installDeclaredPackage(dataDir: string): void {
     {
       name: "create_hero", title: "Create Hero",
       description: "Create a Hero through a declared workflow. Use when: starting a Hero. Do NOT use when: creating a Courtier — use create_courtier.",
-      kind: "create", group: "author", phases: ["none", "setup", "scene", "closed"],
+      kind: "create", group: "author", phases: ["none", "setup", "scene", "closed"], mutation_class: "write",
       inputSchema: { type: "object", properties: { name: { type: "string", description: "Hero name." } }, required: ["name"] },
     },
     {
       name: "create_courtier", title: "Create Courtier",
       description: "Create a Courtier through a declared workflow. Use when: starting a Courtier. Do NOT use when: creating a Hero — use create_hero.",
-      kind: "create", group: "author", phases: ["none", "setup", "scene", "closed"],
+      kind: "create", group: "author", phases: ["none", "setup", "scene", "closed"], mutation_class: "write",
       inputSchema: { type: "object", properties: { name: { type: "string", description: "Courtier name." } }, required: ["name"] },
     },
     {
       name: "create_scout", title: "Create Scout",
       description: "Create a Scout through two grant steps. Use when: testing a duplicate grant. Do NOT use when: creating a Hero — use create_hero.",
-      kind: "create", group: "author", phases: ["none", "setup", "scene", "closed"],
+      kind: "create", group: "author", phases: ["none", "setup", "scene", "closed"], mutation_class: "write",
       inputSchema: { type: "object", properties: { name: { type: "string", description: "Scout name." } }, required: ["name"] },
     },
     {
       name: "create_unnamed", title: "Create Wanderer",
       description: "Create a Wanderer with no required name. Use when: testing the refusal. Do NOT use when: creating a named character — use create_hero.",
-      kind: "create", group: "author", phases: ["none", "setup", "scene", "closed"],
+      kind: "create", group: "author", phases: ["none", "setup", "scene", "closed"], mutation_class: "write",
       inputSchema: { type: "object", properties: { name: { type: "string", description: "Wanderer name." } } },
     },
     {
       name: "create_broken", title: "Create Broken",
       description: "A deliberately malformed declaration. Use when: testing refusal. Do NOT use when: creating a character — use create_hero.",
-      kind: "create", group: "author", phases: ["none", "setup", "scene", "closed"],
+      kind: "create", group: "author", phases: ["none", "setup", "scene", "closed"], mutation_class: "write",
       inputSchema: { type: "object", properties: { name: { type: "string", description: "Broken name." } }, required: ["name"] },
     },
   ];

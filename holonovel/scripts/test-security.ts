@@ -64,7 +64,7 @@ const RULESET_PKG = {
   manifest: { slug: "sectest", name: "Security Test", host_version: "2026.08.18", package_format: PACKAGE_FORMAT, content_hash: "TBD", built_at: "2026-09-06", counts: { index: 1 } },
   index: [{ id: "fireball", anchor: "Spells > Fireball", source_file: "sectest.md", content: "Fireball deals 8d6 fire damage.", category: "Spells", confidence: "high", line_range: "1-2" }],
   model: { concepts: { fireball: { name: "Fireball", level: 3, damage: "8d6 fire" } }, tables: {}, generation_tables: {} },
-  tools: [{ name: "lookup_spell", title: "Lookup Spell", description: "Look up a spell by name. Use when: you need spell text. Do NOT use when: rolling a check — use roll_check.", kind: "lookup", collection: "concepts", inputSchema: { type: "object", properties: { key: { type: "string", description: "The spell name." } } } }],
+  tools: [{ name: "lookup_spell", title: "Lookup Spell", description: "Look up a spell by name. Use when: you need spell text. Do NOT use when: rolling a check — use roll_check.", kind: "lookup", group: "lookup", phases: ["none", "setup", "scene", "combat", "downtime", "closed"], mutation_class: "read", collection: "concepts", inputSchema: { type: "object", properties: { key: { type: "string", description: "The spell name." } } } }],
   resources: [],
   prompts: [],
 };

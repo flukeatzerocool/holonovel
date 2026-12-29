@@ -1,5 +1,49 @@
 # Changelog
 
+## 2026-12-28 — Package surface declarations and group balance (Increment H)
+
+Package tools declare `group`, `phases`, and `mutation_class`; the host derives
+`entry:false`, `ruleset:slug`, and empty preconditions, successors, and edges;
+the package gate refuses a group over ten tools while the host flags an
+installed non-conformant package without blocking load.
+
+- `holonovel/src/rulesets.ts` extends `RulesetToolSchema` with
+  `mutation_class` and host-owned field types, adds
+  `deriveRulesetToolSurface(schema, slug?)` and `validatePackageGroupBalance`,
+  and makes `validateToolSchema(schema, slug?)` require the kind-matched
+  mutation class, reject non-default explicit derived fields, and report
+  over-ten group defects through a shared evaluation path for declared and
+  hydrated packages; `upgradeInstalledPackage` treats legacy missing surface
+  fields as alert-only while other defects still defer.
+- `holonovel/src/tools/diagnostics.ts` reports legacy missing mutation-class
+  tools in `legacy_package_rebuilds` and `ruleset_package_alerts` without
+  hydration; `holonovel/src/tools/ruleset-surface.ts` clears per-slug load
+  errors on removal/reload.
+- `scripts/check-ruleset-package.ts` passes the package slug, refuses an
+  over-ten group, and names remedies for the new surface defects;
+  `scripts/lib/ruleset-package.mjs` `surfaceFor` authors `mutation_class`;
+  `scripts/lib/ruleset-registry.ts` `missingSurfaceDeclaration` includes the
+  field and `scripts/update.ts` passes the slug and counts group-balance
+  defects.
+- Adds REQ-673 (`_Check:_ T828`) in §5.3, amends REQ-563/567/578 and
+  Appendix T.3, updates the Appendix E/F rows, records the compatibility
+  decision in `holonovel/DECISIONS.md`, and re-emits the four fixture packages
+  with declared `mutation_class` (fixture, tin-lanterns, captain-proton,
+  court-intrigue).
+- Extends T648/T660/T671 and adds `T828/REQ-673:` cases in
+  `holonovel/scripts/test-ruleset-gates.ts`,
+  `holonovel/scripts/test-tool-definitions.ts`,
+  `holonovel/scripts/test-ruleset-nonovel.ts`, and
+  `holonovel/scripts/test-upgrade.ts` for missing-field, over-ten, legacy
+  load, non-hydrated alert, and removal-alert behavior; no numeric default,
+  package-format fingerprint, or persisted Novel format changed.
+- Regenerated on gate drift: `holonovel.md`, `spec/build-phase-map.md`,
+  `spec/audit/req-coverage.md`, `holonovel/src/generated/g7-attestation.ts`,
+  and `spec/audit/performance-record.json`; repathed the holosuite
+  `registerResource` evidence anchor in
+  `holonovel/scripts/lib/holosuite-conformance.ts` after
+  `ruleset-surface.ts` grew.
+
 ## 2026-12-28 — Per-tool TDQS proxies for ruleset tools (Increment G)
 
 Extends `spec_health.ruleset_tool_quality` to report per-tool deterministic TDQS

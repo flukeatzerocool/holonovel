@@ -60,7 +60,7 @@ function assertNotContains(hay: string, needle: string, ctx = ""): void {
 // related — and `isSafeSlug` (src/rulesets.ts:688) forbids `_` in a slug, so
 // the constraint is structural. Keep the pair distinct anyway.
 const LEGACY_SLUG = `${DEFAULT_SLUG}legacy`;
-function installFixture(opts: { slug?: string; legacy?: boolean } = {}): string {
+function installFixture(opts: { slug?: string; legacy?: boolean; legacySurface?: boolean } = {}): string {
   const slug = opts.slug ?? SLUG;
   // REQ-210d — three index entries carry the model's declared `badge_scope`.
   // `legacy` strips the field and marks the GM entry by `category` only, the
@@ -96,15 +96,16 @@ function installFixture(opts: { slug?: string; legacy?: boolean } = {}): string 
       },
     },
   };
-  const tools = [
-    { name: "search_rules", title: "Search Rules", description: "Search the fixture. Use when: term unknown. Do NOT use when: type known — use lookup_thing.", kind: "search", group: "lookup", phases: ["none", "setup", "scene", "combat", "downtime", "closed"], inputSchema: { type: "object", properties: { query: { type: "string", description: "Term." } }, required: ["query"] } },
-    { name: "lookup_thing", title: "Look Up Thing", description: "Look up a thing by name. Use when: resolving a thing. Do NOT use when: unknown — use search_rules.", kind: "lookup", collection: "things", group: "lookup", phases: ["none", "setup", "scene", "combat", "downtime", "closed"], inputSchema: { type: "object", properties: { key: { type: "string", description: "Thing name." } }, required: ["key"] } },
-    { name: "roll_check", title: "Roll Check", description: "Roll a fixture check. Use when: attempting a check. Do NOT use when: rolling damage — use roll_dice.", kind: "roll", defaultDice: "1d100", group: "resolve", phases: ["none", "setup", "scene", "combat", "downtime", "closed"], inputSchema: { type: "object", properties: { modifier: { type: "number", description: "Skill percentage." }, dice: { type: "string", description: "Optional dice notation; defaults to 1d100." } }, required: ["modifier"] } },
-    { name: "roll_on_table", title: "Roll on Table", description: "Roll on a fixture table. Use when: resolving a table. Do NOT use when: looking up a thing — use lookup_thing.", kind: "table", collection: "tables", group: "lookup", phases: ["none", "setup", "scene", "combat", "downtime", "closed"], inputSchema: { type: "object", properties: { table: { type: "string", description: "Table name." } }, required: ["table"] } },
-    { name: "core_mechanic", title: "Core Mechanic", description: "Return the fixture core mechanic. Use when: asked how a check resolves. Do NOT use when: rolling — use roll_check.", kind: "info", group: "lookup", phases: ["none", "setup", "scene", "combat", "downtime", "closed"], inputSchema: { type: "object", properties: {} } },
-    { name: "orphan_info", title: "Orphan Info", description: "An info tool with no backing model entry. Use when: testing. Do NOT use when: real use — use core_mechanic.", kind: "info", group: "lookup", phases: ["none", "setup", "scene", "combat", "downtime", "closed"], inputSchema: { type: "object", properties: {} } },
-    { name: "create_hero", title: "Create Hero", description: "Create a Hero through a declared workflow. Use when: starting a hero. Do NOT use when: looking a thing up — use lookup_thing.", kind: "create", group: "author", phases: ["none", "setup", "scene", "closed"], inputSchema: { type: "object", properties: { name: { type: "string", description: "Hero name." } }, required: ["name"] } },
+  const tools: any[] = [
+    { name: "search_rules", title: "Search Rules", description: "Search the fixture. Use when: term unknown. Do NOT use when: type known — use lookup_thing.", kind: "search", group: "lookup", phases: ["none", "setup", "scene", "combat", "downtime", "closed"], mutation_class: "read", inputSchema: { type: "object", properties: { query: { type: "string", description: "Term." } }, required: ["query"] } },
+    { name: "lookup_thing", title: "Look Up Thing", description: "Look up a thing by name. Use when: resolving a thing. Do NOT use when: unknown — use search_rules.", kind: "lookup", collection: "things", group: "lookup", phases: ["none", "setup", "scene", "combat", "downtime", "closed"], mutation_class: "read", inputSchema: { type: "object", properties: { key: { type: "string", description: "Thing name." } }, required: ["key"] } },
+    { name: "roll_check", title: "Roll Check", description: "Roll a fixture check. Use when: attempting a check. Do NOT use when: rolling damage — use roll_dice.", kind: "roll", defaultDice: "1d100", group: "resolve", phases: ["none", "setup", "scene", "combat", "downtime", "closed"], mutation_class: "read", inputSchema: { type: "object", properties: { modifier: { type: "number", description: "Skill percentage." }, dice: { type: "string", description: "Optional dice notation; defaults to 1d100." } }, required: ["modifier"] } },
+    { name: "roll_on_table", title: "Roll on Table", description: "Roll on a fixture table. Use when: resolving a table. Do NOT use when: looking up a thing — use lookup_thing.", kind: "table", collection: "tables", group: "lookup", phases: ["none", "setup", "scene", "combat", "downtime", "closed"], mutation_class: "read", inputSchema: { type: "object", properties: { table: { type: "string", description: "Table name." } }, required: ["table"] } },
+    { name: "core_mechanic", title: "Core Mechanic", description: "Return the fixture core mechanic. Use when: asked how a check resolves. Do NOT use when: rolling — use roll_check.", kind: "info", group: "lookup", phases: ["none", "setup", "scene", "combat", "downtime", "closed"], mutation_class: "read", inputSchema: { type: "object", properties: {} } },
+    { name: "orphan_info", title: "Orphan Info", description: "An info tool with no backing model entry. Use when: testing. Do NOT use when: real use — use core_mechanic.", kind: "info", group: "lookup", phases: ["none", "setup", "scene", "combat", "downtime", "closed"], mutation_class: "read", inputSchema: { type: "object", properties: {} } },
+    { name: "create_hero", title: "Create Hero", description: "Create a Hero through a declared workflow. Use when: starting a hero. Do NOT use when: looking a thing up — use lookup_thing.", kind: "create", group: "author", phases: ["none", "setup", "scene", "closed"], mutation_class: "write", inputSchema: { type: "object", properties: { name: { type: "string", description: "Hero name." } }, required: ["name"] } },
   ];
+  if (opts.legacySurface) for (const tool of tools) delete tool.mutation_class;
   const resources: any[] = [];
   const prompts: any[] = [];
   const manifest = {
@@ -128,13 +129,40 @@ function installWeakFixture(slug: string): void {
   const index: any[] = [];
   const model: Record<string, any> = {};
   const tools = [
-    { name: "weak_tool", title: "Weak Tool", description: "weak_tool", kind: "lookup", group: "lookup", phases: ["none", "setup", "scene", "combat", "downtime", "closed"], inputSchema: { type: "object", properties: { key: { type: "string" } } } },
+    { name: "weak_tool", title: "Weak Tool", description: "weak_tool", kind: "lookup", group: "lookup", phases: ["none", "setup", "scene", "combat", "downtime", "closed"], mutation_class: "read", inputSchema: { type: "object", properties: { key: { type: "string" } } } },
   ];
   const resources: any[] = [];
   const prompts: any[] = [];
   const manifest = {
     slug,
     name: "Weak Ruleset Fixture (REQ-552)",
+    host_version: "0.0.0",
+    package_format: PACKAGE_FORMAT,
+    content_hash: computeContentHash(index, model, tools, resources, prompts),
+    built_at: new Date().toISOString(),
+    counts: {},
+  };
+  const dir = join(DATA_DIR, "rulesets", slug);
+  mkdirSync(dir, { recursive: true });
+  for (const [name, obj] of Object.entries({ "manifest.json": manifest, "index.json": index, "model.json": model, "tools.json": tools, "resources.json": resources, "prompts.json": prompts })) {
+    writeFileSync(join(dir, name), JSON.stringify(obj, null, 2) + "\n");
+  }
+}
+
+function installOverTenFixture(slug: string): void {
+  const index: any[] = [];
+  const model: Record<string, any> = {};
+  const tools = Array.from({ length: 11 }, (_, i) => ({
+    name: `over_${i}`, title: `Over Tool ${i}`,
+    description: `Look up over entry ${i}. Use when: testing group balance ${i}. Do NOT use when: another entry is needed — use over_0.`,
+    kind: "lookup", group: "lookup", phases: ["none", "setup", "scene", "combat", "downtime", "closed"], mutation_class: "read",
+    inputSchema: { type: "object", properties: { key: { type: "string", description: "Entry key." } } },
+  }));
+  const resources: any[] = [];
+  const prompts: any[] = [];
+  const manifest = {
+    slug,
+    name: "Over-ten Ruleset Fixture (REQ-673)",
     host_version: "0.0.0",
     package_format: PACKAGE_FORMAT,
     content_hash: computeContentHash(index, model, tools, resources, prompts),
@@ -568,6 +596,52 @@ async function main() {
       if (!Array.isArray(rq.load_errors)) throw new Error("ruleset_tool_quality.load_errors missing");
       const loadErrors = rq.load_errors.filter((e: any) => e.slug === BROKEN_SLUG);
       if (loadErrors.length !== 1 || !String(loadErrors[0].reason).includes("tools.json")) throw new Error(`malformed package load_errors entry missing: ${JSON.stringify(rq.load_errors)}`);
+    } finally {
+      await kill(p);
+    }
+  });
+
+  // T828/REQ-673 — legacy and over-ten package load/flag/removal behavior.
+  const LEGACY_SURFACE_SLUG = "legacy673";
+  const OVERTEN_SLUG = "overt673";
+  installFixture({ slug: LEGACY_SURFACE_SLUG, legacySurface: true });
+  installOverTenFixture(OVERTEN_SLUG);
+  await test("T828/REQ-673: legacy and over-ten packages load, stay unhydrated, are flagged, and clear on removal", async () => {
+    const p = await boot();
+    try {
+      const health = JSON.parse(await call(p, "manage_diagnostics", { action: "health" }));
+      if (health.rulesets_hydrated !== 0) throw new Error(`health call hydrated packages: ${health.rulesets_hydrated}`);
+      const alerts: any[] = health.ruleset_package_alerts ?? [];
+      const legacyAlerts = alerts.filter((a) => a.slug === LEGACY_SURFACE_SLUG);
+      if (!legacyAlerts.some((a) => String(a.reason).includes("[tool-quality]") && String(a.reason).includes("missing mutation_class"))) {
+        throw new Error(`legacy missing mutation_class alert missing: ${JSON.stringify(legacyAlerts)}`);
+      }
+      const rebuilds: any[] = health.legacy_package_rebuilds ?? [];
+      if (!rebuilds.some((a) => a.slug === LEGACY_SURFACE_SLUG)) {
+        throw new Error(`legacy package missing from legacy_package_rebuilds: ${JSON.stringify(rebuilds)}`);
+      }
+      const overAlerts = alerts.filter((a) => a.slug === OVERTEN_SLUG);
+      if (!overAlerts.some((a) => String(a.reason).startsWith("[tool-quality]") && String(a.reason).includes("lookup") && String(a.reason).includes("11"))) {
+        throw new Error(`over-ten group alert missing: ${JSON.stringify(overAlerts)}`);
+      }
+      if (rebuilds.some((a) => a.slug === OVERTEN_SLUG)) {
+        throw new Error("over-ten package wrongly reported as a legacy rebuild");
+      }
+      const rq = health.ruleset_tool_quality;
+      if (!rq?.packages?.[LEGACY_SURFACE_SLUG]) throw new Error("legacy package did not load");
+      if (!rq?.packages?.[OVERTEN_SLUG] || rq.packages[OVERTEN_SLUG].tool_count !== 11) {
+        throw new Error(`over-ten package did not load with 11 tools: ${JSON.stringify(rq?.packages?.[OVERTEN_SLUG])}`);
+      }
+      for (const slug of [LEGACY_SURFACE_SLUG, OVERTEN_SLUG]) {
+        const out = await call(p, "manage_ruleset", { action: "remove", slug });
+        if (!out.includes("removed")) throw new Error(`remove ${slug} failed: ${out.slice(0, 160)}`);
+      }
+      const after = JSON.parse(await call(p, "manage_diagnostics", { action: "health" }));
+      for (const slug of [LEGACY_SURFACE_SLUG, OVERTEN_SLUG]) {
+        if ((after.ruleset_package_alerts ?? []).some((a: any) => a.slug === slug)) throw new Error(`stale alert after removing ${slug}`);
+        if ((after.legacy_package_rebuilds ?? []).some((a: any) => a.slug === slug)) throw new Error(`stale legacy rebuild after removing ${slug}`);
+        if (after.ruleset_tool_quality?.packages?.[slug]) throw new Error(`stale package quality after removing ${slug}`);
+      }
     } finally {
       await kill(p);
     }

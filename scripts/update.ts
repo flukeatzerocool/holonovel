@@ -23,7 +23,7 @@ import {
   loadRegistry, saveRegistry, installedManifests, resolveEmitter, runRebuildWithGates, baseEmissionState,
   isSupplementEntry, repairRegistryEntry,
 } from "./lib/ruleset-registry.js";
-import { validateToolSchema } from "../holonovel/src/rulesets.js";
+import { validateToolSchema, validatePackageGroupBalance } from "../holonovel/src/rulesets.js";
 import { locateStateDir } from "../holonovel/src/core/data-dir.js";
 
 const USAGE = `Usage: npx tsx scripts/update.ts [--apply] [--json] [--packages-only] [--data-only] [--record] [--help]
@@ -66,7 +66,8 @@ function toolQualityDefects(slug: string): number {
   try {
     const tools = JSON.parse(readFileSync(join(installDir, slug, "tools.json"), "utf-8"));
     if (!Array.isArray(tools)) return 0;
-    return tools.filter((t: any) => validateToolSchema(t).length > 0).length;
+    return tools.filter((t: any) => validateToolSchema(t, slug).length > 0).length
+      + validatePackageGroupBalance(tools).length;
   } catch {
     // Unreadable tools.json is surfaced by the host, not counted as a defect.
     return 0;

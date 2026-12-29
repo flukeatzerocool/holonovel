@@ -15,9 +15,10 @@
  * Exit codes: 0 = conformant, 1 = violations, 2 = fatal (missing/unreadable).
  */
 import { readFileSync, existsSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import {
   validateToolSchema,
+  validatePackageGroupBalance,
   RULESET_DESCRIPTION_BUDGET,
   RULESET_PACKAGE_TOOL_BUDGET,
   type RulesetToolSchema,
@@ -70,14 +71,38 @@ function remedyForDefect(defect: string): string {
   if (defect.includes("unknown surface group")) return "use one of the core surface groups listed in Appendix T.3";
   if (defect.includes("missing surface phases")) return "declare at least one phase from the core phase list";
   if (defect.includes("unknown surface phase")) return "use only core phases from Appendix T.3";
+  if (defect.includes("missing mutation_class")) return "declare mutation_class: 'read' for lookup/search/info/roll/table, or 'write' for create";
+  if (defect.includes("unknown mutation_class")) return "use mutation_class 'read' or 'write'";
+  if (defect.includes("mutation_class") && defect.includes("does not match kind")) return "set mutation_class to the class matching the tool kind (read for lookup/search/info/roll/table, write for create)";
+  if (defect.includes("non-default host field")) return "omit the host-derived field (entry, ruleset, preconditions, successors, edges); the host derives it";
+  if (/^group '.*' has \d+ tools/.test(defect)) return "split the group so it holds ten or fewer tools (Appendix T.3)";
   return "fix the schema defect and re-emit the package";
 }
 
+// REQ-673 — the package slug resolves the derived ruleset field.
+function packageSlug(dir: string): string {
+  const manifestPath = join(dir, "manifest.json");
+  if (existsSync(manifestPath)) {
+    try {
+      const parsed = JSON.parse(readFileSync(manifestPath, "utf-8"));
+      if (parsed && typeof parsed.slug === "string" && parsed.slug.trim() !== "") return parsed.slug;
+    } catch {
+      // An unreadable manifest falls back to the directory name.
+    }
+  }
+  return basename(dir);
+}
+
+const slug = packageSlug(dir);
 const violations: string[] = [];
 for (const schema of tools) {
-  for (const defect of validateToolSchema(schema)) {
+  for (const defect of validateToolSchema(schema, slug)) {
     violations.push(`${schema.name}: ${defect} — fix: ${remedyForDefect(defect)}`);
   }
+}
+// REQ-673 — refusal for any package group over ten tools.
+for (const defect of validatePackageGroupBalance(tools)) {
+  violations.push(`(package): ${defect.defect} — fix: ${remedyForDefect(defect.defect)}`);
 }
 
 // REQ-430 — the package's aggregate tools/list contribution must fit the

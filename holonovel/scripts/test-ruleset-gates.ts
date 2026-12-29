@@ -15,9 +15,15 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, renameSync, rmSync, cpSync, existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { emitPackage } from "../../scripts/lib/ruleset-package.mjs";
+import { emitPackage, surfaceFor } from "../../scripts/lib/ruleset-package.mjs";
 import { runRebuildWithGates } from "../../scripts/lib/ruleset-registry.js";
-import { validateToolSchema, CORE_TOOL_GROUPS, CORE_TOOL_PHASES, APPENDIX_U_LICENSES } from "../src/rulesets.js";
+import * as rulesetsModule from "../src/rulesets.js";
+import {
+  validateToolSchema,
+  CORE_TOOL_GROUPS,
+  CORE_TOOL_PHASES,
+  APPENDIX_U_LICENSES,
+} from "../src/rulesets.js";
 import { PACKAGE_FORMAT } from "../src/generated/contract-fingerprints.js";
 import { isColophonHeading } from "../../scripts/lib/front-matter.js";
 import { installHarnessGuard, harnessComplete } from "./lib/harness-guard.js";
@@ -106,10 +112,10 @@ function goodParts() {
       },
     },
     tools: [
-      { name: "core_mechanic", title: "Core", description: "Core mechanic. Use when: asked. Do NOT use when: rolling — use roll_check.", kind: "info", group: "table", phases: ["none", "setup", "scene", "closed"], inputSchema: { type: "object", properties: {} } },
-      { name: "roll_check", title: "Roll", description: "Roll a d100 check. Use when: checking. Do NOT use when: info — use core_mechanic.", kind: "roll", group: "resolve", phases: ["scene", "combat", "downtime"], defaultDice: "1d100", inputSchema: { type: "object", properties: { modifier: { type: "number", description: "mod" } }, required: ["modifier"] } },
-      { name: "lookup_thing", title: "Thing", description: "Look up a thing. Use when: resolving. Do NOT use when: unknown — use core_mechanic.", kind: "lookup", group: "lookup", phases: ["none", "setup", "scene", "combat", "downtime", "closed"], collection: "things", inputSchema: { type: "object", properties: { key: { type: "string", description: "k" } }, required: ["key"] } },
-      { name: "create_hero", title: "Create Hero", description: "Create a hero. Use when: starting play. Do NOT use when: looking up — use lookup_thing.", kind: "create", group: "author", phases: ["none", "setup", "scene", "closed"], inputSchema: { type: "object", properties: { name: { type: "string", description: "name" } }, required: ["name"] } },
+      { name: "core_mechanic", title: "Core", description: "Core mechanic. Use when: asked. Do NOT use when: rolling — use roll_check.", kind: "info", group: "table", phases: ["none", "setup", "scene", "closed"], mutation_class: "read", inputSchema: { type: "object", properties: {} } },
+      { name: "roll_check", title: "Roll", description: "Roll a d100 check. Use when: checking. Do NOT use when: info — use core_mechanic.", kind: "roll", group: "resolve", phases: ["scene", "combat", "downtime"], mutation_class: "read", defaultDice: "1d100", inputSchema: { type: "object", properties: { modifier: { type: "number", description: "mod" } }, required: ["modifier"] } },
+      { name: "lookup_thing", title: "Thing", description: "Look up a thing. Use when: resolving. Do NOT use when: unknown — use core_mechanic.", kind: "lookup", group: "lookup", phases: ["none", "setup", "scene", "combat", "downtime", "closed"], mutation_class: "read", collection: "things", inputSchema: { type: "object", properties: { key: { type: "string", description: "k" } }, required: ["key"] } },
+      { name: "create_hero", title: "Create Hero", description: "Create a hero. Use when: starting play. Do NOT use when: looking up — use lookup_thing.", kind: "create", group: "author", phases: ["none", "setup", "scene", "closed"], mutation_class: "write", inputSchema: { type: "object", properties: { name: { type: "string", description: "name" } }, required: ["name"] } },
     ],
   };
 }
@@ -362,7 +368,7 @@ test("T654/REQ-561: two emissions of identical parts are byte-identical", () => 
 
 test("T671/REQ-578: generated tool with no surface group fails", () => {
   const schema: any = {
-    name: "orphan_tool", title: "Orphan", kind: "lookup",
+    name: "orphan_tool", title: "Orphan", kind: "lookup", mutation_class: "read",
     description: "Look up. Use when: looking. Do NOT use when: not — use core_mechanic.",
     inputSchema: { type: "object", properties: { key: { type: "string", description: "k" } } },
   };
@@ -374,7 +380,7 @@ test("T671/REQ-578: generated tool with no surface group fails", () => {
 test("T671/REQ-578: unknown surface group fails", () => {
   const schema: any = {
     name: "bad_group", title: "Bad", kind: "lookup", group: "adventure",
-    phases: ["scene"],
+    phases: ["scene"], mutation_class: "read",
     description: "Look up. Use when: looking. Do NOT use when: not — use core_mechanic.",
     inputSchema: { type: "object", properties: { key: { type: "string", description: "k" } } },
   };
@@ -384,11 +390,90 @@ test("T671/REQ-578: unknown surface group fails", () => {
 test("T671/REQ-578: conformant generated tool passes the surface check", () => {
   const schema: any = {
     name: "lookup_thing", title: "Thing", kind: "lookup", group: "lookup",
+    phases: ["scene"], mutation_class: "read", collection: "things",
+    description: "Look up a thing. Use when: resolving. Do NOT use when: unknown — use core_mechanic.",
+    inputSchema: { type: "object", properties: { key: { type: "string", description: "k" } } },
+  };
+  assert(validateToolSchema(schema, "fixture").length === 0, validateToolSchema(schema, "fixture").join("; "));
+});
+
+test("T828/REQ-673: package tool missing or mismatched mutation_class fails validation", () => {
+  const base: any = {
+    name: "lookup_thing", title: "Thing", kind: "lookup", group: "lookup",
     phases: ["scene"], collection: "things",
     description: "Look up a thing. Use when: resolving. Do NOT use when: unknown — use core_mechanic.",
     inputSchema: { type: "object", properties: { key: { type: "string", description: "k" } } },
   };
-  assert(validateToolSchema(schema).length === 0, validateToolSchema(schema).join("; "));
+  const missing = validateToolSchema(base, "fixture");
+  assert(missing.includes("missing mutation_class"), `missing mutation_class not reported: ${missing.join("; ")}`);
+  const wrong = validateToolSchema({ ...base, mutation_class: "write" }, "fixture");
+  assert(wrong.some((d) => d.includes("mutation_class") && d.includes("read")), `kind mismatch not reported with expected class: ${wrong.join("; ")}`);
+  const badCreate = validateToolSchema({ ...base, name: "create_hero", kind: "create", group: "author", mutation_class: "read" }, "fixture");
+  assert(badCreate.some((d) => d.includes("mutation_class") && d.includes("write")), `create read class not rejected: ${badCreate.join("; ")}`);
+  const unknown = validateToolSchema({ ...base, mutation_class: "destructive" } as any, "fixture");
+  assert(unknown.some((d) => d.includes("unknown mutation_class")), `unknown mutation_class not reported: ${unknown.join("; ")}`);
+  const good = validateToolSchema({ ...base, mutation_class: "read" }, "fixture");
+  assert(good.length === 0, `conformant tool rejected: ${good.join("; ")}`);
+});
+
+test("T828/REQ-673: explicit non-default host-derived fields are rejected", () => {
+  const base: any = {
+    name: "lookup_thing", title: "Thing", kind: "lookup", group: "lookup",
+    phases: ["scene"], mutation_class: "read", collection: "things",
+    description: "Look up a thing. Use when: resolving. Do NOT use when: unknown — use core_mechanic.",
+    inputSchema: { type: "object", properties: { key: { type: "string", description: "k" } } },
+  };
+  const cases: Array<[string, Record<string, unknown>]> = [
+    ["entry", { entry: true }],
+    ["ruleset", { ruleset: "other-slug" }],
+    ["preconditions", { preconditions: ["combat_active"] }],
+    ["successors", { successors: ["manage_scene.set"] }],
+    ["edges", { edges: ["resolve:scene"] }],
+  ];
+  for (const [field, extra] of cases) {
+    const defects = validateToolSchema({ ...base, ...extra }, "fixture");
+    assert(defects.some((d) => d.includes("non-default host field") && d.includes(field)), `${field}: non-default value not rejected: ${defects.join("; ")}`);
+  }
+  const defaults = validateToolSchema({
+    ...base, entry: false, ruleset: "fixture", preconditions: [], successors: [], edges: [],
+  }, "fixture");
+  assert(defaults.length === 0, `default explicit values rejected: ${defaults.join("; ")}`);
+});
+
+test("T828/REQ-673: host derives default surface fields from a package declaration", () => {
+  const derived = (rulesetsModule as any).deriveRulesetToolSurface({
+    name: "lookup_thing", title: "Thing", kind: "lookup", group: "lookup",
+    phases: ["scene"], mutation_class: "read", collection: "things",
+    description: "Look up a thing. Use when: resolving. Do NOT use when: unknown — use core_mechanic.",
+    inputSchema: { type: "object", properties: { key: { type: "string", description: "k" } } },
+  } as any, "fixture");
+  assert(derived.group === "lookup", `group not derived: ${derived.group}`);
+  assert(JSON.stringify(derived.phases) === JSON.stringify(["scene"]), `phases not carried: ${JSON.stringify(derived.phases)}`);
+  assert(derived.mutation_class === "read", `mutation_class not carried: ${derived.mutation_class}`);
+  assert(derived.entry === false, `entry must derive false: ${derived.entry}`);
+  assert(derived.ruleset === "fixture", `ruleset must derive the slug: ${derived.ruleset}`);
+  for (const field of ["preconditions", "successors", "edges"] as const) {
+    assert(Array.isArray(derived[field]) && derived[field].length === 0, `${field} must derive empty: ${JSON.stringify(derived[field])}`);
+  }
+});
+
+test("T828/REQ-673: over-ten package group is refused while a one-tool group passes", () => {
+  const over = Array.from({ length: 11 }, (_, i) => ({ name: `lookup_${i}`, group: "lookup" } as any));
+  const defects = (rulesetsModule as any).validatePackageGroupBalance(over);
+  assert(defects.length === 1, `expected one over-ten defect, got ${JSON.stringify(defects)}`);
+  assert(defects[0].group === "lookup" && defects[0].count === 11, `defect must name group and count: ${JSON.stringify(defects[0])}`);
+  assert(defects[0].defect.includes("lookup") && defects[0].defect.includes("11"), `defect text must name group and count: ${defects[0].defect}`);
+  const oneToolGroup = [{ name: "only_one", group: "lookup" } as any];
+  assert((rulesetsModule as any).validatePackageGroupBalance(oneToolGroup).length === 0, "packages must permit a one-tool group");
+});
+
+test("T828/REQ-673: surfaceFor authors the kind-matched mutation_class", () => {
+  for (const kind of ["lookup", "search", "info", "roll", "table"] as const) {
+    assert(surfaceFor({ kind } as any).mutation_class === "read", `${kind} must declare mutation_class read`);
+  }
+  const created = surfaceFor({ kind: "create" } as any);
+  assert(created.mutation_class === "write", `create must declare mutation_class write: ${JSON.stringify(created)}`);
+  assert(created.group === "author", `create must stay in author group: ${created.group}`);
 });
 
 // ── T660 (REQ-567) — tool-surface registry fixture gate ──────────────
@@ -451,6 +536,23 @@ test("T660/REQ-567: an unknown surface term fails naming the term", () => {
   const r = runSurfaceGate("unknown", defs, registry);
   assert(r.code === 1, `expected exit 1, got ${r.code}: ${r.out}`);
   assert(r.out.includes("unknown group adventure"), `missing unknown-group defect: ${r.out}`);
+});
+
+test("T660/REQ-567: host under-two group balance stays enforced for host proxies", () => {
+  const { defs, registry } = surfaceFixture();
+  defs.tools = defs.tools.filter((t: any) => t.name !== "lookup_b");
+  delete registry.actions["lookup_b.run"];
+  const r = runSurfaceGate("under-two", defs, registry);
+  assert(r.code === 1, `expected exit 1, got ${r.code}: ${r.out}`);
+  assert(r.out.includes("group lookup: 1 tools, outside 2–10"), `missing under-two host defect: ${r.out}`);
+});
+
+test("T660/REQ-567: host one-entry-per-group stays enforced (zero entries fails)", () => {
+  const { defs, registry } = surfaceFixture();
+  registry.actions["lookup_a.run"].entry = false;
+  const r = runSurfaceGate("zero-entry", defs, registry);
+  assert(r.code === 1, `expected exit 1, got ${r.code}: ${r.out}`);
+  assert(r.out.includes("group lookup: expected exactly one entry action, found 0"), `missing zero-entry host defect: ${r.out}`);
 });
 
 test("T681/REQ-582: an action grouped against its recorded user goal fails", () => {
@@ -714,7 +816,7 @@ test("T689/REQ-563+REQ-578: emitter declares surfaces and is deterministic at a 
   // Strip surface declarations so the emitter's injection is observable.
   const toolsPath = join(base, "tools.json");
   const stripped = JSON.parse(readFileSync(toolsPath, "utf-8"));
-  for (const t of stripped) { delete t.group; delete t.phases; }
+  for (const t of stripped) { delete t.group; delete t.phases; delete t.mutation_class; }
   writeFileSync(toolsPath, JSON.stringify(stripped, null, 2) + "\n");
 
   const emitter = STUB;
@@ -726,6 +828,10 @@ test("T689/REQ-563+REQ-578: emitter declares surfaces and is deterministic at a 
   }
   const emitted = JSON.parse(readFileSync(join(outs[0], "tools.json"), "utf-8"));
   assert(emitted.every((t: any) => t.group && Array.isArray(t.phases) && t.phases.length > 0), "emitter did not declare surfaces");
+  assert(
+    emitted.every((t: any) => t.mutation_class === (t.kind === "create" ? "write" : "read")),
+    `emitter did not author the kind-matched mutation_class: ${JSON.stringify(emitted.map((t: any) => [t.kind, t.mutation_class]))}`,
+  );
   for (const f of ["manifest.json", "index.json", "model.json", "tools.json", "resources.json", "prompts.json"]) {
     assert(readFileSync(join(outs[0], f), "utf-8") === readFileSync(join(outs[1], f), "utf-8"), `${f} differs between emissions`);
   }

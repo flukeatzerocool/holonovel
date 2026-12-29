@@ -133,7 +133,7 @@ function packageContentHash(index: any[], model: any, tools: any[], resources: a
   return sha256Canonical(index, model, tools, resources, prompts);
 }
 
-function seedTQPackage(tools: any[], slug = "tqtest", malformedToolsBody?: string): void {
+function seedTQPackage(tools: any[], slug = "tqtest", malformedToolsBody?: string, corruptHash = false): void {
   const dir = join(DATA_DIR, "rulesets", slug);
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
@@ -146,7 +146,7 @@ function seedTQPackage(tools: any[], slug = "tqtest", malformedToolsBody?: strin
     name: slug === "tqtest" ? "Tool Quality Test" : `Tool Quality Test (${slug})`,
     host_version: "0.0.0",
     package_format: PACKAGE_FORMAT,
-    content_hash: packageContentHash(index, model, tools, resources, prompts),
+    content_hash: corruptHash ? "0".repeat(64) : packageContentHash(index, model, tools, resources, prompts),
     built_at: new Date().toISOString(),
     counts: {},
   };
@@ -463,13 +463,13 @@ async function main() {
   const badLookup = {
     name: "bad_lookup", title: "",
     description: "Look up.",
-    kind: "lookup", group: "lookup", phases: ["none", "setup", "scene", "combat", "downtime", "closed"], collection: "concepts",
+    kind: "lookup", group: "lookup", phases: ["none", "setup", "scene", "combat", "downtime", "closed"], mutation_class: "read", collection: "concepts",
     inputSchema: { type: "object", properties: { key: { type: "string" } } },
   };
   const goodRoll = {
     name: "good_roll", title: "Roll Check",
     description: "Roll a check. Use when: resolving a check. Do NOT use when: looking things up.",
-    kind: "roll", group: "resolve", phases: ["scene", "combat", "downtime"],
+    kind: "roll", group: "resolve", phases: ["scene", "combat", "downtime"], mutation_class: "read",
     inputSchema: { type: "object", properties: { dice: { type: "string", description: "Dice notation, e.g. 1d20." } } },
   };
 
@@ -554,7 +554,7 @@ async function main() {
   // T644/T646 — test-only weak fixture and malformed package.
   const weakTool = {
     name: "weak_one", title: "Weak Tool", description: "weak_one", kind: "lookup",
-    group: "lookup", phases: ["none", "setup", "scene", "combat", "downtime", "closed"],
+    group: "lookup", phases: ["none", "setup", "scene", "combat", "downtime", "closed"], mutation_class: "read",
     inputSchema: { type: "object", properties: { key: { type: "string" } } },
   };
   seedTQPackage([weakTool], "tqweak");
@@ -622,10 +622,10 @@ async function main() {
     const badDir = mkdtempSync(join(tmpdir(), "holonovel-ruleset-bad-"));
     const goodDir = mkdtempSync(join(tmpdir(), "holonovel-ruleset-good-"));
     writeFileSync(join(badDir, "tools.json"), JSON.stringify([
-      { name: "lookup_spell", title: "Spells", description: "Look up a spell. Use when: casting. Do NOT use when: rolling.", kind: "lookup", group: "lookup", phases: ["none", "setup", "scene", "combat", "downtime", "closed"], inputSchema: { type: "object", properties: { key: { type: "string" } } } },
+      { name: "lookup_spell", title: "Spells", description: "Look up a spell. Use when: casting. Do NOT use when: rolling.", kind: "lookup", group: "lookup", phases: ["none", "setup", "scene", "combat", "downtime", "closed"], mutation_class: "read", inputSchema: { type: "object", properties: { key: { type: "string" } } } },
     ]));
     writeFileSync(join(goodDir, "tools.json"), JSON.stringify([
-      { name: "lookup_spell", title: "Spells", description: "Look up a spell. Use when: casting. Do NOT use when: rolling.", kind: "lookup", group: "lookup", phases: ["none", "setup", "scene", "combat", "downtime", "closed"], inputSchema: { type: "object", properties: { key: { type: "string", description: "The spell key." } } } },
+      { name: "lookup_spell", title: "Spells", description: "Look up a spell. Use when: casting. Do NOT use when: rolling.", kind: "lookup", group: "lookup", phases: ["none", "setup", "scene", "combat", "downtime", "closed"], mutation_class: "read", inputSchema: { type: "object", properties: { key: { type: "string", description: "The spell key." } } } },
     ]));
     const bad = spawnSync("npx", ["tsx", gate, badDir], { cwd: ROOT, encoding: "utf-8" });
     assert(bad.status === 1, `non-conformant package should exit 1, got ${bad.status}: ${bad.stdout}${bad.stderr}`);
@@ -641,7 +641,89 @@ async function main() {
     assert(over.status === 1, `over-budget package should exit 1, got ${over.status}`);
     assert(String(over.stderr).includes("aggregate tool budget"), "gate did not name the aggregate budget defect");
     assert(String(over.stderr).includes("fix:"), `aggregate budget failure lacks a remedy: ${over.stderr}`);
+    // REQ-673 — missing mutation_class and an over-ten group both refuse with a remedy.
+    const missingDir = mkdtempSync(join(tmpdir(), "holonovel-ruleset-missing-mc-"));
+    writeFileSync(join(missingDir, "tools.json"), JSON.stringify([
+      { name: "lookup_spell", title: "Spells", description: "Look up a spell. Use when: casting. Do NOT use when: rolling.", kind: "lookup", group: "lookup", phases: ["none", "setup", "scene", "combat", "downtime", "closed"], inputSchema: { type: "object", properties: { key: { type: "string", description: "The spell key." } } } },
+    ]));
+    const missing = spawnSync("npx", ["tsx", gate, missingDir], { cwd: ROOT, encoding: "utf-8" });
+    assert(missing.status === 1, `missing mutation_class should exit 1, got ${missing.status}: ${missing.stderr}`);
+    assert(String(missing.stderr).includes("lookup_spell") && String(missing.stderr).includes("mutation_class"), `gate did not name tool and mutation_class: ${missing.stderr}`);
+    assert(String(missing.stderr).split("\n").filter((l) => l.startsWith("FAIL: ")).every((l) => l.includes("fix:")), `missing mutation_class failure lacks a remedy: ${missing.stderr}`);
+    const overDir = mkdtempSync(join(tmpdir(), "holonovel-ruleset-over-ten-"));
+    const overTools = Array.from({ length: 11 }, (_, i) => ({
+      name: `over_${i}`, title: `Over Tool ${i}`,
+      description: `Look up over entry ${i}. Use when: testing group balance ${i}. Do NOT use when: another entry is needed — use over_0.`,
+      kind: "lookup", group: "lookup", phases: ["none", "setup", "scene", "combat", "downtime", "closed"], mutation_class: "read",
+      inputSchema: { type: "object", properties: { key: { type: "string", description: "Entry key." } } },
+    }));
+    writeFileSync(join(overDir, "tools.json"), JSON.stringify(overTools));
+    const overTen = spawnSync("npx", ["tsx", gate, overDir], { cwd: ROOT, encoding: "utf-8" });
+    assert(overTen.status === 1, `over-ten group should exit 1, got ${overTen.status}: ${overTen.stderr}`);
+    assert(String(overTen.stderr).includes("lookup") && String(overTen.stderr).includes("11"), `gate did not name group and count: ${overTen.stderr}`);
+    assert(String(overTen.stderr).split("\n").filter((l) => l.startsWith("FAIL: ")).every((l) => l.includes("fix:")), `over-ten failure lacks a remedy: ${overTen.stderr}`);
   });
+
+  // ── T828/REQ-673 — package surface declarations, legacy load, over-ten. ──
+  const legacyTool = {
+    name: "legacy_lookup", title: "Legacy Lookup",
+    description: "Look up a legacy entry. Use when: testing a legacy package. Do NOT use when: rolling a check — use legacy_lookup.",
+    kind: "lookup", group: "lookup", phases: ["none", "setup", "scene", "combat", "downtime", "closed"], collection: "concepts",
+    inputSchema: { type: "object", properties: { key: { type: "string", description: "Entry key." } } },
+  };
+  seedTQPackage([legacyTool], "tqlegacy");
+  const overTenTools = Array.from({ length: 11 }, (_, i) => ({
+    name: `over_${i}`, title: `Over Tool ${i}`,
+    description: `Look up over entry ${i}. Use when: testing group balance ${i}. Do NOT use when: another entry is needed — use over_0.`,
+    kind: "lookup", group: "lookup", phases: ["none", "setup", "scene", "combat", "downtime", "closed"], mutation_class: "read",
+    inputSchema: { type: "object", properties: { key: { type: "string", description: "Entry key." } } },
+  }));
+  seedTQPackage(overTenTools, "tqover");
+  seedTQPackage([{ ...legacyTool, name: "broken_removal", title: "Broken Removal" }], "tqbrokenrem", "{ not valid json");
+  seedTQPackage([{ ...legacyTool, name: "corrupt_lookup", title: "Corrupt Lookup", mutation_class: "read" }], "tqcorruptrem", undefined, true);
+  const proc5 = await boot();
+  const health5 = JSON.parse(await call(proc5, "manage_diagnostics", { action: "health" }));
+
+  await test("T828/REQ-673: legacy package missing mutation_class loads and is flagged without hydration", () => {
+    assert(health5.rulesets_hydrated === 0, `health call hydrated packages: ${health5.rulesets_hydrated}`);
+    assert(health5.ruleset_tool_quality?.packages?.tqlegacy, "legacy package did not load into tool-quality report");
+    const alerts = (health5.ruleset_package_alerts ?? []).filter((a: any) => a.slug === "tqlegacy");
+    assert(alerts.some((a: any) => String(a.reason).startsWith("[tool-quality]") && String(a.reason).includes("legacy_lookup") && String(a.reason).includes("missing mutation_class")), `legacy missing mutation_class not flagged: ${JSON.stringify(alerts)}`);
+    const rebuilds = (health5.legacy_package_rebuilds ?? []).filter((a: any) => a.slug === "tqlegacy");
+    assert(rebuilds.length > 0 && rebuilds.some((a: any) => a.tool === "legacy_lookup"), `legacy package not in legacy_package_rebuilds: ${JSON.stringify(health5.legacy_package_rebuilds)}`);
+  });
+
+  await test("T828/REQ-673: over-ten package loads flagged without blocking and is not a legacy rebuild", () => {
+    assert(health5.rulesets_hydrated === 0, `over-ten health result hydrated packages: ${health5.rulesets_hydrated}`);
+    const pkg = health5.ruleset_tool_quality?.packages?.tqover;
+    assert(pkg && pkg.tool_count === 11, `over-ten package not loaded: ${JSON.stringify(pkg)}`);
+    const alerts = (health5.ruleset_package_alerts ?? []).filter((a: any) => a.slug === "tqover");
+    const groupAlert = alerts.find((a: any) => String(a.reason).startsWith("[tool-quality]") && String(a.reason).includes("lookup") && String(a.reason).includes("11"));
+    assert(groupAlert, `over-ten group alert missing: ${JSON.stringify(alerts)}`);
+    const rebuilds = (health5.legacy_package_rebuilds ?? []).filter((a: any) => a.slug === "tqover");
+    assert(rebuilds.length === 0, `over-ten package wrongly reported as a legacy rebuild: ${JSON.stringify(rebuilds)}`);
+  });
+
+  await test("T828/REQ-673: removing flagged packages clears alerts and load failures", async () => {
+    // Trigger a hydration failure so loadFailures records the corrupt package.
+    const attempted = await call(proc5, "tqcorruptrem_corrupt_lookup", { key: "missing" });
+    assert(attempted.includes("[STATE_CONFLICT]"), `corrupt package call did not refuse: ${attempted.slice(0, 160)}`);
+    const before = JSON.parse(await call(proc5, "manage_diagnostics", { action: "health" }));
+    assert((before.ruleset_package_alerts ?? []).some((a: any) => a.slug === "tqcorruptrem" && String(a.reason).startsWith("[load-rejected]")), "corrupt package load failure not flagged");
+    assert((before.ruleset_tool_quality?.load_errors ?? []).some((e: any) => e.slug === "tqbrokenrem"), "malformed tools.json load error not reported");
+    for (const slug of ["tqlegacy", "tqover", "tqbrokenrem", "tqcorruptrem"]) {
+      const out = await call(proc5, "manage_ruleset", { action: "remove", slug });
+      assert(out.includes("removed"), `remove ${slug} failed: ${out.slice(0, 160)}`);
+    }
+    const after = JSON.parse(await call(proc5, "manage_diagnostics", { action: "health" }));
+    for (const slug of ["tqlegacy", "tqover", "tqbrokenrem", "tqcorruptrem"]) {
+      assert(!(after.ruleset_package_alerts ?? []).some((a: any) => a.slug === slug), `stale alert remained after removing ${slug}: ${JSON.stringify((after.ruleset_package_alerts ?? []).filter((a: any) => a.slug === slug))}`);
+      assert(!(after.legacy_package_rebuilds ?? []).some((a: any) => a.slug === slug), `stale legacy rebuild remained after removing ${slug}`);
+      assert(!(after.ruleset_tool_quality?.load_errors ?? []).some((e: any) => e.slug === slug), `stale load error remained after removing ${slug}`);
+      assert(!after.ruleset_tool_quality?.packages?.[slug], `stale package quality remained after removing ${slug}`);
+    }
+  });
+  proc5.kill("SIGKILL");
 
   // ── T450 (REQ-388a–d) ───────────────────────────────────────────────
   const procT450 = await boot({ TTRPG_PACING_WINDOW: "6", TTRPG_NPC_AUTONOMY: "off", TTRPG_WORLD_REACTIVITY: "on" });

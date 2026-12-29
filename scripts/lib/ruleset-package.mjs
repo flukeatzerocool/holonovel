@@ -31,21 +31,26 @@ export function sanitizeReadOnlyDescription(d) {
     .replace(/persists nothing/gi, "no persistence");
 }
 
-// REQ-578 / REQ-582 — a ruleset tool declares a host intent group and the
-// phases it serves. A recorded user goal wins; otherwise fall back to the
-// name/kind heuristic for legacy extracted tools. Shared so every emitter
-// declares surfaces by one rule.
+// REQ-578 / REQ-582 / REQ-673 — a ruleset tool declares a host intent group,
+// the phases it serves, and its mutation class (read for lookup/search/info/
+// roll/table, write for create). A recorded user goal wins; otherwise fall back
+// to the name/kind heuristic for legacy extracted tools. Shared so every
+// emitter declares surfaces by one rule.
 export const ALL_PHASES = ["none", "setup", "scene", "combat", "downtime", "closed"];
+export function mutationClassFor(tool) {
+  return tool.kind === "create" ? "write" : "read";
+}
 export function surfaceFor(tool) {
+  const mutation_class = mutationClassFor(tool);
   // REQ-042g — a creation tool mutates the Novel and roster, so it is an
   // authoring surface rather than a lookup; it opens in setup and closes with
   // the Novel.
-  if (tool.kind === "create") return { group: "author", phases: ["none", "setup", "scene", "closed"] };
+  if (tool.kind === "create") return { group: "author", phases: ["none", "setup", "scene", "closed"], mutation_class };
   const group = tool.user_goal
     ?? (tool.name === "core_mechanic" ? "table" : tool.kind === "roll" ? "resolve" : "lookup");
-  if (group === "table") return { group, phases: ["none", "setup", "scene", "closed"] };
-  if (group === "resolve") return { group, phases: ["scene", "combat", "downtime"] };
-  return { group, phases: ALL_PHASES };
+  if (group === "table") return { group, phases: ["none", "setup", "scene", "closed"], mutation_class };
+  if (group === "resolve") return { group, phases: ["scene", "combat", "downtime"], mutation_class };
+  return { group, phases: ALL_PHASES, mutation_class };
 }
 
 // Built-in and kit emitters normalise tools with the shared surface and

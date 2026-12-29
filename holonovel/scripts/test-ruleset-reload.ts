@@ -91,6 +91,7 @@ function packageParts(spec: PackageSpec) {
       collection: "concepts",
       group: "lookup",
       phases: ["none", "setup", "scene", "combat", "downtime", "closed"],
+      mutation_class: "read",
       inputSchema: {
         type: "object",
         properties: { key: { type: "string", description: "Entry key or name." } },

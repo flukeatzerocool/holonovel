@@ -11,6 +11,7 @@
       "scene",
       "closed"
     ],
+    "mutation_class": "write",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -44,7 +45,8 @@
       "scene",
       "combat",
       "downtime"
-    ]
+    ],
+    "mutation_class": "read"
   },
   {
     "name": "search_rules",
@@ -71,7 +73,8 @@
       "combat",
       "downtime",
       "closed"
-    ]
+    ],
+    "mutation_class": "read"
   },
   {
     "name": "boons_table",
@@ -102,7 +105,8 @@
       "combat",
       "downtime",
       "closed"
-    ]
+    ],
+    "mutation_class": "read"
   },
   {
     "name": "gadget_table",
@@ -133,7 +137,8 @@
       "combat",
       "downtime",
       "closed"
-    ]
+    ],
+    "mutation_class": "read"
   },
   {
     "name": "static_prison_foes_table",
@@ -164,6 +169,7 @@
       "combat",
       "downtime",
       "closed"
-    ]
+    ],
+    "mutation_class": "read"
   }
 ]

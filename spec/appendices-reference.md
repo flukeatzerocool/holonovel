@@ -1365,6 +1365,7 @@ date-stamps matching CHANGELOG entries.
 | REQ-575 | Cross-group edges | 2026-10-20 |
 | REQ-576 | Audited override | 2026-10-20 |
 | REQ-578 | Generated surface conformance | 2026-10-21 |
+| REQ-673 | Package surface declarations | 2026-12-28 |
 | REQ-577 | Composite session and turn actions | 2026-10-20 |
 | REQ-574 | Turn handles | 2026-10-20 |
 | REQ-579 | Legacy package rebuild | 2026-10-20 |
@@ -2215,6 +2216,7 @@ diet.
 | T668 | Automated | Cross-group edges: assert a declared resolve-to-narrate edge succeeds; assert an undeclared lookup call from resolve succeeds because lookup is cross-cutting; assert an undeclared referee call from explore refuses naming referee. | REQ-575 |
 | T669 | Automated | Audited override: assert an Editor-badge bypass succeeds and records an audit entry; assert the same call under Player refuses. | REQ-576 |
 | T671 | Automated | Generated surface conformance: assert an ungrouped generated action fails `build-ruleset` naming it; assert a conformant package emits; assert a flagged installed package loads without blocking. | REQ-578 |
+| T828 | Automated | Package surface declarations and group balance: assert a package tool declares `group`, `phases`, and `mutation_class` with the kind-matched class; assert explicit non-default host-derived fields (`entry`, `ruleset`, `preconditions`, `successors`, `edges`) are rejected; assert the host derives `entry:false`, `ruleset:slug`, and empty lists; assert an over-ten group fails the package gate naming the group and count; assert a package with a group below two tools passes; assert an installed legacy or over-ten package loads flagged in `spec_health` without hydration; assert removing a flagged package clears its alerts and load failures. | REQ-673 |
 | T670 | Automated | Composite session and turn actions: assert `open_session` resumes, sets the badge, and returns a recap; assert `take_turn` returns a resolution, suggestions, and a handle; assert `close_session` returns a recap and saved context. | REQ-577 |
 | T667 | Automated | Turn handles: assert `take_turn` returns a handle; assert recording with it succeeds once and a replay refuses; assert recording without a handle refuses with a next step naming `take_turn`; assert a taken-but-unrecorded turn is reported as `[unrecorded-turn]` at close and that the close still succeeds. | REQ-574 |
 | T672 | Automated | Legacy package rebuild: assert a pre-contract package is reported for rebuild; assert a rebuilt package loads with declarations; assert a no-emitter package is deferred with its reason. | REQ-579 |
@@ -3726,13 +3728,17 @@ callable. An action whose phase is unmet refuses with a corrective next step. Ph
 uses the Novel's persisted state; when inference is ambiguous, the server keeps
 the current phase and the Editor badge may override.
 
-**Declaration fields.** Every action declares `group`, `phases`, `entry`
+**Declaration fields.** Every host action declares `group`, `phases`, `entry`
 (exactly one per group), `mutation_class` (`read`, `write`, `destructive`, or
 `idempotent`), `ruleset` (slug or null), `preconditions` (zero or more
 predicates from the host vocabulary), `successors` (zero or more
 `tool.action` references), and `edges` (zero or more declared cross-group
-edges). Preconditions and successors are declarative metadata; they do not
-grant access.
+edges). A ruleset package tool declares `group`, `phases`, and
+`mutation_class`; the host derives `entry:false`, `ruleset:slug`, and empty
+`preconditions`, `successors`, and `edges`, rejecting non-default explicit
+values. The one-entry-per-group rule binds host actions; package extension
+groups are out of scope (host-only for now). Preconditions and successors are
+declarative metadata; they do not grant access.
 
 **Compatibility declarations.** A compatibility declaration names its
 replacement, is omitted from `tools/list`, and is excluded from canonical
@@ -3746,12 +3752,9 @@ An out-of-group call succeeds only when the active group declares an edge to
 the called group. An edge is directional and names the reason it is
 permitted. Undeclared out-of-group calls refuse with the group to activate.
 
-**Extension groups.** The core groups are host-owned. A ruleset package may
-declare an extension group when no core group fits an action honestly. The
-package supplies the group's name, purpose, entry action, member actions, and
-a justification. The build records the extension in DECISIONS.md and
-`spec_health`; an extension group may not duplicate a core group's purpose.
-An action that fits no core or declared extension group is a build defect.
+**Extension groups.** The core groups are host-owned. Package extension groups
+are out of scope (host-only for now): a ruleset package tool maps into a core
+group. An action that fits no core group is a build defect.
 
 **Profiles and precedence.** A surface profile selects how much of the catalog
 a caller sees: `full` (the complete detailed surface; the default), `standard`
@@ -3777,21 +3780,27 @@ budgets are recorded in DECISIONS.md and reported in `spec_health` per profile.
 
 **Surface proxies.** The deterministic report covers group coverage, orphan
 actions, entry-point uniqueness, per-group balance (tools per group), declared
-edge validity, and catalog size per profile. A group with more than ten tools
-is over-balanced and splits; a group with fewer than two merges. Action counts
-are reported but not gated, because one tool may legitimately carry many
-actions.
+edge validity, and catalog size per profile. The one-entry-per-group rule binds
+host actions; the under-two merge rule binds host proxies only, while packages
+permit groups below two tools and refuse a group over ten. A host group with
+more than ten tools is over-balanced and splits; a host group with fewer than
+two merges. Action counts are reported but not gated, because one tool may
+legitimately carry many actions.
 
 **Replay proxy.** The deterministic replay records expected-action selection precision,
 wrong-selection count, and the group-switch call cost for a fixed intent set that includes
 ambiguous and near-miss intents; live-model selection remains advisory and is recorded
 separately.
 
-**Generated tools.** Every ruleset-derived action declares the same fields and
-maps into a core or declared extension group. The package emitter
-refuses a surface with a missing, unknown, duplicated, or over-budget group.
-The host flags a non-conformant installed package in `spec_health` without
-blocking loading, consistent with REQ-430.
+**Generated tools.** Every ruleset-derived tool declares `group`, `phases`,
+and `mutation_class`, mapping into a core group; package extension groups are
+out of scope (host-only for now). The host derives `entry:false`,
+`ruleset:slug`, and empty preconditions, successors, and edges, rejecting
+non-default explicit values. The package emitter refuses a surface with a
+missing, unknown, duplicated, or over-ten group; packages may hold groups below
+two tools. The host flags a non-conformant installed package in `spec_health`
+without blocking loading, consistent with REQ-430; a legacy package missing
+`mutation_class` still loads and is flagged.
 
 _Check:_ T660, T661, T662.
 

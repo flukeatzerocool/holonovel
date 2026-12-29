@@ -138,7 +138,8 @@ export function missingSurfaceDeclaration(installDir: string, slug: string): boo
     if (!Array.isArray(tools)) return false;
     return tools.some((tool: any) =>
       !tool?.group || !(CORE_TOOL_GROUPS as readonly string[]).includes(tool.group)
-      || !Array.isArray(tool?.phases) || tool.phases.length === 0);
+      || !Array.isArray(tool?.phases) || tool.phases.length === 0
+      || (tool?.mutation_class !== "read" && tool?.mutation_class !== "write"));
   } catch {
     // Unreadable tools.json is not a surface defect; the host flags it at load.
     return false;

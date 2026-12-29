@@ -654,7 +654,7 @@ async function main() {
       inputSchema: { type: "object", properties: { key: { type: "string", description: "k" } } },
     };
     const rebuiltTool: any = {
-      ...baseTool, name: "rebuilt_lookup", group: "lookup", phases: ["scene"], collection: "things",
+      ...baseTool, name: "rebuilt_lookup", group: "lookup", phases: ["scene"], mutation_class: "read", collection: "things",
     };
     seedPackage(join(installDir, "precontract"), "precontract", PACKAGE_FORMAT, [baseTool]);
     seedPackage(join(installDir, "rebuilt"), "rebuilt", PACKAGE_FORMAT, [rebuiltTool]);

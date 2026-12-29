@@ -7,14 +7,14 @@
     "ruleset_scope": "ruleset-free",
     "slug": null
   },
-  "reason": "Increment F anchor/table/OCR integrity",
+  "reason": "Increment H spec update: REQ-673 added and REQ-563/567/578 amended",
   "ruleset_content_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "schema_version": 1,
   "scope": "reference-host",
-  "spec_hash": "9e03f966c29a4d3b0a488f9d0ce825cd460169f68993a3b157c2b5b2a7c33d28",
+  "spec_hash": "4384d927fd216e4717677e68b9afcdc3518c6ddf5115a681ac43a08a5c21dc6a",
   "terms": {
     "catalog_tokens": 31890,
-    "cold_start_ms": 648,
+    "cold_start_ms": 657,
     "conversion_fidelity": {
       "waived": "build-stage term; the record scope is the reference host and the dnd2024 package source is authored Markdown"
     },

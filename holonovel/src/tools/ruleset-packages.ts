@@ -213,8 +213,9 @@ server.registerTool("manage_ruleset", {
       try {
         rulesets.removePackage(args.slug);
         // REQ-389c — deregister the package's resources, then tell clients the
-        // tool and resource lists changed.
+        // tool and resource lists changed. REQ-673 — clear its load errors.
         rulesetSurface.deregisterPackageResources(String(args.slug));
+        rulesetSurface.clearPackageLoadErrors(String(args.slug));
         reloadPackagePrompts();
         (server as any).sendPromptListChanged?.();
         (server as any).sendToolListChanged?.();

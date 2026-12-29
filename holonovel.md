@@ -591,7 +591,7 @@ Sub-REQs (XXXa, XXXb) handle composable concerns. Enforced by `npm run check`._
 |---------|-------------------------------------|-----------------------------------------------------|
 | 5.1    | Output and Error Contracts                              | 001–004, 060–062, 064, 070, 071, 101, 113, 118, 179, 184, 194, 277, 280, 425, 548, 659, 668 |
 | 5.2    | Extraction and Confidence                               | 010–018, 099, 102, 111, 146, 147, 153, 154, 207, 209, 210, 212, 214, 215, 225, 270–272, 315, 324, 354, 452–454, 551, 559, 562, 582, 585, 670 |
-| 5.3    | Tools, Resources, and Lookups                           | 020–025, 057–059, 063, 067, 078, 105–107, 110, 112, 138, 139, 160–164, 169, 182, 183, 187, 269, 278, 296, 323, 388, 408, 411, 413–415, 426, 427, 450, 552–555, 559a, 567–581, 583–584, 587–588, 606–610, 669 |
+| 5.3    | Tools, Resources, and Lookups                           | 020–025, 057–059, 063, 067, 078, 105–107, 110, 112, 138, 139, 160–164, 169, 182, 183, 187, 269, 278, 296, 323, 388, 408, 411, 413–415, 426, 427, 450, 552–555, 559a, 567–581, 583–584, 587–588, 606–610, 669, 673 |
 | 5.4    | Decision Workflows                                      | 042, 056, 104, 140, 151, 152, 181, 190–193, 224, 235, 399, 548 |
 | 5.5    | Badges and Access                                       | 030–032, 066, 109, 133–137, 148–150, 159, 180, 211, 216, 220, 223, 275, 276, 281, 286, 304–306, 598–600 |
 | 5.6    | State, Lifecycle, Entities, and Adventure Content       | 040, 041, 043, 044, 065, 069, 072–077, 079, 116, 119–124, 126–129, 132, 156, 165–168, 170–178, 203–206, 217, 221, 229, 232, 232e, 233, 236, 237, 239, 241, 242, 242e, 247–250, 252, 255, 279, 282, 285, 289, 289f, 292, 302, 307, 308, 311, 313, 314, 321, 322, 329, 330, 332, 660 |
@@ -1628,7 +1628,7 @@ THE server SHALL register a `run_command (action: resolve)` tool that resolves a
 Against a wall returns `blocked` with the constraint named. Player badge returns `[FORBIDDEN]`. _Check:_ T367. *Out of scope:* real-time collaboration tools and tools that modify the ruleset source. Server-to-client notifications are governed by REQ-433.
 
 **REQ-567 — Tool surface declaration.**
-Every registered tool and action SHALL declare exactly one primary intent group, loop phase, entry status, mutation class, ruleset scope, preconditions, and successor from the vocabularies defined in Appendix T.3; a declaration that is missing, duplicated, or names an unknown term is a registration defect. The committed registry SHALL be the single source of truth from which advertised metadata is generated, and a missing or duplicated registry entry SHALL fail the build. *Acceptance criterion:* every registered action resolves to exactly one registry entry, and a fixture with an ungrouped, duplicated, or unknown-term action fails the build naming the tool and action. _Check:_ T660.
+Every registered host tool and action SHALL declare exactly one primary intent group, loop phase, entry status, mutation class, ruleset scope, preconditions, and successor from the Appendix T.3 vocabularies; a declaration that is missing, duplicated, or names an unknown term is a registration defect. The committed registry SHALL be the single source of truth from which advertised metadata is generated, and a missing or duplicated entry SHALL fail the build. The one-entry-per-group rule binds host actions; the under-two merge rule binds host proxies only. *Acceptance criterion:* every registered action resolves to exactly one registry entry, and a fixture with an ungrouped, duplicated, or unknown-term action fails the build naming the tool and action. _Check:_ T660.
 
 **REQ-568 — Surface conformance report.**
 `spec_health.tool_surface` SHALL report group coverage, orphan actions, entry-point uniqueness, per-group balance, workflow call counts, the measured catalog size per profile, and the active profile, derived from the live registry at call time. A reported value SHALL NOT be a maintained literal. *Acceptance criterion:* the report derives from the registry and live registrations on each call; a fixture with an orphan action and a duplicated entry declaration reports both. _Check:_ T661.
@@ -1661,7 +1661,10 @@ Under the `small` profile, an action MAY declare named cross-group edges; a call
 Only the Editor badge SHALL bypass a precondition or projection refusal, and every bypass SHALL be audited, surfaced in `spec_health`, and SHALL NOT alter the refusal contract for Player or Game Master badges. *Acceptance criterion:* an Editor bypass succeeds and records an audit entry; the same call under Player refuses. _Check:_ T669.
 
 **REQ-578 — Generated surface conformance.**
-A ruleset-derived tool and action SHALL carry the declaration of REQ-567, mapping into the host taxonomy or a declared extension group. The declared group SHALL match the user goal recorded for that action during extraction. The package emitter SHALL refuse to emit a surface with a missing, unknown, or over-budget group, and the host SHALL flag a non-conformant installed package in `spec_health` without blocking loading. *Acceptance criterion:* an ungrouped generated action fails `build-ruleset` naming it; an action whose declared group differs from its recorded goal fails naming both; a conformant package emits; a flagged installed package loads. _Check:_ T671.
+A ruleset-derived tool SHALL declare group, phases, and mutation_class; the host SHALL derive entry:false, ruleset:slug, and empty preconditions, successors, and edges and reject non-default explicit values. The declared group SHALL match the user goal recorded during extraction. Package extension groups are out of scope (host-only for now); packages may hold groups below two tools, while the emitter refuses a missing, unknown, or over-ten group and the host flags a non-conformant installed package in `spec_health` without blocking loading. *Acceptance criterion:* an ungrouped or over-ten generated action fails `build-ruleset` naming it; a group mismatching its recorded goal fails naming both; a conformant package emits; a flagged installed package loads. _Check:_ T671.
+
+**REQ-673 — Package surface declarations.**
+A ruleset tool SHALL declare `group`, `phases`, and `mutation_class` (`read` for lookup/search/info/roll/table, `write` for create). The host SHALL derive `entry:false`, `ruleset:slug`, and empty preconditions, successors, and edges, and SHALL reject non-default explicit values. The package gate SHALL refuse any group over ten tools; the host SHALL flag an installed over-ten or missing-field package in `spec_health` without blocking loading. A legacy package missing `mutation_class` SHALL still load and be flagged. *Acceptance criterion:* over-ten and missing-field packages fail the gate naming the tool; an installed legacy package loads and is flagged. _Check:_ T828.
 
 **REQ-581 — Split-tool compatibility.**
 A tool renamed, split, or consolidated SHALL remain callable under its prior name for one minor version. The alias SHALL be omitted from `tools/list`, filtered like its replacement, and advertised with it in `spec_health` and the group directory. The replacement SHALL NOT be deprecated. Compatibility declarations are excluded from the tool budget, group-span limit, and entry uniqueness. A retired alias SHALL return `[NOT_FOUND]` naming its replacement until its tombstone is removed. `spec_health` SHALL report canonical, compatibility, and retired counts. *Acceptance criterion:* the prior name succeeds while `tools/list` omits it; both surfaces name the replacement; canonical counts exclude aliases; a retired alias names its replacement. _Check:_ T674, T675.
@@ -4745,7 +4748,7 @@ Emitting a package twice from identical parts and a fixed build timestamp SHALL 
 The `build-ruleset` entry point (REQ-395a) SHALL record each accepted intake in a source registry stored under the server's state directory (REQ-397), mapping each slug to its build recipe — the ordered set of source paths and their roles (new package or supplement) — its package-format fingerprint, its build timestamp, and the emitter invocation when one is known. The registry SHALL survive deploys and host updates (REQ-396) and SHALL NOT be committed to the specification repository. Re-running `build-ruleset` for a registered slug SHALL default to the recorded recipe. *Acceptance criterion:* after a build the registry maps the slug to its recipe; a deploy preserves it; a re-run defaults to the recorded recipe. _Check:_ T499.
 
 **REQ-563 — Ruleset package emitter.**
-A reference ruleset package whose content is authored in this repository or delivered as a supplement overlay SHALL ship, in git, a committed deterministic emitter and the committed durable source it consumes, such that a fresh clone re-emits it byte-identically (REQ-561) without an installed package. A ruleset deployed from outside this repository (REQ-432), or whose base content is produced only by the Build workflow's Discovery extraction, is outside this requirement. The emitter SHALL run the ruleset-package gates (REQ-430, REQ-559, REQ-560), refusing to write on any defect; a `--staged` rebuild SHALL own the gate loop. *Acceptance criterion:* a fresh clone re-emits each covered package byte-identically; a defective package is refused by the emitter naming the defect. _Check:_ T656.
+A reference ruleset package authored in this repository or delivered as a supplement overlay SHALL ship a committed deterministic emitter and the durable source it consumes, such that a fresh clone re-emits it byte-identically (REQ-561) without an installed package. The emitter SHALL author each tool surface declaration (REQ-673) and run the ruleset-package gates (REQ-430, REQ-559, REQ-560), refusing to write on any defect; a `--staged` rebuild SHALL own the gate loop. A ruleset deployed from outside this repository (REQ-432), or produced only by Discovery extraction, is outside this requirement. *Acceptance criterion:* a fresh clone re-emits each covered package byte-identically; a defective package is refused by the emitter naming the defect. _Check:_ T656.
 
 **REQ-557 — Supplement-build provenance.**
 A supplement build SHALL record the base package's content hash, each supplement source's hash, and the resulting package content hash in DECISIONS.md (6) and the source registry (REQ-421). Re-running a supplement build SHALL be idempotent: with unchanged base and supplement sources it SHALL emit a byte-identical content hash, and it SHALL replace prior supplement content rather than duplicate it. `update-rulesets` SHALL report a supplement slug whose recorded base content hash no longer matches the installed base package. *Acceptance criterion:* re-running a supplement build with unchanged sources emits an identical content hash; a base-package change is reported by `update-rulesets`; prior supplement content is not duplicated. _Check:_ T650.
@@ -11105,6 +11108,7 @@ date-stamps matching CHANGELOG entries.
 | REQ-575 | Cross-group edges | 2026-10-20 |
 | REQ-576 | Audited override | 2026-10-20 |
 | REQ-578 | Generated surface conformance | 2026-10-21 |
+| REQ-673 | Package surface declarations | 2026-12-28 |
 | REQ-577 | Composite session and turn actions | 2026-10-20 |
 | REQ-574 | Turn handles | 2026-10-20 |
 | REQ-579 | Legacy package rebuild | 2026-10-20 |
@@ -11955,6 +11959,7 @@ diet.
 | T668 | Automated | Cross-group edges: assert a declared resolve-to-narrate edge succeeds; assert an undeclared lookup call from resolve succeeds because lookup is cross-cutting; assert an undeclared referee call from explore refuses naming referee. | REQ-575 |
 | T669 | Automated | Audited override: assert an Editor-badge bypass succeeds and records an audit entry; assert the same call under Player refuses. | REQ-576 |
 | T671 | Automated | Generated surface conformance: assert an ungrouped generated action fails `build-ruleset` naming it; assert a conformant package emits; assert a flagged installed package loads without blocking. | REQ-578 |
+| T828 | Automated | Package surface declarations and group balance: assert a package tool declares `group`, `phases`, and `mutation_class` with the kind-matched class; assert explicit non-default host-derived fields (`entry`, `ruleset`, `preconditions`, `successors`, `edges`) are rejected; assert the host derives `entry:false`, `ruleset:slug`, and empty lists; assert an over-ten group fails the package gate naming the group and count; assert a package with a group below two tools passes; assert an installed legacy or over-ten package loads flagged in `spec_health` without hydration; assert removing a flagged package clears its alerts and load failures. | REQ-673 |
 | T670 | Automated | Composite session and turn actions: assert `open_session` resumes, sets the badge, and returns a recap; assert `take_turn` returns a resolution, suggestions, and a handle; assert `close_session` returns a recap and saved context. | REQ-577 |
 | T667 | Automated | Turn handles: assert `take_turn` returns a handle; assert recording with it succeeds once and a replay refuses; assert recording without a handle refuses with a next step naming `take_turn`; assert a taken-but-unrecorded turn is reported as `[unrecorded-turn]` at close and that the close still succeeds. | REQ-574 |
 | T672 | Automated | Legacy package rebuild: assert a pre-contract package is reported for rebuild; assert a rebuilt package loads with declarations; assert a no-emitter package is deferred with its reason. | REQ-579 |
@@ -13907,13 +13912,17 @@ callable. An action whose phase is unmet refuses with a corrective next step. Ph
 uses the Novel's persisted state; when inference is ambiguous, the server keeps
 the current phase and the Editor badge may override.
 
-**Declaration fields.** Every action declares `group`, `phases`, `entry`
+**Declaration fields.** Every host action declares `group`, `phases`, `entry`
 (exactly one per group), `mutation_class` (`read`, `write`, `destructive`, or
 `idempotent`), `ruleset` (slug or null), `preconditions` (zero or more
 predicates from the host vocabulary), `successors` (zero or more
 `tool.action` references), and `edges` (zero or more declared cross-group
-edges). Preconditions and successors are declarative metadata; they do not
-grant access.
+edges). A ruleset package tool declares `group`, `phases`, and
+`mutation_class`; the host derives `entry:false`, `ruleset:slug`, and empty
+`preconditions`, `successors`, and `edges`, rejecting non-default explicit
+values. The one-entry-per-group rule binds host actions; package extension
+groups are out of scope (host-only for now). Preconditions and successors are
+declarative metadata; they do not grant access.
 
 **Compatibility declarations.** A compatibility declaration names its
 replacement, is omitted from `tools/list`, and is excluded from canonical
@@ -13927,12 +13936,9 @@ An out-of-group call succeeds only when the active group declares an edge to
 the called group. An edge is directional and names the reason it is
 permitted. Undeclared out-of-group calls refuse with the group to activate.
 
-**Extension groups.** The core groups are host-owned. A ruleset package may
-declare an extension group when no core group fits an action honestly. The
-package supplies the group's name, purpose, entry action, member actions, and
-a justification. The build records the extension in DECISIONS.md and
-`spec_health`; an extension group may not duplicate a core group's purpose.
-An action that fits no core or declared extension group is a build defect.
+**Extension groups.** The core groups are host-owned. Package extension groups
+are out of scope (host-only for now): a ruleset package tool maps into a core
+group. An action that fits no core group is a build defect.
 
 **Profiles and precedence.** A surface profile selects how much of the catalog
 a caller sees: `full` (the complete detailed surface; the default), `standard`
@@ -13958,21 +13964,27 @@ budgets are recorded in DECISIONS.md and reported in `spec_health` per profile.
 
 **Surface proxies.** The deterministic report covers group coverage, orphan
 actions, entry-point uniqueness, per-group balance (tools per group), declared
-edge validity, and catalog size per profile. A group with more than ten tools
-is over-balanced and splits; a group with fewer than two merges. Action counts
-are reported but not gated, because one tool may legitimately carry many
-actions.
+edge validity, and catalog size per profile. The one-entry-per-group rule binds
+host actions; the under-two merge rule binds host proxies only, while packages
+permit groups below two tools and refuse a group over ten. A host group with
+more than ten tools is over-balanced and splits; a host group with fewer than
+two merges. Action counts are reported but not gated, because one tool may
+legitimately carry many actions.
 
 **Replay proxy.** The deterministic replay records expected-action selection precision,
 wrong-selection count, and the group-switch call cost for a fixed intent set that includes
 ambiguous and near-miss intents; live-model selection remains advisory and is recorded
 separately.
 
-**Generated tools.** Every ruleset-derived action declares the same fields and
-maps into a core or declared extension group. The package emitter
-refuses a surface with a missing, unknown, duplicated, or over-budget group.
-The host flags a non-conformant installed package in `spec_health` without
-blocking loading, consistent with REQ-430.
+**Generated tools.** Every ruleset-derived tool declares `group`, `phases`,
+and `mutation_class`, mapping into a core group; package extension groups are
+out of scope (host-only for now). The host derives `entry:false`,
+`ruleset:slug`, and empty preconditions, successors, and edges, rejecting
+non-default explicit values. The package emitter refuses a surface with a
+missing, unknown, duplicated, or over-ten group; packages may hold groups below
+two tools. The host flags a non-conformant installed package in `spec_health`
+without blocking loading, consistent with REQ-430; a legacy package missing
+`mutation_class` still loads and is flagged.
 
 _Check:_ T660, T661, T662.
 

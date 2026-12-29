@@ -2584,7 +2584,10 @@ export function buildSpecHealth(): Record<string, unknown> {
     ruleset_tool_quality: isGM ? rulesets.toolQualityReport() : undefined,
     legacy_package_rebuilds: isGM
       ? rulesets.toolQualityAlerts()
-          .filter((a) => a.defects.some((d) => d.includes("surface group") || d.includes("surface phases")))
+          .filter((a) => a.defects.some((d) =>
+            d.startsWith("missing surface group") || d.startsWith("missing surface phases")
+            || d.startsWith("missing mutation_class") || d.startsWith("unknown surface group")
+            || d.startsWith("unknown surface phase") || d.startsWith("unknown mutation_class")))
           .map((a) => ({ slug: a.slug, tool: a.tool, reason: "missing surface declaration" }))
       : undefined,
     host_tool_quality: hostToolQuality(),
