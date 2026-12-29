@@ -1005,7 +1005,7 @@ export function probeAnswers(
       if (thing?.annotations?.carried) return false;
       if (String(thing?.location ?? "") !== room) return false;
       if (thing?.locationType && thing.locationType !== "room") return false;
-      return name === noun || name.includes(noun) || noun.includes(name);
+      return name === noun || name.includes(noun);
     });
     // An ambiguous room answers nothing (the parser resolves only a single match).
     if (owned.length !== 1) continue;

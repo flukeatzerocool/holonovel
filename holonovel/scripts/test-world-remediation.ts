@@ -109,6 +109,38 @@ async function main(): Promise<void> {
     assert(/^\[OK\] The Hanging Hall\n\nExits:/i.test(second), `normal re-printed the description on a seen room: ${second.slice(0, 200)}`);
   });
 
+  await test("REQ-196g/REQ-200 — unknown noun does not resolve a carried object, drop by partial name still works", async () => {
+    await engine.tools.call("manage_scene", { action: "set", description: "Fallback room", location: ROOM });
+    const created = await engine.tools.call("manage_world", { action: "create_thing", name: "Audit Fallback Key", kind: "thing", location: ROOM });
+    assert(textOf(created).includes("created"), `create failed: ${textOf(created)}`);
+    const taken = textOf(await engine.tools.call("run_command", { action: "execute", command: "take Audit Fallback Key" }));
+    assert(taken.includes("[OK]"), `take failed: ${taken.slice(0, 200)}`);
+    const probes = [
+      ["examine audit fallback", "[NOT_FOUND]"],
+      ["examine audit fallback key extended", "[NOT_FOUND]"],
+      ["wear audit fallback key extended", "[NOT_FOUND]"],
+      ["drop audit fallback key extended", "[NOT_FOUND]"],
+      ["examine Audit Fallback Key", "[OK]"],
+      ["drop audit fallback", "[OK]"],
+    ] as const;
+    for (const [command, expected] of probes) {
+      const out = textOf(await engine.tools.call("run_command", { action: "execute", command }));
+      assert(out.includes(expected), `${command} expected ${expected}: ${out.slice(0, 200)}`);
+    }
+  });
+
+  await test("REQ-200 — reverse-substring room references refuse while forward partials resolve", async () => {
+    await engine.tools.call("manage_scene", { action: "set", description: "Relic room", location: ROOM });
+    const created = await engine.tools.call("manage_world", { action: "create_thing", name: "Audit Relic", kind: "thing", location: ROOM });
+    assert(textOf(created).includes("created"), `create failed: ${textOf(created)}`);
+    const reverse = textOf(await engine.tools.call("run_command", { action: "execute", command: "take audit relicx" }));
+    assert(reverse.includes("[NOT_FOUND]"), `reverse-substring take resolved: ${reverse.slice(0, 200)}`);
+    const forward = textOf(await engine.tools.call("run_command", { action: "execute", command: "touch audit relic" }));
+    assert(forward.includes("[OK]"), `forward partial failed: ${forward.slice(0, 200)}`);
+    const reverseTouch = textOf(await engine.tools.call("run_command", { action: "execute", command: "touch audit relicx" }));
+    assert(reverseTouch.includes("[NOT_FOUND]"), `reverse-substring touch resolved: ${reverseTouch.slice(0, 200)}`);
+  });
+
   engine.close();
   rmSync(DATA_DIR, { recursive: true, force: true });
 

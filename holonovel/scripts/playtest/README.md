@@ -66,9 +66,9 @@ and keeps key order fixed, so two invocations diff clean.
   social turns that moved state, the survivor sheet, and defect turns.
 
 A **probe** is a `run_command` whose command starts with `examine `. The parser
-resolves an unknown noun against carried inventory when the room holds a single
-object — `examine floor` can return the key you are carrying — so a probe "hit"
-is not proof of room detail. Read the result text, not only the prefix.
+resolves a probe against room-owned matches only (exact carried names aside), so
+an unrecognized noun returns `[NOT_FOUND]` rather than a carried object. Read
+the result text, not only the prefix.
 
 The corrected probe metric (`probes.distinct_answers`, `probes.answer_rate`) is
 computed when `metrics` runs against a recorded transcript with its Novel:

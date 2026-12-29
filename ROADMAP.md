@@ -29,9 +29,8 @@
 ## Torre Nosferatu follow-ups (P1)
 
 - Run the observed human sessions in `holonovel/scripts/playtest/observed.md` (five players, two sittings) and fold the failed-probe log into the authoring brief.
-- Fix the parser's substring fallback so an unknown noun stops answering with a carried object (`holonovel/src/world/parser.ts:751-753`; measured 2026-12-12).
 
-**Trigger:** the observed human sessions are run; the parser fallback remains after the 2026-12-13 re-authoring.
+**Trigger:** the observed human sessions are run.
 
 ## Upstream monitoring and dependency currency (P1)
 

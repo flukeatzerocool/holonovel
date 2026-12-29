@@ -479,7 +479,7 @@ export function resolveThingName(input: string, thingsInRoom: WorldThing[], _inv
   if (exact.length > 0) return exact;
   return thingsInRoom.filter(t => {
     const n = norm(t.name);
-    return n.includes(want) || want.includes(n);
+    return n.includes(want);
   });
 }
 
@@ -491,7 +491,7 @@ export function resolveThingInInventory(input: string, heldThings: WorldThing[])
   if (exact.length > 0) return exact;
   return heldThings.filter(t => {
     const n = norm(t.name);
-    return n.includes(want) || want.includes(n);
+    return n.includes(want);
   });
 }
 

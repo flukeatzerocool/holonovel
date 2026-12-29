@@ -232,7 +232,7 @@ function getThing(name: string, ctx: ParserContext): WorldThing | undefined {
   const lower = name.trim().toLowerCase().replace(/^the\s+/, "").replace(/^an?\s+/, "");
   return [...ctx.world.things.values()].find((t) => {
     const k = t.name.toLowerCase().replace(/^the\s+/, "").replace(/^an?\s+/, "");
-    return k === lower || k.includes(lower) || lower.includes(k);
+    return k === lower || k.includes(lower);
   });
 }
 
@@ -273,7 +273,7 @@ function getReachableThing(name: string, ctx: ParserContext): WorldThing | undef
   }
   const exact = candidates.find((t) => norm(t.name) === want);
   if (exact) return exact;
-  return candidates.find((t) => norm(t.name).includes(want) || want.includes(norm(t.name)));
+  return candidates.find((t) => !carries(ctx, t.name) && norm(t.name).includes(want));
 }
 
 export function bareName(name: string): string {
@@ -574,7 +574,7 @@ function carryingKey(ctx: ParserContext, name: string): boolean {
   const want = normThingName(name);
   return ctx.inventory.some((i) => {
     const n = normThingName(i);
-    return n === want || n.includes(want) || want.includes(n);
+    return n === want || n.includes(want);
   });
 }
 
@@ -749,7 +749,7 @@ function resolveReachable(name: string, ctx: ParserContext): WorldThing | undefi
   if (inv && ctx.inventory.includes(lower)) return inv;
   const candidates = [...ctx.world.things.values()].filter((t) => {
     const k = t.name.toLowerCase();
-    return k === lower || k.includes(lower) || lower.includes(k);
+    return k === lower || (!carries(ctx, t.name) && k.includes(lower));
   });
   const reachable = candidates.filter((t) => {
     const inRoom = t.location?.toLowerCase() === (ctx.currentRoom || "").toLowerCase();

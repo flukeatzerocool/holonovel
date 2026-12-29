@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-29 — Torre Nosferatu: parser substring fallback fix
+
+Stop parser object resolution from answering an unrecognized noun with a carried object, remove reverse-substring matches across the parser and shared resolvers, and keep forward partials for room-owned and inventory-targeted commands.
+
+- Remove `query.includes(objectName)` matching from `getThing`, `getReachableThing`, `carryingKey`, and `resolveReachable` in `holonovel/src/world/parser.ts`, and exclude carried inventory from the forward substring fallback in `getReachableThing` and `resolveReachable` (REQ-200; REQ-196g drop by partial name preserved).
+- Align the shared resolvers `resolveThingName` / `resolveThingInInventory` in `holonovel/src/world/model.ts` and the playtest probe model in `holonovel/scripts/lib/playtest-lib.ts` with forward-only substring matching.
+- Add two regression tests in `holonovel/scripts/test-world-remediation.ts` covering carried-object echoes, reverse-substring refusals, exact carried names, forward room partials, and partial-name drop.
+- Update `holonovel/scripts/playtest/README.md` to state probes resolve only against room-owned matches, and retire the parser bullet from `ROADMAP.md` while keeping the human-session item.
+- Verified with `npm --prefix holonovel run test:world-remediation` (5 passed, 0 failed), `npm --prefix holonovel run test:playtest-lib`, `npm --prefix holonovel run test:all`, and `npm run check:fast`.
+
 ## 2026-12-29 — Upstream monitoring and dependency currency
 
 Add the upstream pin register and dated review check, wire its advisory step into the weekly sweep, configure Dependabot for packages/actions/containers, widen CI audits to all dependencies, clear the known advisories, and align the lockfiles and COF review record.
