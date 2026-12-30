@@ -162,6 +162,6 @@
     "c8": "12.0.0",
     "markdownlint-cli": "0.50.1",
     "tsx": "^4",
-    "typescript": ">=6"
+    "typescript": ">=7"
   }
 }
