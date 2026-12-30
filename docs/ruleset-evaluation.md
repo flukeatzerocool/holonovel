@@ -30,11 +30,24 @@ template are license-free and safe to copy into a run.
 2. Verify every expected answer against the original source pages before the
    run. The verification is independent of the question's own answer text and
    of the converted index (see §3).
-3. Assign each question to `blind` or `holdout` in the pre-registered bank.
-   The builder sees only the blind split; the holdout split stays sealed.
-4. Run the blind split with instrumentation (see §4), have the judge score it
-   against the source pages, and write the blind report and its SHA-256.
-5. Open the holdout split only after the blind report is sealed, run the same
+3. Assign each question to `blind` or `holdout` in the pre-registered bank,
+   and give every question a distinct retrieval query in the same split. Every
+   split's retrieval queries must cover all required query classes
+   (`exact_fact`, `procedure`, `table`, `heading_text`); a query may not be
+   reused across questions or splits. Record authoring provenance
+   (`provenance.authoring`) in the bank and keep it separate from the judge
+   identity. The builder sees only the blind split; the holdout split stays
+   sealed.
+4. Record any bank change as an amendment in `amendments` with
+   `previous_amendment_hash` linking to the prior amendment hash (`0` × 64 for
+   the first) and `amendment_hash` computed over the canonical amendment record
+   without `amendment_hash`. The manifest stores the canonical bank hash
+   separately; the amendment hash never hashes itself.
+5. Run the blind split with instrumentation (see §4), have the judge score it
+   against the source pages, and write the blind report and its SHA-256. Report
+   retrieval `recall_at_k` and `mrr` separately under `search.blind` and
+   `search.holdout`; never publish a combined aggregate label over both splits.
+6. Open the holdout split only after the blind report is sealed, run the same
    procedure, and report both splits separately. A builder error or a question
    that tests the question-bank wording rather than the ruleset is a
    contamination finding and must be recorded, not silently patched.
@@ -51,16 +64,30 @@ quotes the question bank back at the caller does not satisfy the answer.
 
 Every run records one run manifest with at least:
 
-- `run_id`, `date`, model identity, harness version, ruleset source hash, and
-  question-bank hash;
+- `run_id`, `date`, model identity, harness version, ruleset source hash,
+  `bank_id`, and the recomputed canonical `question_bank_sha256`;
 - cleared environment variables and the out-of-repo run root;
+- `provenance.authoring` (author, authored_at, independence from builder and
+  judge), `provenance.judge` (judge identity, judged_at,
+  `blind_sealed_before_holdout`, `blind_report_sha256`), and
+  `provenance.timing` (started_at, blind_completed_at, holdout_opened_at,
+  completed_at with `blind_before_holdout: true` and ordered timestamps);
+- `web_source` provenance with `snapshot_sha256`, `crawl` accounting
+  (discovered, visited, not_requested, unvisited, mechanical_pages_visited,
+  page_budget, page_budget_exhausted), and `snapshot_completeness`
+  (complete, caveat, page_budget_exhausted, discovered, visited, unvisited),
+  where `discovered = visited + not_requested + unvisited` and an incomplete
+  snapshot names its caveat;
 - tool-call count and extraction wall time, input/output tokens, and peak RSS
   (for example from `process.resourceUsage().maxRSS` or `/usr/bin/time -v`);
-- search `k`, the per-query hit list, recall@k and MRR;
+- search `k` with **split-only** `blind` and `holdout` sections, each holding
+  its per-query result schema (`package` and `host`: `hit`, `rank`,
+  `reciprocal_rank`, `top_k_ids`), plus per-split `recall_at_k` and `mrr`;
 - conversion fidelity record and diagnostics-sidecar paths plus the coverage
   object (`source_anchors`, `covered`, `percent`, `uncovered_sample`, table
   counts);
-- per-question answers, source anchors, judge score, and disposition.
+- per-question answers with `question_id`, `split`, judge score, disposition,
+  `judged_at`, and source anchors.
 
 Search recall@k is the fraction of retrieval queries whose expected entry ID
 appears in the top `k` results on both the host `manage_ruleset (action: search)`
@@ -84,10 +111,24 @@ scheduled on `ROADMAP.md`.
 ## 6. Run-manifest format
 
 Copy the `run_manifest_template` object from the template and keep its key
-names (`schema_version`, `run_id`, `extraction`, `search`, `conversion`,
-`answers`). Keep manifests and any commercial evaluation data outside the
-repository; only synthetic fixtures or aggregate, license-safe measurements
-enter `holonovel/DECISIONS.md` and `CHANGELOG.md`.
+names (`schema_version`, `run_id`, `bank_id`, `provenance`, `web_source`,
+`extraction`, `search`, `conversion`, `answers`). Validate a manifest against
+its question bank before scoring or closing the run:
+
+```sh
+npx tsx scripts/test-spec-tooling.ts --validate-manifest <manifest.json> \
+  --bank <bank.json> [--require-d2]
+```
+
+The validator recomputes the canonical sorted-key SHA-256 of the bank and the
+amendment hash chain (each amendment hashes the record without
+`amendment_hash` and links to the previous hash; the first links to `0` × 64),
+checks manifest-to-bank linkage for every retrieval query and answer, rejects
+aggregate retrieval labels, and requires the authoring/judge/timing, crawl, and
+snapshot-completeness provenance fields. `--require-d2` enforces exactly 8
+questions and 8 retrieval queries per split. Keep manifests and any commercial
+evaluation data outside the repository; only synthetic fixtures or aggregate,
+license-safe measurements enter `holonovel/DECISIONS.md` and `CHANGELOG.md`.
 
 ## 7. Web sources and bubblewrap sandbox
 

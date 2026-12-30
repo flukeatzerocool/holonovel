@@ -11,6 +11,20 @@ condition — not a gate's emitted message; a message alone is not evidence.
 
 ## Resolved
 
+### 2026-12-29 #117 evaluation protocol and manifest validation (S) closed
+
+- **R-2/R-3/R-4/E-2 — split-only scoring, query-bank coverage, authorship
+  provenance, and manifest/judge/timing provenance. Resolved 2026-12-29.**
+  Predicate: `scripts/test-spec-tooling.ts:96-567` implements the canonical
+  bank-hash and non-self-referential amendment-chain validator, split-only
+  retrieval scoring per surface, required query-class coverage, separate
+  authoring/judge/timing provenance, crawl/snapshot-completeness invariants,
+  manifest-to-bank query/answer linkage, and `--validate-manifest --bank`
+  (`--require-d2`, `--json`, `--help`); `docs/ruleset-evaluation.md:35-125`
+  and `docs/ruleset-evaluation-template.json` document and carry the required
+  fields. Synthetic acceptance/rejection fixtures at
+  `scripts/test-spec-tooling.ts:1571-1635`.
+
 ### 2026-12-29 #117 web intake and replay (P0) closed
 
 - **C-5 — snapshot intake stages annotation without mutating pinned input.

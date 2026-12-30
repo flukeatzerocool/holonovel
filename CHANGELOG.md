@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-29 — #117 remediation Increment 5: evaluation protocol and manifest validation
+
+Tighten the evaluation template and protocol for split-only retrieval, query coverage, provenance, crawl completeness, and a validating CLI.
+
+- Extend `docs/ruleset-evaluation.md` and `docs/ruleset-evaluation-template.json` with split-only retrieval results and scores (no aggregate recall/MRR label), distinct per-question/per-split retrieval queries covering `exact_fact`, `procedure`, `table`, and `heading_text`, a non-self-referential amendment hash chain, authoring/judge/timing provenance, crawl and snapshot-completeness fields, and query/answer result schemas.
+- Add the documented `--validate-manifest --bank` CLI mode to `scripts/test-spec-tooling.ts` with `--require-d2`, `--json`, `--help`, and unknown-flag discipline; it recomputes the canonical bank hash and amendment chain, validates provenance indefinitely, crawl invariants, split sections and scores, manifest-to-bank query/answer linkage, and D2's 8-per-split shape.
+- Add validator rejection-corpus and template self-tests in `scripts/test-spec-tooling.ts`; close R-2, R-3, R-4, and E-2 in `spec/audit/review-register.md`.
+- Verified with `npm run test:spec-tooling` (233 passed, 0 failed) and `npm run check:fast` (76 passed, 0 failed); no numeric cutoff adopted and preserved dirty edits left unstaged.
+
 ## 2026-12-29 — #117 remediation Increment 4: web intake and replay
 
 Make snapshot intake read-only and staged, record crawl accounting and source/license provenance, and harden update replay.

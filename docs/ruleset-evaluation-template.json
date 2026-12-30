@@ -68,6 +68,23 @@
       "line": 1,
       "declared_license": null,
       "attribution": null
+    },
+    "crawl": {
+      "discovered": 3,
+      "visited": 3,
+      "not_requested": 0,
+      "unvisited": 0,
+      "mechanical_pages_visited": 3,
+      "page_budget": 200,
+      "page_budget_exhausted": false
+    },
+    "snapshot_completeness": {
+      "complete": true,
+      "caveat": "synthetic fixture snapshot is complete within the declared robot/page limits",
+      "page_budget_exhausted": false,
+      "discovered": 3,
+      "visited": 3,
+      "unvisited": 0
     }
   },
   "question_bank": {
@@ -135,18 +152,130 @@
           "require_source_citation": true
         }
       }
+    ],
+    "provenance": {
+      "authoring": {
+        "author": "synthetic-author",
+        "authored_at": "2026-12-29T00:00:00.000Z",
+        "independent_of_builder": true,
+        "independent_of_judge": true
+      }
+    },
+    "retrieval_queries": [
+      {
+        "id": "r-001",
+        "split": "blind",
+        "question_id": "q-001",
+        "query": "contested check",
+        "query_class": "exact_fact",
+        "expected_entry_ids": [
+          "synthetic-contested-checks"
+        ],
+        "k": 8
+      },
+      {
+        "id": "r-002",
+        "split": "blind",
+        "question_id": "q-001",
+        "query": "How does the synthetic fixture resolve a contested check?",
+        "query_class": "procedure",
+        "expected_entry_ids": [
+          "synthetic-contested-checks"
+        ],
+        "k": 8
+      },
+      {
+        "id": "r-003",
+        "split": "blind",
+        "question_id": "q-001",
+        "query": "synthetic consequence table synchronous roll",
+        "query_class": "table",
+        "expected_entry_ids": [
+          "synthetic-consequence-table"
+        ],
+        "k": 8
+      },
+      {
+        "id": "r-004",
+        "split": "blind",
+        "question_id": "q-001",
+        "query": "Contested Checks heading text",
+        "query_class": "heading_text",
+        "expected_entry_ids": [
+          "synthetic-contested-checks"
+        ],
+        "k": 8
+      },
+      {
+        "id": "r-005",
+        "split": "holdout",
+        "question_id": "q-002",
+        "query": "synthetic consequence table",
+        "query_class": "exact_fact",
+        "expected_entry_ids": [
+          "synthetic-consequence-table"
+        ],
+        "k": 8
+      },
+      {
+        "id": "r-006",
+        "split": "holdout",
+        "question_id": "q-002",
+        "query": "How is the synthetic consequence resolved for a roll of 4?",
+        "query_class": "procedure",
+        "expected_entry_ids": [
+          "synthetic-consequence-table"
+        ],
+        "k": 8
+      },
+      {
+        "id": "r-007",
+        "split": "holdout",
+        "question_id": "q-002",
+        "query": "consequence table synthetic result roll value",
+        "query_class": "table",
+        "expected_entry_ids": [
+          "synthetic-consequence-table"
+        ],
+        "k": 8
+      },
+      {
+        "id": "r-008",
+        "split": "holdout",
+        "question_id": "q-002",
+        "query": "Consequence Table heading text",
+        "query_class": "heading_text",
+        "expected_entry_ids": [
+          "synthetic-consequence-table"
+        ],
+        "k": 8
+      }
+    ],
+    "schema_version": 1,
+    "k": 8,
+    "counts": {
+      "total": 2,
+      "blind": 1,
+      "holdout": 1
+    },
+    "source_url": "https://example.test/synthetic-srd/",
+    "snapshot_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "pre_registered_before_any_tool_call": true,
+    "equal_split": true,
+    "amendments": [
+      {
+        "id": "am-001",
+        "author": "synthetic-author",
+        "at": "2026-12-29T00:10:00.000Z",
+        "reason": "clarify synthetic retrieval query wording before scoring",
+        "changes": [
+          "retrieval_queries"
+        ],
+        "previous_amendment_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+        "amendment_hash": "35475d1d42834782c19d5f7ef77e71901d78509c72c251262fa14a940dcbf242"
+      }
     ]
   },
-  "retrieval_queries": [
-    {
-      "id": "r-001",
-      "query": "contested check",
-      "expected_entry_ids": [
-        "synthetic-contested-checks"
-      ],
-      "k": 8
-    }
-  ],
   "conversion_samples": [
     {
       "page": 1,
@@ -183,7 +312,7 @@
     "harness_version": "2026.12.29",
     "ruleset_slug": "synthetic-fixture",
     "ruleset_source_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-    "question_bank_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "question_bank_sha256": "e5ddecb3821eeaecff6bb28125656f1b6323ffe14db50f83783f596c13961943",
     "split": "blind",
     "env_cleared": [
       "TTRPG_NOVEL",
@@ -199,9 +328,234 @@
     },
     "search": {
       "k": 8,
-      "queries": [],
-      "recall_at_k": 0,
-      "mrr": 0
+      "blind": {
+        "recall_at_k": 1.0,
+        "mrr": 1.0,
+        "queries": [
+          {
+            "id": "r-001",
+            "split": "blind",
+            "question_id": "q-001",
+            "query": "contested check",
+            "query_class": "exact_fact",
+            "expected_entry_ids": [
+              "synthetic-contested-checks"
+            ],
+            "k": 8,
+            "package": {
+              "hit": true,
+              "rank": 1,
+              "reciprocal_rank": 1.0,
+              "top_k_ids": [
+                "synthetic-contested-checks"
+              ]
+            },
+            "host": {
+              "hit": true,
+              "rank": 1,
+              "reciprocal_rank": 1.0,
+              "top_k_ids": [
+                "synthetic-contested-checks"
+              ]
+            }
+          },
+          {
+            "id": "r-002",
+            "split": "blind",
+            "question_id": "q-001",
+            "query": "How does the synthetic fixture resolve a contested check?",
+            "query_class": "procedure",
+            "expected_entry_ids": [
+              "synthetic-contested-checks"
+            ],
+            "k": 8,
+            "package": {
+              "hit": true,
+              "rank": 1,
+              "reciprocal_rank": 1.0,
+              "top_k_ids": [
+                "synthetic-contested-checks"
+              ]
+            },
+            "host": {
+              "hit": true,
+              "rank": 1,
+              "reciprocal_rank": 1.0,
+              "top_k_ids": [
+                "synthetic-contested-checks"
+              ]
+            }
+          },
+          {
+            "id": "r-003",
+            "split": "blind",
+            "question_id": "q-001",
+            "query": "synthetic consequence table synchronous roll",
+            "query_class": "table",
+            "expected_entry_ids": [
+              "synthetic-consequence-table"
+            ],
+            "k": 8,
+            "package": {
+              "hit": true,
+              "rank": 1,
+              "reciprocal_rank": 1.0,
+              "top_k_ids": [
+                "synthetic-consequence-table"
+              ]
+            },
+            "host": {
+              "hit": true,
+              "rank": 1,
+              "reciprocal_rank": 1.0,
+              "top_k_ids": [
+                "synthetic-consequence-table"
+              ]
+            }
+          },
+          {
+            "id": "r-004",
+            "split": "blind",
+            "question_id": "q-001",
+            "query": "Contested Checks heading text",
+            "query_class": "heading_text",
+            "expected_entry_ids": [
+              "synthetic-contested-checks"
+            ],
+            "k": 8,
+            "package": {
+              "hit": true,
+              "rank": 1,
+              "reciprocal_rank": 1.0,
+              "top_k_ids": [
+                "synthetic-contested-checks"
+              ]
+            },
+            "host": {
+              "hit": true,
+              "rank": 1,
+              "reciprocal_rank": 1.0,
+              "top_k_ids": [
+                "synthetic-contested-checks"
+              ]
+            }
+          }
+        ]
+      },
+      "holdout": {
+        "recall_at_k": 1.0,
+        "mrr": 1.0,
+        "queries": [
+          {
+            "id": "r-005",
+            "split": "holdout",
+            "question_id": "q-002",
+            "query": "synthetic consequence table",
+            "query_class": "exact_fact",
+            "expected_entry_ids": [
+              "synthetic-consequence-table"
+            ],
+            "k": 8,
+            "package": {
+              "hit": true,
+              "rank": 1,
+              "reciprocal_rank": 1.0,
+              "top_k_ids": [
+                "synthetic-consequence-table"
+              ]
+            },
+            "host": {
+              "hit": true,
+              "rank": 1,
+              "reciprocal_rank": 1.0,
+              "top_k_ids": [
+                "synthetic-consequence-table"
+              ]
+            }
+          },
+          {
+            "id": "r-006",
+            "split": "holdout",
+            "question_id": "q-002",
+            "query": "How is the synthetic consequence resolved for a roll of 4?",
+            "query_class": "procedure",
+            "expected_entry_ids": [
+              "synthetic-consequence-table"
+            ],
+            "k": 8,
+            "package": {
+              "hit": true,
+              "rank": 1,
+              "reciprocal_rank": 1.0,
+              "top_k_ids": [
+                "synthetic-consequence-table"
+              ]
+            },
+            "host": {
+              "hit": true,
+              "rank": 1,
+              "reciprocal_rank": 1.0,
+              "top_k_ids": [
+                "synthetic-consequence-table"
+              ]
+            }
+          },
+          {
+            "id": "r-007",
+            "split": "holdout",
+            "question_id": "q-002",
+            "query": "consequence table synthetic result roll value",
+            "query_class": "table",
+            "expected_entry_ids": [
+              "synthetic-consequence-table"
+            ],
+            "k": 8,
+            "package": {
+              "hit": true,
+              "rank": 1,
+              "reciprocal_rank": 1.0,
+              "top_k_ids": [
+                "synthetic-consequence-table"
+              ]
+            },
+            "host": {
+              "hit": true,
+              "rank": 1,
+              "reciprocal_rank": 1.0,
+              "top_k_ids": [
+                "synthetic-consequence-table"
+              ]
+            }
+          },
+          {
+            "id": "r-008",
+            "split": "holdout",
+            "question_id": "q-002",
+            "query": "Consequence Table heading text",
+            "query_class": "heading_text",
+            "expected_entry_ids": [
+              "synthetic-consequence-table"
+            ],
+            "k": 8,
+            "package": {
+              "hit": true,
+              "rank": 1,
+              "reciprocal_rank": 1.0,
+              "top_k_ids": [
+                "synthetic-consequence-table"
+              ]
+            },
+            "host": {
+              "hit": true,
+              "rank": 1,
+              "reciprocal_rank": 1.0,
+              "top_k_ids": [
+                "synthetic-consequence-table"
+              ]
+            }
+          }
+        ]
+      }
     },
     "conversion": {
       "fidelity_record": "run/fidelity.json",
@@ -214,6 +568,72 @@
         "uncovered_sample": []
       }
     },
-    "answers": []
+    "answers": [
+      {
+        "question_id": "q-001",
+        "split": "blind",
+        "answer": "A contested check resolves with a modifier.",
+        "source_anchors": [
+          "synthetic-ruleset.md#contested-checks"
+        ],
+        "score": 1.0,
+        "disposition": "correct",
+        "judged_at": "2026-12-29T01:00:00.000Z"
+      },
+      {
+        "question_id": "q-002",
+        "split": "holdout",
+        "answer": "A roll of 4 gives the synthetic result.",
+        "source_anchors": [
+          "synthetic-ruleset.md#consequence-table"
+        ],
+        "score": 1.0,
+        "disposition": "correct",
+        "judged_at": "2026-12-29T01:35:00.000Z"
+      }
+    ],
+    "bank_id": "synthetic-bank-001",
+    "provenance": {
+      "authoring": {
+        "author": "synthetic-author",
+        "authored_at": "2026-12-29T00:00:00.000Z",
+        "independent_of_builder": true,
+        "independent_of_judge": true
+      },
+      "judge": {
+        "judge": "synthetic-judge",
+        "judged_at": "2026-12-29T01:30:00.000Z",
+        "blind_sealed_before_holdout": true,
+        "blind_report_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      },
+      "timing": {
+        "started_at": "2026-12-29T00:20:00.000Z",
+        "blind_completed_at": "2026-12-29T01:00:00.000Z",
+        "holdout_opened_at": "2026-12-29T01:05:00.000Z",
+        "completed_at": "2026-12-29T01:40:00.000Z",
+        "blind_before_holdout": true
+      }
+    },
+    "web_source": {
+      "source_url": "https://example.test/synthetic-srd/",
+      "snapshot_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "crawl": {
+        "discovered": 3,
+        "visited": 3,
+        "not_requested": 0,
+        "unvisited": 0,
+        "mechanical_pages_visited": 3,
+        "page_budget": 200,
+        "page_budget_exhausted": false
+      },
+      "snapshot_completeness": {
+        "complete": true,
+        "caveat": "synthetic fixture snapshot is complete within the declared robot/page limits",
+        "page_budget_exhausted": false,
+        "discovered": 3,
+        "visited": 3,
+        "unvisited": 0
+      }
+    }
   }
 }
