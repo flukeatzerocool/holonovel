@@ -281,7 +281,7 @@ Bucket legend: A = certain gap (no source citation) · B = needs review (cited, 
 | REQ-312 | Pre-narration validation gate (Part d1) (6 sub-parts) | 5.7 Determinism, Safety, and Performance | C | T357, T641 | — |
 | REQ-313 | Server implementation fingerprinting (Part a) (4 sub-parts) | 5.6 State, Lifecycle, Entities, and Adventure Content | E | T497 | — |
 | REQ-314 | Fingerprint-driven partial rebuild (Part a) (4 sub-parts) | 5.6 State, Lifecycle, Entities, and Adventure Content | E | T497 | — |
-| REQ-315 | Full-text ruleset indexing (Part a) (2 sub-parts) | 5.2 Extraction and Confidence | E | — | — |
+| REQ-315 | Full-text ruleset indexing (Part a) (2 sub-parts) | 5.2 Extraction and Confidence | E | T360 | — |
 | REQ-316 | Device kind (Part a) (2 sub-parts) | 5.10 World-Model Layer | C | T361 | — |
 | REQ-317 | Vehicle kind (Part a) (4 sub-parts) | 5.10 World-Model Layer | C | T362 | — |
 | REQ-318 | Extended property contracts (Part a) (2 sub-parts) | 5.10 World-Model Layer | C | T363 | — |

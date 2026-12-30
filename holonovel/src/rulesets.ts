@@ -29,6 +29,24 @@ import {
   type PackageVerbRefusal,
 } from "./world/model.js";
 
+export interface RulesetSearchCoverageHeading {
+  heading: string;
+  anchor: string;
+  waived?: boolean;
+}
+
+// build-time declared search-index coverage over a converted
+// source's headings. A legacy package without this member reports
+// `declared: false` in health rather than a fabricated value.
+export interface RulesetSearchCoverageDeclaration {
+  declared: true;
+  source_headings: number;
+  indexed: number;
+  waived: Array<{ heading: string; anchor: string; reason: string }>;
+  coverage_pct: number;
+  headings: RulesetSearchCoverageHeading[];
+}
+
 export interface RulesetManifest {
   slug: string;
   name: string;
@@ -46,6 +64,8 @@ export interface RulesetManifest {
   // fabricated value (REQ-383a requires the fields to be present).
   must_action_coverage?: number | string;
   verification_dispositions?: Record<string, number> | string;
+  // declared heading coverage for converted source indexes.
+  search_index_coverage?: RulesetSearchCoverageDeclaration;
   // REQ-432 — vendor package certification: a package built from an Appendix U
   // content source records its license here; the host flags any declared
   // license not present in Appendix U as [license-unattributed].
@@ -57,6 +77,26 @@ export interface RulesetManifest {
   // REQ-446 — optional HMAC-SHA256 over the canonical manifest JSON (without
   // this member), verified with TTRPG_ARTIFACT_VERIFY_KEY when configured.
   signature?: string;
+}
+
+// cross-package coverage matching: normalize an anchor slug, heading
+// text, or legacy "Chapter > Heading" path to one comparable slug.
+export function normalizeSearchAnchor(value: string): string {
+  let text = String(value ?? "").trim();
+  if (!text) return "";
+  const inline = text.match(/\{#([^}]+)\}/);
+  if (inline) return inline[1]!.trim().toLowerCase();
+  if (text.includes(">")) text = text.split(">").pop()!.trim();
+  if (/^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u.test(text) && text === text.toLowerCase()) return text;
+  const slug = text
+    .replace(/\*[^*]+\*/g, "")
+    .replace(/(^|\s)_([^_\s][^_]*)_(?=\W|$)/g, "$1")
+    .toLowerCase()
+    .replace(/[\p{P}\p{S}]/gu, "")
+    .replace(/[\s\u00a0]+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return slug || "section";
 }
 
 // REQ-432 — the Appendix U license values a vendor package may declare. A

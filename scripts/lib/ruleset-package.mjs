@@ -12,6 +12,12 @@ import {
   cpSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync,
 } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import {
+  headingContent,
+  normalizeAnchorKey,
+  parseMarkdownHeadings,
+  parseSearchOmissions,
+} from "./ruleset-source.mjs";
 
 export const canonical = (obj) => JSON.stringify(JSON.parse(JSON.stringify(obj)));
 
@@ -65,7 +71,7 @@ export function normalizeTools(tools) {
 // package from the canonical parts, deriving the content hash from the parts
 // only (never the timestamp). Two emissions from identical parts + a fixed
 // `builtAt` are byte-identical.
-export function emitPackage(dir, { slug, name, hostVersion, packageFormat, index, model, tools, resources = [], prompts = [], builtAt = "1970-01-01T00:00:00.000Z", sourceWorkflow }) {
+export function emitPackage(dir, { slug, name, hostVersion, packageFormat, index, model, tools, resources = [], prompts = [], builtAt = "1970-01-01T00:00:00.000Z", sourceWorkflow, searchIndexCoverage }) {
   const manifest = {
     slug, name, host_version: hostVersion, package_format: packageFormat,
     content_hash: computeContentHash(index, model, tools, resources, prompts),
@@ -73,6 +79,7 @@ export function emitPackage(dir, { slug, name, hostVersion, packageFormat, index
     // REQ-585 — a converted package declares its source so the structure gate
     // can require per-table verification.
     ...(sourceWorkflow ? { source_workflow: sourceWorkflow } : {}),
+    ...(searchIndexCoverage ? { search_index_coverage: searchIndexCoverage } : {}),
   };
   const files = {
     "manifest.json": manifest, "index.json": index, "model.json": model,
@@ -245,6 +252,113 @@ export function copyConvertedSource(partsDir, metadata, outDir) {
   return dest;
 }
 
+
+// REQ-315a — build-time search index generation for converted sources. Every
+// source heading is covered either by an existing index entry (matching
+// normalized anchors, including legacy "Chapter > Heading" paths), a declared
+// justified omission in the durable-parts DECISIONS.md, or a generated index
+// entry. An omission rule without a justification refuses emission naming the
+// heading.
+function roundCoverage(value) {
+  return Math.round(value * 100) / 100;
+}
+
+function applyConvertedSourceIndex(partsDir, metadata, slug, existingIndex) {
+  const index = Array.isArray(existingIndex) ? [...existingIndex] : [];
+  const sourcePath = resolve(partsDir, metadata.converted_source);
+  const markdown = readFileSync(sourcePath, "utf-8");
+  const headings = parseMarkdownHeadings(markdown);
+  if (headings.length === 0) {
+    return {
+      index,
+      coverage: {
+        declared: true,
+        source_headings: 0,
+        indexed: 0,
+        waived: [],
+        coverage_pct: 100,
+        headings: [],
+      },
+    };
+  }
+  const decisionsPath = join(partsDir, "DECISIONS.md");
+  const decisions = existsSync(decisionsPath) ? readFileSync(decisionsPath, "utf-8") : "";
+  const omissions = parseSearchOmissions(decisions);
+  const omittedByAnchor = new Map();
+  for (const omission of omissions) {
+    const match = headings.find((heading) =>
+      normalizeAnchorKey(heading.anchor) === omission.anchor
+      || normalizeAnchorKey(heading.text) === omission.anchor,
+    );
+    if (!match) continue;
+    if (!omission.reason) {
+      throw new Error(
+        `DECISIONS.md search omission for heading '${match.text}' (${match.anchor}) has no justification — fix: add a reason after the heading (for example "- Search omission: ${match.text} — <justification>") or index the heading`,
+      );
+    }
+    omittedByAnchor.set(match.anchor, { ...omission, heading: match.text });
+  }
+  const covered = new Set();
+  for (const entry of index) {
+    if (!entry || typeof entry !== "object") continue;
+    if (typeof entry.anchor === "string" && entry.anchor.trim()) {
+      covered.add(normalizeAnchorKey(entry.anchor));
+    }
+    if (typeof entry.id === "string" && entry.id.trim()) {
+      covered.add(normalizeAnchorKey(entry.id));
+    }
+  }
+  const usedIds = new Set(index.map((entry) => (entry && typeof entry.id === "string" ? entry.id : "")));
+  const sourceFile = basename(metadata.converted_source);
+  const declaredHeadings = [];
+  const waived = [];
+  let indexed = 0;
+  for (let i = 0; i < headings.length; i++) {
+    const heading = headings[i];
+    const normalized = normalizeAnchorKey(heading.anchor);
+    const omission = omittedByAnchor.get(heading.anchor);
+    if (omission) {
+      declaredHeadings.push({ heading: heading.text, anchor: heading.anchor, waived: true });
+      waived.push({ heading: heading.text, anchor: heading.anchor, reason: omission.reason });
+      continue;
+    }
+    if (covered.has(normalized)) {
+      declaredHeadings.push({ heading: heading.text, anchor: heading.anchor });
+      indexed++;
+      continue;
+    }
+    let id = `${slug}-${heading.anchor}`;
+    let suffix = 1;
+    while (usedIds.has(id)) {
+      id = `${slug}-${heading.anchor}-${suffix++}`;
+    }
+    usedIds.add(id);
+    index.push({
+      id,
+      anchor: heading.anchor,
+      source_file: sourceFile,
+      content: headingContent(markdown, headings, i),
+      category: "rules",
+      confidence: "HIGH",
+    });
+    covered.add(normalized);
+    declaredHeadings.push({ heading: heading.text, anchor: heading.anchor });
+    indexed++;
+  }
+  const coveredCount = indexed + waived.length;
+  return {
+    index,
+    coverage: {
+      declared: true,
+      source_headings: headings.length,
+      indexed,
+      waived,
+      coverage_pct: headings.length === 0 ? 100 : roundCoverage((coveredCount / headings.length) * 100),
+      headings: declaredHeadings,
+    },
+  };
+}
+
 // REQ-671 — emit the six-file package plus optional converted-source.md from a
 // durable parts directory. Pure: no gates, no backups, no staging.
 export function emitDurablePackage({
@@ -277,8 +391,12 @@ export function emitDurablePackage({
     metadata.source_license = license;
   }
   const tools = normalizeTools(readParts.tools);
-  const contentHash = computeContentHash(readParts.index, readParts.model, tools, readParts.resources, readParts.prompts);
-  const counts = computeCounts(readParts.index, tools, readParts.model);
+  const indexResult = metadata.converted_source
+    ? applyConvertedSourceIndex(partsDir, metadata, slug, readParts.index)
+    : { index: readParts.index, coverage: null };
+  const index = indexResult.index;
+  const contentHash = computeContentHash(index, readParts.model, tools, readParts.resources, readParts.prompts);
+  const counts = computeCounts(index, tools, readParts.model);
   const builtAt = metadata.built_at ?? timestamp ?? new Date().toISOString();
   const manifest = {
     slug,
@@ -290,9 +408,10 @@ export function emitDurablePackage({
     counts,
   };
   applyManifestMetadata(manifest, metadata);
+  if (indexResult.coverage) manifest.search_index_coverage = indexResult.coverage;
   const files = {
     "manifest.json": manifest,
-    "index.json": readParts.index,
+    "index.json": index,
     "model.json": readParts.model,
     "tools.json": tools,
     "resources.json": readParts.resources,

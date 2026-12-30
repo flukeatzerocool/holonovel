@@ -34,7 +34,7 @@ import { type SubjectiveMemoryRecord } from "../core/subjective.js";
 import { normalizeSubjectiveRecord, playerProjection } from "../core/subjective.js";
 import { hiddenAliasNames } from "../core/surface-aliases.js";
 import { synthesisCapStatus } from "../core/synthesis.js";
-import { APPENDIX_U_LICENSES, computeContentHash, rollDice } from "../rulesets.js";
+import { APPENDIX_U_LICENSES, computeContentHash, normalizeSearchAnchor, rollDice } from "../rulesets.js";
 import { buildSurfaceReport } from "../surface-report.js";
 import { convertSource, verbCatalog } from "../world/model.js";
 import { formatWorldGraphFindings, validateRoomGraph, worldGraphStartKey } from "../core/world-validation.js";
@@ -2229,6 +2229,58 @@ export function storageCapStatus(count: number, raw: string | undefined, fallbac
 
 
 
+// compare a package's declared heading coverage against its shipped
+// index. A legacy package reports declared: false; a declared package counts
+// waived headings as covered and lists any unindexed heading in unmapped_sections.
+export function computeSearchCoverageReport(manifest: any, entries: any[]): Record<string, any> {
+  const declared = manifest?.search_index_coverage;
+  if (!declared || declared.declared !== true) {
+    return {
+      declared: false,
+      source_headings: 0,
+      covered: 0,
+      coverage_pct: null,
+      unmapped_sections: [],
+      waived: [],
+    };
+  }
+  const anchors = new Set<string>();
+  for (const entry of entries) {
+    if (!entry || typeof entry !== "object") continue;
+    if (typeof entry.anchor === "string" && entry.anchor.trim()) {
+      anchors.add(normalizeSearchAnchor(entry.anchor));
+    }
+    if (typeof entry.id === "string" && entry.id.trim()) {
+      anchors.add(normalizeSearchAnchor(entry.id));
+    }
+  }
+  const headings = Array.isArray(declared.headings) ? declared.headings : [];
+  const unmapped: string[] = [];
+  let covered = 0;
+  for (const heading of headings) {
+    if (!heading || typeof heading !== "object") continue;
+    const anchor = typeof heading.anchor === "string" ? heading.anchor : "";
+    const label = typeof heading.heading === "string" && heading.heading.trim() ? heading.heading : anchor;
+    if (heading.waived === true) {
+      covered++;
+      continue;
+    }
+    const key = anchor || label;
+    const matched = key ? anchors.has(normalizeSearchAnchor(key)) : false;
+    if (matched) covered++;
+    else if (label) unmapped.push(label);
+  }
+  const total = headings.length;
+  return {
+    declared: true,
+    source_headings: total,
+    covered,
+    coverage_pct: total === 0 ? 100 : Math.round((covered / total) * 10000) / 100,
+    unmapped_sections: unmapped,
+    waived: Array.isArray(declared.waived) ? declared.waived : [],
+  };
+}
+
 export function buildRulesetHealthSections(): Record<string, any> {
   const out: Record<string, any> = {};
   const alerts = rulesets.toolQualityAlerts();
@@ -2263,6 +2315,7 @@ export function buildRulesetHealthSections(): Record<string, any> {
       must_action_coverage: manifest.must_action_coverage ?? "not-declared",
       defect_count: alerts.filter((a) => a.slug === slug).length + (incompatible.has(slug) ? 1 : 0),
       verification_dispositions: manifest.verification_dispositions ?? "not-declared",
+      search_index_coverage: computeSearchCoverageReport(manifest, entries),
     };
   }
   return out;
@@ -2439,6 +2492,38 @@ export function buildSpecHealth(): Record<string, unknown> {
       : (novel?.ruleset && sections[novel.ruleset] ? { [novel.ruleset]: sections[novel.ruleset] } : {});
     return { ...visible, combined };
   })();
+  const searchCoverage = (() => {
+    const packages: Record<string, any> = {};
+    const declaredPackages: string[] = [];
+    const legacyPackages: string[] = [];
+    const unmapped: string[] = [];
+    let sourceHeadings = 0;
+    let covered = 0;
+    for (const [slug, section] of Object.entries(rulesetHealth)) {
+      if (slug === "combined" || !section || typeof section !== "object") continue;
+      const report = (section as any).search_index_coverage;
+      if (!report) continue;
+      packages[slug] = report;
+      if (report.declared) declaredPackages.push(slug);
+      else legacyPackages.push(slug);
+      sourceHeadings += Number(report.source_headings ?? 0);
+      covered += Number(report.covered ?? 0);
+      for (const label of report.unmapped_sections ?? []) unmapped.push(`${slug}: ${label}`);
+    }
+    const coveragePct = sourceHeadings > 0
+      ? Math.round((covered / sourceHeadings) * 10000) / 100
+      : declaredPackages.length > 0 ? 100 : null;
+    return {
+      declared: legacyPackages.length === 0,
+      declared_packages: declaredPackages,
+      legacy_packages: legacyPackages,
+      source_headings: sourceHeadings,
+      covered,
+      coverage_pct: coveragePct,
+      unmapped_sections: unmapped,
+      packages,
+    };
+  })();
   const prompts: [string, any][] = (server as any)._registeredPrompts ? Object.entries((server as any)._registeredPrompts) : [];
   const promptBudget = briefingBudget();
   const liveResources = liveResourceIndex();
@@ -2571,6 +2656,7 @@ export function buildSpecHealth(): Record<string, unknown> {
     rulesets_hydrated: rulesets.installedSlugs().filter((s) => rulesets.isHydrated(s)).length,
     ruleset_index_bytes: rulesets.installedIndexBytes(),
     ruleset_health: rulesetHealth,
+    search_index_coverage: searchCoverage,
     ruleset_prefix_map: isGM ? rulesets.prefixMap() : undefined,
     ruleset_package_alerts: isGM
       ? [

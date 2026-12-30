@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-29 — #117 remediation Increment 2: full-heading index and T360
+
+Generate missing search entries for converted source headings at build time, declare heading coverage in the manifest and host health, and exercise T360.
+
+- Add shared `scripts/lib/ruleset-source.mjs` (with `.d.mts`) Markdown heading parser, anchor derivation parity with the server, legacy heading-path normalization, and durable-parts `DECISIONS.md` search-omission parsing; reuse it in the package emitter, model gate, and coverage calculator.
+- Extend `scripts/lib/ruleset-package.mjs` so emitting a converted source indexes every uncovered heading, matches legacy `Chapter > Heading` anchors through normalized keys, waives justified omissions without lowering coverage, refuses unjustified omissions naming the heading, and writes `search_index_coverage` into the manifest.
+- Add declared coverage to host manifest types and `manage_diagnostics (action: health)` (`search_index_coverage`, per-package `ruleset_health.*.search_index_coverage`), with `declared: false` for legacy packages and unmapped heading reporting after index mutation.
+- Add synthetic `T360/REQ-315a` emitter/model-gate fixtures and `T360/REQ-315b` fresh single-package health/search plus hash-recomputed negative mutation; record the closure in `spec/audit/review-register.md`.
+- Verified with `npm run test:ruleset-gates` (75 passed), `npm --prefix holonovel run test:ruleset-nonovel` (18 passed), `npm run test:convert-build-pipeline` (8 passed), and `npm run check:fast`; no numeric cutoff adopted and preserved dirty edits left unstaged.
+
 ## 2026-12-29 — #117 remediation Increment 1: converter integrity
 
 Fix the three #117 converter-integrity findings (C-1, C-2, C-3) in the web-source converter with synthetic fixtures only.

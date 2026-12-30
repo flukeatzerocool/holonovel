@@ -172,12 +172,6 @@
       "evidence": "per-section re-extraction and `spec_health.section_hashes` on a live build; probe `section_hashes` → 0 hits"
     },
     {
-      "req": "REQ-315b",
-      "tid": "T360",
-      "class": "server-drill",
-      "evidence": "`manage_diagnostics (action: health)` coverage plus live searches; probe `search_index_coverage` → 0 hits"
-    },
-    {
       "req": "REQ-369b",
       "tid": "T436",
       "class": "server-drill",

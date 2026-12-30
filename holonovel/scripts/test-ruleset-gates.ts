@@ -16,6 +16,9 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, renameSync, rmSync
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { emitPackage, surfaceFor } from "../../scripts/lib/ruleset-package.mjs";
+import { normalizeAnchorKey, parseMarkdownHeadings } from "../../scripts/lib/ruleset-source.mjs";
+import { searchIndex } from "../src/core/ruleset-search.js";
+import { deriveAnchor } from "../src/core/anchors.js";
 import { runRebuildWithGates } from "../../scripts/lib/ruleset-registry.js";
 import * as rulesetsModule from "../src/rulesets.js";
 import {
@@ -925,13 +928,13 @@ function fixturePartFile(name: string): any {
 
 function makeDurableParts(
   name: string,
-  opts: { metadata?: Record<string, any> | null; converted?: string; tools?: any[] } = {},
+  opts: { metadata?: Record<string, any> | null; converted?: string; tools?: any[]; index?: any[]; decisions?: string } = {},
 ): string {
   const dir = join(TMP, `durable-${name}`);
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
   const parts: Record<string, any> = {
-    "index.json": fixturePartFile("index.json"),
+    "index.json": opts.index ?? fixturePartFile("index.json"),
     "model.json": fixturePartFile("model.json"),
     "tools.json": opts.tools ?? fixturePartFile("tools.json"),
     "resources.json": fixturePartFile("resources.json"),
@@ -941,6 +944,7 @@ function makeDurableParts(
     writeFileSync(join(dir, file), JSON.stringify(value, null, 2) + "\n");
   }
   if (opts.converted !== undefined) writeFileSync(join(dir, "converted.md"), opts.converted);
+  if (opts.decisions !== undefined) writeFileSync(join(dir, "DECISIONS.md"), opts.decisions);
   if (opts.metadata !== null) {
     const metadata = opts.metadata ?? { name: "Durable Fixture" };
     writeFileSync(join(dir, "ruleset.json"), JSON.stringify(metadata, null, 2) + "\n");
@@ -1059,6 +1063,109 @@ test("T826/REQ-671: converted_source is copied and sets convert workflow", () =>
   const manifest = JSON.parse(readFileSync(join(out, "manifest.json"), "utf-8"));
   assert(manifest.converted_source === "converted-source.md", `converted_source not recorded: ${manifest.converted_source}`);
   assert(manifest.source_workflow === "convert", `workflow not set to convert: ${manifest.source_workflow}`);
+});
+
+
+test("T360/REQ-315a: shared source parser derives anchors in parity with the server", () => {
+  const markdown = "# Combat\n\n## Attack Roll\n\n## Notes\n\n## Notes\n\n## *Keeper only* Secret {#secret-id}\n";
+  const parsed = parseMarkdownHeadings(markdown);
+  const existing = new Set<string>();
+  for (const heading of parsed) {
+    assert(heading.anchor === deriveAnchor(heading.raw_heading, undefined, existing), `anchor drift for '${heading.raw_heading}': ${heading.anchor}`);
+  }
+  for (const value of ["Dice", "Combat > Attack Roll", "attack-roll", "{#secret-id}", "Notes"]) {
+    assert(normalizeAnchorKey(value) === rulesetsModule.normalizeSearchAnchor(value), `normalizer drift for '${value}'`);
+  }
+});
+
+test("T360/REQ-315a: build-time index generation covers every converted heading and waives justified omissions", () => {
+  const source = "# Chapter One\n\nIntro text.\n\n## Ability Scores\n\nRoll abilities.\n\n## Combat\n\nCombat overview.\n\n### Attack Roll\n\nRoll d20.\n\n## Notes\n\nFirst note.\n\n## Notes\n\nSecond note.\n\n## Colophon\n\nPublisher mark.\n";
+  const parts = makeDurableParts("converted-index", {
+    metadata: { name: "Converted Index Fixture", converted_source: "converted.md" },
+    converted: source,
+    index: [{ id: "legacy-attack", anchor: "Combat > Attack Roll", source_file: "converted.md", content: "Legacy attack roll entry.", category: "concepts", confidence: "HIGH" }],
+    decisions: "- Search omission: Colophon — publisher colophon exempt under the Convert waiver.\n",
+  });
+  const out = join(TMP, "durable-converted-index-out");
+  const r = runBuiltInEmitter(["--parts", parts, "--slug", "convertedidx", "--out", out, "--staged", "--json"]);
+  assert(r.status === 0, `converted index emission failed: ${r.stdout}${r.stderr}`);
+  const index = JSON.parse(readFileSync(join(out, "index.json"), "utf-8"));
+  const manifest = JSON.parse(readFileSync(join(out, "manifest.json"), "utf-8"));
+  const anchors = index.map((entry: any) => entry.anchor);
+  assert(anchors.includes("Combat > Attack Roll"), `legacy heading-path anchor dropped: ${anchors.join(",")}`);
+  assert(anchors.includes("ability-scores") && anchors.includes("combat") && anchors.includes("notes") && anchors.includes("notes-1"), `missing generated heading anchors: ${anchors.join(",")}`);
+  assert(!anchors.includes("attack-roll"), `legacy heading path did not cover Attack Roll: ${anchors.join(",")}`);
+  assert(!anchors.includes("colophon"), `justified omission was indexed: ${anchors.join(",")}`);
+  const ability = index.find((entry: any) => entry.anchor === "ability-scores");
+  assert(ability?.content?.includes("Roll abilities."), `generated entry lost heading body: ${JSON.stringify(ability)}`);
+  const coverage = manifest.search_index_coverage;
+  assert(coverage?.declared === true && coverage?.coverage_pct === 100, `coverage declaration wrong: ${JSON.stringify(coverage)}`);
+  assert(coverage.source_headings === 7 && coverage.indexed === 6 && coverage.waived.length === 1, `coverage counts wrong: ${JSON.stringify(coverage)}`);
+  assert(coverage.waived[0].heading === "Colophon" && coverage.waived[0].reason.includes("waiver"), `waiver not surfaced: ${JSON.stringify(coverage.waived)}`);
+  for (const heading of parseMarkdownHeadings(source)) {
+    if (heading.text === "Colophon") {
+      assert(!coverage.unmapped_sections?.includes("Colophon"), "waived heading counted as uncovered");
+      continue;
+    }
+    const hits = searchIndex(index, heading.text, 10);
+    assert(hits.some((hit: any) => normalizeAnchorKey(hit.anchor) === normalizeAnchorKey(heading.anchor)), `heading '${heading.text}' not searchable by heading text: ${hits.map((h: any) => h.anchor).join(",")}`);
+  }
+});
+
+test("T360/REQ-315a: an unjustified search omission refuses emission naming the heading", () => {
+  const parts = makeDurableParts("converted-unjustified", {
+    metadata: { name: "Unjustified Omission Fixture", converted_source: "converted.md" },
+    converted: "## Combat\n\nCombat rules.\n\n## Colophon\n\nPublisher mark.\n",
+    decisions: "- Search omission: Colophon\n",
+  });
+  const out = join(TMP, "durable-converted-unjustified-out");
+  const r = runBuiltInEmitter(["--parts", parts, "--slug", "unjustidx", "--out", out, "--staged"]);
+  assert(r.status === 1, `unjustified omission must fail, got ${r.status}: ${r.stdout}${r.stderr}`);
+  assert(r.stderr.includes("Colophon") && /justification/i.test(r.stderr), `unjustified omission not named: ${r.stderr}`);
+  assert(!existsSync(out), "unjustified omission wrote package output");
+});
+
+test("T638/REQ-551: legacy heading-path anchors resolve by normalized matching", () => {
+  const dir = join(TMP, "convert-legacy-path");
+  const p = convertedParts();
+  p.index = [
+    { id: "thing-1", anchor: "Chapter > Dice", source_file: "f.md", content: "x", confidence: "HIGH" },
+    { id: "notes-1", anchor: "notes", source_file: "f.md", content: "n", confidence: "HIGH" },
+    { id: "notes-2", anchor: "notes-1", source_file: "f.md", content: "n2", confidence: "HIGH" },
+  ];
+  p.model.things["thing-1"].source_anchor = "Chapter > Dice";
+  emitPackage(dir, p);
+  const source = writeConvertedSource("legacy-path-source.md");
+  const r = runGateWith(dir, ["--source", source]);
+  assert(r.code === 0, `legacy heading-path anchor must resolve, got ${r.code}: ${r.out}`);
+});
+
+test("T360/REQ-315a: model gate rejects a declared heading missing from the shipped index", () => {
+  const p = convertedParts();
+  p.index = [
+    { id: "thing-1", anchor: "Dice", source_file: "f.md", content: "x", confidence: "HIGH" },
+    { id: "notes-1", anchor: "notes", source_file: "f.md", content: "n", confidence: "HIGH" },
+    { id: "notes-2", anchor: "notes-1", source_file: "f.md", content: "n2", confidence: "HIGH" },
+  ];
+  p.searchIndexCoverage = {
+    declared: true,
+    source_headings: 4,
+    indexed: 3,
+    waived: [],
+    coverage_pct: 75,
+    headings: [
+      { heading: "Dice", anchor: "dice" },
+      { heading: "Notes", anchor: "notes" },
+      { heading: "Notes", anchor: "notes-1" },
+      { heading: "Ability Scores", anchor: "ability-scores" },
+    ],
+  };
+  const dir = join(TMP, "coverage-missing-heading");
+  emitPackage(dir, p);
+  const source = writeConvertedSource("coverage-missing-source.md", ["Dice", "Notes", "Notes", "Ability Scores"]);
+  const r = runGateWith(dir, ["--source", source]);
+  assert(r.code === 1, `declared coverage gap must fail, got ${r.code}: ${r.out}`);
+  assert(r.out.includes("Ability Scores") && r.out.includes("missing declared heading"), `coverage gap not named: ${r.out}`);
 });
 
 test("T826/REQ-671: --staged is pure and skips gates and backups", () => {

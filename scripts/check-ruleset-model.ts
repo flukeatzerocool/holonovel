@@ -35,8 +35,8 @@
 import { readFileSync, existsSync, readdirSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { handleHelp, parseValueFlag, rejectUnknown } from "./lib/args.js";
-import { deriveAnchor } from "../holonovel/src/core/anchors.js";
 import { calculateRulesetCoverage, type CoverageSource } from "./lib/ruleset-coverage.js";
+import { normalizeAnchorKey, parseMarkdownHeadings } from "./lib/ruleset-source.mjs";
 
 const USAGE = `Usage: check-ruleset-model <package-dir> [--source <file-or-dir>] [--report-only] [--json]
 Validates <package-dir>/model.json against the REQ-559/REQ-551 model contract.
@@ -117,17 +117,25 @@ const anchorKey = (value: unknown) => String(value ?? "").trim().toLowerCase();
 // REQ-551 — index id/anchor sets used by the structural checks.
 const indexIds = new Set<string>();
 const indexAnchors = new Set<string>();
+const indexAnchorLookup = (value: unknown): string => normalizeAnchorKey(String(value ?? ""));
 for (const entry of indexEntries) {
   if (!isRecordObject(entry)) continue;
   if (typeof entry.id === "string" && entry.id.trim()) indexIds.add(anchorKey(entry.id));
-  if (typeof entry.anchor === "string" && entry.anchor.trim()) indexAnchors.add(anchorKey(entry.anchor));
+  if (typeof entry.anchor === "string" && entry.anchor.trim()) {
+    indexAnchors.add(anchorKey(entry.anchor));
+    indexAnchors.add(indexAnchorLookup(entry.anchor));
+  }
 }
 
 function checkStructuralRefs(label: string, entry: Record<string, any>): void {
   if (entry.source_anchor !== undefined) {
     if (typeof entry.source_anchor !== "string" || entry.source_anchor.trim() === "") {
       violations.push(`${label} source_anchor must be a non-empty string — fix: set source_anchor to an index entry id or anchor`);
-    } else if (!indexIds.has(anchorKey(entry.source_anchor)) && !indexAnchors.has(anchorKey(entry.source_anchor))) {
+    } else if (
+      !indexIds.has(anchorKey(entry.source_anchor))
+      && !indexAnchors.has(anchorKey(entry.source_anchor))
+      && !indexAnchors.has(indexAnchorLookup(entry.source_anchor))
+    ) {
       violations.push(`${label} source_anchor '${entry.source_anchor}' does not resolve to an index entry id or anchor — fix: add the anchor to index.json or correct source_anchor`);
     }
   }
@@ -148,19 +156,9 @@ function checkStructuralRefs(label: string, entry: Record<string, any>): void {
 }
 
 function deriveFileAnchors(markdown: string): Set<string> {
-  const existingRaw = new Set<string>();
   const anchors = new Set<string>();
-  let inFence = false;
-  for (const line of markdown.split("\n")) {
-    if (/^\s*(?:```|~~~)/.test(line)) { inFence = !inFence; continue; }
-    if (inFence) continue;
-    const match = line.match(/^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$/);
-    if (!match) continue;
-    const heading = match[1].trim();
-    if (!heading) continue;
-    const anchor = deriveAnchor(heading, undefined, existingRaw);
-    existingRaw.add(anchor);
-    anchors.add(anchor.toLowerCase());
+  for (const heading of parseMarkdownHeadings(markdown)) {
+    anchors.add(heading.anchor.toLowerCase());
   }
   return anchors;
 }
@@ -222,6 +220,34 @@ indexEntries.forEach((entry, position) => {
   checkStructuralRefs(`index entry '${id}'`, entry);
 });
 
+// REQ-315a — a declared search index coverage manifest must match the shipped
+// index: every non-waived declared heading needs a normalized anchor match.
+const declaredCoverage = manifest.search_index_coverage;
+if (declaredCoverage && declaredCoverage.declared === true && Array.isArray(declaredCoverage.headings)) {
+  const shippedAnchors = new Set<string>();
+  for (const entry of indexEntries) {
+    if (!isRecordObject(entry)) continue;
+    if (typeof entry.anchor === "string" && entry.anchor.trim()) {
+      shippedAnchors.add(normalizeAnchorKey(entry.anchor));
+    }
+    if (typeof entry.id === "string" && entry.id.trim()) {
+      shippedAnchors.add(normalizeAnchorKey(entry.id));
+    }
+  }
+  for (const declared of declaredCoverage.headings) {
+    if (!isRecordObject(declared) || declared.waived === true) continue;
+    const anchor = typeof declared.anchor === "string" ? declared.anchor : "";
+    const heading = typeof declared.heading === "string" ? declared.heading : anchor;
+    if (!anchor && !heading) continue;
+    const normalized = normalizeAnchorKey(anchor || heading);
+    if (!shippedAnchors.has(normalized)) {
+      violations.push(
+        `search index is missing declared heading '${heading}' (${anchor || normalized}) — fix: regenerate index entries for every declared heading or record a justified search omission in the durable-parts DECISIONS.md`,
+      );
+    }
+  }
+}
+
 const isConverted = manifest.source_workflow === "convert";
 if (!sourceArg && !isConverted) {
   console.log("WARN: non-converted package — source heading/anchor resolution skipped; pass --source <file-or-dir> to check index anchors against source headings");
@@ -263,7 +289,7 @@ if (sourceBundle) {
       violations.push(`${label} has no anchor to resolve against source file '${fileLabel}' — fix: record the derived source heading anchor on the index entry`);
       return;
     }
-    if (!anchors.has(anchor.toLowerCase())) {
+    if (!anchors.has(normalizeAnchorKey(anchor))) {
       violations.push(`${label} anchor '${anchor}' does not resolve to a heading in source file '${fileLabel}' — fix: correct the anchor to a derived source heading or add the heading to the source`);
     }
   });

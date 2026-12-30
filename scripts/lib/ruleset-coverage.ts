@@ -7,7 +7,7 @@
 // is represented by the index or referenced by a model/tool entry.
 
 import { basename } from "node:path";
-import { deriveAnchor } from "../../holonovel/src/core/anchors.js";
+import { normalizeAnchorKey, parseMarkdownHeadings } from "./ruleset-source.mjs";
 
 export interface CoverageSource {
   name: string;
@@ -40,24 +40,11 @@ function round2(value: number): number {
 }
 
 function sourceHeadingAnchors(source: CoverageSource): Array<{ key: string; anchor: string }> {
-  const anchors: Array<{ key: string; anchor: string }> = [];
-  const existing = new Set<string>();
   const file = basename(source.name).toLowerCase();
-  let inFence = false;
-  for (const line of source.markdown.split("\n")) {
-    if (/^\s*(?:```|~~~)/.test(line)) {
-      inFence = !inFence;
-      continue;
-    }
-    if (inFence) continue;
-    const match = line.match(/^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$/);
-    if (!match) continue;
-    const heading = match[1]?.trim();
-    if (!heading) continue;
-    const anchor = deriveAnchor(heading, undefined, existing);
-    anchors.push({ key: `${file}#${anchor.toLowerCase()}`, anchor: anchor.toLowerCase() });
-  }
-  return anchors;
+  return parseMarkdownHeadings(source.markdown).map((heading) => {
+    const anchor = heading.anchor.toLowerCase();
+    return { key: `${file}#${anchor}`, anchor };
+  });
 }
 
 function countMarkdownTables(markdown: string): number {
@@ -85,6 +72,7 @@ function collectReferencedAnchors(value: unknown, out: Set<string>, depth = 0): 
   for (const [key, child] of Object.entries(value)) {
     if (["source_anchor", "anchor", "id", "key"].includes(key) && typeof child === "string" && child.trim()) {
       out.add(child.trim().toLowerCase());
+      out.add(normalizeAnchorKey(child));
     }
     if (isRecord(child)) collectReferencedAnchors(child, out, depth + 1);
     else if (Array.isArray(child)) {
@@ -113,7 +101,12 @@ export function calculateRulesetCoverage(input: RulesetCoverageInput): RulesetCo
     const file = typeof entry.source_file === "string" ? basename(entry.source_file).toLowerCase() : "";
     if (anchor) {
       indexCovered.add(anchor);
-      if (file) indexCovered.add(`${file}#${anchor}`);
+      const normalized = normalizeAnchorKey(anchor);
+      indexCovered.add(normalized);
+      if (file) {
+        indexCovered.add(`${file}#${anchor}`);
+        indexCovered.add(`${file}#${normalized}`);
+      }
     }
     if (id) indexCovered.add(id);
   }

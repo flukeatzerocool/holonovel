@@ -216,6 +216,49 @@ function installMalformedFixture(slug: string): void {
   writeFileSync(join(dir, "prompts.json"), JSON.stringify(prompts, null, 2) + "\n");
 }
 
+// T360/REQ-315b — single-package fixture declaring complete heading coverage.
+function installCoverageFixture(dataDir: string): string {
+  const slug = "coverage360";
+  const index = [
+    { id: "cov-ability-scores", anchor: "ability-scores", source_file: "source.md", content: "Generate ability scores for a character.", category: "rules", confidence: "HIGH" },
+    { id: "cov-combat", anchor: "combat", source_file: "source.md", content: "Combat overview.", category: "rules", confidence: "HIGH" },
+    { id: "cov-attack-roll", anchor: "attack-roll", source_file: "source.md", content: "Roll a d20 and add modifiers.", category: "rules", confidence: "HIGH" },
+  ];
+  const model = {};
+  const tools = [
+    { name: "search_rules", title: "Search Rules", description: "Search the coverage fixture. Use when: term unknown. Do NOT use when: looking up a specific entry.", kind: "search", group: "lookup", phases: ["none", "setup", "scene", "combat", "downtime", "closed"], mutation_class: "read", inputSchema: { type: "object", properties: { query: { type: "string", description: "Search query." } }, required: ["query"] } },
+  ];
+  const resources: any[] = [];
+  const prompts: any[] = [];
+  const manifest = {
+    slug,
+    name: "Coverage Fixture (REQ-315b)",
+    host_version: "0.0.0",
+    package_format: PACKAGE_FORMAT,
+    content_hash: computeContentHash(index, model, tools, resources, prompts),
+    built_at: "2026-01-01T00:00:00.000Z",
+    counts: {},
+    search_index_coverage: {
+      declared: true,
+      source_headings: 3,
+      indexed: 3,
+      waived: [],
+      coverage_pct: 100,
+      headings: [
+        { heading: "Ability Scores", anchor: "ability-scores" },
+        { heading: "Combat", anchor: "combat" },
+        { heading: "Attack Roll", anchor: "attack-roll" },
+      ],
+    },
+  };
+  const dir = join(dataDir, "rulesets", slug);
+  mkdirSync(dir, { recursive: true });
+  for (const [name, obj] of Object.entries({ "manifest.json": manifest, "index.json": index, "model.json": model, "tools.json": tools, "resources.json": resources, "prompts.json": prompts })) {
+    writeFileSync(join(dir, name), JSON.stringify(obj, null, 2) + "\n");
+  }
+  return slug;
+}
+
 // REQ-560 — replay an emitted package supplied with `--package`.
 function installExternal(dir: string): { tools: any[]; index: any[]; model: any } {
   const target = join(DATA_DIR, "rulesets", SLUG);
@@ -316,16 +359,16 @@ function attach(proc: ChildProcess): void {
     }
   });
 }
-function bootEnv(): NodeJS.ProcessEnv {
-  const env = { ...process.env, TTRPG_DATA_DIR: DATA_DIR };
+function bootEnv(dataDir = DATA_DIR): NodeJS.ProcessEnv {
+  const env = { ...process.env, TTRPG_DATA_DIR: dataDir };
   // REQ-558 — no Novel, no eager-hydration env: tools must serve on demand.
   delete env.TTRPG_NOVEL;
   delete env.TTRPG_RULESETS;
   delete env.TTRPG_RULESET_DIRS;
   return env;
 }
-async function boot(): Promise<ChildProcess> {
-  const proc = spawn("npx", ["tsx", SERVER_SCRIPT], { env: bootEnv(), stdio: ["pipe", "pipe", "pipe"] });
+async function boot(dataDir = DATA_DIR): Promise<ChildProcess> {
+  const proc = spawn("npx", ["tsx", SERVER_SCRIPT], { env: bootEnv(dataDir), stdio: ["pipe", "pipe", "pipe"] });
   attach(proc);
   await send(proc, { method: "initialize", params: { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "ruleset-nonovel", version: "1.0.0" } } });
   proc.stdin!.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n");
@@ -633,7 +676,76 @@ async function main() {
     const out = await call(p, "manage_diagnostics", { action: "health" });
     assertContains(out, SLUG, "installed package reported");
     assertNotContains(out, "N/A — ruleset-free", "confidence reflects installed packages");
+    const health = JSON.parse(out);
+    const legacyCoverage = health.ruleset_health?.[LEGACY_SLUG]?.search_index_coverage;
+    if (!legacyCoverage || legacyCoverage.declared !== false) {
+      throw new Error(`legacy package must report declared-false coverage: ${JSON.stringify(legacyCoverage)}`);
+    }
+    if (!Array.isArray(health.search_index_coverage?.legacy_packages) || !health.search_index_coverage.legacy_packages.includes(LEGACY_SLUG)) {
+      throw new Error(`legacy package missing from top-level coverage report: ${JSON.stringify(health.search_index_coverage)}`);
+    }
     await kill(p);
+  });
+
+  await test("T360/REQ-315b: search index coverage health is 100, headings search, and a mutation lists the unmapped heading", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "holonovel-t360-"));
+    try {
+      const slug = installCoverageFixture(dir);
+      let p = await boot(dir);
+      try {
+        const health = JSON.parse(await call(p, "manage_diagnostics", { action: "health" }));
+        const coverage = health.search_index_coverage;
+        if (!coverage || coverage.coverage_pct !== 100 || (coverage.unmapped_sections ?? []).length !== 0) {
+          throw new Error(`coverage report not 100/empty: ${JSON.stringify(coverage)}`);
+        }
+        const pkgCoverage = health.ruleset_health?.[slug]?.search_index_coverage;
+        if (!pkgCoverage || pkgCoverage.declared !== true || pkgCoverage.coverage_pct !== 100) {
+          throw new Error(`per-package coverage wrong: ${JSON.stringify(pkgCoverage)}`);
+        }
+        const ability = await call(p, "manage_ruleset", { action: "search", slug, query: "ability scores" });
+        assertContains(ability, "cov-ability-scores", "ability scores search");
+        for (const [heading, id] of [["Ability Scores", "cov-ability-scores"], ["Combat", "cov-combat"], ["Attack Roll", "cov-attack-roll"]] as const) {
+          const host = await call(p, "manage_ruleset", { action: "search", slug, query: heading });
+          if (!host.includes(`"id":"${id}"`)) throw new Error(`host search missed heading '${heading}': ${host}`);
+          const pkg = await call(p, `${slug}_search_rules`, { query: heading });
+          if (!pkg.includes(`"id":"${id}"`)) throw new Error(`package search missed heading '${heading}': ${pkg}`);
+        }
+      } finally {
+        await kill(p);
+      }
+      // REQ-315b negative mutation: remove one heading entry and recompute the
+      // package content hash so the tampered package still loads.
+      const pkgDir = join(dir, "rulesets", slug);
+      const index = JSON.parse(readFileSync(join(pkgDir, "index.json"), "utf-8"));
+      const mutatedIndex = index.filter((entry: any) => entry.id !== "cov-attack-roll");
+      writeFileSync(join(pkgDir, "index.json"), JSON.stringify(mutatedIndex, null, 2) + "\n");
+      const manifest = JSON.parse(readFileSync(join(pkgDir, "manifest.json"), "utf-8"));
+      const model = JSON.parse(readFileSync(join(pkgDir, "model.json"), "utf-8"));
+      const tools = JSON.parse(readFileSync(join(pkgDir, "tools.json"), "utf-8"));
+      const resources = JSON.parse(readFileSync(join(pkgDir, "resources.json"), "utf-8"));
+      const prompts = JSON.parse(readFileSync(join(pkgDir, "prompts.json"), "utf-8"));
+      manifest.content_hash = computeContentHash(mutatedIndex, model, tools, resources, prompts);
+      writeFileSync(join(pkgDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
+      p = await boot(dir);
+      try {
+        const health = JSON.parse(await call(p, "manage_diagnostics", { action: "health" }));
+        const coverage = health.search_index_coverage;
+        if (!coverage || !(coverage.coverage_pct < 100)) {
+          throw new Error(`coverage did not drop below 100: ${JSON.stringify(coverage)}`);
+        }
+        if (!(coverage.unmapped_sections ?? []).some((entry: string) => entry.includes("Attack Roll"))) {
+          throw new Error(`unmapped heading not listed: ${JSON.stringify(coverage.unmapped_sections)}`);
+        }
+        const missing = await call(p, "manage_ruleset", { action: "search", slug, query: "Attack Roll" });
+        if (missing.includes("cov-attack-roll")) {
+          throw new Error(`removed heading still searchable: ${missing}`);
+        }
+      } finally {
+        await kill(p);
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   await test("T651/REQ-552: spec_health reports per-tool ruleset TDQS proxies without hydrating", async () => {

@@ -11,6 +11,24 @@ condition — not a gate's emitted message; a message alone is not evidence.
 
 ## Resolved
 
+### 2026-12-29 #117 full-heading index and T360 (P0) closed
+
+- **R-1 — build-time heading index coverage and T360 verification. Resolved
+  2026-12-29.** Predicate: `scripts/lib/ruleset-source.mjs:42-119` shares the
+  Markdown heading parser, anchor derivation, legacy heading-path
+  normalization, and omission parsing; `scripts/lib/ruleset-package.mjs:266-353`
+  generates missing entries for every converted heading, waives justified
+  omissions from durable-parts `DECISIONS.md`, refuses unjustified omissions
+  naming the heading, and writes the declared coverage manifest;
+  `scripts/check-ruleset-model.ts:225-252` rejects a declared heading missing
+  from the shipped index; `holonovel/src/rulesets.ts:84-101` and
+  `holonovel/src/tools/diagnostics.ts:2235-2318,2659` report declared coverage
+  (and `declared: false` for legacy packages) in health. Synthetic fixtures at
+  `holonovel/scripts/test-ruleset-gates.ts:1069-1165` and
+  `holonovel/scripts/test-ruleset-nonovel.ts:690-760` cover full-heading
+  search, justified and unjustified omissions, legacy heading paths, and the
+  hash-recomputed negative mutation.
+
 ### 2026-12-29 #117 converter integrity (P0) closed
 
 - **C-1 — repeated content and table syntax survive boilerplate stripping.
