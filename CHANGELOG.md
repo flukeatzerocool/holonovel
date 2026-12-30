@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-29 — Web-source blind pilot D: D&D 5e SRD 5.1 evaluation
+
+Run the approved Increment D blind/holdout pilot against a pinned static SRD 5.1 snapshot out-of-repo in bubblewrap, recording only license-safe aggregate metrics.
+
+- Fetch 200 mechanical pages from `https://5thsrd.org/` (snapshot `e208a518…`, 35 skipped, page budget 200) after `https://5esrd.com/` proved JavaScript-only; keep the snapshot, question banks, converted Markdown, installed package, and reports out of git under `/tmp/opencode/web-eval-2026-12-30-dnd5e-5thsrd/`.
+- Pre-register 16 questions (8 blind / 8 holdout, `k=8`), verify every expected fact against snapshot HTML, seal the holdout outside the run root, build and install the D&D 5e package offline under `bwrap --unshare-net` (preflight and isolation audit passed), then judge blind before opening holdout in separate contexts.
+- Record 8/8 blind and 8/8 holdout questions at 1.0, package and host recall@8 1.0 and MRR 1.0, 36 tool calls in about 1.4 s, peak RSS about 53.6 MB, and report-only HTML content fidelity 93.08% with no numeric cutoff adopted.
+- Retire the Web-source blind pilot D roadmap section; the remaining Torre Nosferatu human-session section stays open. No ruleset pages, question text, or question banks entered the repository.
+
 ## 2026-12-29 — Retire the Upstream monitoring roadmap section
 
 Retires the Upstream monitoring and dependency currency section from `ROADMAP.md` after its accepted increment landed as commit `61a8f1af`.
