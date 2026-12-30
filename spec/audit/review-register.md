@@ -11,6 +11,24 @@ condition — not a gate's emitted message; a message alone is not evidence.
 
 ## Resolved
 
+### 2026-12-29 #117 source-anchor citations (P0) closed
+
+- **R-5 — source-anchor and citation contract. Resolved 2026-12-29.**
+  Predicate: `holonovel/src/core/anchors.ts:46-55` adds canonical
+  `sourceAnchorId` preserving slug anchors and deriving legacy heading paths;
+  `holonovel/src/tools/combat-states.ts:1499-1525` emits `source_anchor` with
+  file, heading path, and line range while preserving the model-string fallback
+  and REQ-061 `<file>#<anchor>` source-block labels;
+  `holonovel/src/tools/ruleset-surface.ts:302-315` resolves backing index
+  entries by id/key or normalized anchor;
+  `scripts/lib/ruleset-package.mjs:303-373` writes `heading_path` and
+  `line_range` on generated and enriched entries. Fixtures at
+  `holonovel/scripts/test-ruleset-nonovel.ts:733-770`,
+  `holonovel/scripts/test-output-contracts.ts:210-225`, and
+  `holonovel/scripts/test-ruleset-gates.ts:1081-1114` cover package/host search
+  and lookup metadata, legacy vs canonical anchors, fallback, and emitter
+  metadata.
+
 ### 2026-12-29 #117 full-heading index and T360 (P0) closed
 
 - **R-1 — build-time heading index coverage and T360 verification. Resolved

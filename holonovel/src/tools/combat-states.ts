@@ -5,7 +5,7 @@ import { DATA_DIR, __dirname, __set_adventureDriftCache, __set_adventureIndexCac
 import { parseAdventureProvenance } from "../core/adventure-provenance.js";
 import { type AdventureStructure } from "../core/adventure.js";
 import { adventureKey, extractAdventureStructure } from "../core/adventure.js";
-import { deriveAnchor } from "../core/anchors.js";
+import { sourceAnchorId } from "../core/anchors.js";
 import { AUDIT_APPEND_HEADROOM, appendsAuditEntry } from "../core/audit-gate.js";
 
 import { CharacterBuildInput, CharacterRules, ClassLevel, EquipmentItem, abilityNames, computeDerived, startingEquipmentFor } from "../core/character-creation.js";
@@ -1499,8 +1499,16 @@ export function truncateHandler(tool: string, handler: any) {
 export function sourceAnchor(entry: any): Record<string, any> {
   const f = entry?.source_file ?? null;
   const raw = entry?.anchor ?? entry?.id ?? null;
-  const a = raw !== null ? deriveAnchor(String(raw)) : null;
-  if (f || a) return { source_anchor: { file: f, heading: a, line_range: entry?.line_range ?? null } };
+  const a = raw !== null && raw !== undefined ? sourceAnchorId(String(raw)) : null;
+  const headingPath = typeof entry?.heading_path === "string" && entry.heading_path.trim()
+    ? entry.heading_path.trim()
+    : raw !== null && raw !== undefined && String(raw).includes(">")
+      ? String(raw).trim()
+      : a;
+  const lineRange = entry?.line_range ?? entry?.lines ?? null;
+  if (f || a || headingPath) {
+    return { source_anchor: { file: f, heading: headingPath, line_range: lineRange } };
+  }
   return { source_anchor: entry?.source_anchor ?? null };
 }
 export function normId(s: any): string {
@@ -1509,7 +1517,7 @@ export function normId(s: any): string {
 export function sourceBlock(entry: any): string {
   const f = entry?.source_file;
   const raw = entry?.anchor ?? entry?.id;
-  const a = raw !== null && raw !== undefined ? deriveAnchor(String(raw)) : null;
+  const a = raw !== null && raw !== undefined ? sourceAnchorId(String(raw)) : null;
   if (!f && !a) return "";
   const label = f && a ? `${f}#${a}` : (f ?? a);
   const excerpt = entry?.content ?? "";
@@ -1527,7 +1535,7 @@ export function discoverCrossRefs(pkg: any, entry: any, idxEntry: any): Record<s
     if (!anchor) continue;
     const needle = String(anchor).toLowerCase();
     if (text.includes(needle) && needle.length > 4) {
-      pointers.push({ anchor: deriveAnchor(String(anchor)), description: (i?.content ?? "").slice(0, 80) });
+      pointers.push({ anchor: sourceAnchorId(String(anchor)), description: (i?.content ?? "").slice(0, 80) });
     }
   }
   return pointers.length > 0 ? { cross_references: pointers } : {};

@@ -14,6 +14,7 @@ import {
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import {
   headingContent,
+  headingLineRange,
   normalizeAnchorKey,
   parseMarkdownHeadings,
   parseSearchOmissions,
@@ -298,6 +299,31 @@ function applyConvertedSourceIndex(partsDir, metadata, slug, existingIndex) {
     }
     omittedByAnchor.set(match.anchor, { ...omission, heading: match.text });
   }
+  // Enrich existing entries that match a source heading with the heading path
+  // and line range when those are derivable and not already present.
+  const headingByKey = new Map();
+  headings.forEach((heading, position) => {
+    for (const key of [heading.anchor, heading.text]) {
+      const normalized = normalizeAnchorKey(key);
+      if (normalized && !headingByKey.has(normalized)) {
+        headingByKey.set(normalized, { heading, position });
+      }
+    }
+  });
+  const enriched = index.map((entry) => {
+    if (!entry || typeof entry !== "object") return entry;
+    const keys = [entry.anchor, entry.id]
+      .filter((value) => typeof value === "string" && value.trim())
+      .map((value) => normalizeAnchorKey(value));
+    const match = keys.map((key) => headingByKey.get(key)).find(Boolean);
+    if (!match) return entry;
+    return {
+      ...entry,
+      heading_path: entry.heading_path ?? match.heading.path,
+      line_range: entry.line_range ?? headingLineRange(markdown, headings, match.position),
+    };
+  });
+  index.splice(0, index.length, ...enriched);
   const covered = new Set();
   for (const entry of index) {
     if (!entry || typeof entry !== "object") continue;
@@ -336,6 +362,8 @@ function applyConvertedSourceIndex(partsDir, metadata, slug, existingIndex) {
     index.push({
       id,
       anchor: heading.anchor,
+      heading_path: heading.path,
+      line_range: headingLineRange(markdown, headings, i),
       source_file: sourceFile,
       content: headingContent(markdown, headings, i),
       category: "rules",

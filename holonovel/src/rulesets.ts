@@ -119,6 +119,9 @@ export interface RulesetIndexEntry {
   content: string;
   category: string;
   confidence: string;
+  // REQ-061/REQ-280 — source heading path and inclusive line range when derived.
+  heading_path?: string;
+  line_range?: string | null;
   // REQ-210d — the index entry inherits the extracted entry's declared
   // `badge_scope`; absent means `shared`, so a package built before the field
   // existed keeps its current visibility.
@@ -1403,4 +1406,41 @@ export class RulesetManager {
     }
     return out;
   }
+}
+
+// REQ-061/REQ-280 — canonical source anchor lookup key: preserve canonical
+// slugs, derive legacy "Chapter > Heading" paths and heading text.
+export function sourceAnchorKey(value: string): string {
+  let text = String(value ?? "").trim();
+  if (!text) return "";
+  const inline = text.match(/\{#([^}]+)\}/);
+  if (inline) return inline[1]!.trim().toLowerCase();
+  const alreadySlug = /^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u.test(text) && text === text.toLowerCase();
+  if (alreadySlug) return text;
+  const slug = text
+    .replace(/\*[^*]+\*/g, "")
+    .replace(/(^|\s)_([^_\s][^_]*)_(?=\W|$)/g, "$1")
+    .toLowerCase()
+    .replace(/[\p{P}\p{S}]/gu, "")
+    .replace(/[\s\u00a0]+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return slug || "section";
+}
+
+// REQ-061/REQ-280 — compare source anchors across legacy heading paths and
+// canonical slugs (full-path or current-heading forms both match).
+export function sourceAnchorMatches(left: string, right: string): boolean {
+  const keysFor = (value: string): Set<string> => {
+    const keys = new Set<string>();
+    const full = sourceAnchorKey(value);
+    if (full) keys.add(full);
+    const last = normalizeSearchAnchor(value);
+    if (last) keys.add(last);
+    return keys;
+  };
+  const leftKeys = keysFor(left);
+  const rightKeys = keysFor(right);
+  for (const key of leftKeys) if (rightKeys.has(key)) return true;
+  return false;
 }

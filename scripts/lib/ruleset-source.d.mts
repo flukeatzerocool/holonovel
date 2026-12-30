@@ -20,4 +20,5 @@ export function stripExplicitHeadingId(heading: string): string;
 export function normalizeAnchorKey(value: string): string;
 export function parseMarkdownHeadings(markdown: string): ParsedHeading[];
 export function headingContent(markdown: string, headings: ParsedHeading[], index: number): string;
+export function headingLineRange(markdown: string, headings: ParsedHeading[], index: number): string | null;
 export function parseSearchOmissions(text: string): SearchOmissionRecord[];

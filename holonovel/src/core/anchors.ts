@@ -39,3 +39,15 @@ export function deriveAnchor(
   }
   return text;
 }
+
+// REQ-061/REQ-280 — canonical source anchor id used in citation labels and
+// lookup joins. An already-derived slug is preserved (hyphens intact); a legacy
+// heading path or heading text is derived via deriveAnchor.
+export function sourceAnchorId(value: string): string {
+  const text = String(value ?? "").trim();
+  if (!text) return "";
+  const inlineId = text.match(/\{#([^}]+)\}/)?.[1];
+  if (inlineId) return inlineId.trim();
+  if (/^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u.test(text) && text === text.toLowerCase()) return text;
+  return deriveAnchor(text);
+}

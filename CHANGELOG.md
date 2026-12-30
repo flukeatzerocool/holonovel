@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-29 — #117 remediation Increment 3: source-anchor citations
+
+Carry source file, heading path, and line range on search/lookup results, resolve legacy heading-path and canonical anchors, and preserve REQ-061 source-block labels.
+
+- Add `sourceAnchorId` in `holonovel/src/core/anchors.ts` to preserve canonical slugs while deriving legacy `Chapter > Heading` paths; use it for source-block labels and lookup index resolution in `holonovel/src/tools/combat-states.ts` and `holonovel/src/tools/ruleset-surface.ts`.
+- Extend `source_anchor` output with the heading path and line range when derivable while preserving the model-string fallback; keep REQ-061 `<file>#<anchor>` source-block labels and excerpts.
+- Emit `heading_path` and `line_range` on generated and enriched converted index entries in `scripts/lib/ruleset-package.mjs`, using the shared `headingLineRange` helper, and type the new index fields in `holonovel/src/rulesets.ts`.
+- Add package/host search and lookup assertions in `holonovel/scripts/test-ruleset-nonovel.ts` and `holonovel/scripts/test-output-contracts.ts`, plus emitter metadata assertions in `holonovel/scripts/test-ruleset-gates.ts`; record closure in `spec/audit/review-register.md`.
+- Verified with `test:ruleset-gates` (75 passed), `test:ruleset-nonovel` (19 passed), `test:ruleset-surface-remediation` (16 passed), `test:output-contracts` (603 passed), `test:all`, and `check:fast`; no numeric cutoff adopted and preserved dirty edits left unstaged.
+
 ## 2026-12-29 — #117 remediation Increment 2: full-heading index and T360
 
 Generate missing search entries for converted source headings at build time, declare heading coverage in the manifest and host health, and exercise T360.

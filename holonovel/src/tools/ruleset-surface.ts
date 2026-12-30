@@ -15,7 +15,7 @@ import { getBadge } from "../core/server.js";
 import { createRng, sessionRoll } from "../core/rng.js";
 import type { Badge } from "../core/state.js";
 import {
-  computeToolDigest,
+  computeToolDigest, sourceAnchorMatches,
   rollDice,
   rulesetAnnotations,
   type RulesetCreationDeclaration,
@@ -298,7 +298,7 @@ function gatedRulesetTool(slug: string, schema: RulesetToolSchema, _toolName: st
           // derived from the matching index entry. REQ-004 — truncate.
           // REQ-112 — cross-reference discovery: when the entry's content names
           // another indexed section by anchor, surface a non-recursive pointer.
-          const idxEntry = pkg.index.find((i: any) => normId(i.id) === normId(matchedKey) || normId(i.key) === normId(matchedKey));
+          const idxEntry = pkg.index.find((i: any) => normId(i.id) === normId(matchedKey) || normId(i.key) === normId(matchedKey) || sourceAnchorMatches(String(i.anchor ?? i.id ?? ""), String(entry?.source_anchor ?? matchedKey)));
           const body = JSON.stringify({ ...entry, ...sourceAnchor(idxEntry ?? entry), ...discoverCrossRefs(pkg, entry, idxEntry) }, null, 2);
           const payload = body + sourceBlock(idxEntry ?? entry);
           return raw(payload);

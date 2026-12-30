@@ -1098,6 +1098,10 @@ test("T360/REQ-315a: build-time index generation covers every converted heading 
   assert(!anchors.includes("colophon"), `justified omission was indexed: ${anchors.join(",")}`);
   const ability = index.find((entry: any) => entry.anchor === "ability-scores");
   assert(ability?.content?.includes("Roll abilities."), `generated entry lost heading body: ${JSON.stringify(ability)}`);
+  assert(ability?.heading_path === "Chapter One > Ability Scores", `generated entry missing heading path: ${JSON.stringify(ability)}`);
+  assert(/^\d+-\d+$/.test(String(ability?.line_range ?? "")), `generated entry missing line range: ${JSON.stringify(ability)}`);
+  const legacy = index.find((entry: any) => entry.anchor === "Combat > Attack Roll");
+  assert(legacy?.heading_path?.endsWith("Attack Roll") && /^\d+-\d+$/.test(String(legacy?.line_range ?? "")), `existing legacy entry not enriched with heading path/line range: ${JSON.stringify(legacy)}`);
   const coverage = manifest.search_index_coverage;
   assert(coverage?.declared === true && coverage?.coverage_pct === 100, `coverage declaration wrong: ${JSON.stringify(coverage)}`);
   assert(coverage.source_headings === 7 && coverage.indexed === 6 && coverage.waived.length === 1, `coverage counts wrong: ${JSON.stringify(coverage)}`);

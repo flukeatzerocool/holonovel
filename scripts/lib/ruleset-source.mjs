@@ -117,3 +117,15 @@ export function parseSearchOmissions(text) {
   }
   return omissions;
 }
+
+// 1-based inclusive line range for a heading's content block, trimming trailing
+// blank lines before the next heading.
+export function headingLineRange(markdown, headings, index) {
+  const heading = headings[index];
+  if (!heading) return null;
+  const lines = String(markdown ?? "").split("\n");
+  const start = heading.line;
+  let end = index + 1 < headings.length ? headings[index + 1].line - 1 : lines.length;
+  while (end > start && lines[end - 1].trim() === "") end--;
+  return `${start}-${end}`;
+}

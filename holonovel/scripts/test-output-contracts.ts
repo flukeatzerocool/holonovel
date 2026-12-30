@@ -210,11 +210,16 @@ async function main() {
     const look = await call(p, "wave1test_lookup_spell", { key: "fireball" });
     assertContains(look, '"school": "Evocation"', "REQ-060 verbose full entry");
     assertContains(look, "---\nwave1test.md#spells-level-3-fireball", "REQ-061 source block");
+    assertContains(look, '"heading": "Spells > Level 3 > Fireball"', "REQ-061 heading path carried in source_anchor");
+    assertContains(look, '"line_range": "1420-1445"', "REQ-061 line range carried in source_anchor");
     const roll = await call(p, "wave1test_roll_check", { dice: "2d6", skill: "strength", seed: "seed1" });
     assertContains(roll, "(2d6)", "REQ-003 dice notation");
     assertContains(roll, "modifier +0", "REQ-003 modifier reporting");
     const nl = await call(p, "manage_ruleset", { action: "search",  query: "goblin" });
     assertContains(nl, "Monsters > Goblin", "REQ-280 source anchor via search");
+    assertContains(nl, '"heading":"Monsters > Goblin"', "REQ-061 heading path on host search");
+    assertContains(nl, '"line_range":"200-210"', "REQ-061 line range on host search");
+    assertContains(nl, "wave1test.md#monsters-goblin", "REQ-061 source block label on host search");
     await kill(p);
   });
 
@@ -1100,7 +1105,7 @@ async function main() {
     await call(p, "set_badge", { badge: "game_master" });
     const r = await call(p, "wave1test_lookup_spell", { key: "stat_check" });
     let parsed: any;
-    try { parsed = JSON.parse(r); } catch { throw new Error("lookup did not return JSON: " + r.slice(0, 200)); }
+    try { parsed = JSON.parse(r.split("\n---\n")[0]); } catch { throw new Error("lookup did not return JSON: " + r.slice(0, 200)); }
     // A model entry with no derivable source_file/anchor must keep its own
     // anchor rather than being clobbered to null (the pre-fix regression).
     if (parsed.source_anchor === null || parsed.source_anchor === undefined) {

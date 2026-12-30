@@ -259,6 +259,49 @@ function installCoverageFixture(dataDir: string): string {
   return slug;
 }
 
+// T360/REQ-061/REQ-280 — single-package fixture for source-anchor citations.
+function installAnchorFixture(dataDir: string): string {
+  const slug = "anchor360";
+  const index = [
+    { id: "anchor-goblin", anchor: "goblin", heading_path: "Monsters > Goblin", line_range: "12-14", source_file: "anchor.md", content: "Goblin AC 15.", category: "concepts", confidence: "HIGH" },
+    { id: "anchor-attack", anchor: "Combat > Attack Roll", heading_path: "Combat > Attack Roll", line_range: "20-24", source_file: "anchor.md", content: "Roll d20 for the attack.", category: "rules", confidence: "HIGH" },
+  ];
+  const model = {
+    things: {
+      goblin: { name: "Goblin", content: "Goblin AC 15.", source_anchor: "Monsters > Goblin" },
+      attack_roll: { name: "Attack Roll", content: "Roll d20 for the attack.", source_anchor: "combat-attack-roll" },
+    },
+    info: {},
+    tables: {},
+    generation_tables: {},
+    concepts: {},
+    resolution: {},
+    roles: {},
+    creation: {},
+  };
+  const tools = [
+    { name: "search_rules", title: "Search Rules", description: "Search the anchor fixture. Use when: term unknown. Do NOT use when: looking up a specific entry.", kind: "search", group: "lookup", phases: ["none", "setup", "scene", "combat", "downtime", "closed"], mutation_class: "read", inputSchema: { type: "object", properties: { query: { type: "string", description: "Search query." } }, required: ["query"] } },
+    { name: "lookup_thing", title: "Look Up Thing", description: "Look up a thing by name. Use when: resolving a thing. Do NOT use when: searching broadly — use search_rules.", kind: "lookup", collection: "things", group: "lookup", phases: ["none", "setup", "scene", "combat", "downtime", "closed"], mutation_class: "read", inputSchema: { type: "object", properties: { key: { type: "string", description: "Thing name." } }, required: ["key"] } },
+  ];
+  const resources: any[] = [];
+  const prompts: any[] = [];
+  const manifest = {
+    slug,
+    name: "Anchor Fixture (REQ-061/REQ-280)",
+    host_version: "0.0.0",
+    package_format: PACKAGE_FORMAT,
+    content_hash: computeContentHash(index, model, tools, resources, prompts),
+    built_at: "2026-01-01T00:00:00.000Z",
+    counts: {},
+  };
+  const dir = join(dataDir, "rulesets", slug);
+  mkdirSync(dir, { recursive: true });
+  for (const [name, obj] of Object.entries({ "manifest.json": manifest, "index.json": index, "model.json": model, "tools.json": tools, "resources.json": resources, "prompts.json": prompts })) {
+    writeFileSync(join(dir, name), JSON.stringify(obj, null, 2) + "\n");
+  }
+  return slug;
+}
+
 // REQ-560 — replay an emitted package supplied with `--package`.
 function installExternal(dir: string): { tools: any[]; index: any[]; model: any } {
   const target = join(DATA_DIR, "rulesets", SLUG);
@@ -685,6 +728,36 @@ async function main() {
       throw new Error(`legacy package missing from top-level coverage report: ${JSON.stringify(health.search_index_coverage)}`);
     }
     await kill(p);
+  });
+
+  await test("T360/REQ-061/REQ-280: package and host search/lookup carry file, heading path, line range, and canonical source labels", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "holonovel-anchor360-"));
+    try {
+      const slug = installAnchorFixture(dir);
+      const p = await boot(dir);
+      try {
+        const goblin = await call(p, `${slug}_lookup_thing`, { key: "goblin" });
+        assertContains(goblin, '"file": "anchor.md"', "lookup source file");
+        assertContains(goblin, '"heading": "Monsters > Goblin"', "lookup heading path");
+        assertContains(goblin, '"line_range": "12-14"', "lookup line range");
+        assertContains(goblin, "anchor.md#goblin", "lookup canonical source block label");
+        const attack = await call(p, `${slug}_lookup_thing`, { key: "attack_roll" });
+        assertContains(attack, '"heading": "Combat > Attack Roll"', "legacy path heading");
+        assertContains(attack, '"line_range": "20-24"', "legacy path line range");
+        assertContains(attack, "anchor.md#combat-attack-roll", "legacy path canonical source block label");
+        const pkgSearch = await call(p, `${slug}_search_rules`, { query: "Goblin" });
+        assertContains(pkgSearch, '"heading":"Monsters > Goblin"', "package search heading path");
+        assertContains(pkgSearch, '"line_range":"12-14"', "package search line range");
+        const hostSearch = await call(p, "manage_ruleset", { action: "search", slug, query: "Goblin" });
+        assertContains(hostSearch, '"heading":"Monsters > Goblin"', "host search heading path");
+        assertContains(hostSearch, '"line_range":"12-14"', "host search line range");
+        assertContains(hostSearch, "anchor.md#goblin", "host search canonical source block label");
+      } finally {
+        await kill(p);
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   await test("T360/REQ-315b: search index coverage health is 100, headings search, and a mutation lists the unmapped heading", async () => {
