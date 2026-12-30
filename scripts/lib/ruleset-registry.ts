@@ -41,9 +41,12 @@ export interface RegistryEntry {
   // attribution are omitted when the snapshot has no declared value.
   source_url?: string;
   web_snapshot?: string;
+  annotation_dir?: string;
+  annotation_freshness_sha256?: string;
   snapshot_sha256?: string;
   declared_license?: string;
   attribution?: string;
+  source_selection?: Record<string, unknown>;
   // REQ-671 — result content hash recorded after a supplement overlay.
   result_content_hash?: string;
 }
@@ -61,9 +64,15 @@ function validateRegistryEntry(slug: string, value: unknown): RegistryEntry {
   for (const field of [
     "source", "emitter", "package_format", "built_at",
     "base_content_hash", "source_license", "result_content_hash",
-    "source_url", "web_snapshot", "snapshot_sha256", "declared_license", "attribution",
+    "source_url", "web_snapshot", "annotation_dir", "annotation_freshness_sha256",
+    "snapshot_sha256", "declared_license", "attribution",
   ]) {
     requireString(field, entry[field]);
+  }
+  if (entry.source_selection !== undefined) {
+    if (!entry.source_selection || typeof entry.source_selection !== "object" || Array.isArray(entry.source_selection)) {
+      throw new Error(`Invalid ruleset registry entry '${slug}': field 'source_selection' must be an object`);
+    }
   }
   if (entry.sources !== undefined) {
     if (!Array.isArray(entry.sources)) {

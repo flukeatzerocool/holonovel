@@ -20,7 +20,7 @@ import { loadRegistry, saveRegistry, resolveEmitter, runRebuildWithGates, type R
 import {
   readParts, readSupplementParts, hashParts, hashSourceDir, resolveRefreshedBase, writeOverlayParts,
 } from "./lib/ruleset-supplement.js";
-import { annotateWebSnapshot, fetchWebSource, readWebSnapshot, writeWebSnapshot, type WebSnapshot } from "./lib/convert-web.js";
+import { fetchWebSource, readWebSnapshot, stageWebAnnotation, writeWebSnapshot, type WebSnapshot } from "./lib/convert-web.js";
 // @ts-ignore — plain ESM shared helpers (no TS declaration); same module the emitter uses
 import { readRulesetMetadata, normalizeTools } from "./lib/ruleset-package.mjs";
 import { APPENDIX_U_LICENSES } from "../holonovel/src/rulesets.js";
@@ -44,6 +44,9 @@ interface Intake {
   partsDir?: boolean;
   metadata?: Record<string, any> | null;
   web?: WebSnapshot | null;
+  webSourcePath?: string;
+  annotationDir?: string;
+  annotationFreshness?: string;
 }
 
 function repoEmitterFor(slug: string): string {
@@ -133,42 +136,54 @@ for (const intake of intakes) {
 // intake failures before any registry write.
 const failures: string[] = [];
 for (const intake of intakes) {
+  if (!SLUG_RE.test(intake.slug)) {
+    failures.push(`${intake.slug}: invalid slug (§7.1a: lowercase-hyphenated)`);
+    continue;
+  }
   if (intake.path === "") continue;
   if (/^https?:\/\//i.test(intake.path)) {
-    if (!SLUG_RE.test(intake.slug)) continue;
     const target = join(dataDir, "web-sources", intake.slug);
-    const staging = `${target}.staging-${process.pid}`;
+    const sourceStaging = join(dataDir, "tmp", `web-source-${intake.slug}-${process.pid}`);
     try {
-      rmSync(staging, { recursive: true, force: true });
+      rmSync(sourceStaging, { recursive: true, force: true });
       const fetched = await fetchWebSource(intake.path, { slug: intake.slug });
       const mechanical = fetched.snapshot.pages.filter((page) => page.classification === "mechanical");
       if (mechanical.length === 0) {
         const reasons = fetched.snapshot.skipped.map((skip) => `${skip.url}: ${skip.reason}`).join("; ");
         throw new Error(`no mechanical pages fetched for ${intake.path}${reasons ? ` (${reasons})` : ""}`);
       }
-      writeWebSnapshot(staging, fetched);
-      annotateWebSnapshot(staging, { slug: intake.slug });
-      rmSync(target, { recursive: true, force: true });
-      mkdirSync(join(dataDir, "web-sources"), { recursive: true });
-      // Atomic directory swap: stage beside the target, then rename.
-      const { renameSync } = await import("node:fs");
-      renameSync(staging, target);
+      writeWebSnapshot(sourceStaging, fetched);
+      const staged = stageWebAnnotation(sourceStaging, target, { slug: intake.slug });
+      rmSync(sourceStaging, { recursive: true, force: true });
       intake.path = target;
       intake.web = readWebSnapshot(target).snapshot;
+      intake.webSourcePath = target;
+      intake.annotationDir = target;
+      intake.annotationFreshness = staged.annotation_freshness_sha256;
     } catch (error) {
-      rmSync(staging, { recursive: true, force: true });
+      rmSync(sourceStaging, { recursive: true, force: true });
       failures.push(`${intake.slug}: web fetch failed for ${intake.path}: ${(error as Error).message}`);
       continue;
     }
   }
   if (existsSync(join(intake.path, "web-snapshot.json"))) {
+    const sourcePath = intake.path;
     try {
-      const snapshot = readWebSnapshot(intake.path).snapshot;
-      annotateWebSnapshot(intake.path, { slug: intake.slug });
-      intake.web = snapshot;
-      intake.path = intake.path;
+      readWebSnapshot(sourcePath);
+      const target = join(dataDir, "web-sources", intake.slug);
+      const partsPresent = readSupplementParts(sourcePath) !== null;
+      const copyFiles = partsPresent
+        ? ["index.json", "model.json", "tools.json", "resources.json", "prompts.json", "ruleset.json", "DECISIONS.md"]
+            .filter((name) => existsSync(join(sourcePath, name)))
+        : [];
+      const staged = stageWebAnnotation(sourcePath, target, { slug: intake.slug, copyFiles });
+      intake.web = readWebSnapshot(target).snapshot;
+      intake.webSourcePath = sourcePath;
+      intake.annotationDir = target;
+      intake.annotationFreshness = staged.annotation_freshness_sha256;
+      intake.path = target;
     } catch (error) {
-      failures.push(`${intake.slug}: invalid web snapshot '${intake.path}': ${(error as Error).message}`);
+      failures.push(`${intake.slug}: invalid web snapshot '${sourcePath}': ${(error as Error).message}`);
     }
   }
 }
@@ -184,13 +199,11 @@ for (const intake of intakes) {
   // web snapshot directory whose annotated Markdown lives under source/.
   const isWebSnapshot = intake.web !== undefined && intake.web !== null;
   let partsDir = false;
-  if (!isWebSnapshot) {
-    try {
-      partsDir = readSupplementParts(intake.path) !== null;
-    } catch (e) {
-      failures.push(`${intake.slug}: ${(e as Error).message}`);
-      continue;
-    }
+  try {
+    partsDir = readSupplementParts(intake.path) !== null;
+  } catch (e) {
+    failures.push(`${intake.slug}: ${(e as Error).message}`);
+    continue;
   }
   intake.partsDir = partsDir;
   if (!existsSync(intake.path) || (!isWebSnapshot && !partsDir && !hasMarkdown(intake.path))) {
@@ -273,8 +286,11 @@ const packageFormat = readAndCompute().packageFormat;
     if (license) entry.source_license = license;
     if (intake.web) {
       entry.source_url = intake.web.source_url;
-      entry.web_snapshot = intake.path;
+      entry.web_snapshot = intake.webSourcePath ?? intake.path;
+      entry.annotation_dir = intake.annotationDir ?? intake.path;
+      if (intake.annotationFreshness) entry.annotation_freshness_sha256 = intake.annotationFreshness;
       entry.snapshot_sha256 = intake.web.snapshot_sha256;
+      if (intake.web.source_selection) entry.source_selection = { ...intake.web.source_selection };
       if (intake.web.declared_license !== null) entry.declared_license = intake.web.declared_license;
       if (intake.web.attribution !== null) entry.attribution = intake.web.attribution;
     }

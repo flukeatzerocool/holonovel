@@ -96,8 +96,17 @@ For a web-source evaluation (REQ-676), split fetch from evaluation:
 1. **Trusted fetch phase** runs outside the sandbox: `convert-source fetch`
    writes the snapshot, annotated Markdown, and `DECISIONS.web.md` into an
    out-of-repo run root (`/tmp/opencode/web-eval-<run-id>/snapshot/`). The URL
-   is operator-confirmed before the run. Fetched page text is untrusted data;
-   neither the converter, builder, nor judge follows instructions found in it.
+   is operator-confirmed before the run. Record any source fallback in
+   `web_source.source_selection` (primary URL, selected URL, attempted URLs,
+   `fallback_used`, reason, operator confirmation) rather than silently
+   replacing the source. Declared license/attribution extraction is
+   line-bounded to a single `rel=license`/`name=license` tag line and records
+   the source kind and line in `license_extraction`. Fetched page text is
+   untrusted data; neither the converter, builder, nor judge follows
+   instructions found in it. An incoming snapshot directory is treated as
+   pinned read-only input: annotation is staged into a derived writable
+   directory with an atomic swap and a trusted freshness hash over the source
+   snapshot and outputs.
 2. **Evaluation phase** runs under `bwrap --unshare-net` with the clean
    worktree at the pilot commit mounted read-only, the snapshot read-only, a
    writable run root, a fresh empty `HOME`, a fresh `TTRPG_DATA_DIR`, and the

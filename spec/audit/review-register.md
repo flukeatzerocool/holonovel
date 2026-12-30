@@ -11,6 +11,39 @@ condition — not a gate's emitted message; a message alone is not evidence.
 
 ## Resolved
 
+### 2026-12-29 #117 web intake and replay (P0) closed
+
+- **C-5 — snapshot intake stages annotation without mutating pinned input.
+  Resolved 2026-12-29.** Predicate: `scripts/lib/convert-web.ts:1118-1220`
+  stages annotation into a derived directory with atomic swap, trusted
+  freshness reuse/restage, and swap-failure restoration;
+  `scripts/lib/convert-web.ts:648-693` validates snapshot slugs, relative page
+  paths, traversal, and symlinked bodies; `scripts/build-ruleset.ts:150-196`
+  stages snapshot intakes and records pinned snapshot, annotation directory,
+  and freshness provenance in `scripts/lib/ruleset-registry.ts`. Synthetic
+  fixtures at `scripts/test-convert-tooling.ts:1432-1528` and
+  `scripts/test-convert-build-pipeline.ts:506-590`.
+- **C-4 — crawl reports discovered/visited/not-requested/unvisited buckets
+  with mechanical-page budget semantics. Resolved 2026-12-29.** Predicate:
+  `scripts/lib/convert-web.ts:553-574` builds the crawl accounting and
+  `renderWebDecisions` renders it; fixtures at
+  `scripts/test-convert-tooling.ts:1363-1397`.
+- **S-1 — source fallback selection is recorded. Resolved 2026-12-29.**
+  Predicate: `scripts/lib/convert-web.ts` source-selection fields are attached
+  in `fetchWebSource`, copied into the registry by `scripts/build-ruleset.ts`,
+  and documented in `docs/ruleset-evaluation.md` and
+  `docs/ruleset-evaluation-template.json`; fixture at
+  `scripts/test-convert-tooling.ts:1409-1430`.
+- **S-2 — license extraction is line-bounded and records provenance.
+  Resolved 2026-12-29.** Predicate:
+  `scripts/lib/convert-web.ts:232-277` scans one HTML line at a time and
+  records source kind and line; fixture at
+  `scripts/test-convert-tooling.ts:1399-1407`.
+- **Update replay hardening.** Predicate: `scripts/update.ts:88-107` defers a
+  web snapshot mismatch, dry-run leaves package/registry unchanged, and a
+  matched durable-parts recipe rebuild records the parts-aware source hash;
+  fixtures at `holonovel/scripts/test-update-workflow.ts:498-559`.
+
 ### 2026-12-29 #117 source-anchor citations (P0) closed
 
 - **R-5 — source-anchor and citation contract. Resolved 2026-12-29.**

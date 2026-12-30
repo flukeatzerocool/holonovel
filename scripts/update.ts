@@ -15,7 +15,7 @@
  * REQ-395c, REQ-421, REQ-424, REQ-556, REQ-557, REQ-563, REQ-564, REQ-579.
  */
 import { spawnSync } from "node:child_process";
-import { readFileSync, appendFileSync } from "node:fs";
+import { existsSync, readFileSync, appendFileSync } from "node:fs";
 import { join } from "node:path";
 import { handleHelp, parseFlag, rejectUnknown } from "./lib/args.js";
 import { readAndCompute } from "./lib/contract-fingerprint.js";
@@ -24,6 +24,7 @@ import {
   isSupplementEntry, repairRegistryEntry,
 } from "./lib/ruleset-registry.js";
 import { validateToolSchema, validatePackageGroupBalance } from "../holonovel/src/rulesets.js";
+import { readWebSnapshot } from "./lib/convert-web.js";
 import { locateStateDir } from "../holonovel/src/core/data-dir.js";
 
 const USAGE = `Usage: npx tsx scripts/update.ts [--apply] [--json] [--packages-only] [--data-only] [--record] [--help]
@@ -81,6 +82,26 @@ function staleReason(slug: string, pkg: { package_format?: string; missing_surfa
   return null;
 }
 
+// REQ-676 — a stale web-source package is only rebuilt when its pinned
+// snapshot still matches the recorded snapshot hash; an unavailable or
+// mismatched snapshot defers rather than rebuilding from drifted provenance.
+function webSnapshotMismatch(entry: { web_snapshot?: string; snapshot_sha256?: string } | undefined): string | null {
+  if (!entry || (!entry.web_snapshot && !entry.snapshot_sha256)) return null;
+  if (!entry.web_snapshot) return "web snapshot mismatch — no recorded snapshot path";
+  if (!existsSync(join(entry.web_snapshot, "web-snapshot.json"))) {
+    return `web snapshot mismatch — '${entry.web_snapshot}' has no web-snapshot.json`;
+  }
+  try {
+    const current = readWebSnapshot(entry.web_snapshot).snapshot.snapshot_sha256;
+    if (entry.snapshot_sha256 && current !== entry.snapshot_sha256) {
+      return `web snapshot mismatch (recorded ${entry.snapshot_sha256.slice(0, 12)}… ≠ current ${current.slice(0, 12)}…)`;
+    }
+  } catch (error) {
+    return `web snapshot mismatch — ${(error as Error).message}`;
+  }
+  return null;
+}
+
 function run(cmd: string, args: string[], env: Record<string, string> = {}): { status: number; out: string } {
   const r = spawnSync(cmd, args, { cwd: root, encoding: "utf-8", env: { ...process.env, ...env } });
   return { status: r.status ?? -1, out: `${r.stdout ?? ""}${r.stderr ?? ""}` };
@@ -118,29 +139,47 @@ function main(): number {
       if (!reason) {
         outcomes.push({ tier: "package", name: slug, outcome: "current" });
       } else {
-        const resolved = resolveEmitter(root, installDir, slug, entry);
-        if (!resolved) {
-          outcomes.push({ tier: "package", name: slug, outcome: "deferred", reason: "no recorded emitter or source" });
-        } else if (!apply) {
-          outcomes.push({ tier: "package", name: slug, outcome: "planned", reason: `${resolved.emitter} ${resolved.args.join(" ")}` });
+        const mismatch = webSnapshotMismatch(entry);
+        if (mismatch) {
+          outcomes.push({ tier: "package", name: slug, outcome: "deferred", reason: mismatch });
         } else {
-          const result = runRebuildWithGates({
-            root, installDir, slug, emitter: resolved.emitter, args: resolved.args,
-            record: {
-              dataDir,
-              recipe: entry?.sources ?? (entry?.source ? [{ path: entry.source, role: "new" }] : []),
-              packageFormat: current,
-            },
-          });
-          if (result.ok) {
-            registry[slug] = {
-              ...(registry[slug] ?? { source: "" }),
-              package_format: current,
-              built_at: new Date().toISOString(),
-            };
-            outcomes.push({ tier: "package", name: slug, outcome: "updated" });
+          const resolved = resolveEmitter(root, installDir, slug, entry);
+          if (!resolved) {
+            outcomes.push({ tier: "package", name: slug, outcome: "deferred", reason: "no recorded emitter or source" });
+          } else if (!apply) {
+            outcomes.push({ tier: "package", name: slug, outcome: "planned", reason: `${resolved.emitter} ${resolved.args.join(" ")}` });
           } else {
-            outcomes.push({ tier: "package", name: slug, outcome: "deferred", reason: result.reason ?? "emitter failed" });
+            const result = runRebuildWithGates({
+              root, installDir, slug, emitter: resolved.emitter, args: resolved.args,
+              record: {
+                dataDir,
+                recipe: entry?.sources ?? (entry?.source ? [{ path: entry.source, role: "new" }] : []),
+                packageFormat: current,
+              },
+            });
+            if (result.ok) {
+              // REQ-676 — keep the derived annotation hash in step with a rebuild.
+              const nextEntry: typeof registry[string] = {
+                ...(registry[slug] ?? { source: "" }),
+                package_format: current,
+                built_at: new Date().toISOString(),
+              };
+              const annotationDir = entry?.annotation_dir ?? entry?.web_snapshot;
+              if (annotationDir && existsSync(join(annotationDir, "annotation_manifest.json"))) {
+                try {
+                  const manifest = JSON.parse(readFileSync(join(annotationDir, "annotation_manifest.json"), "utf-8"));
+                  if (typeof manifest.freshness_sha256 === "string") {
+                    nextEntry.annotation_freshness_sha256 = manifest.freshness_sha256;
+                  }
+                } catch {
+                  // Missing annotation manifest is a provenance gap, not a rebuild failure.
+                }
+              }
+              registry[slug] = nextEntry;
+              outcomes.push({ tier: "package", name: slug, outcome: "updated" });
+            } else {
+              outcomes.push({ tier: "package", name: slug, outcome: "deferred", reason: result.reason ?? "emitter failed" });
+            }
           }
         }
       }

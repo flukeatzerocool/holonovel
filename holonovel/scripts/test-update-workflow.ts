@@ -23,6 +23,7 @@ import { gunzipSync, gzipSync } from "node:zlib";
 import { tmpdir } from "node:os";
 import { installHarnessGuard, harnessComplete } from "./lib/harness-guard.js";
 import { renderFingerprintDelta, type FingerprintDelta } from "../../scripts/lib/spec-update.js";
+import { hashParts, readParts } from "../../scripts/lib/ruleset-supplement.js";
 import { main as cliUpdateMain } from "../src/cli/update.js";
 import { computeContentHash } from "../src/rulesets.js";
 import { PACKAGE_FORMAT } from "../src/generated/contract-fingerprints.js";
@@ -500,6 +501,70 @@ for (const [f, o] of Object.entries(files)) writeFileSync(join(out, f), JSON.str
         if (typeof manifest.counts?.collections !== "number") throw new Error(`counts missing: ${JSON.stringify(manifest.counts)}`);
         const registry = JSON.parse(readFileSync(join(rebuildDir, "ruleset-registry.json"), "utf-8"));
         if (registry.durablepkg.package_format !== PACKAGE_FORMAT) throw new Error("registry was not advanced");
+      });
+    }
+
+    {
+      const mismatchDir = join(DURABLE_DIR, "web-mismatch");
+      const mismatchInstall = join(mismatchDir, "rulesets");
+      const parts = writeDurableForUpdate(mismatchDir, "web-parts", { name: "Web Parts Fixture" });
+      const snapDir = join(mismatchDir, "snapshot");
+      mkdirSync(join(snapDir, "pages"), { recursive: true });
+      const html = "<main><h1>Web</h1><p>Body</p></main>";
+      writeFileSync(join(snapDir, "pages", "0000.html"), html);
+      const pageHash = createHash("sha256").update(html).digest("hex");
+      const pages = [{ url: "https://example.test/", path: "pages/0000.html", status: 200, bytes: html.length, content_type: "text/html", classification: "mechanical", mechanical_indicators: 1, sha256: pageHash, js_dependent: false, skipped_reason: null, title: "Web" }];
+      const snapHash = createHash("sha256").update(JSON.stringify(pages.map((p) => ({ url: p.url, sha256: p.sha256 })))).digest("hex");
+      const snapshot = {
+        schema_version: 1, source_url: "https://example.test/", slug: "web-fixture", fetched_at: "2026-01-01T00:00:00.000Z", crawler: "test",
+        protocol: { delay_ms: 0, max_retries: 0, backoff_ms: [], timeout_ms: 1000, max_depth: 1, max_pages: 1, max_bytes: 1000, dynamic_text_floor: 500, consecutive_failure_limit: 3, chrome_fingerprint_lines: 20 },
+        pages, skipped: [], declared_license: null, attribution: null, chrome_stripped_elements: {}, chrome_dedup_line_count: 0, boilerplate_line_count: 0,
+        page_budget_exhausted: false, total_pages_available: 1, snapshot_sha256: snapHash,
+      };
+      writeFileSync(join(snapDir, "web-snapshot.json"), JSON.stringify(snapshot, null, 2) + "\n");
+      const target = seedInstalledManifest(mismatchInstall, "webpkg", "old-format");
+      const registryPath = join(mismatchDir, "ruleset-registry.json");
+      writeFileSync(
+        registryPath,
+        JSON.stringify({
+          webpkg: {
+            source: parts,
+            sources: [{ path: parts, role: "new" }],
+            package_format: "old-format",
+            built_at: "2026-01-01T00:00:00.000Z",
+            web_snapshot: snapDir,
+            annotation_dir: snapDir,
+            snapshot_sha256: "0".repeat(64),
+          },
+        }, null, 2) + "\n",
+      );
+      const registryBefore = readFileSync(registryPath, "utf-8");
+      const manifestBefore = readFileSync(join(target, "manifest.json"), "utf-8");
+      test("T826/REQ-671: update dry-run is read-only and a web snapshot mismatch defers", () => {
+        const dry = runScript("update.ts", ["--packages-only"], { TTRPG_DATA_DIR: mismatchDir });
+        if (dry.status !== 0) throw new Error(`update dry run failed: ${dry.stdout} ${dry.stderr}`);
+        assertContains(dry.stdout, "webpkg: deferred");
+        assertContains(dry.stdout, "web snapshot mismatch");
+        if (readFileSync(registryPath, "utf-8") !== registryBefore) throw new Error("dry run mutated the registry");
+        if (readFileSync(join(target, "manifest.json"), "utf-8") !== manifestBefore) throw new Error("dry run mutated the installed package");
+      });
+      test("T826/REQ-671: matched web provenance rebuilds through built-in durable parts with a parts-aware source hash", () => {
+        const registry = JSON.parse(readFileSync(registryPath, "utf-8"));
+        registry.webpkg.snapshot_sha256 = snapHash;
+        writeFileSync(registryPath, JSON.stringify(registry, null, 2) + "\n");
+        const dry = runScript("update.ts", ["--packages-only"], { TTRPG_DATA_DIR: mismatchDir });
+        if (dry.status !== 0) throw new Error(`update dry run failed: ${dry.stdout} ${dry.stderr}`);
+        assertContains(dry.stdout, "webpkg: planned");
+        const apply = runScript("update.ts", ["--packages-only", "--apply"], { TTRPG_DATA_DIR: mismatchDir });
+        if (apply.status !== 0) throw new Error(`update apply failed: ${apply.stdout} ${apply.stderr}`);
+        assertContains(apply.stdout, "webpkg: updated");
+        const records = readFileSync(join(mismatchDir, "build-jobs.jsonl"), "utf-8").trim().split("\n").map((line) => JSON.parse(line));
+        const rec = records.reverse().find((r: any) => r.slug === "webpkg");
+        if (!rec || rec.outcome !== "ok") throw new Error(`build record missing: ${JSON.stringify(rec)}`);
+        if (rec.source_hash !== hashParts(readParts(parts))) throw new Error(`source hash is not the durable-parts hash: ${rec.source_hash}`);
+        if (rec.recipe?.[0]?.path !== parts) throw new Error(`recipe wrong: ${JSON.stringify(rec.recipe)}`);
+        const manifest = JSON.parse(readFileSync(join(target, "manifest.json"), "utf-8"));
+        if (manifest.name !== "Web Parts Fixture") throw new Error(`rebuilt package metadata wrong: ${manifest.name}`);
       });
     }
 

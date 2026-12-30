@@ -514,16 +514,24 @@ async function main(): Promise<void> {
       }
       const registryPath = join(DATA_DIR, "ruleset-registry.json");
       const before = readFileSync(registryPath, "utf-8");
+      const snapshotBefore = readFileSync(join(snapshotDir, "web-snapshot.json"), "utf-8");
       const run = runScript(BUILD_RULESET, [`webpilot=${snapshotDir}`]);
       assert(run.status === 0, `snapshot intake exited ${run.status}: ${run.stdout}${run.stderr}`);
       assertIncludes(run.stdout, "recorded, no emitter", "snapshot intake output");
       assertIncludes(run.stdout, "Pending Build workflow", "pending Build workflow report");
-      assert(existsSync(join(snapshotDir, "source", "webpilot.md")), "annotated markdown missing under source/");
-      assert(existsSync(join(snapshotDir, "DECISIONS.web.md")), "DECISIONS.web.md missing");
+      const derivedDir = join(DATA_DIR, "web-sources", "webpilot");
+      assert(existsSync(join(derivedDir, "source", "webpilot.md")), "annotated markdown missing under derived source/");
+      assert(existsSync(join(derivedDir, "DECISIONS.web.md")), "DECISIONS.web.md missing in derived directory");
+      assert(existsSync(join(derivedDir, "annotation_manifest.json")), "annotation manifest missing");
+      assert(readFileSync(join(snapshotDir, "web-snapshot.json"), "utf-8") === snapshotBefore, "pinned snapshot metadata was mutated");
+      assert(!existsSync(join(snapshotDir, "source")) && !existsSync(join(snapshotDir, "DECISIONS.web.md")), "pinned snapshot received annotation outputs");
       const registry = JSON.parse(readFileSync(registryPath, "utf-8"));
       const entry = registry.webpilot;
       assert(entry?.source_url === srv.base + "/", `source_url: ${entry?.source_url}`);
       assert(entry?.web_snapshot === snapshotDir, `web_snapshot: ${entry?.web_snapshot}`);
+      assert(entry?.annotation_dir === derivedDir, `annotation_dir: ${entry?.annotation_dir}`);
+      assert(/^[0-9a-f]{64}$/.test(entry?.annotation_freshness_sha256 ?? ""), `annotation_freshness_sha256: ${entry?.annotation_freshness_sha256}`);
+      assert(entry?.source_selection?.selected === srv.base + "/" && entry?.source_selection?.fallback_used === false, `source_selection: ${JSON.stringify(entry?.source_selection)}`);
       assert(/^[0-9a-f]{64}$/.test(entry?.snapshot_sha256 ?? ""), `snapshot_sha256: ${entry?.snapshot_sha256}`);
       assert(entry?.declared_license === "All Rights Reserved", `declared license not recorded verbatim: ${entry?.declared_license}`);
       assert(entry?.attribution === "Fixture Author", `attribution: ${entry?.attribution}`);
@@ -551,6 +559,35 @@ async function main(): Promise<void> {
       } finally {
         await srv.close();
       }
+    });
+
+    await test("T831/REQ-676: a snapshot with durable parts stages read-only and uses the built-in emitter", async () => {
+      const partsSnapshot = join(SOURCES_DIR, "snapshot-with-parts");
+      writeDurableParts(partsSnapshot, { name: "Snapshot Parts Fixture", converter: "poppler-24.02" });
+      const srvParts = await startWebFixture({ "/": {} });
+      try {
+        const fetched = await fetchWebSource(srvParts.base + "/", { delayMs: 0, retries: 0, timeoutMs: 2000 });
+        writeWebSnapshot(partsSnapshot, fetched);
+      } finally {
+        await srvParts.close();
+      }
+      const snapshotBefore = readFileSync(join(partsSnapshot, "web-snapshot.json"), "utf-8");
+      const run = runScript(BUILD_RULESET, [`snapparts=${partsSnapshot}`]);
+      assert(run.status === 0, `snapshot+parts intake exited ${run.status}: ${run.stdout}${run.stderr}`);
+      assertIncludes(run.stdout, "snapparts: emitted", "snapshot+parts emitted");
+      const registry = JSON.parse(readFileSync(join(DATA_DIR, "ruleset-registry.json"), "utf-8"));
+      const entry = registry.snapparts;
+      assert(entry?.emitter === join(ROOT, "scripts", "emit-ruleset-package.mjs"), `built-in emitter not selected: ${entry?.emitter}`);
+      assert(entry?.web_snapshot === partsSnapshot, `pinned snapshot provenance lost: ${entry?.web_snapshot}`);
+      assert(entry?.annotation_dir === join(DATA_DIR, "web-sources", "snapparts"), `derived annotation dir missing: ${entry?.annotation_dir}`);
+      assert(readFileSync(join(partsSnapshot, "web-snapshot.json"), "utf-8") === snapshotBefore, "snapshot+parts intake mutated the pinned snapshot");
+      const installed = JSON.parse(readFileSync(join(INSTALL_DIR, "snapparts", "manifest.json"), "utf-8"));
+      assert(installed.name === "Snapshot Parts Fixture", `installed manifest name: ${installed.name}`);
+      const records = readFileSync(join(DATA_DIR, "build-jobs.jsonl"), "utf-8").trim().split("\n").map((line) => JSON.parse(line));
+      const rec = records.reverse().find((r: any) => r.slug === "snapparts");
+      assert(rec && rec.outcome === "ok", `build record missing: ${JSON.stringify(rec)}`);
+      assert(rec.recipe?.[0]?.path === entry.annotation_dir, `recipe source not derived parts: ${JSON.stringify(rec.recipe)}`);
+      assert(rec.source_hash === hashParts(readParts(entry.annotation_dir)), "source_hash is not the durable-parts hash");
     });
 
     await test("T831/REQ-676: failed URL fetch and tampered snapshot exit 1 leaving prior registry and package unchanged", async () => {

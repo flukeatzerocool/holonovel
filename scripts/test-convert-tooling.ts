@@ -12,7 +12,7 @@
  * Exit codes: 0 = every case passed, 1 = a case failed.
  */
 import { spawn, spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { dirname, join } from "node:path";
 import { hashFile, sha256 } from "./lib/hash.js";
@@ -20,9 +20,12 @@ import { withTempRoot } from "./lib/temp.js";
 import { readingOrderScore, validateConversionRecord } from "./lib/convert-pdf.js";
 import {
   annotateWebSnapshot,
+  extractDeclaredLicense,
   fetchWebSource,
   htmlToMarkdown,
   readWebSnapshot,
+  renderWebDecisions,
+  stageWebAnnotation,
   writeWebSnapshot,
 } from "./lib/convert-web.js";
 
@@ -1355,6 +1358,164 @@ await withTempRoot("convert-tooling-", async (TMP) => {
     assert(badUrl.code === 1 && badUrl.out.includes("http(s)"), `non-http URL not refused: ${badUrl.out}`);
     const noOut = runConvert(["fetch", "https://example.test/"], { root: TMP, stubs: [], config: {} });
     assert(noOut.code === 1 && noOut.out.includes("--out"), `missing --out not named: ${noOut.out}`);
+  });
+
+  await testAsync("T831/REQ-676: crawl reports discovered, visited, not-requested, and unvisited buckets", async () => {
+    const srv = await startFixtureServer((url) => {
+      if (url === "/robots.txt") return { headers: { "content-type": "text/plain" }, body: "User-agent: *\nDisallow: /blocked\n" };
+      if (url === "/") {
+        return {
+          body: fixturePage(
+            "Root",
+            `<h1>Root</h1><p>${FILLER}</p><p><strong>DC:</strong> 10</p>` +
+              `<p><a href="/blocked">blocked</a> <a href="/js">js</a> <a href="/second">second</a> <a href="/third">third</a></p>`,
+          ),
+        };
+      }
+      if (url === "/js") return { body: "<!doctype html><html><body><div id=\"app\"></div><script>document.write('x')</script></body></html>" };
+      if (url === "/second") return { body: fixturePage("Second", `<h1>Second</h1><p>${FILLER}</p><table><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></table>`) };
+      if (url === "/third") return { body: fixturePage("Third", `<h1>Third</h1><p>${FILLER}</p>`) };
+      return { status: 404, body: "missing" };
+    });
+    try {
+      const result = await fetchWebSource(srv.base + "/", { delayMs: 0, retries: 0, maxPages: 2 });
+      const crawl = result.snapshot.crawl;
+      assert(Boolean(crawl), "crawl accounting missing from snapshot");
+      const path = (url: string) => new URL(url).pathname;
+      assert(crawl!.discovered.map(path).includes("/blocked") && crawl!.discovered.map(path).includes("/third"), `discovered bucket incomplete: ${crawl!.discovered.join(",")}`);
+      assert(crawl!.visited.map(path).includes("/") && crawl!.visited.map(path).includes("/js") && crawl!.visited.map(path).includes("/second"), `visited bucket wrong: ${crawl!.visited.join(",")}`);
+      assert(!crawl!.visited.map(path).includes("/third"), "unvisited URL was visited");
+      assert(crawl!.not_requested.some((entry) => path(entry.url) === "/blocked" && entry.reason === "robots-disallowed"), `not_requested bucket wrong: ${JSON.stringify(crawl!.not_requested)}`);
+      assert(crawl!.unvisited.map(path).includes("/third"), `unvisited bucket wrong: ${crawl!.unvisited.join(",")}`);
+      assert(crawl!.mechanical_pages_visited === 2 && crawl!.page_budget === 2 && crawl!.page_budget_exhausted, `mechanical-page budget semantics wrong: ${JSON.stringify(crawl)}`);
+      assert(result.snapshot.total_pages_available === crawl!.discovered.length, "total_pages_available should count discovered URLs");
+      const decisions = renderWebDecisions(result.snapshot);
+      assert(decisions.includes("Crawl buckets") && decisions.includes("Mechanical-page budget"), `crawl buckets not rendered:\n${decisions}`);
+    } finally {
+      await srv.close();
+    }
+  });
+
+  test("T831/REQ-676: license extraction is line-bounded and records its source line", () => {
+    const multiline = `<a\n rel="license"\n href="https://example.test/license">CC BY 4.0</a>\n<meta name="license" content="CC BY 4.0">`;
+    const meta = extractDeclaredLicense(multiline);
+    assert(meta.declared_license === "CC BY 4.0" && meta.source === "meta" && meta.line === 4 && meta.line_bounded, `multiline anchor was not line-bounded: ${JSON.stringify(meta)}`);
+    const link = extractDeclaredLicense(`<head>\n<link rel="license" href="https://example.test/license">\n</head>`);
+    assert(link.declared_license === "https://example.test/license" && link.source === "link" && link.line === 2, `link extraction provenance wrong: ${JSON.stringify(link)}`);
+    const unclosed = extractDeclaredLicense(`<a rel="license" href="x">CC BY 4.0 <span>more</span>`);
+    assert(unclosed.declared_license === null && unclosed.source === null, `unclosed anchor crossed lines: ${JSON.stringify(unclosed)}`);
+  });
+
+  await testAsync("T831/REQ-676: source selection fallback is recorded in the snapshot and decisions", async () => {
+    const srv = await startFixtureServer((url) => {
+      if (url === "/robots.txt") return { status: 404 };
+      if (url === "/") return { body: fixturePage("Selected", `<h1>Selected</h1><p>${FILLER}</p><p><strong>DC:</strong> 10</p>`) };
+      return { status: 404, body: "missing" };
+    });
+    try {
+      const fetched = await fetchWebSource(srv.base + "/", {
+        delayMs: 0,
+        retries: 0,
+        sourceSelection: { primary: "https://primary.example/", reason: "primary served a JavaScript-only shell" },
+      });
+      const selection = fetched.snapshot.source_selection;
+      assert(selection?.primary === "https://primary.example/" && selection.selected === srv.base + "/", `source selection wrong: ${JSON.stringify(selection)}`);
+      if (!selection) throw new Error("source selection missing");
+      assert(selection.fallback_used && selection.reason.includes("JavaScript-only"), `fallback not recorded: ${JSON.stringify(selection)}`);
+      assert(fetched.snapshot.license_extraction?.line_bounded === true && fetched.snapshot.license_extraction.source === null, "license extraction metadata missing");
+      const decisions = renderWebDecisions(fetched.snapshot);
+      assert(decisions.includes("Source selection: primary https://primary.example/") && decisions.includes("fallback_used=true"), `source selection not rendered:\n${decisions}`);
+    } finally {
+      await srv.close();
+    }
+  });
+
+  await testAsync("T831/REQ-676: snapshot annotation stages to a derived writable directory with trusted freshness and atomic swap", async () => {
+    const srv = await startFixtureServer((url) => {
+      if (url === "/robots.txt") return { status: 404 };
+      if (url === "/") return { body: fixturePage("Pinned", `<h1>Pinned</h1><p>${FILLER}</p><p><strong>DC:</strong> 10</p>`) };
+      return { status: 404, body: "missing" };
+    });
+    const sourceDir = join(TMP, "pinned-source");
+    const targetDir = join(TMP, "derived-annotation");
+    try {
+      const fetched = await fetchWebSource(srv.base + "/", { delayMs: 0, retries: 0 });
+      writeWebSnapshot(sourceDir, fetched);
+      const snapshotBefore = readFileSync(join(sourceDir, "web-snapshot.json"), "utf-8");
+      const pageBefore = readFileSync(join(sourceDir, fetched.snapshot.pages.find((p) => p.path)!.path), "utf-8");
+      const first = stageWebAnnotation(sourceDir, targetDir, { slug: "pinned-fixture" });
+      assert(!first.reused && /^[0-9a-f]{64}$/.test(first.annotation_freshness_sha256), `first staging result wrong: ${JSON.stringify(first)}`);
+      assert(existsSync(join(targetDir, "source", "pinned-fixture.md")) && existsSync(join(targetDir, "DECISIONS.web.md")) && existsSync(join(targetDir, "annotation_manifest.json")), "derived annotation outputs missing");
+      assert(readFileSync(join(sourceDir, "web-snapshot.json"), "utf-8") === snapshotBefore, "source snapshot metadata mutated");
+      assert(readFileSync(join(sourceDir, fetched.snapshot.pages.find((p) => p.path)!.path), "utf-8") === pageBefore, "source page mutated");
+      assert(!existsSync(join(sourceDir, "source")) && !existsSync(join(sourceDir, "DECISIONS.web.md")), "source snapshot received annotation files");
+      const reused = stageWebAnnotation(sourceDir, targetDir, { slug: "pinned-fixture" });
+      assert(reused.reused && reused.annotation_freshness_sha256 === first.annotation_freshness_sha256, "trusted freshness hash did not reuse the fresh target");
+      writeFileSync(join(targetDir, "source", "pinned-fixture.md"), "tampered\n");
+      const restaged = stageWebAnnotation(sourceDir, targetDir, { slug: "pinned-fixture" });
+      assert(!restaged.reused && restaged.markdown.includes("Pinned"), "tampered derived annotation was not restaged");
+      assert(readFileSync(join(targetDir, "source", "pinned-fixture.md"), "utf-8") === first.markdown, "restaged markdown differs");
+      assert(readFileSync(join(sourceDir, "web-snapshot.json"), "utf-8") === snapshotBefore, "source snapshot changed during restage");
+
+      // Swap failure restores the prior derived directory.
+      const oldMarkdown = readFileSync(join(targetDir, "source", "pinned-fixture.md"), "utf-8");
+      writeFileSync(join(sourceDir, "ruleset.json"), "{\"name\":\"Pinned Fixture\"}\n");
+      let calls = 0;
+      let swapError = "";
+      try {
+        stageWebAnnotation(sourceDir, targetDir, {
+          slug: "pinned-fixture",
+          copyFiles: ["ruleset.json"],
+          renameImpl: (from, to) => {
+            calls++;
+            if (from.includes(".staging-")) throw new Error("simulated swap failure");
+            renameSync(from, to);
+          },
+        });
+      } catch (error) {
+        swapError = (error as Error).message;
+      }
+      assert(calls >= 2 && swapError.includes("simulated swap failure"), `swap failure not exercised: calls=${calls} error=${swapError}`);
+      assert(readFileSync(join(targetDir, "source", "pinned-fixture.md"), "utf-8") === oldMarkdown, "swap failure did not restore the prior target");
+    } finally {
+      await srv.close();
+    }
+  });
+
+  await testAsync("T831/REQ-676: snapshot intake refuses invalid slugs, traversal paths, and symlinked pages", async () => {
+    const makeSnapshot = (dir: string, pagePath: string, pageBody: string, slug = "safe-slug") => {
+      mkdirSync(join(dir, "pages"), { recursive: true });
+      const pageHash = sha256(pageBody);
+      const pages = [{ url: "https://example.test/", path: pagePath, status: 200, bytes: pageBody.length, content_type: "text/html", classification: "mechanical", mechanical_indicators: 1, sha256: pageHash, js_dependent: false, skipped_reason: null, title: "T" }];
+      const snapshot = {
+        schema_version: 1, source_url: "https://example.test/", slug, fetched_at: "2026-01-01T00:00:00.000Z", crawler: "test",
+        protocol: { delay_ms: 0, max_retries: 0, backoff_ms: [], timeout_ms: 1000, max_depth: 1, max_pages: 1, max_bytes: 1000, dynamic_text_floor: 500, consecutive_failure_limit: 3, chrome_fingerprint_lines: 20 },
+        pages, skipped: [], declared_license: null, attribution: null, chrome_stripped_elements: {}, chrome_dedup_line_count: 0, boilerplate_line_count: 0,
+        page_budget_exhausted: false, total_pages_available: 1, snapshot_sha256: sha256(JSON.stringify(pages.map((p) => ({ url: p.url, sha256: p.sha256 })))),
+      };
+      writeFileSync(join(dir, "web-snapshot.json"), JSON.stringify(snapshot, null, 2) + "\n");
+    };
+    const traversal = join(TMP, "bad-traversal");
+    makeSnapshot(traversal, "../outside.html", "outside");
+    let traversalMessage = "";
+    try { readWebSnapshot(traversal); } catch (error) { traversalMessage = (error as Error).message; }
+    assert(traversalMessage.includes("escapes the snapshot directory"), `traversal not refused: ${traversalMessage}`);
+
+    const symlinkDir = join(TMP, "bad-symlink");
+    const outsideFile = join(TMP, "outside-page.html");
+    writeFileSync(outsideFile, "outside page body");
+    makeSnapshot(symlinkDir, "pages/0000.html", "outside page body");
+    symlinkSync(outsideFile, join(symlinkDir, "pages", "0000.html"));
+    let symlinkMessage = "";
+    try { readWebSnapshot(symlinkDir); } catch (error) { symlinkMessage = (error as Error).message; }
+    assert(symlinkMessage.includes("symbolic link"), `symlink not refused: ${symlinkMessage}`);
+
+    const valid = join(TMP, "valid-slug-source");
+    makeSnapshot(valid, "pages/0000.html", "body");
+    writeFileSync(join(valid, "pages", "0000.html"), "body");
+    let slugMessage = "";
+    try { await stageWebAnnotation(valid, join(TMP, "bad-slug-target"), { slug: "Bad_Slug" }); } catch (error) { slugMessage = (error as Error).message; }
+    assert(slugMessage.includes("invalid web slug"), `invalid slug not refused: ${slugMessage}`);
   });
 
   await testAsync("T831/REQ-676: convert-source fetch CLI writes snapshot, markdown, and DECISIONS.web.md", async () => {

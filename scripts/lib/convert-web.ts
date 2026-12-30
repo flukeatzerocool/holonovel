@@ -6,8 +6,17 @@
 // snapshot performs no network. Declared license/attribution are recorded
 // verbatim (or null) and never validated or refused.
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { deriveAnchor } from "../../holonovel/src/core/anchors.js";
 import { contentFidelity, renderMarkdownTable, tableStructureFidelity, type TableFidelityResult } from "./convert-pdf.js";
 import { sha256 } from "./hash.js";
@@ -23,6 +32,11 @@ export const WEB_DYNAMIC_TEXT_FLOOR = 500;
 export const WEB_CONSECUTIVE_FAILURE_LIMIT = 3;
 export const WEB_CHROME_FINGERPRINT_LINES = 20;
 export const WEB_CRAWLER_VERSION = "holonovel-convert-web/1";
+export const WEB_SLUG_RE = /^[a-z0-9][a-z0-9-]{1,63}$/;
+
+export function isValidWebSlug(slug: string): boolean {
+  return typeof slug === "string" && WEB_SLUG_RE.test(slug);
+}
 
 export interface WebFetchOptions {
   slug?: string;
@@ -34,6 +48,33 @@ export interface WebFetchOptions {
   maxBytes?: number;
   sleep?: (ms: number) => Promise<void>;
   fetchImpl?: typeof fetch;
+  // REQ-676 — operator source-selection provenance. When `primary` differs from
+  // the selected start URL the snapshot records a fallback selection.
+  sourceSelection?: { primary?: string; reason?: string };
+}
+
+export interface WebSourceSelection {
+  primary: string;
+  selected: string;
+  fallback_used: boolean;
+  reason: string;
+}
+
+export interface WebLicenseExtraction {
+  source: "link" | "anchor" | "meta" | null;
+  line: number | null;
+  line_bounded: true;
+  declared_license: string | null;
+}
+
+export interface WebCrawlAccounting {
+  discovered: string[];
+  visited: string[];
+  not_requested: Array<{ url: string; reason: string }>;
+  unvisited: string[];
+  mechanical_pages_visited: number;
+  page_budget: number;
+  page_budget_exhausted: boolean;
 }
 
 export interface WebPageRecord {
@@ -84,6 +125,10 @@ export interface WebSnapshot {
   boilerplate_line_count: number;
   page_budget_exhausted: boolean;
   total_pages_available: number;
+  crawl?: WebCrawlAccounting;
+  source_selection?: WebSourceSelection;
+  license_extraction?: WebLicenseExtraction;
+  annotation_freshness_sha256?: string;
   snapshot_sha256: string;
 }
 
@@ -178,18 +223,51 @@ function extractTitle(html: string): string | null {
   return title || null;
 }
 
-function extractDeclaredLicense(html: string): string | null {
-  const link = html.match(/<link[^>]+rel=["']license["'][^>]*>/i)?.[0]
-    ?? html.match(/<a[^>]+rel=["']license["'][^>]*>([\s\S]*?)<\/a>/i)?.[0] ?? "";
-  if (link) {
-    const text = visibleText(link);
-    if (text) return text;
-    const href = link.match(/href=["']([^"']+)["']/i)?.[1];
-    if (href) return href;
+function attrValue(tag: string, name: string): string | null {
+  const match = tag.match(new RegExp(`\\b${name}\\s*=\\s*["']([^"']*)["']`, "i"));
+  return match ? decodeEntities(match[1]!).trim() : null;
+}
+
+// REQ-676 / S-2 — license extraction is line-bounded: only a single HTML line
+// is inspected at a time, and an anchor must close on that same line. Returns
+// the declaration plus the extraction provenance (source kind and 1-based line).
+export function extractDeclaredLicense(html: string): WebLicenseExtraction {
+  const lines = html.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!;
+    for (const match of line.matchAll(/<link\b[^>]*>/gi)) {
+      const tag = match[0];
+      if ((attrValue(tag, "rel") ?? "").toLowerCase() === "license") {
+        const href = attrValue(tag, "href");
+        if (href) {
+          return { source: "link", line: i + 1, line_bounded: true, declared_license: href };
+        }
+      }
+    }
+    for (const match of line.matchAll(/<a\b[^>]*>([^<]*)<\/a>/gi)) {
+      const tag = match[0].match(/^<a\b[^>]*>/i)?.[0] ?? "";
+      if ((attrValue(tag, "rel") ?? "").toLowerCase() === "license") {
+        const text = decodeEntities(match[1] ?? "").replace(/\s+/g, " ").trim();
+        const value = text || attrValue(tag, "href");
+        if (value) {
+          return { source: "anchor", line: i + 1, line_bounded: true, declared_license: value };
+        }
+      }
+    }
   }
-  const meta = html.match(/<meta[^>]+name=["']license["'][^>]+content=["']([^"']+)["']/i)?.[1]
-    ?? html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+name=["']license["']/i)?.[1];
-  return meta ? decodeEntities(meta).trim() || null : null;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!;
+    for (const match of line.matchAll(/<meta\b[^>]*>/gi)) {
+      const tag = match[0];
+      if ((attrValue(tag, "name") ?? "").toLowerCase() === "license") {
+        const content = attrValue(tag, "content");
+        if (content) {
+          return { source: "meta", line: i + 1, line_bounded: true, declared_license: content };
+        }
+      }
+    }
+  }
+  return { source: null, line: null, line_bounded: true, declared_license: null };
 }
 
 function extractAttribution(html: string): string | null {
@@ -301,33 +379,50 @@ export async function fetchWebSource(startUrl: string, options: WebFetchOptions 
   const pages: WebPageRecord[] = [];
   const skipped: WebSkipRecord[] = [];
   const seen = new Set<string>();
+  const discovered = new Set<string>([start]);
+  const enqueued = new Set<string>([start]);
+  const requested: string[] = [];
+  const notRequested: Array<{ url: string; reason: string }> = [];
   const queue: Array<{ url: string; depth: number }> = [{ url: start, depth: 0 }];
   let consecutiveFailures = 0;
+  let mechanicalPages = 0;
   let pageBudgetExhausted = false;
   let firstRequest = true;
   let declaredLicense: string | null = null;
+  let licenseExtraction: WebLicenseExtraction = {
+    source: null,
+    line: null,
+    line_bounded: true,
+    declared_license: null,
+  };
   let attribution: string | null = null;
+
+  const recordNotRequested = (url: string, reason: string): void => {
+    skipped.push({ url, reason, bytes: 0 });
+    notRequested.push({ url, reason });
+  };
 
   while (queue.length > 0) {
     const next = queue.shift()!;
     if (seen.has(next.url)) continue;
     if (next.depth > maxDepth) {
-      skipped.push({ url: next.url, reason: "max-depth", bytes: 0 });
+      recordNotRequested(next.url, "max-depth");
       continue;
     }
-    if (pages.filter((page) => page.status === 200 && !page.skipped_reason).length >= maxPages) {
-      pageBudgetExhausted = true;
-      break;
-    }
     if (nonContentUrl(next.url)) {
-      skipped.push({ url: next.url, reason: "non-content-url", bytes: 0 });
+      recordNotRequested(next.url, "non-content-url");
       continue;
     }
     if (!robotsAllows(disallow, next.url)) {
-      skipped.push({ url: next.url, reason: "robots-disallowed", bytes: 0 });
+      recordNotRequested(next.url, "robots-disallowed");
       continue;
     }
+    if (mechanicalPages >= maxPages) {
+      pageBudgetExhausted = true;
+      break;
+    }
     seen.add(next.url);
+    requested.push(next.url);
     if (!firstRequest && delayMs > 0) await sleep(delayMs);
     firstRequest = false;
 
@@ -349,9 +444,13 @@ export async function fetchWebSource(startUrl: string, options: WebFetchOptions 
     if (response.status >= 300 && response.status < 400) {
       const location = response.body;
       const target = location ? normalizeUrl(location, next.url) : null;
-      if (target && new URL(target).origin === origin && !nonContentUrl(target)) {
+      if (target && new URL(target).origin === origin) {
         skipped.push({ url: next.url, reason: `redirect:${response.status}`, bytes: 0 });
-        if (!seen.has(target)) queue.push({ url: target, depth: next.depth });
+        discovered.add(target);
+        if (!enqueued.has(target)) {
+          enqueued.add(target);
+          queue.push({ url: target, depth: next.depth });
+        }
       } else {
         skipped.push({ url: next.url, reason: "redirect-off-origin", bytes: 0 });
       }
@@ -425,13 +524,22 @@ export async function fetchWebSource(startUrl: string, options: WebFetchOptions 
       content_type: contentType || "text/html", classification: "mechanical",
       mechanical_indicators: indicators, sha256: pageHash, js_dependent: false, skipped_reason: null, title,
     });
+    mechanicalPages++;
     bodies.set(pagePath, html);
-    declaredLicense ??= extractDeclaredLicense(html);
+    if (licenseExtraction.declared_license === null) {
+      const extracted = extractDeclaredLicense(html);
+      if (extracted.declared_license !== null) {
+        licenseExtraction = extracted;
+        declaredLicense = extracted.declared_license;
+      }
+    }
     attribution ??= extractAttribution(html);
 
     for (const link of extractLinks(html, next.url)) {
       if (new URL(link).origin !== origin) continue;
-      if (seen.has(link) || nonContentUrl(link)) continue;
+      discovered.add(link);
+      if (enqueued.has(link)) continue;
+      enqueued.add(link);
       queue.push({ url: link, depth: next.depth + 1 });
     }
   }
@@ -439,6 +547,27 @@ export async function fetchWebSource(startUrl: string, options: WebFetchOptions 
   if (pageBudgetExhausted) {
     skipped.push({ url: queue[0]?.url ?? start, reason: "page-budget-exhausted", bytes: 0 });
   }
+  const notRequestedUrls = new Set(notRequested.map((entry) => entry.url));
+  const unvisited = [...discovered].filter((url) => !seen.has(url) && !notRequestedUrls.has(url));
+  const crawl: WebCrawlAccounting = {
+    discovered: [...discovered],
+    visited: requested,
+    not_requested: notRequested,
+    unvisited,
+    mechanical_pages_visited: mechanicalPages,
+    page_budget: maxPages,
+    page_budget_exhausted: pageBudgetExhausted,
+  };
+  const selectionPrimary = options.sourceSelection?.primary?.trim() || start;
+  const sourceSelection: WebSourceSelection = {
+    primary: selectionPrimary,
+    selected: start,
+    fallback_used: selectionPrimary !== start,
+    reason: options.sourceSelection?.reason?.trim()
+      || (selectionPrimary !== start
+        ? "fallback source selected after the primary was unavailable"
+        : "primary source selected"),
+  };
 
   const snapshot: WebSnapshot = {
     schema_version: 1,
@@ -466,10 +595,40 @@ export async function fetchWebSource(startUrl: string, options: WebFetchOptions 
     chrome_dedup_line_count: 0,
     boilerplate_line_count: 0,
     page_budget_exhausted: pageBudgetExhausted,
-    total_pages_available: pages.filter((page) => page.classification === "mechanical").length,
+    total_pages_available: discovered.size,
+    crawl,
+    source_selection: sourceSelection,
+    license_extraction: licenseExtraction,
     snapshot_sha256: computeSnapshotHash(pages),
   };
   return { snapshot, bodies };
+}
+
+function safeSnapshotPath(rootDir: string, relPath: string): string {
+  if (typeof relPath !== "string" || relPath.trim() === "" || relPath.includes("\0")) {
+    throw new Error(`web snapshot page path must be a non-empty relative path`);
+  }
+  if (isAbsolute(relPath)) {
+    throw new Error(`web snapshot page path '${relPath}' must be relative`);
+  }
+  const root = resolve(rootDir);
+  const target = resolve(root, relPath);
+  const rel = relative(root, target);
+  if (rel === "" || rel === ".." || rel.startsWith(".." + sep) || isAbsolute(rel)) {
+    throw new Error(`web snapshot page path '${relPath}' escapes the snapshot directory`);
+  }
+  return target;
+}
+
+function assertNoSymlinkEscape(rootDir: string, target: string, label: string): void {
+  if (!existsSync(target)) return;
+  const lst = lstatSync(target);
+  if (lst.isSymbolicLink()) throw new Error(`${label} must not be a symbolic link`);
+  const rootReal = realpathSync(rootDir);
+  const real = realpathSync(target);
+  if (real !== rootReal && !real.startsWith(rootReal + sep)) {
+    throw new Error(`${label} resolves outside the snapshot directory`);
+  }
 }
 
 export function writeWebSnapshot(outDir: string, result: FetchResult): void {
@@ -477,9 +636,10 @@ export function writeWebSnapshot(outDir: string, result: FetchResult): void {
   mkdirSync(join(outDir, "pages"), { recursive: true });
   for (const page of snapshot.pages) {
     if (!page.path) continue;
+    const target = safeSnapshotPath(outDir, page.path);
     const body = bodies.get(page.path);
     if (body === undefined) throw new Error(`web snapshot missing body for ${page.url}`);
-    writeFileSync(join(outDir, page.path), body);
+    writeFileSync(target, body);
   }
   writeFileSync(join(outDir, "web-snapshot.json"), JSON.stringify(snapshot, null, 2) + "\n");
 }
@@ -496,11 +656,15 @@ export function readWebSnapshot(dir: string): FetchResult {
   if (parsed.schema_version !== 1 || !Array.isArray(parsed.pages)) {
     throw new Error(`web snapshot unsupported schema at ${snapshotPath}`);
   }
+  if (typeof parsed.slug === "string" && !isValidWebSlug(parsed.slug)) {
+    throw new Error(`web snapshot invalid slug '${parsed.slug}'`);
+  }
   const bodies = new Map<string, string>();
   for (const page of parsed.pages) {
     if (!page.path) continue;
-    const bodyPath = join(dir, page.path);
+    const bodyPath = safeSnapshotPath(dir, page.path);
     if (!existsSync(bodyPath)) throw new Error(`web snapshot missing page body: ${page.path}`);
+    assertNoSymlinkEscape(dir, bodyPath, `web snapshot page body '${page.path}'`);
     const body = readFileSync(bodyPath, "utf-8");
     if (sha256(body) !== page.sha256) {
       throw new Error(`web snapshot hash mismatch for ${page.url} (${page.path})`);
@@ -751,9 +915,47 @@ export interface AnnotateWebResult {
   chrome_dedup_line_count: number;
 }
 
-export function annotateWebSnapshot(dir: string, options: { slug?: string } = {}): AnnotateWebResult {
-  const { snapshot, bodies } = readWebSnapshot(dir);
-  const slug = options.slug ?? snapshot.slug ?? defaultWebSlug(snapshot.source_url);
+export interface AnnotationManifest {
+  schema_version: 1;
+  slug: string;
+  source_snapshot_sha256: string;
+  markdown_sha256: string;
+  decisions_sha256: string;
+  copied_files: Record<string, string>;
+  freshness_sha256: string;
+}
+
+export interface StageWebAnnotationOptions {
+  slug?: string;
+  copyFiles?: string[];
+  // Test seam: defaults to fs.renameSync for the atomic swap.
+  renameImpl?: (from: string, to: string) => void;
+}
+
+export interface StageWebAnnotationResult extends AnnotateWebResult {
+  source_snapshot_sha256: string;
+  annotation_freshness_sha256: string;
+  reused: boolean;
+}
+
+export function computeAnnotationFreshness(
+  sourceSnapshotSha256: string,
+  slug: string,
+  markdown: string,
+  decisions: string,
+  copiedFiles: Record<string, string> = {},
+): string {
+  return sha256(JSON.stringify({
+    schema_version: 1,
+    slug,
+    source_snapshot_sha256: sourceSnapshotSha256,
+    markdown_sha256: sha256(markdown),
+    decisions_sha256: sha256(decisions),
+    copied_files: Object.fromEntries(Object.entries(copiedFiles).sort(([a], [b]) => a.localeCompare(b))),
+  }));
+}
+
+function buildWebAnnotation(snapshot: WebSnapshot, bodies: Map<string, string>, slug: string) {
   const anchors = new Set<string>();
   const strippedCounts: Record<string, number> = {};
   const pageMarkdowns: Array<{ url: string; title: string | null; sha256: string; lines: string[] }> = [];
@@ -811,7 +1013,6 @@ export function annotateWebSnapshot(dir: string, options: { slug?: string } = {}
     parts.push(body);
   }
   const markdown = parts.join("\n\n") + "\n";
-
   const updated: WebSnapshot = {
     ...snapshot,
     slug,
@@ -819,22 +1020,185 @@ export function annotateWebSnapshot(dir: string, options: { slug?: string } = {}
     chrome_dedup_line_count: dedupLineCount,
     boilerplate_line_count: boilerplateLineCount,
   };
+  const decisions = renderWebDecisions(updated);
+  return {
+    markdown,
+    decisions,
+    updated,
+    pageCount: pageMarkdowns.length,
+    strippedCounts,
+    boilerplateLineCount,
+    dedupLineCount,
+  };
+}
+
+export function annotateWebSnapshot(dir: string, options: { slug?: string } = {}): AnnotateWebResult {
+  const { snapshot, bodies } = readWebSnapshot(dir);
+  const slug = options.slug ?? snapshot.slug ?? defaultWebSlug(snapshot.source_url);
+  if (!isValidWebSlug(slug)) throw new Error(`invalid web slug '${slug}'`);
+  const built = buildWebAnnotation(snapshot, bodies, slug);
+  const freshness = computeAnnotationFreshness(snapshot.snapshot_sha256, slug, built.markdown, built.decisions);
+  const updated: WebSnapshot = { ...built.updated, annotation_freshness_sha256: freshness };
   writeFileSync(join(dir, "web-snapshot.json"), JSON.stringify(updated, null, 2) + "\n");
   mkdirSync(join(dir, "source"), { recursive: true });
   const outputPath = join(dir, "source", `${slug}.md`);
-  writeFileSync(outputPath, markdown);
+  writeFileSync(outputPath, built.markdown);
   const decisionsPath = join(dir, "DECISIONS.web.md");
-  writeFileSync(decisionsPath, renderWebDecisions(updated));
-
+  writeFileSync(decisionsPath, built.decisions);
+  const manifest: AnnotationManifest = {
+    schema_version: 1,
+    slug,
+    source_snapshot_sha256: snapshot.snapshot_sha256,
+    markdown_sha256: sha256(built.markdown),
+    decisions_sha256: sha256(built.decisions),
+    copied_files: {},
+    freshness_sha256: freshness,
+  };
+  writeFileSync(join(dir, "annotation_manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
   return {
-    markdown,
+    markdown: built.markdown,
     output_path: outputPath,
     decisions_path: decisionsPath,
-    page_count: pageMarkdowns.length,
+    page_count: built.pageCount,
     skipped_count: updated.skipped.length,
-    chrome_stripped_elements: strippedCounts,
-    boilerplate_line_count: boilerplateLineCount,
-    chrome_dedup_line_count: dedupLineCount,
+    chrome_stripped_elements: built.strippedCounts,
+    boilerplate_line_count: built.boilerplateLineCount,
+    chrome_dedup_line_count: built.dedupLineCount,
+  };
+}
+
+function reusableAnnotation(
+  targetDir: string,
+  slug: string,
+  sourceSnapshotSha256: string,
+  freshness: string,
+  copiedFiles: Record<string, string>,
+): StageWebAnnotationResult | null {
+  try {
+    const manifest = JSON.parse(readFileSync(join(targetDir, "annotation_manifest.json"), "utf-8")) as AnnotationManifest;
+    if (manifest.schema_version !== 1 || manifest.slug !== slug) return null;
+    if (manifest.source_snapshot_sha256 !== sourceSnapshotSha256 || manifest.freshness_sha256 !== freshness) return null;
+    const currentCopies = manifest.copied_files ?? {};
+    const expectedNames = Object.keys(copiedFiles).sort();
+    if (JSON.stringify(Object.keys(currentCopies).sort()) !== JSON.stringify(expectedNames)) return null;
+    for (const name of expectedNames) if (currentCopies[name] !== copiedFiles[name]) return null;
+    const markdownPath = join(targetDir, "source", `${slug}.md`);
+    const decisionsPath = join(targetDir, "DECISIONS.web.md");
+    if (!existsSync(markdownPath) || !existsSync(decisionsPath)) return null;
+    const markdown = readFileSync(markdownPath, "utf-8");
+    const decisions = readFileSync(decisionsPath, "utf-8");
+    if (sha256(markdown) !== manifest.markdown_sha256) return null;
+    if (sha256(decisions) !== manifest.decisions_sha256) return null;
+    const reread = readWebSnapshot(targetDir);
+    if (reread.snapshot.snapshot_sha256 !== sourceSnapshotSha256) return null;
+    return {
+      markdown,
+      output_path: markdownPath,
+      decisions_path: decisionsPath,
+      page_count: reread.snapshot.pages.filter((page) => page.classification === "mechanical" && page.path).length,
+      skipped_count: reread.snapshot.skipped.length,
+      chrome_stripped_elements: reread.snapshot.chrome_stripped_elements ?? {},
+      boilerplate_line_count: reread.snapshot.boilerplate_line_count ?? 0,
+      chrome_dedup_line_count: reread.snapshot.chrome_dedup_line_count ?? 0,
+      source_snapshot_sha256: sourceSnapshotSha256,
+      annotation_freshness_sha256: freshness,
+      reused: true,
+    };
+  } catch {
+    // Any missing or corrupted derived directory is restaged from the pinned source.
+    return null;
+  }
+}
+
+// REQ-676 / C-5 — stage annotation of a (possibly read-only) snapshot into a
+// derived writable directory with an atomic swap. The source snapshot is never
+// written; the derived directory records a trusted freshness hash over the
+// source snapshot hash and the annotation outputs.
+export function stageWebAnnotation(
+  sourceDir: string,
+  targetDir: string,
+  options: StageWebAnnotationOptions = {},
+): StageWebAnnotationResult {
+  const { snapshot, bodies } = readWebSnapshot(sourceDir);
+  const slug = options.slug ?? snapshot.slug ?? defaultWebSlug(snapshot.source_url);
+  if (!isValidWebSlug(slug)) throw new Error(`invalid web slug '${slug}'`);
+  const built = buildWebAnnotation(snapshot, bodies, slug);
+  const copiedFiles: Record<string, string> = {};
+  const copyContents: Array<{ name: string; content: Buffer }> = [];
+  for (const name of options.copyFiles ?? []) {
+    if (basename(name) !== name) throw new Error(`copyFiles entry '${name}' must be a plain file name`);
+    const sourceFile = join(sourceDir, name);
+    if (!existsSync(sourceFile)) continue;
+    const content = readFileSync(sourceFile);
+    copiedFiles[name] = sha256(content.toString("utf-8"));
+    copyContents.push({ name, content });
+  }
+  const freshness = computeAnnotationFreshness(snapshot.snapshot_sha256, slug, built.markdown, built.decisions, copiedFiles);
+  const existing = reusableAnnotation(targetDir, slug, snapshot.snapshot_sha256, freshness, copiedFiles);
+  if (existing) return existing;
+
+  const staging = `${targetDir}.staging-${process.pid}`;
+  const rename = options.renameImpl ?? renameSync;
+  rmSync(staging, { recursive: true, force: true });
+  try {
+    mkdirSync(join(staging, "pages"), { recursive: true });
+    for (const page of snapshot.pages) {
+      if (!page.path) continue;
+      const body = bodies.get(page.path);
+      if (body === undefined) throw new Error(`web snapshot missing body for ${page.url}`);
+      const target = safeSnapshotPath(staging, page.path);
+      mkdirSync(dirname(target), { recursive: true });
+      writeFileSync(target, body);
+    }
+    const updated: WebSnapshot = { ...built.updated, annotation_freshness_sha256: freshness };
+    writeFileSync(join(staging, "web-snapshot.json"), JSON.stringify(updated, null, 2) + "\n");
+    mkdirSync(join(staging, "source"), { recursive: true });
+    writeFileSync(join(staging, "source", `${slug}.md`), built.markdown);
+    writeFileSync(join(staging, "DECISIONS.web.md"), built.decisions);
+    for (const extra of copyContents) writeFileSync(join(staging, extra.name), extra.content);
+    const manifest: AnnotationManifest = {
+      schema_version: 1,
+      slug,
+      source_snapshot_sha256: snapshot.snapshot_sha256,
+      markdown_sha256: sha256(built.markdown),
+      decisions_sha256: sha256(built.decisions),
+      copied_files: copiedFiles,
+      freshness_sha256: freshness,
+    };
+    writeFileSync(join(staging, "annotation_manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
+
+    mkdirSync(dirname(resolve(targetDir)), { recursive: true });
+    if (existsSync(targetDir)) {
+      const backup = `${targetDir}.previous-${process.pid}`;
+      rmSync(backup, { recursive: true, force: true });
+      rename(targetDir, backup);
+      try {
+        rename(staging, targetDir);
+      } catch (error) {
+        try { rename(backup, targetDir); } catch { /* restoration attempted; original error wins */ }
+        rmSync(staging, { recursive: true, force: true });
+        throw error;
+      }
+      rmSync(backup, { recursive: true, force: true });
+    } else {
+      rename(staging, targetDir);
+    }
+  } catch (error) {
+    rmSync(staging, { recursive: true, force: true });
+    throw error;
+  }
+  return {
+    markdown: built.markdown,
+    output_path: join(targetDir, "source", `${slug}.md`),
+    decisions_path: join(targetDir, "DECISIONS.web.md"),
+    page_count: built.pageCount,
+    skipped_count: snapshot.skipped.length,
+    chrome_stripped_elements: built.strippedCounts,
+    boilerplate_line_count: built.boilerplateLineCount,
+    chrome_dedup_line_count: built.dedupLineCount,
+    source_snapshot_sha256: snapshot.snapshot_sha256,
+    annotation_freshness_sha256: freshness,
+    reused: false,
   };
 }
 
@@ -919,9 +1283,20 @@ export function renderWebDecisions(snapshot: WebSnapshot): string {
         : "none"
     }`,
   );
+  if (snapshot.source_selection) {
+    lines.push(
+      `- Source selection: primary ${snapshot.source_selection.primary}; selected ${snapshot.source_selection.selected}; fallback_used=${snapshot.source_selection.fallback_used}; reason: ${snapshot.source_selection.reason}`,
+    );
+  }
   lines.push(
     `- Declared license: ${snapshot.declared_license ?? "none declared"}`,
   );
+  if (snapshot.license_extraction) {
+    const extraction = snapshot.license_extraction;
+    lines.push(
+      `- License extraction: line-bounded=${extraction.line_bounded}; source=${extraction.source ?? "none"}; line=${extraction.line ?? "none"}`,
+    );
+  }
   lines.push(`- Attribution: ${snapshot.attribution ?? "none declared"}`);
   lines.push("");
   lines.push("## Section 6 — Conversion log", "");
@@ -933,10 +1308,27 @@ export function renderWebDecisions(snapshot: WebSnapshot): string {
   );
   lines.push(`- Chrome dedup lines: ${snapshot.chrome_dedup_line_count}`);
   lines.push(`- Cross-page boilerplate lines: ${snapshot.boilerplate_line_count}`);
+  if (snapshot.crawl) {
+    const crawl = snapshot.crawl;
+    lines.push(
+      `- Crawl buckets: discovered ${crawl.discovered.length}; visited ${crawl.visited.length}; not-requested ${crawl.not_requested.length}; unvisited ${crawl.unvisited.length}`,
+    );
+    lines.push(
+      `- Mechanical-page budget: visited ${crawl.mechanical_pages_visited}/${crawl.page_budget}; exhausted=${crawl.page_budget_exhausted}`,
+    );
+    if (crawl.not_requested.length > 0) {
+      lines.push(
+        `- Not requested: ${crawl.not_requested.map((entry) => `${entry.url} (${entry.reason})`).join(", ")}`,
+      );
+    }
+    if (crawl.unvisited.length > 0) {
+      lines.push(`- Unvisited: ${crawl.unvisited.join(", ")}`);
+    }
+  }
   lines.push(
     `- [page-budget-exhausted]: ${
       snapshot.page_budget_exhausted
-        ? `yes (budget ${snapshot.protocol.max_pages}; available ${snapshot.total_pages_available})`
+        ? `yes (budget ${snapshot.protocol.max_pages}; discovered ${snapshot.total_pages_available})`
         : "no"
     }`,
   );

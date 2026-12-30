@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-29 — #117 remediation Increment 4: web intake and replay
+
+Make snapshot intake read-only and staged, record crawl accounting and source/license provenance, and harden update replay.
+
+- Refactor `scripts/lib/convert-web.ts` so `stageWebAnnotation` writes annotation into a derived writable directory with atomic swap, a trusted freshness hash over source snapshot and outputs, reuse verification, and restoration on swap failure; `readWebSnapshot` validates slugs, relative page paths, traversal, and symlinked page bodies.
+- Add crawl accounting buckets (discovered, visited, not-requested, unvisited) with mechanical-page budget semantics, line-bounded license extraction provenance, and operator source-selection fallback records to the snapshot and `DECISIONS.web.md`.
+- Update `scripts/build-ruleset.ts` and `scripts/lib/ruleset-registry.ts` so snapshot intakes keep the pinned snapshot and record annotation directory/freshness/source selection, copy durable parts into the derived directory when present so the built-in emitter wins, and reject invalid slugs before staging.
+- Update `scripts/update.ts` so dry-run stays read-only, a web snapshot hash mismatch defers rebuild with a named reason, and a matched durable-parts recipe rebuild records the parts-aware source hash.
+- Add source-selection and line-bounded license-extraction fields to `docs/ruleset-evaluation.md` and `docs/ruleset-evaluation-template.json`; add synthetic fixtures in `scripts/test-convert-tooling.ts`, `scripts/test-convert-build-pipeline.ts`, and `holonovel/scripts/test-update-workflow.ts`; close C-5, C-4, S-1, and S-2 in `spec/audit/review-register.md`.
+- Verified with `npm run test:convert-tooling` (41 passed), `npm run test:convert-build-pipeline` (9 passed), `npm --prefix holonovel run test:update-workflow` (39 passed), and `npm run check:fast`; no numeric cutoff adopted and preserved dirty edits left unstaged.
+
 ## 2026-12-29 — #117 remediation Increment 3: source-anchor citations
 
 Carry source file, heading path, and line range on search/lookup results, resolve legacy heading-path and canonical anchors, and preserve REQ-061 source-block labels.
