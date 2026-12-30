@@ -1,6 +1,6 @@
 # DECISIONS.md — holonovel MCP Server
 
-**Spec hash:** fa8f922fdf6aab87bb9a015b4bf88c511d0b8c0312677b7f2656b39816adb695
+**Spec hash:** d64e19e65b5648a47a045bdb30442f85b1f5ef6032d1f1e0348635e7feb3a77f
 
 **Recorded tool budget:** 37 listed (249 canonical actions; 4 retired hidden tools + 1 retired hidden action carrying 54 tombstone declarations) (REQ-429, REQ-581)
 
@@ -1489,6 +1489,43 @@ that carries it.
   Build invocation; its emitter exists only after the Build workflow authors
   it. Registered slugs with a committed or recorded emitter are invoked
   directly.
+
+### Holonovel Spec Update — 2026-12-30 (#117 remediation Increment 6: diagnostics, links, and table modeling)
+
+- **Delta class:** minor. Changed surfaces: #117 remediation Increment 6: diagnostics, links, and table modeling; #117 remediation Increment 5: evaluation protocol and manifest validation; #117 remediation Increment 4: web intake and replay; #117 remediation Increment 3: source-anchor citations; #117 remediation Increment 2: full-heading index and T360.
+- **Fingerprint delta:** full — changed: source, config, lockfile, extraction; unchanged: surfaces; reused: surfaces; evidence: reconciliation record (16 changed REQ). Prior spec fa8f922f → current d64e19e6.
+
+- **Scoping advice:** typecheck then Pattern Buffer sub-workflows for the changed surfaces; dependency reinstall and typecheck only; re-index generation data only, reusing prior extraction output
+
+| REQ | Disposition | Evidence |
+|---|---|---|
+| REQ-327c | implemented | bucket C (cited, exercised) |
+| REQ-452 | implemented | bucket E with exercised tests on record |
+| REQ-551 | implemented | bucket E with exercised tests on record |
+| REQ-553 | implemented | bucket C (cited, exercised) |
+| REQ-559a | implemented | bucket E with exercised tests on record |
+| REQ-562 | implemented | bucket E with exercised tests on record |
+| REQ-563 | implemented | bucket E with exercised tests on record |
+| REQ-567 | implemented | bucket C (cited, exercised) |
+| REQ-578 | implemented | bucket C (cited, exercised) |
+| REQ-670 | implemented | bucket E with exercised tests on record |
+| REQ-671 | implemented | bucket E with exercised tests on record |
+| REQ-672 | implemented | bucket C (cited, exercised) |
+| REQ-673 | implemented | bucket C (cited, exercised) |
+| REQ-674 | implemented | bucket C (cited, exercised) |
+| REQ-675 | implemented | bucket E with exercised tests on record |
+| REQ-676 | implemented | bucket E with exercised tests on record |
+
+| Component | Prior | Current |
+|---|---|---|
+| source | `8d9b35841025d977…` | `f9811a1325dbdc46…` |
+| config | `7b72c94bc675994e…` | `5bc975ca9f7fd39f…` |
+| lockfile | `523fe09afee6a23c…` | `b81fb06291155a0a…` |
+| extraction | `16d4c5de3d71ff98…` | `718bf14c8be67c74…` |
+| surfaces | `2b7b56171d204e25…` | `2b7b56171d204e25…` |
+- **Verification:** Gates: full check suite passed; server harness suite ran in the build-order full check suite; spec SHA d64e19e65b5648a47a045bdb30442f85b1f5ef6032d1f1e0348635e7feb3a77f; deploy verification is the deploy stage (REQ-418).
+
+<!-- @spec-update:d64e19e65b5648a47a045bdb30442f85b1f5ef6032d1f1e0348635e7feb3a77f -->
 
 ### Holonovel Spec Update — 2026-12-23 (Clear the open increment count)
 
