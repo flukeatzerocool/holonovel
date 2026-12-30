@@ -1238,6 +1238,74 @@ await withTempRoot("convert-tooling-", async (TMP) => {
     assert(tamperMessage.includes("hash mismatch"), `tampered body not refused: ${tamperMessage}`);
   });
 
+  await testAsync("T831/REQ-676: repeated table rows, separators, and index lists survive boilerplate stripping", async () => {
+    const sharedNote = "The same site note appears on every synthetic page.";
+    const page = (name: string, link: string) =>
+      fixturePage(
+        name,
+        `<h1>${name}</h1><p>${FILLER}</p><p>${sharedNote}</p>` +
+          `<table><tr><th>Key</th><th>Value</th></tr><tr><td>Shared</td><td>Row</td></tr></table>` +
+          `<ol><li>Index Entry</li></ol>${link}`,
+        { chrome: false },
+      );
+    const srv = await startFixtureServer((url) => {
+      if (url === "/robots.txt") return { status: 404 };
+      if (url === "/") return { body: page("First Page", `<p><a href="/two">two</a></p>`) };
+      if (url === "/two") return { body: page("Second Page", `<p><a href="/three">three</a></p>`) };
+      if (url === "/three") return { body: page("Third Page", "") };
+      return { status: 404, body: "missing" };
+    });
+    const dir = join(TMP, "web-repeated-content");
+    try {
+      const result = await fetchWebSource(srv.base + "/", { delayMs: 0, retries: 0 });
+      assert(result.snapshot.pages.filter((p) => p.classification === "mechanical").length === 3, "expected 3 mechanical pages");
+      writeWebSnapshot(dir, result);
+    } finally {
+      await srv.close();
+    }
+    const annotated = annotateWebSnapshot(dir);
+    const markdown = readFileSync(annotated.output_path, "utf-8");
+    assert(annotated.boilerplate_line_count >= 3, `repeated paragraph not counted as boilerplate: ${annotated.boilerplate_line_count}`);
+    assert(!markdown.includes(sharedNote), `boilerplate paragraph leaked:\n${markdown}`);
+    assert((markdown.match(/\| Key \| Value \|/g) ?? []).length === 3, `repeated table headers lost:\n${markdown}`);
+    assert((markdown.match(/\| --- \| --- \|/g) ?? []).length === 3, `repeated table separators lost:\n${markdown}`);
+    assert((markdown.match(/\| Shared \| Row \|/g) ?? []).length === 3, `repeated table rows lost:\n${markdown}`);
+    assert((markdown.match(/1\. Index Entry/g) ?? []).length === 3, `repeated index list entries lost:\n${markdown}`);
+  });
+
+  await testAsync("T831/REQ-676: short mechanical pages survive and genuine JS shells stay js-dependent", async () => {
+    const srv = await startFixtureServer((url) => {
+      if (url === "/robots.txt") return { status: 404 };
+      if (url === "/") {
+        return {
+          body:
+            `<!doctype html><html><head><title>Quick</title></head><body><main>` +
+            `<h1>Quick Rules</h1><p><strong>DC:</strong> 12</p>` +
+            `<table><tr><th>Key</th><th>Value</th></tr><tr><td>AC</td><td>14</td></tr></table>` +
+            `<p>See <a href="/shell">the app</a>.</p></main></body></html>`,
+        };
+      }
+      if (url === "/shell") {
+        return {
+          body:
+            `<!doctype html><html><head><title>Shell</title></head><body>` +
+            `<div id="app"></div><script>window.__DATA = "rule text"; document.write("rules");</script></body></html>`,
+        };
+      }
+      return { status: 404, body: "missing" };
+    });
+    try {
+      const result = await fetchWebSource(srv.base + "/", { delayMs: 0, retries: 0 });
+      const root = result.snapshot.pages.find((page) => new URL(page.url).pathname === "/");
+      const shell = result.snapshot.pages.find((page) => new URL(page.url).pathname === "/shell");
+      assert(root?.classification === "mechanical", `short mechanical page misclassified: ${JSON.stringify(root)}`);
+      assert((root?.mechanical_indicators ?? 0) > 0, "short mechanical page lacks indicators");
+      assert(shell?.classification === "js-dependent" && shell.js_dependent, `genuine JS shell misclassified: ${JSON.stringify(shell)}`);
+    } finally {
+      await srv.close();
+    }
+  });
+
   await testAsync("T831/REQ-676: twenty-line chrome fingerprints deduplicate and absent license stays null", async () => {
     const shared = Array.from({ length: 20 }, (_, i) => `<p>Shared header line ${i + 1} of the synthetic fixture.</p>`).join("");
     const page = (name: string, table: string) =>
@@ -1347,6 +1415,29 @@ await withTempRoot("convert-tooling-", async (TMP) => {
     assert(report.source_url.startsWith("http://127.0.0.1:"), `source_url: ${report.source_url}`);
     assert(report.snapshot_sha256.length === 64, "snapshot hash missing");
     assert(typeof report.content_fidelity === "number" && typeof report.table_structure_fidelity === "object" && typeof report.table_structure_fidelity.fidelity === "number", `fidelity metrics missing: ${JSON.stringify(report)}`);
+    assert(
+      report.table_structure_fidelity.source_tables === 3 && report.table_structure_fidelity.converted_tables === 3,
+      `HTML tables not counted: ${JSON.stringify(report.table_structure_fidelity)}`,
+    );
+    assert(report.table_structure_fidelity.fidelity === 100, `table fidelity not perfect for intact conversion: ${JSON.stringify(report.table_structure_fidelity)}`);
+    const noTables = join(TMP, "web-fidelity-no-tables.md");
+    writeFileSync(
+      noTables,
+      readFileSync(annotated.output_path, "utf-8")
+        .split("\n")
+        .filter((line) => !line.trim().startsWith("|"))
+        .join("\n"),
+    );
+    const damagedOut = join(TMP, "web-fidelity-damaged.json");
+    const damaged = runConvert(["web-fidelity", dir, "--converted", noTables, "--out", damagedOut], { root: TMP, stubs: [], config: {} });
+    assert(damaged.code === 0, `damaged fidelity run failed: ${damaged.out}`);
+    const damagedReport = JSON.parse(readFileSync(damagedOut, "utf-8"));
+    assert(
+      damagedReport.table_structure_fidelity.source_tables === 3 &&
+        damagedReport.table_structure_fidelity.converted_tables === 0 &&
+        damagedReport.table_structure_fidelity.fidelity < 100,
+      `table fidelity is vacuous on damaged conversion: ${JSON.stringify(damagedReport.table_structure_fidelity)}`,
+    );
     assert(report.page_count === 3 && report.skipped_count >= 3, `counts wrong: ${JSON.stringify(report)}`);
     assert(report.source_headings >= 4 && report.converted_headings >= 4, `heading counts wrong: ${JSON.stringify(report)}`);
     assert(report.unresolved_internal_links === 0, `unresolved links: ${report.unresolved_internal_links}`);

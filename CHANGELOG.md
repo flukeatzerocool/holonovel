@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-29 — #117 remediation Increment 1: converter integrity
+
+Fix the three #117 converter-integrity findings (C-1, C-2, C-3) in the web-source converter with synthetic fixtures only.
+
+- Strip repeated boilerplate paragraphs at the HTML level in `scripts/lib/convert-web.ts` before Markdown conversion, preserving repeated table headers, separators, rows, and repeated index lists while keeping the existing 20-line chrome fingerprint dedup; record removed paragraphs in `boilerplate_line_count`.
+- Compute `table_structure_fidelity` from real HTML `<table>` elements extracted from mechanical pages rather than stripped plain text, so source table counts and fidelity are non-vacuous.
+- Classify a page as `js-dependent` only when sanitized visible text is below the dynamic-text floor and mechanical indicators are zero, so short mechanical pages survive while genuine JavaScript shells remain skipped.
+- Add synthetic `T831/REQ-676` fixtures in `scripts/test-convert-tooling.ts` for repeated tables, lists, and boilerplate, short mechanical and JS-shell classification, and HTML-table fidelity; record C-1–C-3 closure in `spec/audit/review-register.md`.
+- Verified with `npm run test:convert-tooling` (36 passed), `npm run test:convert-build-pipeline` (8 passed), and `npm run check:fast`; no numeric cutoff adopted and preserved dirty edits left unstaged.
+
 ## 2026-12-29 — Web-source blind pilot D: D&D 5e SRD 5.1 evaluation
 
 Run the approved Increment D blind/holdout pilot against a pinned static SRD 5.1 snapshot out-of-repo in bubblewrap, recording only license-safe aggregate metrics.

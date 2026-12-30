@@ -241,8 +241,8 @@ function robotsAllows(disallow: string[], url: string): boolean {
   return !disallow.some((rule) => path.startsWith(rule));
 }
 
-function looksJsDependent(html: string): boolean {
-  return visibleText(html).length < WEB_DYNAMIC_TEXT_FLOOR;
+function looksJsDependent(strippedHtml: string): boolean {
+  return visibleText(strippedHtml).length < WEB_DYNAMIC_TEXT_FLOOR && mechanicalIndicators(strippedHtml) === 0;
 }
 
 export async function fetchWebSource(startUrl: string, options: WebFetchOptions = {}): Promise<FetchResult> {
@@ -539,6 +539,42 @@ function renderTable(html: string): string {
   });
 }
 
+function extractHtmlTables(html: string): string[] {
+  const tables: string[] = [];
+  for (const match of html.matchAll(/<table\b[^>]*>[\s\S]*?<\/table>/gi)) {
+    const rendered = renderTable(match[0]);
+    if (rendered) tables.push(rendered);
+  }
+  return tables;
+}
+
+function repeatedParagraphTexts(pages: string[], minPages = 3): Set<string> {
+  const counts = new Map<string, number>();
+  for (const html of pages) {
+    const seen = new Set<string>();
+    for (const match of html.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)) {
+      const text = visibleText(match[1]!).trim();
+      if (text.length > 3) seen.add(text);
+    }
+    for (const text of seen) counts.set(text, (counts.get(text) ?? 0) + 1);
+  }
+  return new Set([...counts.entries()].filter(([, count]) => count >= minPages).map(([text]) => text));
+}
+
+function stripBoilerplateParagraphs(html: string, boilerplate: Set<string>): { html: string; removed: number } {
+  if (boilerplate.size === 0) return { html, removed: 0 };
+  let removed = 0;
+  const cleaned = html.replace(/<p\b[^>]*>([\s\S]*?)<\/p>/gi, (match, inner: string) => {
+    const text = visibleText(inner).trim();
+    if (boilerplate.has(text)) {
+      removed++;
+      return " ";
+    }
+    return match;
+  });
+  return { html: cleaned, removed };
+}
+
 export interface PageConversion {
   url: string;
   title: string | null;
@@ -721,40 +757,29 @@ export function annotateWebSnapshot(dir: string, options: { slug?: string } = {}
   const anchors = new Set<string>();
   const strippedCounts: Record<string, number> = {};
   const pageMarkdowns: Array<{ url: string; title: string | null; sha256: string; lines: string[] }> = [];
+  const strippedPages: Array<{ page: WebPageRecord; html: string }> = [];
 
   for (const page of snapshot.pages) {
     if (page.classification !== "mechanical" || !page.path) continue;
     const body = bodies.get(page.path);
     if (body === undefined) continue;
-    const stripped = stripChromeTags(body, strippedCounts);
-    const markdown = htmlToMarkdown(stripped, page.url, anchors);
+    strippedPages.push({ page, html: stripChromeTags(body, strippedCounts) });
+  }
+
+  // Cross-page boilerplate: an identical paragraph present on three or more
+  // pages is site chrome, not rules text. Strip it at the HTML level so that
+  // repeated table rows/separators and repeated list entries survive.
+  const boilerplate = repeatedParagraphTexts(strippedPages.map((entry) => entry.html));
+  let boilerplateLineCount = 0;
+  for (const { page, html } of strippedPages) {
+    const stripped = stripBoilerplateParagraphs(html, boilerplate);
+    boilerplateLineCount += stripped.removed;
+    const markdown = htmlToMarkdown(stripped.html, page.url, anchors);
     pageMarkdowns.push({
       url: page.url,
       title: page.title,
       sha256: page.sha256,
       lines: markdown.split("\n"),
-    });
-  }
-
-  // Cross-page boilerplate: an identical non-empty line present on three or
-  // more converted pages is site chrome, not rules text.
-  const linePageCounts = new Map<string, number>();
-  for (const page of pageMarkdowns) {
-    for (const line of new Set(page.lines.map((entry) => entry.trim()).filter((entry) => entry.length > 3))) {
-      linePageCounts.set(line, (linePageCounts.get(line) ?? 0) + 1);
-    }
-  }
-  const boilerplate = new Set(
-    [...linePageCounts.entries()].filter(([, count]) => count >= 3).map(([line]) => line),
-  );
-  let boilerplateLineCount = 0;
-  for (const page of pageMarkdowns) {
-    page.lines = page.lines.filter((line) => {
-      if (boilerplate.has(line.trim())) {
-        boilerplateLineCount++;
-        return false;
-      }
-      return true;
     });
   }
 
@@ -842,10 +867,16 @@ export function computeWebFidelity(snapshotDir: string, convertedMarkdownPath: s
   }
   const { snapshot, bodies } = readWebSnapshot(snapshotDir);
   const converted = readFileSync(convertedMarkdownPath, "utf-8");
-  const sourceText = snapshot.pages
-    .filter((page) => page.classification === "mechanical" && page.path)
-    .map((page) => visibleText(stripChromeTags(bodies.get(page.path) ?? "", {})))
-    .join("\n");
+  const sourceTexts: string[] = [];
+  const sourceTableBlocks: string[] = [];
+  for (const page of snapshot.pages) {
+    if (page.classification !== "mechanical" || !page.path) continue;
+    const stripped = stripChromeTags(bodies.get(page.path) ?? "", {});
+    sourceTexts.push(visibleText(stripped));
+    sourceTableBlocks.push(...extractHtmlTables(stripped));
+  }
+  const sourceText = sourceTexts.join("\n");
+  const sourceTablesText = sourceTableBlocks.join("\n\n");
   const anchors = new Set<string>();
   for (const match of converted.matchAll(/\{#[^}\s]+\}/g)) anchors.add(match[0].slice(2, -1));
   const internalLinks = [...converted.matchAll(/\]\(#([^)\s]+)\)/g)].map((match) => match[1]!);
@@ -860,7 +891,7 @@ export function computeWebFidelity(snapshotDir: string, convertedMarkdownPath: s
     js_dependent_pages: snapshot.pages.filter((page) => page.js_dependent).map((page) => page.url),
     skipped_pages: snapshot.skipped.map((skip) => ({ url: skip.url, reason: skip.reason })),
     content_fidelity: contentFidelity(sourceText, converted),
-    table_structure_fidelity: tableStructureFidelity(sourceText, converted),
+    table_structure_fidelity: tableStructureFidelity(sourceTablesText, converted),
     source_headings: snapshot.pages
       .filter((page) => page.classification === "mechanical" && page.path)
       .reduce((total, page) => total + (bodies.get(page.path)?.match(/<h[1-6]\b/gi)?.length ?? 0), 0),

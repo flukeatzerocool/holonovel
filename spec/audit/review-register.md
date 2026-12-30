@@ -11,6 +11,34 @@ condition — not a gate's emitted message; a message alone is not evidence.
 
 ## Resolved
 
+### 2026-12-29 #117 converter integrity (P0) closed
+
+- **C-1 — repeated content and table syntax survive boilerplate stripping.
+  Resolved 2026-12-29.** Predicate: `scripts/lib/convert-web.ts:551-575`
+  detects repeated paragraphs across three or more pages and strips them at
+  the HTML level; `scripts/lib/convert-web.ts:760-783` applies the HTML-level
+  strip before `htmlToMarkdown`, replacing the line-level removal that deleted
+  repeated table headers, separators, rows, and index-list entries. Synthetic
+  fixtures at `scripts/test-convert-tooling.ts:1241-1274` cover repeated table
+  syntax, repeated index lists, boilerplate paragraphs, and the existing
+  20-line chrome fingerprint dedup.
+- **C-2 — table structure fidelity uses real HTML tables. Resolved
+  2026-12-29.** Predicate: `scripts/lib/convert-web.ts:542-548` extracts
+  rendered tables from HTML `<table>` elements and
+  `scripts/lib/convert-web.ts:869-894` feeds those real tables to
+  `tableStructureFidelity` rather than stripped plain text; fixtures at
+  `scripts/test-convert-tooling.ts:1396-1445` assert three source and three
+  converted tables on the intact fixture and reduced fidelity when tables are
+  omitted.
+- **C-3 — JS-dependent classification uses sanitized visible text and
+  mechanical indicators. Resolved 2026-12-29.** Predicate:
+  `scripts/lib/convert-web.ts:244-246` classifies as JS-dependent only when
+  sanitized visible text is below the dynamic-text floor and mechanical
+  indicators are zero, preserving short mechanical pages at
+  `scripts/lib/convert-web.ts:400-410`; fixtures at
+  `scripts/test-convert-tooling.ts:1276-1308` cover a short mechanical page and
+  a genuine JavaScript shell.
+
 ### 2026-12-29 REQ evidence linkage (P2) closed
 
 - **Closed the five bucket-C citations.** `REQ-327c` re-cited `T371` (constraint
