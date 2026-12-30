@@ -1276,6 +1276,37 @@ await withTempRoot("convert-tooling-", async (TMP) => {
     assert((markdown.match(/1\. Index Entry/g) ?? []).length === 3, `repeated index list entries lost:\n${markdown}`);
   });
 
+  await testAsync("T831/REQ-676: div/ol/ul chrome patterns strip without losing content", async () => {
+    const srv = await startFixtureServer((url) => {
+      if (url === "/robots.txt") return { status: 404 };
+      if (url === "/") {
+        return {
+          body:
+            `<!doctype html><html><head><title>Chrome</title></head><body>` +
+            `<div class="site-nav"><a href="/nav">NavLink</a></div>` +
+            `<ol class="breadcrumb"><li>CrumbOne</li></ol>` +
+            `<ul class="menu"><li>MenuLink</li></ul>` +
+            `<div class="rules-content"><h1>Rules</h1><p>${FILLER}</p>` +
+            `<p><strong>DC:</strong> 10</p><ol class="rules-list"><li>KeepMe</li></ol>` +
+            `<div class="note-box"><p>KeepDivContent.</p></div></div></body></html>`,
+        };
+      }
+      return { status: 404, body: "missing" };
+    });
+    const dir = join(TMP, "web-chrome-patterns");
+    try {
+      const result = await fetchWebSource(srv.base + "/", { delayMs: 0, retries: 0 });
+      writeWebSnapshot(dir, result);
+    } finally {
+      await srv.close();
+    }
+    const annotated = annotateWebSnapshot(dir);
+    const markdown = readFileSync(annotated.output_path, "utf-8");
+    assert(markdown.includes("KeepMe") && markdown.includes("KeepDivContent."), `content lost during chrome stripping:\n${markdown}`);
+    assert(!markdown.includes("NavLink") && !markdown.includes("CrumbOne") && !markdown.includes("MenuLink"), `pattern chrome leaked:\n${markdown}`);
+    assert((annotated.chrome_stripped_elements.div ?? 0) >= 1 && (annotated.chrome_stripped_elements.ol ?? 0) >= 1 && (annotated.chrome_stripped_elements.ul ?? 0) >= 1, `pattern chrome not counted: ${JSON.stringify(annotated.chrome_stripped_elements)}`);
+  });
+
   await testAsync("T831/REQ-676: short mechanical pages survive and genuine JS shells stay js-dependent", async () => {
     const srv = await startFixtureServer((url) => {
       if (url === "/robots.txt") return { status: 404 };
@@ -1601,7 +1632,18 @@ await withTempRoot("convert-tooling-", async (TMP) => {
     );
     assert(report.page_count === 3 && report.skipped_count >= 3, `counts wrong: ${JSON.stringify(report)}`);
     assert(report.source_headings >= 4 && report.converted_headings >= 4, `heading counts wrong: ${JSON.stringify(report)}`);
-    assert(report.unresolved_internal_links === 0, `unresolved links: ${report.unresolved_internal_links}`);
+    assert(report.internal_links > 0 && report.unresolved_internal_links === 0, `same-origin link metrics wrong: internal=${report.internal_links} unresolved=${report.unresolved_internal_links}`);
+    assert(Array.isArray(report.page_diagnostics) && report.page_diagnostics.length >= 6, `per-page diagnostics missing: ${JSON.stringify(report.page_diagnostics)}`);
+    assert(report.page_diagnostics.some((entry: any) => entry.classification === "mechanical" && entry.converted === true && entry.source_tables >= 0), "mechanical page diagnostic missing");
+    assert(report.page_diagnostics.some((entry: any) => entry.classification === "js-dependent" && entry.diagnostics.some((d: string) => d.includes("js-dependent"))), "js-dependent page diagnostic missing");
+    assert(report.artifact_producers?.["web-fidelity.json"]?.includes("convert-source web-fidelity"), `artifact producer rules missing: ${JSON.stringify(report.artifact_producers)}`);
+    const unknownLinkMd = join(TMP, "web-fidelity-unknown-link.md");
+    writeFileSync(unknownLinkMd, `${readFileSync(annotated.output_path, "utf-8")}\nSee [missing](${new URL('/not-in-snapshot', report.source_url).toString()}).\n`);
+    const unknownOut = join(TMP, "web-fidelity-unknown-link.json");
+    const unknownRun = runConvert(["web-fidelity", dir, "--converted", unknownLinkMd, "--out", unknownOut], { root: TMP, stubs: [], config: {} });
+    assert(unknownRun.code === 0, `unknown-link fidelity run failed: ${unknownRun.out}`);
+    const unknownReport = JSON.parse(readFileSync(unknownOut, "utf-8"));
+    assert(unknownReport.unresolved_internal_links === report.unresolved_internal_links + 1, `unknown link not counted unresolved: ${unknownReport.unresolved_internal_links}`);
     assert(Array.isArray(report.js_dependent_pages) && report.js_dependent_pages.some((url: string) => url.endsWith("/js")), "js-dependent list missing");
     assert(report.declared_license === "CC BY 4.0 test declaration", `declared license missing: ${report.declared_license}`);
     assert(!("pass" in report) && !("verdict" in report) && !("threshold" in report), "report must be report-only");

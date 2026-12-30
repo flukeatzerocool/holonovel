@@ -7,7 +7,7 @@
 // is represented by the index or referenced by a model/tool entry.
 
 import { basename } from "node:path";
-import { normalizeAnchorKey, parseMarkdownHeadings } from "./ruleset-source.mjs";
+import { normalizeAnchorKey, parseMarkdownHeadings, parseMarkdownTables, parseSearchOmissions } from "./ruleset-source.mjs";
 
 export interface CoverageSource {
   name: string;
@@ -19,6 +19,9 @@ export interface RulesetCoverageInput {
   index?: unknown[];
   model?: unknown;
   tools?: unknown[];
+  // REQ-315a — durable-parts DECISIONS.md omission records exclude their
+  // heading's tables from the candidate count.
+  decisionsText?: string;
 }
 
 export interface RulesetCoverage {
@@ -45,26 +48,6 @@ function sourceHeadingAnchors(source: CoverageSource): Array<{ key: string; anch
     const anchor = heading.anchor.toLowerCase();
     return { key: `${file}#${anchor}`, anchor };
   });
-}
-
-function countMarkdownTables(markdown: string): number {
-  const lines = markdown.split("\n");
-  let count = 0;
-  let inFence = false;
-  for (let index = 0; index < lines.length - 1; index++) {
-    const line = lines[index]!.trim();
-    if (/^(?:```|~~~)/.test(line)) {
-      inFence = !inFence;
-      continue;
-    }
-    if (inFence) continue;
-    const next = lines[index + 1]!.trim();
-    if (line.includes("|") && /^\|?\s*:?-{2,}:?(?:\s*\|\s*:?-{2,}:?)*\s*\|?$/.test(next)) {
-      count++;
-      index += 2;
-    }
-  }
-  return count;
 }
 
 function collectReferencedAnchors(value: unknown, out: Set<string>, depth = 0): void {
@@ -111,6 +94,15 @@ export function calculateRulesetCoverage(input: RulesetCoverageInput): RulesetCo
     if (id) indexCovered.add(id);
   }
 
+  const omittedAnchors = new Set(
+    parseSearchOmissions(input.decisionsText ?? "").map((omission) => omission.anchor),
+  );
+  const tableIsCandidate = (heading: { text: string; anchor: string } | null): boolean => {
+    if (!heading) return false;
+    if (omittedAnchors.has(normalizeAnchorKey(heading.anchor))) return false;
+    if (omittedAnchors.has(normalizeAnchorKey(heading.text))) return false;
+    return true;
+  };
   let candidates: Array<{ key: string; anchor: string; label: string }>;
   let tableCandidates = 0;
   if (sources.length > 0) {
@@ -120,7 +112,9 @@ export function calculateRulesetCoverage(input: RulesetCoverageInput): RulesetCo
       for (const item of sourceHeadingAnchors(source)) {
         candidates.push({ key: item.key, anchor: item.anchor, label: `${file}#${item.anchor}` });
       }
-      tableCandidates += countMarkdownTables(source.markdown);
+      for (const table of parseMarkdownTables(source.markdown)) {
+        if (tableIsCandidate(table.heading)) tableCandidates++;
+      }
     }
   } else {
     candidates = index.map((entry) => {

@@ -20,6 +20,7 @@ import { normalizeAnchorKey, parseMarkdownHeadings } from "../../scripts/lib/rul
 import { searchIndex } from "../src/core/ruleset-search.js";
 import { deriveAnchor } from "../src/core/anchors.js";
 import { runRebuildWithGates } from "../../scripts/lib/ruleset-registry.js";
+import { calculateRulesetCoverage } from "../../scripts/lib/ruleset-coverage.js";
 import * as rulesetsModule from "../src/rulesets.js";
 import {
   validateToolSchema,
@@ -736,6 +737,36 @@ test("T638/REQ-551: non-converted package warns without --source and checks sour
   assert(bad.out.includes("Nope") && bad.out.includes("fix:"), `non-converted source failure omits anchor/remedy: ${bad.out}`);
 });
 
+test("T638/REQ-551: excluded table is rejected only when a tool registers that collection (default tables)", () => {
+  const source = writeConvertedSource("excluded-collection-source.md");
+  const base = convertedParts();
+  base.model.tables = {
+    "tbl-1": { name: "Excluded Table", structure_excluded: "merged rows" },
+  };
+  const unrelatedTool = {
+    name: "gen_table", title: "Gen Table",
+    description: "Roll on the generation table. Use when: rolling. Do NOT use when: other — use core_mechanic.",
+    kind: "table", group: "table", phases: ["scene"], mutation_class: "read", collection: "generation_tables",
+    inputSchema: { type: "object", properties: {} },
+  };
+  const unrelated = JSON.parse(JSON.stringify(base));
+  unrelated.tools.push(unrelatedTool);
+  const unrelatedDir = join(TMP, "excluded-table-unrelated-collection");
+  emitPackage(unrelatedDir, unrelated);
+  const unrelatedRun = runGateWith(unrelatedDir, ["--source", source]);
+  assert(unrelatedRun.code === 0, `unrelated table tool must not reject excluded tables: ${unrelatedRun.code} ${unrelatedRun.out}`);
+
+  const defaultTool = { ...unrelatedTool, name: "default_table", title: "Default Table" };
+  delete (defaultTool as any).collection;
+  const defaultParts = JSON.parse(JSON.stringify(base));
+  defaultParts.tools.push(defaultTool);
+  const defaultDir = join(TMP, "excluded-table-default-collection");
+  emitPackage(defaultDir, defaultParts);
+  const defaultRun = runGateWith(defaultDir, ["--source", source]);
+  assert(defaultRun.code === 1, `table tool with default tables collection must reject excluded table: ${defaultRun.code} ${defaultRun.out}`);
+  assert(defaultRun.out.includes("tbl-1") && defaultRun.out.includes("fix:"), `default-table failure omits entry/remedy: ${defaultRun.out}`);
+});
+
 test("T638/REQ-551: converted excluded table passes unregistered and fails when registered by a tool", () => {
   const source = writeConvertedSource("excluded-table-source.md");
   const unregistered = convertedParts();
@@ -1114,6 +1145,41 @@ test("T360/REQ-315a: build-time index generation covers every converted heading 
     const hits = searchIndex(index, heading.text, 10);
     assert(hits.some((hit: any) => normalizeAnchorKey(hit.anchor) === normalizeAnchorKey(heading.anchor)), `heading '${heading.text}' not searchable by heading text: ${hits.map((h: any) => h.anchor).join(",")}`);
   }
+});
+
+test("T360/REQ-585+REQ-675: converted tables emit structurally or excluded; preamble and omitted-heading tables are not candidates", () => {
+  const source = "| Preamble | Table |\n| --- | --- |\n| p | q |\n\n## Dice\n\n| Roll | Result |\n| --- | --- |\n| 1 | Head |\n| 2 | Body |\n\n| d6 | Extra |\n| --- | --- |\n| 1 | One |\n\n## Broken\n\n| A | B | C |\n| --- | --- | --- |\n| 1 | 2 | 3 |\n| 4 | 5 |\n\n## Omitted\n\n| X | Y |\n| --- | --- |\n| 1 | 2 |\n";
+  const decisions = "- Search omission: Omitted — waived by the synthetic conversion waiver.\n";
+  const parts = makeDurableParts("converted-tables", {
+    metadata: { name: "Converted Tables Fixture", converted_source: "converted.md" },
+    converted: source,
+    index: [],
+    decisions,
+  });
+  const out = join(TMP, "durable-converted-tables-out");
+  const r = runBuiltInEmitter(["--parts", parts, "--slug", "convertedtables", "--out", out, "--staged", "--json"]);
+  assert(r.status === 0, `converted table emission failed: ${r.stdout}${r.stderr}`);
+  const model = JSON.parse(readFileSync(join(out, "model.json"), "utf-8"));
+  const index = JSON.parse(readFileSync(join(out, "index.json"), "utf-8"));
+  const tables = model.tables ?? {};
+  const keys = Object.keys(tables);
+  assert(keys.length === 3, `expected three candidate tables, got ${keys.join(",")}`);
+  const verified = Object.values(tables).find((entry: any) => entry.name === "Dice") as any;
+  assert(verified?.structure_verified === true && JSON.stringify(verified.headers) === JSON.stringify(["Roll", "Result"]) && verified.rows.length === 2, `consistent table not emitted structurally: ${JSON.stringify(verified)}`);
+  const second = Object.values(tables).find((entry: any) => entry.name === "Dice (table 2)") as any;
+  assert(second?.structure_verified === true && JSON.stringify(second.headers) === JSON.stringify(["d6", "Extra"]), `second table under one heading dropped: ${JSON.stringify(second)}`);
+  const excluded = Object.values(tables).find((entry: any) => entry.name === "Broken") as any;
+  assert(typeof excluded?.structure_excluded === "string" && excluded.structure_excluded.includes("inconsistent table rows") && excluded.structure_excluded.includes("row 2 has 2 column(s), expected 3"), `inconsistent table not explicitly excluded: ${JSON.stringify(excluded)}`);
+  assert(!keys.some((key) => key.includes("omitted")) && !keys.some((key) => key.includes("preamble")), `excluded table candidates emitted: ${keys.join(",")}`);
+  const coverage = calculateRulesetCoverage({
+    sources: [{ name: "converted.md", markdown: source }],
+    index,
+    model,
+    decisionsText: decisions,
+  });
+  assert(coverage.table_candidates === 3 && coverage.tables_represented === 2 && coverage.tables_excluded === 1, `coverage counts do not align: ${JSON.stringify(coverage)}`);
+  const gate = runGateWith(out, ["--source", join(out, "converted-source.md")]);
+  assert(gate.code === 0, `emitted converted tables should pass the model gate: ${gate.code} ${gate.out}`);
 });
 
 test("T360/REQ-315a: an unjustified search omission refuses emission naming the heading", () => {

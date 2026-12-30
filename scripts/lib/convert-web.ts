@@ -20,6 +20,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import { deriveAnchor } from "../../holonovel/src/core/anchors.js";
 import { contentFidelity, renderMarkdownTable, tableStructureFidelity, type TableFidelityResult } from "./convert-pdf.js";
 import { sha256 } from "./hash.js";
+import { parseMarkdownTables } from "./ruleset-source.mjs";
 
 export const WEB_DELAY_MS = 1000;
 export const WEB_MAX_RETRIES = 3;
@@ -194,15 +195,48 @@ function decodeEntities(text: string): string {
     .replace(/&amp;/gi, "&");
 }
 
+function isChromeAttributes(openTag: string): boolean {
+  if (/\brole\s*=\s*["'](?:navigation|banner|contentinfo|complementary)["']/i.test(openTag)) return true;
+  const classId = [...openTag.matchAll(/\b(?:class|id)\s*=\s*["']([^"']*)["']/gi)]
+    .map((match) => match[1])
+    .join(" ");
+  return /\b(?:site-nav|site-header|site-footer|navbar|nav-bar|navigation|main-nav|primary-nav|secondary-nav|breadcrumb|breadcrumbs|menu|footer|sidebar|site-chrome|skip-link)\b/i.test(classId);
+}
+
 function stripChromeTags(html: string, counts: Record<string, number>): string {
   let out = html;
-  for (const tag of ["nav", "header", "footer", "aside", "script", "style"]) {
-    const pattern = new RegExp(`<${tag}\\b[^>]*>[\\s\\S]*?<\\/${tag}\\s*>`, "gi");
-    const matches = out.match(pattern);
-    if (matches) {
-      counts[tag] = (counts[tag] ?? 0) + matches.length;
-      out = out.replace(pattern, () => (tag === "script" || tag === "style" ? "" : " "));
+  const always = new Set(["nav", "header", "footer", "aside", "script", "style"]);
+  for (const tag of ["script", "style", "nav", "header", "footer", "aside", "div", "ol", "ul"]) {
+    const token = new RegExp(`<${tag}\\b[^>]*>|<\\/${tag}\\s*>`, "gi");
+    let result = "";
+    let last = 0;
+    let depth = 0;
+    let skipStart = 0;
+    for (const match of out.matchAll(token)) {
+      const text = match[0];
+      const closing = /^<\//.test(text);
+      const index = match.index ?? 0;
+      if (depth === 0) {
+        if (closing) continue;
+        const shouldStrip = always.has(tag) || ((tag === "div" || tag === "ol" || tag === "ul") && isChromeAttributes(text));
+        if (shouldStrip) {
+          depth = 1;
+          skipStart = index;
+        }
+      } else if (closing) {
+        depth--;
+        if (depth === 0) {
+          result += out.slice(last, skipStart);
+          result += tag === "script" || tag === "style" ? "" : " ";
+          last = index + text.length;
+          counts[tag] = (counts[tag] ?? 0) + 1;
+        }
+      } else if (!/\/>$/.test(text)) {
+        depth++;
+      }
     }
+    result += out.slice(last);
+    out = result;
   }
   return out;
 }
@@ -1202,6 +1236,34 @@ export function stageWebAnnotation(
   };
 }
 
+export interface WebPageDiagnostic {
+  url: string;
+  path: string | null;
+  title: string | null;
+  classification: WebPageRecord["classification"];
+  skipped_reason: string | null;
+  mechanical_indicators: number;
+  bytes: number;
+  converted: boolean;
+  source_headings: number;
+  converted_headings: number;
+  source_tables: number;
+  converted_tables: number;
+  unresolved_internal_links: number;
+  diagnostics: string[];
+}
+
+// Defined artifact producer rules for the web-source pipeline. The same keys
+// are documented in docs/ruleset-evaluation.md and embedded in every fidelity
+// report so downstream manifests cite the owning producer.
+export const WEB_ARTIFACT_PRODUCER_RULES = {
+  "web-snapshot.json": "convert-source fetch; derived staging copy by build-ruleset snapshot intake",
+  "source/<slug>.md": "convert-source fetch annotation or build-ruleset staged annotation",
+  "DECISIONS.web.md": "convert-source fetch annotation or build-ruleset staged annotation",
+  "web-fidelity.json": "convert-source web-fidelity (report-only; embeds page_diagnostics)",
+  "Appendix G.5 conversion record": "convert-source fidelity --record",
+} as const;
+
 export interface WebFidelityReport {
   schema_version: 1;
   report_only: true;
@@ -1223,6 +1285,61 @@ export interface WebFidelityReport {
   page_budget_exhausted: boolean;
   declared_license: string | null;
   attribution: string | null;
+  page_diagnostics: WebPageDiagnostic[];
+  artifact_producers: Record<string, string>;
+}
+
+function splitConvertedPages(converted: string): Map<string, string> {
+  const sections = new Map<string, string>();
+  const markers = [...converted.matchAll(/<!-- source: (\S+) sha256:[0-9a-f]+ -->/g)];
+  for (let i = 0; i < markers.length; i++) {
+    const start = (markers[i].index ?? 0) + markers[i][0].length;
+    const end = i + 1 < markers.length ? (markers[i + 1].index ?? converted.length) : converted.length;
+    sections.set(markers[i][1]!, converted.slice(start, end).trim());
+  }
+  return sections;
+}
+
+function linkMetricsFor(markdown: string, snapshot: WebSnapshot): { internal: number; unresolved: number } {
+  const origin = new URL(snapshot.source_url).origin;
+  const known = new Set<string>();
+  const addKnown = (raw: string): void => {
+    try {
+      const url = new URL(raw);
+      url.hash = "";
+      known.add(url.toString());
+    } catch {
+      // A malformed recorded URL simply does not enter the known-target set.
+    }
+  };
+  for (const page of snapshot.pages) addKnown(page.url);
+  for (const skip of snapshot.skipped) addKnown(skip.url);
+  for (const url of snapshot.crawl?.discovered ?? []) addKnown(url);
+  const anchors = new Set<string>();
+  for (const match of markdown.matchAll(/\{#[^}\s]+\}/g)) anchors.add(match[0].slice(2, -1));
+  let internal = 0;
+  let unresolved = 0;
+  for (const match of markdown.matchAll(/\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
+    const raw = match[1]!;
+    if (raw.startsWith("#")) {
+      internal++;
+      if (!anchors.has(raw.slice(1))) unresolved++;
+      continue;
+    }
+    if (/^(?:mailto:|tel:|javascript:|data:)/i.test(raw)) continue;
+    try {
+      const url = new URL(raw, snapshot.source_url);
+      if (url.origin !== origin) continue;
+      internal++;
+      const anchor = url.hash ? url.hash.slice(1) : "";
+      url.hash = "";
+      if (anchor && !anchors.has(anchor)) unresolved++;
+      else if (!known.has(url.toString())) unresolved++;
+    } catch {
+      unresolved++;
+    }
+  }
+  return { internal, unresolved };
 }
 
 export function computeWebFidelity(snapshotDir: string, convertedMarkdownPath: string): WebFidelityReport {
@@ -1241,10 +1358,47 @@ export function computeWebFidelity(snapshotDir: string, convertedMarkdownPath: s
   }
   const sourceText = sourceTexts.join("\n");
   const sourceTablesText = sourceTableBlocks.join("\n\n");
-  const anchors = new Set<string>();
-  for (const match of converted.matchAll(/\{#[^}\s]+\}/g)) anchors.add(match[0].slice(2, -1));
-  const internalLinks = [...converted.matchAll(/\]\(#([^)\s]+)\)/g)].map((match) => match[1]!);
-  const unresolved = internalLinks.filter((target) => !anchors.has(target));
+  const linkMetrics = linkMetricsFor(converted, snapshot);
+  const pageSections = splitConvertedPages(converted);
+  const pageDiagnostics: WebPageDiagnostic[] = snapshot.pages.map((page) => {
+    const body = page.path ? bodies.get(page.path) : undefined;
+    const strippedBody = body ? stripChromeTags(body, {}) : "";
+    const sourceHeadingCount = strippedBody ? (strippedBody.match(/<h[1-6]\b/gi) ?? []).length : 0;
+    const sourceTableCount = strippedBody ? extractHtmlTables(strippedBody).length : 0;
+    const section = pageSections.get(page.url);
+    const convertedPage = page.classification === "mechanical" && Boolean(section);
+    const convertedHeadingCount = section ? (section.match(/^#{1,6}\s/gm) ?? []).length : 0;
+    const convertedTableCount = section ? parseMarkdownTables(section).length : 0;
+    const pageLinks = section ? linkMetricsFor(section, snapshot) : { internal: 0, unresolved: 0 };
+    const diagnostics: string[] = [];
+    if (page.classification !== "mechanical") {
+      diagnostics.push(`classification:${page.classification}${page.skipped_reason ? ` (${page.skipped_reason})` : ""}`);
+    }
+    if (page.classification === "mechanical" && !convertedPage) diagnostics.push("missing-converted-section");
+    if (convertedPage && sourceHeadingCount !== convertedHeadingCount) {
+      diagnostics.push(`heading-count-mismatch source=${sourceHeadingCount} converted=${convertedHeadingCount}`);
+    }
+    if (convertedPage && sourceTableCount !== convertedTableCount) {
+      diagnostics.push(`table-count-mismatch source=${sourceTableCount} converted=${convertedTableCount}`);
+    }
+    if (pageLinks.unresolved > 0) diagnostics.push(`unresolved-internal-links=${pageLinks.unresolved}`);
+    return {
+      url: page.url,
+      path: page.path || null,
+      title: page.title,
+      classification: page.classification,
+      skipped_reason: page.skipped_reason,
+      mechanical_indicators: page.mechanical_indicators,
+      bytes: page.bytes,
+      converted: convertedPage,
+      source_headings: sourceHeadingCount,
+      converted_headings: convertedHeadingCount,
+      source_tables: sourceTableCount,
+      converted_tables: convertedTableCount,
+      unresolved_internal_links: pageLinks.unresolved,
+      diagnostics,
+    };
+  });
   return {
     schema_version: 1,
     report_only: true,
@@ -1260,14 +1414,16 @@ export function computeWebFidelity(snapshotDir: string, convertedMarkdownPath: s
       .filter((page) => page.classification === "mechanical" && page.path)
       .reduce((total, page) => total + (bodies.get(page.path)?.match(/<h[1-6]\b/gi)?.length ?? 0), 0),
     converted_headings: (converted.match(/^#{1,6}\s/gm) ?? []).length,
-    internal_links: internalLinks.length,
-    unresolved_internal_links: unresolved.length,
+    internal_links: linkMetrics.internal,
+    unresolved_internal_links: linkMetrics.unresolved,
     chrome_stripped_elements: snapshot.chrome_stripped_elements,
     chrome_dedup_line_count: snapshot.chrome_dedup_line_count,
     boilerplate_line_count: snapshot.boilerplate_line_count,
     page_budget_exhausted: snapshot.page_budget_exhausted,
     declared_license: snapshot.declared_license,
     attribution: snapshot.attribution,
+    page_diagnostics: pageDiagnostics,
+    artifact_producers: { ...WEB_ARTIFACT_PRODUCER_RULES },
   };
 }
 

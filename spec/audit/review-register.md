@@ -11,6 +11,32 @@ condition — not a gate's emitted message; a message alone is not evidence.
 
 ## Resolved
 
+### 2026-12-29 #117 diagnostics, links, and table modeling (P0) closed
+
+- **C-6 — same-origin link metrics and attribute-pattern chrome stripping.
+  Resolved 2026-12-29.** Predicate: `scripts/lib/convert-web.ts:206-252`
+  strips balanced `div`/`ol`/`ul` chrome patterns without dropping content;
+  `scripts/lib/convert-web.ts:1303-1343` resolves same-origin links against
+  snapshot URLs and converted anchors; fixtures at
+  `scripts/test-convert-tooling.ts:1279-1309` and
+  `scripts/test-convert-tooling.ts:1635-1652`.
+- **C-7 — web-fidelity emits per-page mechanical diagnostics with defined
+  artifact producer rules. Resolved 2026-12-29.** Predicate:
+  `scripts/lib/convert-web.ts:1259-1430` embeds `page_diagnostics` and
+  `artifact_producers` in the report-only fidelity report;
+  `docs/ruleset-evaluation.md` lists the artifact producer rules; fixtures at
+  `scripts/test-convert-tooling.ts:1630-1645`.
+- **C-8 — tables emit structurally or are explicitly excluded; model gate
+  rejects only registered collections. Resolved 2026-12-29.** Predicate:
+  `scripts/lib/ruleset-source.mjs:151-207` parses Markdown tables with heading
+  context and row consistency; `scripts/lib/ruleset-package.mjs:373-415`
+  emits `structure_verified` rows or `structure_excluded` reasons and skips
+  preamble/omitted-heading tables; `scripts/lib/ruleset-coverage.ts:150-190`
+  counts only candidate tables; `scripts/check-ruleset-model.ts:330-350`
+  matches registered collection with `tables` default; fixtures at
+  `holonovel/scripts/test-ruleset-gates.ts:740-779` and
+  `holonovel/scripts/test-ruleset-gates.ts:1150-1200`.
+
 ### 2026-12-29 #117 evaluation protocol and manifest validation (S) closed
 
 - **R-2/R-3/R-4/E-2 — split-only scoring, query-bank coverage, authorship

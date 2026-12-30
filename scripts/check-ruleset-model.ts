@@ -333,9 +333,16 @@ if (isConverted) {
         continue;
       }
       if (excluded) {
-        const registering = tools.find((tool) => isRecordObject(tool) && (
-          tool.kind === "table" || (tool.kind === "lookup" && tool.collection === coll)
-        ));
+        const registering = tools.find((tool) => {
+          if (!isRecordObject(tool)) return false;
+          if (tool.kind === "table") {
+            const collection = typeof tool.collection === "string" && tool.collection.trim()
+              ? tool.collection.trim()
+              : "tables";
+            return collection === coll;
+          }
+          return tool.kind === "lookup" && tool.collection === coll;
+        });
         if (registering) {
           violations.push(`converted ${coll} '${key}' is excluded (structure_excluded) but registered by tool '${registering.name}' — fix: remove the registering tool or verify the table and replace structure_excluded with structure_verified: true`);
         }

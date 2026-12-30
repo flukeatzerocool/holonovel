@@ -129,3 +129,75 @@ export function headingLineRange(markdown, headings, index) {
   while (end > start && lines[end - 1].trim() === "") end--;
   return `${start}-${end}`;
 }
+
+// Shared Markdown pipe-table parser. Each table records its heading context
+// (null when the table is page-local preamble before any heading), headers,
+// rows, line range, and consistency issues (a row whose cell count differs from
+// the header). Table candidates exclude preamble and omitted-heading tables at
+// the caller.
+function splitPipeTableRow(line) {
+  const trimmed = String(line ?? "").trim();
+  if (!trimmed.includes("|")) return null;
+  const parts = trimmed.split("|").map((cell) => cell.trim());
+  if (parts[0] === "") parts.shift();
+  if (parts.length > 0 && parts[parts.length - 1] === "") parts.pop();
+  return parts.length >= 2 ? parts : null;
+}
+
+function isMarkdownSeparatorRow(cells) {
+  return Boolean(cells) && cells.length > 0 && cells.every((cell) => /^:?-{2,}:?$/.test(cell.replace(/\s+/g, "")));
+}
+
+export function parseMarkdownTables(markdown) {
+  const lines = String(markdown ?? "").split("\n");
+  const headings = parseMarkdownHeadings(markdown);
+  const tables = [];
+  let headingIndex = -1;
+  let inFence = false;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (/^\s*(?:```|~~~)/.test(line)) {
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence) continue;
+    while (headingIndex + 1 < headings.length && headings[headingIndex + 1].line <= i + 1) {
+      headingIndex++;
+    }
+    const header = splitPipeTableRow(line);
+    if (!header) continue;
+    const separator = splitPipeTableRow(lines[i + 1] ?? "");
+    if (!separator || !isMarkdownSeparatorRow(separator)) continue;
+    const rows = [];
+    let j = i + 2;
+    while (j < lines.length) {
+      if (/^\s*(?:```|~~~)/.test(lines[j])) break;
+      const row = splitPipeTableRow(lines[j]);
+      if (!row || isMarkdownSeparatorRow(row)) break;
+      rows.push(row);
+      j++;
+    }
+    const columns = header.length;
+    const issues = [];
+    for (let r = 0; r < rows.length; r++) {
+      if (rows[r].length !== columns) {
+        issues.push(`row ${r + 1} has ${rows[r].length} column(s), expected ${columns}`);
+      }
+    }
+    const heading = headingIndex >= 0 ? headings[headingIndex] : null;
+    tables.push({
+      start_line: i + 1,
+      end_line: j,
+      headers: header,
+      rows,
+      columns,
+      heading: heading
+        ? { text: heading.text, anchor: heading.anchor, depth: heading.depth, path: heading.path, line: heading.line }
+        : null,
+      consistent: issues.length === 0,
+      issues,
+    });
+    i = j - 1;
+  }
+  return tables;
+}

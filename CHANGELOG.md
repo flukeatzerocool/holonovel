@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-29 — #117 remediation Increment 6: diagnostics, links, and table modeling
+
+Close C-6, C-7, and C-8 with same-origin link metrics, attribute-pattern chrome stripping, per-page diagnostics, and structural table emission/exclusion.
+
+- Extend `scripts/lib/convert-web.ts` chrome stripping for `div`/`ol`/`ul` navigation, breadcrumb, menu, and footer patterns with balanced stripping that preserves content; resolve same-origin internal links against snapshot pages and converted anchors; emit `page_diagnostics` per snapshot page plus `artifact_producers` in `web-fidelity` reports.
+- Add shared `parseMarkdownTables` in `scripts/lib/ruleset-source.mjs`, use it for coverage candidate counting (excluding page-local preamble and omitted-heading tables) and emitter table modeling in `scripts/lib/ruleset-package.mjs` (consistent rows emitted with headers/rows/structure_verified; inconsistent rows emitted with structure_excluded and the row reason).
+- Fix `scripts/check-ruleset-model.ts` excluded-table rejection to match only the collection a tool registers, defaulting table tools to `tables`; add table-first, omitted-heading, and unrelated-tool fixtures in `holonovel/scripts/test-ruleset-gates.ts`, chrome/link/diagnostic fixtures in `scripts/test-convert-tooling.ts`, and artifact-producer documentation in `docs/ruleset-evaluation.md`; close C-6, C-7, C-8 in `spec/audit/review-register.md`.
+- Verified with `npm run test:ruleset-gates` (77 passed), `npm run test:convert-tooling` (42 passed), `npm run test:convert-build-pipeline`, and `npm run check:fast`; no numeric cutoff adopted and preserved dirty edits left unstaged.
+
 ## 2026-12-29 — #117 remediation Increment 5: evaluation protocol and manifest validation
 
 Tighten the evaluation template and protocol for split-only retrieval, query coverage, provenance, crawl completeness, and a validating CLI.

@@ -17,6 +17,7 @@ import {
   headingLineRange,
   normalizeAnchorKey,
   parseMarkdownHeadings,
+  parseMarkdownTables,
   parseSearchOmissions,
 } from "./ruleset-source.mjs";
 
@@ -264,14 +265,16 @@ function roundCoverage(value) {
   return Math.round(value * 100) / 100;
 }
 
-function applyConvertedSourceIndex(partsDir, metadata, slug, existingIndex) {
+function applyConvertedSourceIndex(partsDir, metadata, slug, existingIndex, inputModel) {
   const index = Array.isArray(existingIndex) ? [...existingIndex] : [];
+  const model = inputModel && typeof inputModel === "object" && !Array.isArray(inputModel) ? { ...inputModel } : {};
   const sourcePath = resolve(partsDir, metadata.converted_source);
   const markdown = readFileSync(sourcePath, "utf-8");
   const headings = parseMarkdownHeadings(markdown);
   if (headings.length === 0) {
     return {
       index,
+      model,
       coverage: {
         declared: true,
         source_headings: 0,
@@ -373,9 +376,60 @@ function applyConvertedSourceIndex(partsDir, metadata, slug, existingIndex) {
     declaredHeadings.push({ heading: heading.text, anchor: heading.anchor });
     indexed++;
   }
+  // REQ-585/REQ-675 — converted source tables are emitted structurally when
+  // rows are consistent, or explicitly excluded with the inconsistency reason.
+  // Page-local preamble tables (no preceding heading) and tables under an
+  // omitted heading are not candidates.
+  const tables = model.tables && typeof model.tables === "object" && !Array.isArray(model.tables)
+    ? { ...model.tables }
+    : {};
+  const existingAnchors = new Set();
+  for (const collName of ["tables", "generation_tables"]) {
+    const coll = model[collName];
+    if (!coll || typeof coll !== "object" || Array.isArray(coll)) continue;
+    for (const entry of Object.values(coll)) {
+      if (!entry || typeof entry !== "object") continue;
+      if (typeof entry.source_anchor === "string" && entry.source_anchor.trim()) {
+        existingAnchors.add(normalizeAnchorKey(entry.source_anchor));
+      }
+    }
+  }
+  const tableCounts = new Map();
+  for (const table of parseMarkdownTables(markdown)) {
+    if (!table.heading) continue;
+    if (omittedByAnchor.has(table.heading.anchor)) continue;
+    const headingNorm = normalizeAnchorKey(table.heading.anchor);
+    if (existingAnchors.has(headingNorm)) continue;
+    const ordinal = (tableCounts.get(headingNorm) ?? 0) + 1;
+    tableCounts.set(headingNorm, ordinal);
+    let key = ordinal === 1 ? table.heading.anchor : `${table.heading.anchor}-${ordinal}`;
+    let suffix = 2;
+    while (Object.prototype.hasOwnProperty.call(tables, key)) {
+      key = `${table.heading.anchor}-${ordinal}-${suffix++}`;
+    }
+    const name = ordinal === 1 ? table.heading.text : `${table.heading.text} (table ${ordinal})`;
+    const entry = {
+      name,
+      headers: table.headers,
+      rows: table.rows,
+      source_anchor: table.heading.anchor,
+      heading_path: table.heading.path,
+      line_range: `${table.start_line}-${table.end_line}`,
+    };
+    if (table.consistent) entry.structure_verified = true;
+    else entry.structure_excluded = `inconsistent table rows: ${table.issues.join("; ")}`;
+    tables[key] = entry;
+  }
+  if (Object.keys(tables).length > 0 && (!model.tables || typeof model.tables !== "object" || Array.isArray(model.tables))) {
+    model.tables = tables;
+  } else if (Object.keys(tables).length > 0) {
+    model.tables = tables;
+  }
+
   const coveredCount = indexed + waived.length;
   return {
     index,
+    model,
     coverage: {
       declared: true,
       source_headings: headings.length,
@@ -420,11 +474,12 @@ export function emitDurablePackage({
   }
   const tools = normalizeTools(readParts.tools);
   const indexResult = metadata.converted_source
-    ? applyConvertedSourceIndex(partsDir, metadata, slug, readParts.index)
-    : { index: readParts.index, coverage: null };
+    ? applyConvertedSourceIndex(partsDir, metadata, slug, readParts.index, readParts.model)
+    : { index: readParts.index, model: readParts.model, coverage: null };
   const index = indexResult.index;
-  const contentHash = computeContentHash(index, readParts.model, tools, readParts.resources, readParts.prompts);
-  const counts = computeCounts(index, tools, readParts.model);
+  const model = indexResult.model;
+  const contentHash = computeContentHash(index, model, tools, readParts.resources, readParts.prompts);
+  const counts = computeCounts(index, tools, model);
   const builtAt = metadata.built_at ?? timestamp ?? new Date().toISOString();
   const manifest = {
     slug,
@@ -440,7 +495,7 @@ export function emitDurablePackage({
   const files = {
     "manifest.json": manifest,
     "index.json": index,
-    "model.json": readParts.model,
+    "model.json": model,
     "tools.json": tools,
     "resources.json": readParts.resources,
     "prompts.json": readParts.prompts,

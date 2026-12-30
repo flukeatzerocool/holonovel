@@ -130,6 +130,18 @@ questions and 8 retrieval queries per split. Keep manifests and any commercial
 evaluation data outside the repository; only synthetic fixtures or aggregate,
 license-safe measurements enter `holonovel/DECISIONS.md` and `CHANGELOG.md`.
 
+### Artifact producer rules
+
+- `web-snapshot.json` is produced by `convert-source fetch` (and copied into the
+  derived staging directory by `build-ruleset` snapshot intake).
+- `source/<slug>.md` and `DECISIONS.web.md` are produced by `convert-source
+  fetch` annotation or by the staged annotation of `build-ruleset` snapshot
+  intake; they are never written into a pinned snapshot.
+- `web-fidelity.json` is produced only by `convert-source web-fidelity`; it is
+  report-only and embeds `page_diagnostics` plus `artifact_producers`.
+- The Appendix G.5 conversion record is produced by `convert-source fidelity
+  --record`.
+
 ## 7. Web sources and bubblewrap sandbox
 
 For a web-source evaluation (REQ-676), split fetch from evaluation:

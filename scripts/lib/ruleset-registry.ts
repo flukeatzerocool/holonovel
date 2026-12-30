@@ -413,7 +413,20 @@ export function runRebuildWithGates({
         .filter((name) => name.toLowerCase().endsWith(".md"))
         .sort()
         .map((name) => ({ name, markdown: readFileSync(join(staging, name), "utf-8") }));
-      return calculateRulesetCoverage({ sources, index, model });
+      let decisionsText = "";
+      const stagedDecisions = join(staging, "DECISIONS.md");
+      if (existsSync(stagedDecisions)) {
+        decisionsText = readFileSync(stagedDecisions, "utf-8");
+      } else {
+        for (const source of record?.recipe ?? []) {
+          const candidate = join(source.path, "DECISIONS.md");
+          if (existsSync(candidate)) {
+            decisionsText = readFileSync(candidate, "utf-8");
+            break;
+          }
+        }
+      }
+      return calculateRulesetCoverage({ sources, index, model, decisionsText });
     } catch {
       // Coverage is observational and never changes the emit outcome.
       return null;
