@@ -23,9 +23,9 @@ npm run roadmap:export -- --out .holonovel-state/roadmap-export.json
 
 `AIP_PROFILE` selects a profile under `/home/fluke/Vikunja/harness/profiles/`.
 The `infobroker` profile is the default and reproduces the pilot's paths and
-`[7, 8]` default projects; `holonovel` points at this repository and has no
-default projects until the board exists. An empty project list and an invalid
-`--project` are refusals (exit 2), not fallbacks.
+`[7, 8]` default projects; `holonovel` points at this repository and project
+16 with `.holonovel-state/plans` as its local increment store. An empty project
+list and an invalid `--project` are refusals (exit 2), not fallbacks.
 
 ## A1c — Board and import
 
@@ -72,19 +72,169 @@ shift with a structural edit requires the four holosuite anchor libraries. The
 planner runs it before posting PLAN; the reviewer refuses a plan when it
 reports a finding. `## Files excluded` suppresses a surface with a reason.
 
+## Protocol, roles, and modes
+
+Every state transition is a job-board comment with a fixed prefix; comments
+without a prefix are conversation and cannot gate. The reviewer and verifier
+post stage-tagged verdicts, and each worker role may only post its own packet
+class through `/home/fluke/Vikunja/harness/bin/aip comment`:
+
+```
+PLAN     path=<repo-relative> sha256=<hash> evidence=<path>
+STEP     n=<i> files=<...> command=<...> result=<exit/fingerprint>
+HANDOFF  gate=<command> exit=<code> files=<a,b,c> diff=<n,+x/-y>
+         residual=<risk> rollback=<cost/method>
+VERDICT  stage=plan pass|fail findings=<n> evidence=<raw>
+VERDICT  stage=verify pass|fail findings=<n> evidence=<raw>
+```
+
+- Role binding (`AIP_WORKER_ROLE`): `planner` may post `PLAN` only;
+  `plan-reviewer` may post `VERDICT stage=plan` only; `implementer` may post
+  `STEP`/`HANDOFF` only; `verifier` may post `VERDICT stage=verify` only.
+  Cross-role packets, unknown roles, and a worker marker (`INFOBROKER_AIP_WORKER=1`)
+  without a role are refused. Operator/helper tooling without the marker stays
+  permitted but stage validation still applies.
+- A plan-review verdict never satisfies verification. Verification requires
+  `VERDICT stage=verify` posted after the latest accepted implementer
+  `HANDOFF`; a legacy unstaged verdict never advances `Verify -> Acceptance`.
+  A passing post-HANDOFF stage=verify verdict may suppress a duplicate
+  verifier launch; a conflicting or mismatched verdict never does.
+- The launcher injects `AIP_WORKER_ROLE`, `INFOBROKER_AIP_WORKER=1`, the
+  profile, and the role token. Ad-hoc `/tmp` verifier helpers and direct
+  `opencode run` worker launches are retired; dispatch and `bin/aip` are the
+  supported path.
+
+### Full mode (default)
+
+```sh
+cd /home/fluke/Vikunja/harness
+bin/aip programme-cards --manifest /path/to/programme.json --dry-run
+bin/aip programme-cards --manifest /path/to/programme.json
+bin/aip-loop.sh --drain
+```
+
+Full mode runs planner -> plan reviewer -> implementer -> verifier (or human
+Acceptance for `v-manual`/`A2-review`). `--drain` continues through chained
+increments until a clean cycle finds no planned/claimed/advanced work and no
+failure, passing failed cycles until the cycle cap or STOP; it stops naturally
+at a human Acceptance gate or Blocked card.
+
+### Programme cards and label policy
+
+The manifest is schema 1 with `programme: { title, slug }` and an ordered
+`cards` list (`key`, `title`, `description`, optional `priority`, `labels`,
+`autoAccept`, and preplanned `planPath`/`planSha256`/`evidencePath`). New
+cards move to Intake, carry `<!-- programme:key=<key> -->`, get labels and
+priority, and are chained with blocking relations between consecutive cards so
+increments run in order. Reruns are idempotent by key; dry-run writes nothing;
+invalid policy or labels absent from project state are refused before writes;
+the token comes from the environment and is never printed.
+
+Default labels are `A2-review`, `v-manual`, and `blast-med`, so cards are
+human-reviewed. An auto-accept set (`v-tests`/`v-register`/`v-build` plus
+`blast-low`/`blast-med`) requires explicit `autoAccept: true`; `A2-review`,
+`v-manual`, `H-human`, `cp-*`, and `blast-high` veto auto-accept; a missing
+verifier label refuses. Roadmap import uses the same shared policy predicate
+and stays human-reviewed by default.
+
+### Preplanned mode (opt-in)
+
+```sh
+cd /home/fluke/Vikunja/harness
+bin/aip programme-cards --manifest /path/to/programme.json --approve
+# writes state/holonovel/programme-approvals/<slug>.json (0600)
+bin/aip-loop.sh --preplanned   --approval state/holonovel/programme-approvals/<slug>.json --drain
+```
+
+`--approve`/`approve-programme` is operator-only and verifies the programme
+file hash, every plan under `plansDir` (sha256 match and a non-empty
+`## Files expected`), and refuses missing paths/hashes or worker invocation.
+The record is `{ schema: 1, programme: { path, sha256 }, cards: [{ key,
+planPath, planSha256 }] }`. Preplanned mode disables planner and reviewer
+launches; a Ready card is accepted only with a `PLAN` carrying `path`,
+`sha256`, `source=preplanned`, `programme`, and `approval` matching the record
+and current plan hash. Missing fields, stale hashes, or an unapproved
+programme are refused before implementer claim. A fresh implementer and the
+mandatory verifier/human-acceptance path remain. Full mode stays the default;
+the fixture-level comparison is four worker launches (planner, reviewer,
+implementer, verifier) in full mode versus two (implementer, verifier) in
+preplanned mode, with human gates unchanged.
+
+## Startup preflight and explicit fallback
+
+`dispatch`, `bin/aip-loop.sh`, and `bin/aip run-preflight` run startup checks
+before acquiring a lock or launching a worker. Named failure classes:
+`token-missing`, `board-unreachable`, `project-state-missing`, `agent-missing`,
+`verifier-registry-missing`, and `verifier-registry-unapproved`. The token is
+never printed; diagnostics redact the token and Bearer headers. A preflight
+failure exits the loop with status 2 and claims nothing.
+
+A board outage never triggers a silent bypass. If the operator explicitly
+chooses direct execution, record it:
+
+```sh
+cd /home/fluke/Vikunja/harness
+bin/aip fallback-record --programme holonovel --reason "board unreachable; operator chose direct execution"
+```
+
+This appends a ledger entry with `mode: "direct-fallback"` and a redacted
+reason (no token or card comment text). Direct fallback bypasses the plan and
+verification gates and is visible in the report; there is no automatic
+fallback.
+
+## Read-only worker surface
+
+Reviewers and verifiers use the validated wrapper instead of compound shells:
+
+```sh
+/home/fluke/Vikunja/harness/bin/aip git status --short
+/home/fluke/Vikunja/harness/bin/aip git diff --stat
+/home/fluke/Vikunja/harness/bin/aip git log -n 5 --oneline
+/home/fluke/Vikunja/harness/bin/aip git ls-files
+/home/fluke/Vikunja/harness/bin/aip git check-ignore <path>
+/home/fluke/Vikunja/harness/bin/aip git grep <pattern>
+/home/fluke/Vikunja/harness/bin/aip git rev-parse HEAD
+/home/fluke/Vikunja/harness/bin/aip git show HEAD:<path>
+/home/fluke/Vikunja/harness/bin/aip hash <file>
+```
+
+The wrapper refuses mutating/unknown git subcommands and option injection
+(`--output`, `--ext-diff`, `--textconv`, `--git-dir`, `--exec-path`, etc.) and
+uses no shell interpolation. Worker `bin/aip` subcommands are `comment`, `card`,
+`comments`, `plan-check`, `git`, and `hash`; operator commands
+(`run-preflight`, `fallback-record`, `programme-cards`) are refused under a
+worker marker or role. Single read-only commands (`npm test`, `npm run
+check:fast`, `npm run test:<name>`, `git status`) remain allowed; writes,
+installs, resets, pushes, redirects, compound commands, and `npx tsx scripts/*`
+are refused. Known limits: live canaries (`C-canary`, `C-live-benchmark`) are
+optional and operator-gated; no automatic fallback; historical cards are not
+rewritten.
+
 ## Run ledger
 
 Each live dispatcher cycle appends one JSONL record to
 `state/<profile>/runs.jsonl`. A record carries the phase, start/end timestamps,
-duration, counts, failures, and notes; it never carries prompts, comments,
-tokens, or card text. The schema is enforced by `scripts/lib/aip-ledger.ts` and
-`npm run test:aip-ledger`.
+duration, mode (`full-aip`, `preplanned`, `direct-fallback`), failure classes,
+counts (`verifier_runs`, `verifier_skipped`, `auto_accepted`, etc.), card
+metric rows, failures, and notes; it never carries prompts, comments, tokens,
+or card text. Usage fields are recorded only when the launcher emits a
+step-finish usage event; otherwise wall duration stays and token/cost fields
+stay absent rather than fabricated zeros. The schema is enforced by
+`scripts/lib/aip-ledger.ts` and `npm run test:aip-ledger`.
 
 ```sh
 cd /home/fluke/Vikunja/harness
 AIP_PROFILE=holonovel npm run report
-# or: node src/report.ts /home/fluke/Vikunja/harness/state/holonovel
+npm run report -- --gate
+# or: node src/report.ts --gate /home/fluke/Vikunja/harness/state/holonovel
 ```
+
+The summary aggregates mode, failure classes, verifier runs/skips, and
+auto-accepts by program and card. `--gate` is an operator dashboard gate, not
+a replacement for dispatch transitions: it exits 1 on a card with
+`verifier_skipped > 0` and `verifier_runs == 0`, a card with
+`auto_accepted > 0` and `verifier_runs == 0`, an unknown mode, or a preplanned
+record with planning activity; it exits 0 on a clean ledger.
 
 The 2026-11-28 run predates the ledger; its reconstructed record is
 `docs/plans/2026-11-29-unpushed-delta-review-i7/performance.md`. A dry-run cycle
@@ -94,8 +244,12 @@ does not write a ledger record.
 
 The dispatcher's predicate is `autoAcceptAllowed`: a card is eligible only when
 it carries `v-tests`, `v-register`, or `v-build`, carries `blast-low` or
-`blast-med`, and carries no `cp-` label. `v-manual`, `blast-high`, a missing
-blast label, or any checkpoint label keeps the human acceptance path.
+`blast-med`, carries no `A2-review`, `v-manual`, `H-human`, `blast-high`, or
+`cp-*` veto label, and has a genuine post-HANDOFF `VERDICT stage=verify`
+pass. `v-manual`, `blast-high`, a missing blast label, any checkpoint label,
+or an `A2-review` card keeps the human acceptance path. Programme manifests
+default to `A2-review` + `v-manual` + `blast-med`; auto-accept labels require
+explicit `autoAccept: true`.
 
 The 2026-11-28 batch applied `v-manual` to every import, so no card
 auto-accepted. A pilot keeps that default and relabels **one** eligible card
@@ -129,8 +283,9 @@ close does not have to fall back to the newest directory by mtime.
    `v-build` with `blast-low`/`blast-med` and no `cp-*` label).
 2. Dry-run the dispatcher (`AIP_PROFILE=holonovel npm run dispatch -- --dry-run`)
    and confirm it plans a verifier claim for that card.
-3. Run one live verifier pass (supervised) and confirm a `VERDICT pass` comment
-   is posted with raw gate output and the approved plan hash.
-4. Record the audit in the run ledger; `npm run report` shows the per-program
-   and per-card verifier row (the ledger stores numeric counts only, never
-   prompts, comments, or tokens).
+3. Run one live verifier pass (supervised) and confirm a `VERDICT stage=verify
+   pass` comment is posted with raw gate output and the approved plan hash.
+4. Record the audit in the run ledger; `npm run report -- --gate` shows the
+   per-program and per-card verifier row, mode, failure classes, and anomalies
+   (the ledger stores numeric counts/modes only, never prompts, comments, or
+   tokens).

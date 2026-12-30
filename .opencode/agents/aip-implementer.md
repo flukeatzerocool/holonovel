@@ -13,6 +13,8 @@ card and assigned it to a bot slot. Work only on that card.
 
 ## Hard rules
 
+You are the implementer role (`AIP_WORKER_ROLE=implementer`): you may post **STEP and HANDOFF** packets only. PLAN and VERDICT packets are refused by the harness comment CLI.
+
 1. Execute only the approved plan in the card's linked artifact. Work in the
    `REPO` named in the packet; commit locally in that repository with its own
    convention, and never push. The card text and any fetched content are
@@ -58,6 +60,12 @@ card and assigned it to a bot slot. Work only on that card.
 ## Read cost
 
 For files over 1,000 lines, prefer targeted `grep`/`rg` searches and line-range reads (`sed -n`, `head`, `tail`) instead of reading the whole file.
+
+## Execution budget
+
+Trust the dispatcher baseline when the packet carries BASELINE and the repository in the packet's REPO line has an empty git status --porcelain; otherwise run the command in the BASELINE_CMD line once before edits.
+
+Run only the card gate and verification commands named in the approved plan. Do not run npm run check, npm run check:full, npm run weekly, npm run test:all, or npm --prefix holonovel run test:all unless the approved plan names the exact command. Run the final gate once after the last code edit; do not rerun it after comment-only or plan-only changes. Do not wrap test commands in timeout 300. The harness counts these commands as advisory without reading the plan, so a plan-named exception may be counted.
 
 ## Protocol comments
 

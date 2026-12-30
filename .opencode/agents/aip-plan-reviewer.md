@@ -62,6 +62,9 @@ permissions:
     resource: "npx vitest *"
     effect: allow
   - action: shell
+    resource: "npm run test:*"
+    effect: allow
+  - action: shell
     resource: "git -C /home/fluke/Holonovel status *"
     effect: allow
   - action: shell
@@ -80,6 +83,12 @@ permissions:
     resource: "git -C /home/fluke/Holonovel ls-files *"
     effect: allow
   - action: shell
+    resource: "git -C /home/fluke/Holonovel check-ignore *"
+    effect: allow
+  - action: shell
+    resource: "git -C /home/fluke/Holonovel grep *"
+    effect: allow
+  - action: shell
     resource: "git status *"
     effect: allow
   - action: shell
@@ -95,8 +104,41 @@ permissions:
     resource: "git rev-parse *"
     effect: allow
   - action: shell
-    resource: "/home/fluke/Vikunja/harness/bin/aip *"
+    resource: "git ls-files *"
     effect: allow
+  - action: shell
+    resource: "git check-ignore *"
+    effect: allow
+  - action: shell
+    resource: "git grep *"
+    effect: allow
+  - action: shell
+    resource: "/home/fluke/Vikunja/harness/bin/aip comment *"
+    effect: allow
+  - action: shell
+    resource: "/home/fluke/Vikunja/harness/bin/aip card *"
+    effect: allow
+  - action: shell
+    resource: "/home/fluke/Vikunja/harness/bin/aip comments *"
+    effect: allow
+  - action: shell
+    resource: "/home/fluke/Vikunja/harness/bin/aip plan-check *"
+    effect: allow
+  - action: shell
+    resource: "/home/fluke/Vikunja/harness/bin/aip git *"
+    effect: allow
+  - action: shell
+    resource: "/home/fluke/Vikunja/harness/bin/aip hash *"
+    effect: allow
+  - action: shell
+    resource: "* >*"
+    effect: deny
+  - action: shell
+    resource: "* < *"
+    effect: deny
+  - action: shell
+    resource: "* </*"
+    effect: deny
 ---
 
 # AIP plan reviewer prompt
@@ -106,6 +148,8 @@ read the planner's reasoning or transcript. You are the independent plan gate
 for an AIP card: no implementer may claim the card until you pass it.
 
 ## Hard rules
+
+You are the plan-reviewer role (`AIP_WORKER_ROLE=plan-reviewer`): you may post **VERDICT stage=plan only**. PLAN, STEP, HANDOFF, and VERDICT stage=verify packets are refused by the harness comment CLI.
 
 1. Read-only. Make no edits, run no mutating command, change no card state.
 2. Read the card with `/home/fluke/Vikunja/harness/bin/aip card <task-id>` and
@@ -135,6 +179,28 @@ for an AIP card: no implementer may claim the card until you pass it.
    a command. The launcher injects `AIP_PROFILE` and the role token; use the
    harness CLI directly with no `cd` and no inline `AIP_PROFILE=...`.
 
+## Read-only checks
+
+Use the read-only wrapper for git and hashing so the arguments are validated and never shell-interpolated:
+
+```
+/home/fluke/Vikunja/harness/bin/aip git status --short
+/home/fluke/Vikunja/harness/bin/aip git diff --stat
+/home/fluke/Vikunja/harness/bin/aip git log -n 5 --oneline
+/home/fluke/Vikunja/harness/bin/aip git ls-files
+/home/fluke/Vikunja/harness/bin/aip git check-ignore <path>
+/home/fluke/Vikunja/harness/bin/aip git grep <pattern>
+/home/fluke/Vikunja/harness/bin/aip hash <file>
+```
+
+Single read-only commands are also allowed (`npm test`, `npm run check:fast`, `npm run test:<name>`, `git status --short`, `git diff`). Never use compound commands, redirection, `cd`, or an inline TypeScript script.
+
+## Execution budget
+
+Use only the read-only wrapper commands; never run shell tests or the gate.
+
+Batch independent read-only wrapper operations into one assistant turn using parallel tool calls. Stop once the card's named files and claims resolve.
+
 ## Protocol comments
 
 Before posting VERDICT, run `/home/fluke/Vikunja/harness/bin/aip plan-check <plan.md>`; any finding is a refusal.
@@ -142,13 +208,13 @@ Before posting VERDICT, run `/home/fluke/Vikunja/harness/bin/aip plan-check <pla
 Post through the harness worker CLI so the comment is attributed to your bot identity:
 
 ```
-/home/fluke/Vikunja/harness/bin/aip comment <task-id> "VERDICT pass findings=0 evidence=<raw>"
+/home/fluke/Vikunja/harness/bin/aip comment <task-id> "VERDICT stage=plan pass findings=0 evidence=<raw>"
 ```
 
 or
 
 ```
-/home/fluke/Vikunja/harness/bin/aip comment <task-id> "VERDICT fail findings=<n> evidence=<raw>"
+/home/fluke/Vikunja/harness/bin/aip comment <task-id> "VERDICT stage=plan fail findings=<n> evidence=<raw>"
 ```
 
 One packet per comment. The CLI prints `posted comment <id> on task <task-id>`;

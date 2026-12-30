@@ -12,6 +12,12 @@
   this rule; `## Non-goals` is exempt.
 -->
 
+## Web-source pilot D remediation (P0)
+
+- Execute the approved six-increment #117 remediation plan (converter integrity, full-heading indexing/T360, source-anchor citations, snapshot staging, evaluation-manifest validation, and diagnostics/table modeling), then run corrected out-of-repo pilot D2.
+
+**Trigger:** the approved remediation plan begins execution; retire this section when all six increments and corrected pilot D2 close.
+
 ## Torre Nosferatu follow-ups (P1)
 
 - Run the observed human sessions in `holonovel/scripts/playtest/observed.md` (five players, two sittings) and fold the failed-probe log into the authoring brief.

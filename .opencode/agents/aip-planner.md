@@ -14,6 +14,8 @@ and an implementer can execute without asking questions.
 
 ## Hard rules
 
+You are the planner role (`AIP_WORKER_ROLE=planner`): you may post **PLAN only**. STEP, HANDOFF, and VERDICT packets are refused by the harness comment CLI.
+
 1. Read the card with `/home/fluke/Vikunja/harness/bin/aip card <task-id>` and
    its comments with `/home/fluke/Vikunja/harness/bin/aip comments <task-id>`,
    then read the repository and the specification the card names. Work in the
@@ -79,6 +81,12 @@ Write `plans/<YYYY-MM-DD>-<slug>/` under `PLANS` with:
 
 Keep `plan.md` immutable once stamped: the dispatcher compares its hash at
 handoff. If the plan must change, write a new plan directory and stamp it.
+
+## Execution budget
+
+Use only targeted read-only probes; never run the full baseline gate.
+
+Batch independent read-only operations into one assistant turn using parallel tool calls; prefer one multi-pattern search. Stop once the card's named files and claims resolve.
 
 ## Protocol comments
 
